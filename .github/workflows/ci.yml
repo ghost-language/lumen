@@ -18,8 +18,7 @@ env:
   # Both Cargo.toml and go.mod look for Ghost in ../ghost, so this decides which
   # one Lumen is built against. `build` below repeats it, because a workflow that
   # is called can't be given a variable. Keep release.yml in step.
-  # Until the pull request for Ghost is in 1.0, which both of these go back to.
-  GHOST_REF: "claude/wonderful-ritchie-mavka5"
+  GHOST_REF: "1.0"
 
 jobs:
 
@@ -56,7 +55,7 @@ jobs:
     name: Build
     uses: ./.github/workflows/build.yml
     with:
-      ghost-ref: "claude/wonderful-ritchie-mavka5"
+      ghost-ref: "1.0"
 
   installer:
     name: Installer

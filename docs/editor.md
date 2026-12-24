@@ -223,6 +223,5 @@ has an editor for it already.
 Give it `ghost-language/studio` to write to, and `ghost-language/lumen` and
 `ghost-language/ghost` to read. Then:
 
-> Read `docs/editor.md` in the Lumen repository; until Lumen's pull request 22 is merged it
-> is on the branch `claude/wonderful-ritchie-mavka5`. Go through §8 with me, then build
-> phase 0 and show me pictures of it beside Lumen's error window, in light and dark.
+> Read `docs/editor.md` in the Lumen repository. Go through §8 with me, then build phase 0
+> and show me pictures of it beside Lumen's error window, in light and dark.
