@@ -84,7 +84,7 @@ Its code is the specification:
 | What | Where |
 |---|---|
 | Colours of both themes, type sizes, radii | `src/report/pen.rs`: `DARK`, `LIGHT`, the `Style`s |
-| Icons, as strokes on a grid of 24 | `Icon` in the same file. Draw new ones the same way. |
+| Icons: [Lucide](https://lucide.dev/icons/), with lines 1.75 thick on their grid of 24 | `src/report/icons.rs` and `resources/icons/`. Keep its licence beside them. |
 | Sidebar, page, panel, drawer, and at which widths they change | `src/report/shell.rs` |
 | Fonts: Inter, and JetBrains Mono for code | `resources/`. Those are cut down to few letters: the editor needs the whole fonts. |
 
@@ -100,8 +100,9 @@ Rules that come with it:
 - Everything can be reached with the keyboard, focus is visible, and light and dark follow
   the system until somebody chooses.
 - Affect UI is a paid kit. It is an inspiration: use none of its source, icons or logo.
-- Lumen has no logo yet. The glowing dot in the error window stands in for one. Wisp,
-  Ghost's mascot, is always drawn the same everywhere, so don't improvise one.
+- **Lumen's logo is Lucide's `sun`**, in a warm yellow on a dark tile (`mark` in
+  `shell.rs`), so nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the
+  same everywhere, so don't improvise one.
 
 ```
 ┌──────────────┬────────────────────────────────────────┬───────────────┐
@@ -215,7 +216,7 @@ has an editor for it already.
    worth it only if showing what Ghost can do matters more than the editor itself.
 2. **Does it take over the `studio` repository and its name?** Recommended.
 3. **Is Tiled's JSON the format of a map?** Recommended.
-4. **Is there a logo for Lumen**, or for this app?
+4. **Does this app share Lumen's logo**, or have one of its own?
 
 ## 9. To start a session on it
 

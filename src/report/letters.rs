@@ -3,6 +3,7 @@
 //! The fonts that a game writes with put every letter on a whole pixel, which is right for
 //! a game and uneven for small text.
 
+use super::icons::Icon;
 use crate::canvas::{Bin, Canvas, Place, Stamp};
 use crate::color::Color;
 use crate::glyphs::{Face, Glyph};
@@ -88,16 +89,23 @@ struct Measured {
     kerning: HashMap<(char, char), f32>,
 }
 
-/// Every letter that was needed so far.
+/// Every letter and every icon that was needed so far.
 pub struct Letters {
     drawn: HashMap<(Family, u32), Drawn>,
     measured: HashMap<Family, Measured>,
+    /// The icons of each size.
+    icons: HashMap<u32, (HashMap<Icon, Glyph>, Atlas)>,
     bin: Bin,
 }
 
 impl Letters {
     pub fn new(bin: &Bin) -> Letters {
-        Letters { drawn: HashMap::new(), measured: HashMap::new(), bin: bin.clone() }
+        Letters {
+            drawn: HashMap::new(),
+            measured: HashMap::new(),
+            icons: HashMap::new(),
+            bin: bin.clone(),
+        }
     }
 
     fn measured(&mut self, family: Family) -> &mut Measured {
@@ -178,6 +186,29 @@ impl Letters {
                     Place::at(left.into(), ground.into()),
                 );
             }
+        }
+    }
+    /// Draws an icon whose top left corner is there. It has whole pixels, or straight
+    /// lines would be blurred.
+    pub fn draw_icon(
+        &mut self,
+        canvas: &mut Canvas,
+        icon: Icon,
+        at: [f32; 2],
+        size: f32,
+        color: Color,
+        scale: f32,
+    ) {
+        let size = (size * scale).round().max(1.0) as u32;
+        let (glyphs, atlas) =
+            self.icons.entry(size).or_insert_with(|| (HashMap::new(), Atlas::new(size, &self.bin)));
+        let glyph = glyphs.entry(icon).or_insert_with(|| icon.glyph(size));
+        let key = (char::from(icon as u8), 0);
+        if let Some((texture, part)) = atlas.find(canvas, key, glyph) {
+            canvas.color = color;
+            let [x, y] = at.map(|side| f64::from((side * scale).round()));
+            let stamps = [Stamp { texture, part, at: [glyph.left, -glyph.top] }];
+            canvas.draw_glyphs(&stamps, atlas.side(), Place::at(x, y));
         }
     }
 }

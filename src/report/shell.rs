@@ -1,10 +1,11 @@
 //! The window that shows a report: a sidebar with everything there is to look at, a page
 //! with one of those things, and a panel beside it with the values and the whole report.
 
+use super::icons::Icon;
 use super::letters::Letters;
 use super::pen::{
-    Action, BADGE, BODY, BRAND, CODE, DARK, FIGURE, HEADING, Icon, KEY, LARGE, LIGHT, Pen, Row,
-    SMALL, TITLE, Theme, Touch, Zone, contains, inside, over,
+    Action, BADGE, BODY, BRAND, CODE, DARK, FIGURE, HEADING, KEY, LARGE, LIGHT, Pen, Row, SMALL,
+    TITLE, Theme, Touch, Zone, contains, inside, over,
 };
 use crate::canvas::Canvas;
 use crate::color::Color;
@@ -470,7 +471,7 @@ impl Frame<'_> {
         let (left, right) = (x + 10.0, x + width);
         let wide = right - left;
 
-        self.mark([x + 16.0, 15.0]);
+        self.mark([x + 15.0, 14.0]);
         let title = self.pen.fitted(&facts.title, right - x - 41.0 - 34.0, BRAND);
         self.pen.text(&title, [x + 41.0, 15.0], BRAND, theme.ink);
         self.pen.icon_button(Icon::SideLeft, [right - 28.0, 10.0], Action::Sidebar);
@@ -554,18 +555,15 @@ impl Frame<'_> {
         };
         let state = self.pen.fitted(&state, right - x - 44.0 - 34.0, TITLE);
         self.pen.text(&state, [x + 44.0, middle - 10.0], TITLE, theme.ink);
-        let icon = if self.shell.is_light { Icon::Moon } else { Icon::Sun };
-        self.pen.icon_button(icon, [right - 28.0, middle - 14.0], Action::Theme);
+        self.pen.icon_button(Icon::Theme, [right - 28.0, middle - 14.0], Action::Theme);
     }
 
-    /// Lumen's mark: a light in the dark.
+    /// Lumen's logo: Lucide's sun, on a tile that is dark in both themes.
     fn mark(&mut self, [x, y]: [f32; 2]) {
-        let tile = [x, y, 18.0, 18.0];
-        self.pen.round(inside(tile, -0.5), 5.5, self.theme.ring);
-        self.pen.round(tile, 5.0, Color::rgb(10, 11, 14));
-        let light = Color::rgb(255, 214, 128);
-        self.pen.shade([x + 3.0, y + 3.0, 12.0, 12.0], 6.0, 9.0, light.faded(0.55));
-        self.pen.round([x + 6.0, y + 6.0, 6.0, 6.0], 3.0, Color::rgb(255, 243, 214));
+        let tile = [x, y, 20.0, 20.0];
+        self.pen.round(inside(tile, -0.5), 6.0, self.theme.ring);
+        self.pen.round(tile, 5.5, Color::rgb(10, 11, 14));
+        self.pen.icon(Icon::Logo, [x + 10.0, y + 10.0], 14.0, Color::rgb(255, 208, 122));
     }
 
     fn section(&mut self, title: &str, x: f32, y: f32) -> f32 {

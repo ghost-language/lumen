@@ -70,16 +70,19 @@ internal error, and ends the game. Anything else the command says goes through
 The window is an app of its own, in `src/report/`. What it says comes from Ghost
 (`Interpreter::parts`), so that it says the same as the terminal: change it there.
 - `letters.rs`: text in Inter and JetBrains Mono, placed to a quarter of a pixel.
-- `pen.rs`: the colours of both themes, the icons, and parts such as buttons, rows and
-  badges. A part that can be pressed leaves a `Zone` with its `Action`.
+- `icons.rs`: icons from [Lucide](https://lucide.dev/icons/), read from their own files in
+  `resources/icons/`. For another, add its file as it is and a line to `Icon`. Lucide's
+  `sun` is Lumen's logo, so use it for nothing else.
+- `pen.rs`: the colours of both themes, and parts such as buttons, rows and badges. A part
+  that can be pressed leaves a `Zone` with its `Action`.
 - `shell.rs`: `Shell` has what is open, chosen and scrolled, and `Frame` lays out the
   sidebar, the page and the panel. Everything is laid out again for each frame, in
   pixels of the design; `report.rs` works out how many of the display's that is.
 
 The layout, its sizes and its colours are modelled on Affect UI's app shell. Nothing of
-theirs is in here: draw a new icon as strokes in `Icon`. The fonts in `resources/` are
-cut down to the letters that a report needs, and their licences are next to them. A
-letter that they lack comes from the built-in font.
+theirs is in here. The fonts in `resources/` are cut down to the letters that a report
+needs, and their licences are next to them. A letter that they lack comes from the
+built-in font.
 
 ### Tests
 

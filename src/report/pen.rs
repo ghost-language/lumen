@@ -1,6 +1,7 @@
-//! What Lumen's own window is made of: colours, icons, and the parts that every page of it
+//! What Lumen's own window is made of: its colours, and the parts that every page of it
 //! uses. Everything is measured in pixels of the design, of which the display may have more.
 
+use super::icons::Icon;
 use super::letters::{Family, Letters, Style};
 use crate::canvas::Canvas;
 use crate::color::Color;
@@ -151,122 +152,6 @@ pub fn over(color: Color, under: Color) -> Color {
     Color::rgb(channel(0), channel(1), channel(2))
 }
 
-/// A picture on a button, on a grid of 24 by 24.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Icon {
-    Alert,
-    Call,
-    Cause,
-    Check,
-    Copy,
-    File,
-    Moon,
-    Play,
-    Quit,
-    Restart,
-    SideLeft,
-    SideRight,
-    Spark,
-    Sun,
-    Values,
-}
-
-/// A stroke of an icon.
-enum Stroke {
-    Path(&'static [[f32; 2]]),
-    /// A middle, a radius, and where it starts and ends as parts of a turn.
-    Arc([f32; 2], f32, f32, f32),
-    /// A corner, a size and how round it is.
-    Box([f32; 4], f32),
-    Dot([f32; 2], f32),
-}
-
-impl Icon {
-    fn strokes(self) -> &'static [Stroke] {
-        use Stroke::{Arc, Box, Dot, Path};
-        match self {
-            Icon::Alert => &[
-                Arc([12.0, 12.0], 9.25, 0.0, 1.0),
-                Path(&[[12.0, 7.5], [12.0, 12.75]]),
-                Dot([12.0, 16.0], 1.1),
-            ],
-            Icon::Call => &[
-                Path(&[[5.0, 4.0], [5.0, 12.0]]),
-                Arc([8.0, 12.0], 3.0, 0.25, 0.5),
-                Path(&[[8.0, 15.0], [19.0, 15.0]]),
-                Path(&[[15.0, 11.0], [19.0, 15.0], [15.0, 19.0]]),
-            ],
-            Icon::Cause => &[
-                Arc([6.0, 6.0], 2.75, 0.0, 1.0),
-                Arc([18.0, 18.0], 2.75, 0.0, 1.0),
-                Path(&[[6.0, 8.75], [6.0, 14.0]]),
-                Arc([10.0, 14.0], 4.0, 0.25, 0.5),
-                Path(&[[10.0, 18.0], [15.25, 18.0]]),
-            ],
-            Icon::Check => &[Path(&[[5.0, 13.0], [9.5, 17.5], [19.0, 7.0]])],
-            Icon::Copy => &[
-                Box([8.75, 8.75, 12.0, 12.0], 3.0),
-                Path(&[[5.75, 15.25], [3.25, 14.0], [3.25, 6.0]]),
-                Arc([6.0, 6.0], 2.75, 0.5, 0.75),
-                Path(&[[6.0, 3.25], [14.0, 3.25], [15.25, 5.75]]),
-            ],
-            Icon::File => &[
-                Path(&[[13.0, 3.0], [7.0, 3.0]]),
-                Arc([7.0, 5.5], 2.5, 0.5, 0.75),
-                Path(&[[4.5, 5.5], [4.5, 18.5]]),
-                Arc([7.0, 18.5], 2.5, 0.25, 0.5),
-                Path(&[[7.0, 21.0], [17.0, 21.0]]),
-                Arc([17.0, 18.5], 2.5, 0.0, 0.25),
-                Path(&[[19.5, 18.5], [19.5, 9.5], [13.0, 3.0], [13.0, 9.5], [19.5, 9.5]]),
-            ],
-            Icon::Moon => &[Arc([12.0, 12.0], 9.0, 0.03, 0.72), Arc([17.0, 7.0], 6.8, 0.16, 0.59)],
-            Icon::Play => &[Path(&[[7.0, 5.0], [18.5, 12.0], [7.0, 19.0], [7.0, 5.0]])],
-            Icon::Quit => &[Box([4.5, 4.5, 15.0, 15.0], 4.0)],
-            Icon::Restart => &[
-                Arc([12.0, 12.0], 8.5, 0.0, 0.875),
-                Path(&[[18.0, 6.0], [19.75, 7.75]]),
-                Path(&[[19.75, 3.0], [19.75, 7.75], [15.0, 7.75]]),
-            ],
-            Icon::SideLeft => {
-                &[Box([2.75, 3.75, 18.5, 16.5], 4.0), Path(&[[9.0, 3.75], [9.0, 20.25]])]
-            }
-            Icon::SideRight => {
-                &[Box([2.75, 3.75, 18.5, 16.5], 4.0), Path(&[[15.0, 3.75], [15.0, 20.25]])]
-            }
-            Icon::Spark => &[Path(&[
-                [12.0, 3.0],
-                [14.2, 9.8],
-                [21.0, 12.0],
-                [14.2, 14.2],
-                [12.0, 21.0],
-                [9.8, 14.2],
-                [3.0, 12.0],
-                [9.8, 9.8],
-                [12.0, 3.0],
-            ])],
-            Icon::Sun => &[
-                Arc([12.0, 12.0], 4.25, 0.0, 1.0),
-                Path(&[[12.0, 2.5], [12.0, 4.0]]),
-                Path(&[[12.0, 20.0], [12.0, 21.5]]),
-                Path(&[[2.5, 12.0], [4.0, 12.0]]),
-                Path(&[[20.0, 12.0], [21.5, 12.0]]),
-                Path(&[[5.3, 5.3], [6.3, 6.3]]),
-                Path(&[[17.7, 17.7], [18.7, 18.7]]),
-                Path(&[[5.3, 18.7], [6.3, 17.7]]),
-                Path(&[[17.7, 6.3], [18.7, 5.3]]),
-            ],
-            Icon::Values => &[
-                Path(&[[4.0, 6.5], [6.5, 6.5]]),
-                Path(&[[10.5, 6.5], [20.0, 6.5]]),
-                Path(&[[4.0, 12.0], [6.5, 12.0]]),
-                Path(&[[10.5, 12.0], [20.0, 12.0]]),
-                Path(&[[4.0, 17.5], [6.5, 17.5]]),
-                Path(&[[10.5, 17.5], [20.0, 17.5]]),
-            ],
-        }
-    }
-}
-
 /// The points of a part of a circle.
 fn arc([x, y]: [f32; 2], radius: f32, from: f32, to: f32) -> impl Iterator<Item = [f32; 2]> {
     let steps = ((to - from) * 32.0).ceil() as u32;
@@ -322,6 +207,7 @@ pub struct Touch {
 enum Shape {
     Text { text: String, at: [f32; 2], style: Style, color: Color },
     Round { area: [f32; 4], radius: f32, fade: f32, color: Color },
+    Icon { icon: Icon, at: [f32; 2], size: f32, color: Color },
     Curve { points: Vec<[f32; 2]>, thickness: f32, color: Color },
     Clip(Option<[f32; 4]>),
 }
@@ -356,6 +242,9 @@ impl<'a> Pen<'a> {
             match shape {
                 Shape::Text { text, at, style, color } => {
                     self.letters.draw(canvas, text, *at, *style, *color, scale);
+                }
+                Shape::Icon { icon, at, size, color } => {
+                    self.letters.draw_icon(canvas, *icon, *at, *size, *color, scale);
                 }
                 Shape::Round { area, radius, fade, color } => {
                     let fade = (fade * scale).max(1.0);
@@ -479,36 +368,8 @@ impl<'a> Pen<'a> {
 
     /// An icon around a point.
     pub fn icon(&mut self, icon: Icon, [x, y]: [f32; 2], size: f32, color: Color) {
-        let part = size / 24.0;
-        let place = |[at_x, at_y]: [f32; 2]| [x + (at_x - 12.0) * part, y + (at_y - 12.0) * part];
-        let thickness = 1.6 * part;
-        for stroke in icon.strokes() {
-            match stroke {
-                Stroke::Path(points) => {
-                    self.curve(points.iter().map(|at| place(*at)).collect(), thickness, color);
-                }
-                Stroke::Arc(middle, radius, from, to) => {
-                    let points = arc(place(*middle), radius * part, *from, *to).collect();
-                    self.curve(points, thickness, color);
-                }
-                Stroke::Box([left, top, width, height], radius) => {
-                    let (right, bottom) = (left + width, top + height);
-                    let corners = [
-                        (place([right, bottom]), 0.0),
-                        (place([*left, bottom]), 0.25),
-                        (place([*left, *top]), 0.5),
-                        (place([right, *top]), 0.75),
-                    ];
-                    self.outline(corners, radius * part, thickness, color);
-                }
-                Stroke::Dot(middle, radius) => {
-                    let [x, y] = place(*middle);
-                    let radius = radius * part;
-                    let area = [x - radius, y - radius, radius * 2.0, radius * 2.0];
-                    self.round(area, radius, color);
-                }
-            }
-        }
+        let at = [x - size / 2.0, y - size / 2.0];
+        self.shapes.push(Shape::Icon { icon, at, size, color });
     }
 
     // Text

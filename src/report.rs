@@ -1,6 +1,7 @@
 //! Failures of a game. It runs in a window of its own, often where nobody has a
 //! terminal open, so each is reported twice: in writing, and on the screen.
 
+mod icons;
 mod letters;
 mod pen;
 mod shell;

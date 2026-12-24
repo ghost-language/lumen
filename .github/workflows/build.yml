@@ -81,12 +81,14 @@ jobs:
         archive="lumen_${version}_$NAME"
         mkdir -p stage dist-archive
         cp LICENSE README.md stage
+        # The fonts and icons inside Lumen ask for theirs to be there too.
+        cat resources/*-LICENSE.txt resources/icons/LICENSE.txt > stage/NOTICES.txt
         if [ "$RUNNER_OS" = Windows ]; then
           cp target/release/lumen.exe stage
           (cd stage && 7z a -tzip "../dist-archive/$archive.zip" ./* >/dev/null)
         else
           cp target/release/lumen stage
-          tar -czf "dist-archive/$archive.tar.gz" -C stage lumen LICENSE README.md
+          tar -czf "dist-archive/$archive.tar.gz" -C stage lumen LICENSE NOTICES.txt README.md
         fi
         ls -l dist-archive
 
