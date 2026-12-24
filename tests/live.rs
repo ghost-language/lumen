@@ -271,15 +271,17 @@ impl Process {
         Process { desk, child, folder, said: RefCell::default() }
     }
 
-    /// Waits for something that it says, and takes the last of it.
+    /// Waits for something that it says, and answers the last of it. What was said before that
+    /// is of no use any more, and is forgotten.
     #[track_caller]
     fn until<T>(&self, find: impl Fn(ToEditor) -> Option<T>) -> T {
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(20) {
             let mut said = self.said.borrow_mut();
             said.extend(self.desk.heard());
-            if let Some(found) = said.iter().rev().find_map(|it| find(it.clone())) {
-                said.retain(|it| find(it.clone()).is_none());
+            let last = (0..said.len()).rev().find_map(|at| Some((at, find(said[at].clone())?)));
+            if let Some((at, found)) = last {
+                said.drain(..=at);
                 return found;
             }
             drop(said);
