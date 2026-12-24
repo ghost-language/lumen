@@ -218,8 +218,9 @@ impl Open {
             .create_window(attributes)
             .map_err(|why| format!("can't open a window: {why}"))?;
         let window = Arc::new(window);
-        let pixels = window.inner_size();
-        let painter = Gpu::new(Some(window.clone()), pixels.width.max(1), pixels.height.max(1));
+        // The picture has the size that the game counts in, not that of the display's pixels.
+        let [width, height] = SIZE.map(|side| side as u32);
+        let painter = Gpu::new(Some(window.clone()), width, height);
         let painter = painter.map_err(|why| format!("can't use the GPU: {why}"))?;
         let (pads, trouble) = Pads::new();
         if let Some(why) = trouble {
