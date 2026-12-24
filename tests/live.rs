@@ -310,6 +310,9 @@ import "lumen:color";
 class Player { speed = 100; name = "Fido"; }
 const MOST = 400;
 let player = new Player();
+let game = { "player": player };
+class Camera { zoom = 1.5; }
+let world = { "views": { "first": new Camera() } };
 let tint = color.red;
 let isOpen = editor.isOpen;
 editor.panel("Player", (panel) => {
@@ -317,13 +320,13 @@ editor.panel("Player", (panel) => {
     panel.slider("Speed", player.speed, 0, MOST, (value) => { player.speed = value; });
     panel.slider("Share", 0.5, 0, 1, (value) => {});
     panel.slider("Steps", 4, 0, 100, 5, (value) => {});
-    panel.number("Any", 1.5, (value) => {});
-    panel.toggle("Is fast", player.speed > 200, (value) => { player.speed = value ? 300 : 100; });
-    panel.text("Name", player.name, (value) => { player.name = value; });
+    panel.number("Any", world.views.first.zoom, (value) => { world.views.first.zoom = value; });
+    panel.toggle("Is fast", game.player.speed > 200, (value) => { game.player.speed = value ? 300 : 100; });
+    panel.text("Name", player.name, (value) => { game.player.name = value; });
     panel.choice("Kind", "dog", ["dog", "cat"], (value) => { player.name = value; });
     panel.color("Tint", tint, (value) => { tint = value; });
     panel.show("Doubled", player.speed * 2);
-    panel.button("Reset", () => { player = new Player(); });
+    panel.button("Reset", () => { player = new Player(); game.player = player; });
 });
 function update(dt) {}
 "##;
@@ -394,6 +397,18 @@ fn the_editor_can_look_into_a_game_and_change_it() {
     });
     assert_eq!(led, ("Is fast".into(), vec![(speed, (300.into(), written))]));
     assert_eq!(panels()[0].1[1].kind, slider(300.0, 0.0, 400.0, 1.0));
+    // However deep it is, and as often as it changes.
+    for zoom in [2, 3] {
+        change(4, "Any", zoom.into());
+        let led = game.until(|heard| match heard {
+            ToEditor::Led(_, _, led) => Some(led),
+            _ => None,
+        });
+        let (at, (value, spot)) = &led[0];
+        assert_eq!((led.len(), at), (1, &place(&["world", "views", "first", "zoom"])));
+        assert_eq!((value, &*spot.text), (&zoom.into(), "1.5"));
+        assert_eq!(panels()[0].1[4].kind, ControlKind::Number(f64::from(zoom)));
+    }
     change(8, "Tint", color([1, 2, 3, 255]));
     assert_eq!(panels()[0].1[8].kind, ControlKind::Color([1, 2, 3, 255]));
     // It isn't there any more.

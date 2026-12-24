@@ -17,7 +17,7 @@ use crate::{assets, picture};
 use ghost_lang::fault::{Fault, Frame};
 use ghost_lang::host::{Kept, Value};
 use link::{Link, Place, Row, Spot, ToEditor, ToGame};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -25,6 +25,11 @@ use watch::Watch;
 
 /// How often somebody who looks is told what there is now.
 const LOOKS: Duration = Duration::from_millis(100);
+
+/// How deep a variable can be that a panel changes, and how many things are looked into to find
+/// it.
+const DEEPEST: usize = 5;
+const MOST_LOOKED_INTO: usize = 1_000;
 
 /// The most characters of an answer that are sent.
 const LONGEST: usize = 10_000;
@@ -39,6 +44,8 @@ pub struct Live {
     panels: Vec<(String, Vec<Control>)>,
     /// What to call when something in a panel is changed, in the same order.
     changes: Vec<Vec<Option<Kept>>>,
+    /// The variables that something in a panel changed: its panel, its label, and those.
+    led: HashMap<(String, String), Vec<Place>>,
     /// When it was told last.
     told: Option<Instant>,
 }
@@ -70,6 +77,7 @@ impl Game {
             sees_panels: false,
             panels: Vec::new(),
             changes: Vec::new(),
+            led: HashMap::new(),
             told: None,
         });
     }
@@ -79,6 +87,7 @@ impl Game {
         let files = self.ghost.files();
         let Some(live) = &mut self.live else { return };
         live.changes.clear();
+        live.led.clear();
         live.panels.clear();
         live.seen.iter_mut().for_each(|(_, told)| *told = None);
         live.say(&ToEditor::Began(files));
@@ -100,7 +109,9 @@ impl Game {
     }
 
     fn tell_followed(&mut self, followed: Followed) {
-        let Some(live) = &self.live else { return };
+        let Some(live) = &mut self.live else { return };
+        // The program may be another now.
+        live.led.clear();
         let Followed { files, refused, later, has_restarted } = followed;
         if live.link.is_some() {
             if !refused.is_empty() {
@@ -317,45 +328,78 @@ impl Game {
             },
             (_, value) => vec![value],
         };
-        let before = self.plain_values();
+        // What it changed the last time is likely what it changes now, as when a slider is
+        // dragged, and nothing else has to be looked at then.
+        let control = (panel.to_owned(), label.to_owned());
+        let known = self.live.as_ref().and_then(|live| live.led.get(&control).cloned());
+        let before = match &known {
+            Some(places) => self.values_at(places),
+            None => self.values(),
+        };
         let outcome = self.ghost.call_kept(&change, &given);
         self.follow_exit();
         if let Err(fault) = outcome {
             return self.raise_in_panel(panel, *fault);
         }
         // Nothing else has run in between, so this is what the panel is for.
-        let mut led = Vec::new();
-        for (place, value) in self.plain_values() {
-            if before.get(&place).is_some_and(|old| *old != value)
-                && let Some(spot) = self.spot(&place)
-            {
-                led.push((place, (value, spot)));
+        let places: Vec<Place> = before.iter().map(|(place, _)| place.clone()).collect();
+        let mut led: Vec<(Place, (Value, Spot))> = Vec::new();
+        for ((place, old), (_, new)) in before.into_iter().zip(self.values_at(&places)) {
+            if old == new && known.is_none() {
+                continue;
+            }
+            let Some(spot) = self.spot(&place) else { continue };
+            // The same can be found in more than one way. The first is the shortest.
+            if !led.iter().any(|(_, (_, it))| (&it.file, it.range) == (&spot.file, spot.range)) {
+                led.push((place, (new, spot)));
             }
         }
-        if let Some(live) = self.live.as_ref().filter(|_| !led.is_empty()) {
-            led.sort_by(|(one, _), (other, _)| {
-                (&one.file, &one.path).cmp(&(&other.file, &other.path))
-            });
+        if let Some(live) = self.live.as_mut().filter(|_| !led.is_empty()) {
+            live.led.insert(control, led.iter().map(|(place, _)| place.clone()).collect());
             live.say(&ToEditor::Led(panel.to_owned(), label.to_owned(), led));
         }
     }
 
-    /// What the program's variables have, and the fields of those, if it can be written.
-    fn plain_values(&mut self) -> HashMap<Place, Value> {
-        let mut found = HashMap::new();
-        for file in self.ghost.files() {
-            let mut at = |path: Vec<String>, value: Option<Value>| {
-                if let Some(value) = value {
-                    found.insert(Place { file: file.clone(), path }, value);
+    /// What some places have now, or `null` for what has parts or is gone.
+    fn values_at(&mut self, places: &[Place]) -> Vec<(Place, Value)> {
+        // Those beside each other are asked for once.
+        let mut parts: HashMap<(&str, &[String]), HashMap<String, Value>> = HashMap::new();
+        let mut found = Vec::new();
+        for place in places {
+            let Some((name, holder)) = place.path.split_last() else { continue };
+            let parts = parts.entry((&place.file, holder)).or_insert_with(|| {
+                let path: Vec<&str> = holder.iter().map(String::as_str).collect();
+                let all = self.ghost.variables(&place.file, &path).into_iter();
+                all.filter_map(|it| Some((it.name, it.value?))).collect()
+            });
+            found.push((place.clone(), parts.get(name).cloned().unwrap_or(Value::Null)));
+        }
+        found
+    }
+
+    /// What the program's variables have, and what is in there, as far as it can be written.
+    /// What is less deep comes first.
+    fn values(&mut self) -> Vec<(Place, Value)> {
+        let mut found = Vec::new();
+        let files = self.ghost.files().into_iter();
+        let mut next: VecDeque<Place> =
+            files.map(|file| Place { file, path: Vec::new() }).collect();
+        // Things can lead back to each other, so this has to end somewhere.
+        let mut left = MOST_LOOKED_INTO;
+        while let Some(holder) = next.pop_front() {
+            let path: Vec<&str> = holder.path.iter().map(String::as_str).collect();
+            for part in self.ghost.variables(&holder.file, &path) {
+                let mut place = holder.clone();
+                place.path.push(part.name);
+                if let Some(value) = part.value {
+                    found.push((place, value));
+                } else if part.has_parts && place.path.len() < DEEPEST {
+                    next.push_back(place);
                 }
-            };
-            for variable in self.ghost.variables(&file, &[]) {
-                if variable.has_parts {
-                    for part in self.ghost.variables(&file, &[&variable.name]) {
-                        at(vec![variable.name.clone(), part.name], part.value);
-                    }
-                }
-                at(vec![variable.name], variable.value);
+            }
+            left -= 1;
+            if left == 0 {
+                break;
             }
         }
         found
