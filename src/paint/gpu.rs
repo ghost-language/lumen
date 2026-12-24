@@ -118,7 +118,8 @@ impl Room {
 }
 
 impl Gpu {
-    /// Starts the GPU, for a window if there is one.
+    /// Starts the GPU, for a window if there is one. The size is that of the picture that the game
+    /// draws, which `show` stretches over the window.
     pub fn new(window: Option<Arc<Window>>, width: u32, height: u32) -> Result<Gpu, String> {
         rune_wgsl_gpu::install();
         let instance = Instance::new(InstanceDescriptor::new_without_display_handle());

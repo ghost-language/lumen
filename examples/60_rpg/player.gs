@@ -20,10 +20,10 @@ export class Player {
   walked;
   animations;
 
-  constructor(sheet, tileX, tileY, tileSize, characterIndex) {
+  constructor(sheet, place, characterIndex) {
     this.sheet = sheet;
-    this.x = tileX * tileSize + 1;
-    this.y = tileY * tileSize + 2;
+    this.x = place.x + 1;
+    this.y = place.y + 2;
 
     // How far the player has walked since the last encounter roll.
     this.walked = 0;
@@ -84,8 +84,11 @@ export class Player {
 
       let before = { x: this.x, y: this.y };
 
-      this.moveX(dx, map);
-      this.moveY(dy, map);
+      // The map stops the player at what is in the way, one axis at a time, so
+      // that pressing into a wall diagonally slides along it.
+      let moved = map.move(this.x, this.y, this.width, this.height, dx, dy);
+      this.x = moved.x;
+      this.y = moved.y;
 
       this.walked = this.walked + math.distance(before.x, before.y, this.x, this.y);
 
@@ -115,36 +118,6 @@ export class Player {
     }
 
     if (direction.y < 0) { this.facing = 'up'; } else { this.facing = 'down'; }
-  }
-
-  // Movement is resolved one axis at a time: a player pressing into a wall
-  // diagonally then slides along it instead of sticking.
-  moveX(amount, map) {
-    let target = this.x + amount;
-
-    if (this.canOccupy(target, this.y, map)) {
-      this.x = target;
-    }
-  }
-
-  moveY(amount, map) {
-    let target = this.y + amount;
-
-    if (this.canOccupy(this.x, target, map)) {
-      this.y = target;
-    }
-  }
-
-  // canOccupy tests the four corners of the player's collision box. A box this
-  // small never spans more than one tile, so the corners are enough.
-  canOccupy(x, y, map) {
-    let right = x + this.width - 1;
-    let bottom = y + this.height - 1;
-
-    return !map.isSolidAt(x, y)
-      and !map.isSolidAt(right, y)
-      and !map.isSolidAt(x, bottom)
-      and !map.isSolidAt(right, bottom);
   }
 
   // facingPoint is the spot just in front of the player, which is what

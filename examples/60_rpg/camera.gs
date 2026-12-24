@@ -106,15 +106,4 @@ export class Camera {
   detach() {
     canvas.pop();
   }
-
-  // visibleTiles returns the range of tiles on screen, so the map only draws
-  // what the player can actually see.
-  visibleTiles(tileSize) {
-    return {
-      left: math.floor(this.x / tileSize) - 1,
-      top: math.floor(this.y / tileSize) - 1,
-      right: math.ceil((this.x + window.width / this.zoom) / tileSize) + 1,
-      bottom: math.ceil((this.y + window.height / this.zoom) / tileSize) + 1
-    };
-  }
 }

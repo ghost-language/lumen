@@ -24,6 +24,7 @@ import "lumen:lumen";
 import "lumen:timer";
 import "lumen:window";
 import { Spritesheet } from "lumen:image";
+import { Tilemap } from "lumen:map";
 
 import * from 'data';
 import * from 'ui';
@@ -37,7 +38,6 @@ import { Npc } from 'npc';
 import { Party } from 'party';
 import { Player } from 'player';
 import { Sounds } from 'sounds';
-import { Tilemap } from 'tilemap';
 
 // The whole game is laid out for a canvas this size. Nothing is measured
 // against the window, so the interface cannot drift as the window changes.
@@ -77,14 +77,10 @@ function load() {
   game.sounds = new Sounds(['blip', 'step', 'chime', 'hit', 'spell', 'fanfare']);
   game.sounds.setVolume(0.7);
 
-  // Water, woodland, fences and buildings block movement. The road layer takes
-  // collision away again, which is what makes the bridge over the river a
-  // bridge rather than a picture of one.
-  game.map = new Tilemap(
-    'resources/map.json',
-    ['Water', 'Trees', 'Props', 'Structures'],
-    ['Paths']
-  );
+  // The map says itself what blocks movement: water, woodland, fences and
+  // buildings do. The road layer opens the way again, which is what makes the
+  // bridge over the river a bridge rather than a picture of one.
+  game.map = new Tilemap('resources/village.map');
 
   game.characters = new Spritesheet('resources/characters.png', 16, 16);
 
@@ -94,11 +90,11 @@ function load() {
   game.party.add('leather', 1);
   game.party.add('buckler', 1);
 
-  game.player = new Player(game.characters, 25, 25, game.map.tileSize, findHero('aldric').character);
+  game.player = new Player(game.characters, game.map.getObject('start'), findHero('aldric').character);
   game.spawn = { x: game.player.x, y: game.player.y };
 
   game.camera = new Camera(fieldZoom);
-  game.camera.setBounds(game.map.pixelWidth, game.map.pixelHeight);
+  game.camera.setBounds(game.map.getWidth(), game.map.getHeight());
 
   game.dialogue = new Dialogue(game.fonts.body);
   game.hud = new Hud(game.fonts.body, game.fonts.small);
@@ -106,7 +102,7 @@ function load() {
   game.battleView = new BattleView(game.characters, game.fonts);
   game.battle = null;
 
-  game.npcs = buildNpcs(game.characters, game.map.tileSize);
+  game.npcs = buildNpcs(game.characters, game.map);
 
   canvas.setBackgroundColor(color.rgb(12, 14, 22));
 
@@ -138,9 +134,9 @@ function startingHeight() {
   return math.floor(canvasHeight * startingScale());
 }
 
-function buildNpcs(sheet, tileSize) {
+function buildNpcs(sheet, map) {
   return [
-    new Npc(sheet, 22, 22, tileSize, {
+    new Npc(sheet, map.getObject('Wren'), {
       name: 'Wren',
       frame: 0,
       gives: null,
@@ -150,7 +146,7 @@ function buildNpcs(sheet, tileSize) {
         'Press tab if you want to check your pack. Everyone forgets.'
       ]
     }),
-    new Npc(sheet, 29, 27, tileSize, {
+    new Npc(sheet, map.getObject('Osric'), {
       name: 'Osric',
       frame: 12,
       gives: null,
@@ -160,7 +156,7 @@ function buildNpcs(sheet, tileSize) {
         'If a fight turns badly, guard and let the cleric work. Dying is expensive.'
       ]
     }),
-    new Npc(sheet, 27, 21, tileSize, {
+    new Npc(sheet, map.getObject('Bram'), {
       name: 'Bram',
       frame: 24,
       gives: 'copper',
@@ -169,7 +165,7 @@ function buildNpcs(sheet, tileSize) {
         'Put it on someone who will. Check the equip screen.'
       ]
     }),
-    new Npc(sheet, 21, 30, tileSize, {
+    new Npc(sheet, map.getObject('Elsie'), {
       name: 'Elsie',
       frame: 36,
       gives: 'elixir',
@@ -696,7 +692,7 @@ function draw() {
   // World, seen through the camera.
   game.camera.attach();
 
-  game.map.draw(game.camera.visibleTiles(game.map.tileSize));
+  game.map.draw();
 
   drawInteractionHint();
   drawSortedCharacters();

@@ -103,7 +103,8 @@ pub fn module(engine: &Rc<Engine>) -> Module {
         })
         .function("setIcon", 1, |engine, call| {
             let picture = call.object::<Image>(0)?.picture.clone();
-            engine.stage.set_icon(picture.width, picture.height, &picture.pixels);
+            let [width, height] = picture.size();
+            engine.stage.set_icon(width, height, &picture.pixels.borrow());
             Ok(())
         })
         .function("setPosition", 2, |engine, call| {

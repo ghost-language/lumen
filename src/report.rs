@@ -71,18 +71,8 @@ impl Reports {
         place: &str,
         can_resume: bool,
     ) {
-        let Some(fault) = faults.first() else { return };
+        let Some(summary) = self.write(ghost, faults) else { return };
         self.has_failed |= !can_resume;
-        let summary = fault.summary(ghost.sources());
-        if summary == self.last {
-            self.repeats += 1;
-        } else {
-            self.flush();
-            let look = Look::detect(&stderr());
-            let room = look.room();
-            eprintln!("{room}{}{room}", ghost.render_all(faults, look));
-            self.last.clone_from(&summary);
-        }
         if self.shown.is_some() || self.dismissed.contains(&summary) {
             return;
         }
@@ -96,6 +86,36 @@ impl Reports {
         };
         let shell = Shell::new(engine.stage.is_light(), &facts);
         self.shown = Some(Shown { facts, summary, shell, zoom: 1.0 });
+    }
+
+    /// Reports something that doesn't stop the game, and answers what makes it the same as
+    /// another.
+    pub fn write(&mut self, ghost: &Interpreter, faults: &[Fault]) -> Option<String> {
+        let summary = faults.first()?.summary(ghost.sources());
+        if summary == self.last {
+            self.repeats += 1;
+        } else {
+            self.flush();
+            let look = Look::detect(&stderr());
+            let room = look.room();
+            eprintln!("{room}{}{room}", ghost.render_all(faults, look));
+            self.last.clone_from(&summary);
+        }
+        Some(summary)
+    }
+
+    /// Whether the game can go on after the report that is shown.
+    pub fn can_resume(&self) -> bool {
+        self.shown.as_ref().is_none_or(|shown| shown.facts.can_resume)
+    }
+
+    /// Goes on after the program was changed. Whatever failed before may not any more, and
+    /// if it does that is worth another report.
+    pub fn forgive(&mut self) {
+        self.flush();
+        self.last.clear();
+        self.dismissed.clear();
+        self.shown = None;
     }
 
     /// Forgets everything that failed, for a game that starts again.

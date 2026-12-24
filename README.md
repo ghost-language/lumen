@@ -73,6 +73,7 @@ lumen examples/60_rpg # run the main.gs inside a directory
 lumen game.lumen      # run a packaged game
 lumen                 # run the main.gs beside the binary, or in the
                       # working directory
+lumen --watch mygame  # go on with files as you save them
 ```
 
 Asset paths (`new Image(path)`, `new Font(path, size)`, `new Source(path)`,
@@ -158,9 +159,58 @@ Every callback below is optional; define the ones a game needs.
 | `focus(hasFocus)` | the window gains or loses focus |
 | `joystickadded(count)` / `joystickremoved(count)` | a controller is plugged in or unplugged |
 | `quit()` | the window is closed; return `true` to cancel |
+| `reloaded(files)` | files were saved while the game runs, and it uses them now ([below](#changing-a-game-while-it-runs)) |
 
 Use `keypressed` rather than `keyboard.isDown` for menus and dialogue: it fires
 once per physical press, where `isDown` is true on every frame the key is held.
+
+## Changing a game while it runs
+
+```bash
+lumen --watch mygame
+```
+
+Save a file, and the game that runs has it, with the player where they were. A game that
+Lumen's editor plays does this too.
+
+**What you changed runs again, and everything else keeps what it has.**
+
+```ghost
+let score = 0;
+const GRAVITY = 900;
+
+class Player {
+  speed = 100;
+  jump() { ... }
+}
+```
+
+| You change | What happens |
+| --- | --- |
+| a function or a method | it does the new thing from the next frame on, for every instance |
+| `const GRAVITY = 900` to `700` | gravity is 700, and so is every `const` worked out from it |
+| `speed = 100` to `150` | every `Player` that is there has a speed of 150 |
+| anything else in the file | `score` stays what it was |
+| a picture or a sound | everything that uses it has the new one |
+| any other file | `reloaded(files)` is called, so that the game can read it again |
+
+`reloaded(files)` is called each time, with the paths of what was saved. It is the place to
+read a map again, or to make something new out of a value that was changed:
+
+```ghost
+function reloaded(files) {
+  if (files.contains("maps/town.json")) { loadMap("maps/town.json"); }
+}
+```
+
+A file with a mistake is reported in the console and the game goes on without it. If the
+error window is up, saving a file that puts it right carries on. A game that never got
+through `load()` starts again.
+
+Calls and loops that stand outside of any function are not run again: they set the game up,
+and doing that twice would be wrong. The console says which new ones wait for the next start.
+A function that was made inside another one, and that something keeps, does the old thing
+until it is made again.
 
 ## Coordinates and transforms
 
@@ -268,8 +318,8 @@ import "lumen:canvas" as gfx;          // aliased
 import { setColor, print } from "lumen:canvas";  // named imports
 ```
 
-A class a module exports — `Image`, `Spritesheet`, `Animation`, `Source`,
-`Font`, `Target`, `Quad`, `Shader` — is pulled in the same way and `new`-ed exactly like
+A class a module exports — `Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`,
+`Font`, `Target`, `Quad`, `Shader`, `Tilemap` — is pulled in the same way and `new`-ed exactly like
 a Ghost-defined class:
 
 ```ghost
@@ -337,10 +387,44 @@ is set, of the window otherwise).
 Named colors: `black`, `white`, `transparent`, `red`, `green`, `blue`, `yellow`,
 `orange`, `purple`, `cyan`, `magenta`, `brown`, `gray`, `lightGray`, `darkGray`.
 
+### `editor`
+
+Panels in Lumen's editor, for changing values while the game runs. Without the editor they
+do nothing, so they can stay in a game that you give to others.
+
+```ghost
+import "lumen:editor";
+
+editor.panel("Player", (panel) => {
+  panel.slider("Speed", player.speed, 0, 400, (value) => { player.speed = value; });
+  panel.toggle("Can't be hurt", player.isSafe, (value) => { player.isSafe = value; });
+  panel.button("Back to the start", () => { player.restart(); });
+});
+```
+
+The function is called about ten times a second while somebody looks at the panel, so it
+shows what the game has at that time. It should only say what is in the panel, and leave
+changes to the functions that it hands over.
+
+- `editor.panel(name, fill)` makes a panel, or gives the one of that name another function
+- `editor.isOpen` is whether the editor plays the game
+
+| On the panel | What it is |
+| --- | --- |
+| `slider(label, value, least, most, change)` | a number between two others; a step can go before `change` |
+| `number(label, value, change)` | any number |
+| `toggle(label, value, change)` | yes or no |
+| `text(label, value, change)` | something to type |
+| `choice(label, value, words, change)` | one of a list of strings |
+| `color(label, value, change)` | a `Color` |
+| `button(label, press)` | something to do |
+| `show(label, value)` | something to read |
+| `group(title)` | a title for what comes after it |
+
 ### `image`
 
 No free functions of its own — it exists to hold the classes below.
-`import { Image, Spritesheet, Animation } from "lumen:image"`.
+`import { Image, Sprite, Spritesheet, Animation } from "lumen:image"`.
 
 `new Image(path)` hands back the image already in memory when a path has been
 loaded before, so loading the same sheet from two places costs one texture.
@@ -376,6 +460,11 @@ action can be bound to several keys: `keyboard.isDown('left', 'a')`. Names are
 SDL's key names and are matched case-insensitively (`'left'`, `'space'`,
 `'escape'`, `'return'`, `'f1'`, `'a'`). An unrecognised name is an error rather
 than a silent false.
+
+### `map`
+
+No free functions of its own. `new Tilemap(path)` loads a map that was made in
+Lumen's editor — see **Tilemap** below.
 
 ### `mouse`
 
@@ -496,8 +585,8 @@ else it has `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`, `atan2`, `clamp`,
 Ghost cannot expose properties on objects a host program defines, only methods,
 so these are all method calls.
 
-`Image`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`, and
-`Shader` are native classes: built and driven by Lumen, `new`-able exactly like a
+`Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`,
+`Shader`, and `Tilemap` are native classes: built and driven by Lumen, `new`-able exactly like a
 Ghost-defined class once imported from the module that exports them (noted
 under each one below). Everything else below is returned by a call rather than
 constructed directly — `color.rgb(...)` for a `Color`, and so on.
@@ -515,6 +604,128 @@ scale flips: `sprite.draw(x, y, 0, -1, 1)` mirrors horizontally.
 `clip()` returns a lightweight view onto part of the image, which is how one
 spritesheet becomes many sprites. `getPixel()` reads from the source image,
 which lets collision or spawn data be baked into a map image.
+
+The file is a PNG, a JPEG, a GIF, or a `.sprite`, which is an image of all of its
+frames.
+
+### Sprite
+
+`play([name], ['loop'|'once'])`, `update([dt])`,
+`draw(x, y, [rotation, sx, sy, ox, oy])`, `pause()`, `resume()`, `stop()`,
+`reset()`, `seek(seconds)`, `clone()`, `isPlaying()`, `isPaused()`,
+`isFinished()`, `getAnimation()`, `getAnimations()`, `getFrame()`,
+`getFrameCount()`, `getElapsed()`, `getLength()`, `getSpeed()`, `setSpeed(n)`,
+`getWidth()`, `getHeight()`, `getDimensions()`, `getSheet()`.
+
+A `.sprite` from Lumen's editor: every frame, how long each is shown, and
+animations with names. `import { Sprite } from "lumen:image"`.
+
+```ghost
+let hero = new Sprite('hero.sprite');
+
+function update(dt) {
+  if (keyboard.isDown('Right')) {
+    hero.play('walk');
+  } else {
+    hero.play('idle');
+  }
+  hero.update(dt);
+}
+
+function draw() {
+  hero.draw(x, y);
+}
+```
+
+It begins with the first animation in the file, or goes through all of the
+frames if there is none. **`play(name)` can be called in every frame**: the
+animation that plays already just goes on. `play('jump', 'once')` stops on the
+last frame, and `isFinished()` says when. Without a name, `play()` goes on after
+`pause()`.
+
+`getFrame()` is the number of the frame in the file, from 0, and `getSheet()` is
+a `Spritesheet` with all of them. Two characters need a sprite each, as each has
+its own time; the picture is loaded once, however many there are. `new Sprite`
+also takes a PNG, which is one frame.
+
+### Tilemap
+
+`draw([x, y])`, `drawSorted(things)`, `drawLayer(layer, [x, y])`, `drawBelow(layer, [x, y])`,
+`drawAbove(layer, [x, y])`, `move(x, y, width, height, dx, dy)`,
+`isSolid(x, y, [width, height])`, `hasFlag(name, x, y, [width, height])`,
+`getFlags(layer, column, row)`,
+`getObject(name)`, `getObjects([kind])`, `getTile(layer, column, row)`,
+`setTile(layer, column, row, tile)`, `getValues(layer, column, row)`,
+`toTile(x, y)`, `getLayers()`, `isVisible(layer)`, `setVisible(layer, bool)`,
+`getWidth()`, `getHeight()`, `getDimensions()`, `getColumns()`, `getRows()`,
+`getTileWidth()`, `getTileHeight()`.
+
+A `.map` from Lumen's editor: layers of tiles, which of them are in the way, and
+objects such as doors and where a player starts. `import { Tilemap } from
+"lumen:map"`.
+
+```ghost
+let village = new Tilemap('village.map');
+let start = village.getObject('start');
+let player = { x: start.x, y: start.y, width: 12, height: 10 };
+
+function update(dt) {
+  let { x, y, width, height } = player;
+  let speed = 60 * dt;
+  if (village.hasFlag('mud', x, y, width, height)) { speed = speed / 2; }
+  let moved = village.move(x, y, width, height, speed, 0);
+  player.x = moved.x;
+  player.y = moved.y;
+}
+
+function draw() {
+  village.drawSorted([{ y: player.y + player.height, draw: drawPlayer }]);
+}
+```
+
+Only what can be seen is drawn, wherever a game has moved, turned or scaled its
+canvas to. Tiles that move, such as water, move by themselves.
+
+`drawSorted` draws the map together with what the game has on it, so that somebody who
+walks in front of a tree covers it, and somebody behind it is covered. Each thing is a map
+with the `y` of its feet and a function that draws it. Which tiles stand, and where their
+feet are, is said in the editor on the page *Depth*; the crown of a tree stands where its
+trunk does. What lies flat is drawn first, then everything that stands from the back to the
+front, and the layers over the last one with something standing, such as clouds, come after
+that. `draw` keeps to the same order.
+
+A game can also draw its characters between two layers: `drawBelow` and `drawAbove` leave
+out the layer they name.
+
+`move` takes a box, in pixels, and how far it wants to go. It goes as far as nothing
+is in its way, slides along walls and up and down slopes, and answers a map with the
+`x` and `y` it has come to, and `left`, `right`, `above` and `below`, which say on
+which sides it was stopped. The map knows what is in the way itself: in the editor
+each tile can be, all of it or a part with up to 16 corners, and each layer says
+whether its solid tiles, all of them, or none are, or that it opens the way, as a
+bridge does over a river. A tile can also be a platform, which only holds what comes
+from above. Everything outside of the map is solid.
+
+`isSolid` only asks: whether a point, or any part of a box, is over something that is
+in the way. Platforms aren't.
+
+A flag is a name that tiles have in the editor, such as `water`, `ladder` or `hurts`,
+and what it means is up to the game. `hasFlag` is true if a tile with it is under a
+point or any part of a box, on any layer. What is under a layer that opens the way
+doesn't count, so nobody gets wet on a bridge. A name that no tile sheet of the map
+has is an error, with the one that was probably meant. `getFlags` answers the names
+that the tile at one place has.
+
+An object is a map with `name`, `kind`, `x`, `y`, `width`, `height` and `values`,
+which has whatever was written beside it in the editor, as in `door.values.to`.
+`getObject` answers `null` if there is none with that name.
+
+Tiles are counted from 0, and so are columns and rows; `toTile(x, y)` answers which
+column and row a position is in. `getTile` answers `null` where there is none, and
+`setTile` with `null` takes one away. That is only so for this `Tilemap`, and it
+stays so while the map is changed in the editor: a door that the game has opened
+stays open. `getValues` has what the editor says of the tile that is there, such as
+`{ "kind": "grass" }`.
 
 ### Spritesheet
 
@@ -824,6 +1035,8 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `06_spritesheets` | slicing an image into tiles |
 | `07_animations` | frame animation |
 | `08_tilemap` | drawing a grid of tiles |
+| `09_sprites` | playing a sprite from the editor |
+| `10_maps` | walking around on a map from the editor |
 | `11_camera` | following a player |
 | `12_mouse` | pointer position and buttons |
 | `13_mouse_select` | click-and-drag selection |
@@ -834,8 +1047,8 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `53_top_down` | a tiled world with a following camera |
 | `60_rpg` | **a complete top-down RPG with turn-based battles** |
 
-`60_rpg` is the one to read first if you are building something. It has a Tiled
-map with per-layer collision and view culling, a smoothed camera with bounds and
+`60_rpg` is the one to read first if you are building something. It has a
+map with per-layer collision, a smoothed camera with bounds and
 screen shake, dt-driven walk animations, depth-sorted characters, NPCs and
 typewriter dialogue, weighted random encounters, front-view turn-based battles
 with spells and items, levelling, a party with equipment and a shared pack,
@@ -852,19 +1065,15 @@ still missing, roughly in the order it will bite.
 running, so it builds for the machine it runs on. There is no way yet to build a
 Windows executable from a Mac.
 
-**Asset hot-reloading.** Changing a sprite or a line of dialogue means restarting
-the game. For a tool people iterate in, watching the game directory and
-reloading changed images, fonts, and sounds is among the highest-value things
-left.
+**Reloading fonts and shaders.** `lumen --watch` changes code, pictures, sprites, maps and
+sounds in a game that runs. A font or a shader is read once: a game can make a new one in
+`reloaded(files)`.
 
 **Text input polish.** The pieces are there — `keyboard.startTextInput()` and the
 `textinput` callback — but every game that wants a name entry field has to build
 caret movement, selection, and clipboard handling itself.
 
 **Particles.** They can be written in Ghost, and will be fine for most games.
-
-**Tilemaps.** A layer is drawn tile by tile from Ghost, which is fast enough for a
-screen of tiles. One that keeps its tiles on the GPU does not exist.
 
 **Physics.** Axis-aligned collision is a few lines of Ghost, which covers a
 top-down RPG and most puzzle games, and covers nothing that needs slopes, joints,

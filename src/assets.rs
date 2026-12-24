@@ -43,6 +43,13 @@ pub fn failure(call: &Call, index: usize, path: &Path, why: &str) -> Box<Fault> 
     })
 }
 
+/// Whether two paths lead to the same file.
+pub fn is_same(one: &Path, other: &Path) -> bool {
+    one == other
+        || one.file_name() == other.file_name()
+            && matches!((one.canonicalize(), other.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
 /// Where the file is that an argument names.
 pub fn path(engine: &Engine, call: &Call, index: usize) -> Answer<PathBuf> {
     Ok(engine.folder.join(call.string(index)?))

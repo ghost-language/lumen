@@ -7,9 +7,13 @@ use crate::canvas::Canvas;
 use crate::gamepad::Pads;
 use crate::input::Input;
 use crate::paint::Painter;
+use crate::panel::Panels;
 use crate::sound::Sound;
+use crate::sprite::Loaded;
 use crate::text::{Font, SILVER_SIZE};
+use crate::tilemap;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -116,6 +120,10 @@ pub struct Engine {
     pub folder: PathBuf,
     /// What it draws with.
     pub canvas: RefCell<Canvas>,
+    /// The sprites that were loaded, by the paths of their files.
+    pub sprites: RefCell<HashMap<PathBuf, Rc<Loaded>>>,
+    /// The maps, in the same way.
+    pub maps: RefCell<HashMap<PathBuf, Rc<tilemap::Loaded>>>,
     /// The font that `canvas.print()` writes with.
     pub font: RefCell<Rc<Font>>,
     /// The one that is there from the start.
@@ -134,6 +142,8 @@ pub struct Engine {
     pub window: WindowState,
     /// The name of the folder that it saves in.
     pub identity: RefCell<String>,
+    /// What it shows in the editor.
+    pub panels: Panels,
     /// Whether it goes on.
     pub is_running: Cell<bool>,
 }
@@ -156,6 +166,8 @@ impl Engine {
         Rc::new(Engine {
             folder,
             canvas: RefCell::new(canvas),
+            sprites: RefCell::default(),
+            maps: RefCell::default(),
             font: RefCell::new(first_font.clone()),
             first_font,
             // As on every system with a keyboard, a game hears of what is typed from the
@@ -173,6 +185,7 @@ impl Engine {
                 is_relative: Cell::new(false),
             },
             identity: RefCell::new("lumen".to_owned()),
+            panels: Panels::default(),
             is_running: Cell::new(true),
         })
     }
@@ -184,6 +197,8 @@ impl Engine {
         let Engine {
             folder: _,
             canvas,
+            sprites,
+            maps,
             font,
             first_font,
             input,
@@ -193,9 +208,12 @@ impl Engine {
             stage,
             window,
             identity,
+            panels,
             is_running,
         } = self;
         canvas.borrow_mut().reset(SIZE);
+        sprites.borrow_mut().clear();
+        maps.borrow_mut().clear();
         *font.borrow_mut() = first_font.clone();
         let mouse = input.borrow().mouse;
         *input.borrow_mut() = Input { is_typing: true, mouse, ..Input::default() };
@@ -214,6 +232,7 @@ impl Engine {
         stage.set_typing(true);
 
         "lumen".clone_into(&mut identity.borrow_mut());
+        panels.all.borrow_mut().clear();
         is_running.set(true);
     }
 

@@ -1,6 +1,7 @@
 //! What a game draws with: its shapes, pictures and text become triangles, which
 //! a [`Painter`] turns into pixels at the end of the frame.
 
+use crate::assets;
 use crate::atlas::Shelves;
 use crate::color::Color;
 use crate::paint::{Area, Blend, Draw, Filter, Frame, Painter, Shade, Step, TextureId, Vertex};
@@ -10,7 +11,7 @@ use crate::view::View;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::f64::consts::TAU;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// The side of the texture that small images share.
@@ -28,17 +29,22 @@ pub type Bin = Rc<RefCell<Vec<TextureId>>>;
 
 /// The pixels of an image that was loaded, and where the painter has them.
 pub struct Picture {
-    /// How wide it is.
-    pub width: u32,
-    /// How tall it is.
-    pub height: u32,
+    /// How wide and how tall it is.
+    size: Cell<[u32; 2]>,
     /// Red, green, blue and alpha, row by row.
-    pub pixels: Vec<u8>,
+    pub pixels: RefCell<Vec<u8>>,
     /// Where it is in the texture that small images share.
-    shared: Option<(TextureId, [u32; 2])>,
+    shared: Cell<Option<(TextureId, [u32; 2])>>,
     /// The texture that has nothing else, if one was needed.
     own: Cell<Option<TextureId>>,
     filter: Cell<Filter>,
+}
+
+impl Picture {
+    /// How wide and how tall it is, which can change while a game is being made.
+    pub fn size(&self) -> [u32; 2] {
+        self.size.get()
+    }
 }
 
 /// A texture to draw into, which is let go of with the last thing that uses it.
@@ -375,7 +381,50 @@ impl Canvas {
         if shared.is_none() {
             own = Some(self.painter.make_texture(width, height, Some(&pixels))?);
         }
-        Ok(Picture { width, height, pixels, shared, own: Cell::new(own), filter: Cell::default() })
+        Ok(Picture {
+            size: Cell::new([width, height]),
+            pixels: RefCell::new(pixels),
+            shared: Cell::new(shared),
+            own: Cell::new(own),
+            filter: Cell::default(),
+        })
+    }
+
+    /// The pictures that were loaded from a file.
+    pub fn pictures_of(&self, path: &Path) -> Vec<Rc<Picture>> {
+        let is_it = |(known, _): &(&PathBuf, &Rc<Picture>)| assets::is_same(known, path);
+        self.pictures.iter().filter(is_it).map(|(_, picture)| picture.clone()).collect()
+    }
+
+    /// Gives a picture other pixels, for everything that draws it.
+    pub fn repaint(
+        &mut self,
+        picture: &Picture,
+        (width, height, pixels): (u32, u32, Vec<u8>),
+    ) -> Result<(), String> {
+        self.flush();
+        match picture.shared.get() {
+            Some((texture, at)) if picture.size() == [width, height] => {
+                self.painter.change_texture(texture, at, [width, height], &pixels);
+                *picture.pixels.borrow_mut() = pixels;
+            }
+            // Its old place on a page that it shares stays empty until the game starts again.
+            _ => {
+                let new = self.keep(width, height, pixels)?;
+                picture.size.set(new.size.get());
+                picture.shared.set(new.shared.get());
+                picture.pixels.swap(&new.pixels);
+                picture.own.swap(&new.own);
+                self.bin.borrow_mut().extend(new.own.take());
+            }
+        }
+        // It is made anew when it is needed, from the new pixels.
+        if picture.shared.get().is_some() {
+            self.bin.borrow_mut().extend(picture.own.take());
+        } else if let Some(own) = picture.own.get() {
+            self.painter.set_filter(own, picture.filter.get());
+        }
+        Ok(())
     }
 
     fn share(&mut self, width: u32, height: u32, pixels: &[u8]) -> Option<(TextureId, [u32; 2])> {
@@ -400,10 +449,9 @@ impl Canvas {
     /// The texture that has nothing but a picture.
     fn own_texture(&mut self, picture: &Picture) -> Option<TextureId> {
         if picture.own.get().is_none() {
-            let made = self
-                .painter
-                .make_texture(picture.width, picture.height, Some(&picture.pixels))
-                .ok()?;
+            let [width, height] = picture.size();
+            let made =
+                self.painter.make_texture(width, height, Some(&picture.pixels.borrow())).ok()?;
             self.painter.set_filter(made, picture.filter.get());
             picture.own.set(Some(made));
         }
@@ -734,7 +782,7 @@ impl Canvas {
 
     /// Draws a part of a picture, or all of it.
     pub fn draw_picture(&mut self, picture: &Picture, part: Option<Area>, place: Place) {
-        let size = [picture.width, picture.height];
+        let size = picture.size();
         let all = Area { x: 0, y: 0, width: size[0] as i32, height: size[1] as i32 };
         let part = part.unwrap_or(all);
         // Next to others, a picture has to look the same as on its own. It would not
@@ -744,7 +792,7 @@ impl Canvas {
             && part.width <= all.width - part.x
             && part.height <= all.height - part.y;
         let is_plain = self.shader.is_none() && picture.filter.get() == Filter::Nearest;
-        if let Some((texture, at)) = picture.shared.filter(|_| is_inside && is_plain) {
+        if let Some((texture, at)) = picture.shared.get().filter(|_| is_inside && is_plain) {
             let moved = Area { x: part.x + at[0] as i32, y: part.y + at[1] as i32, ..part };
             self.draw_part(texture, [PAGE, PAGE], moved, place);
         } else if let Some(texture) = self.own_texture(picture) {

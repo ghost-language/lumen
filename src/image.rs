@@ -27,9 +27,8 @@ pub struct Quad(Cell<Area>);
 /// An image that is cut into frames of the same size.
 pub struct Spritesheet {
     image: Rc<Image>,
-    frame: [i32; 2],
-    columns: i32,
-    rows: i32,
+    /// How large a frame is, which can change while a game is being made.
+    frame: Cell<[i32; 2]>,
 }
 
 /// Frames of a spritesheet, one after another.
@@ -63,6 +62,11 @@ const OTHER_MODES: [(&str, Mode); 2] = [("pingPong", Mode::Pingpong), ("bounce",
 // Images
 
 impl Image {
+    /// All of a picture.
+    pub fn of(path: String, picture: Rc<Picture>) -> Image {
+        Image { path, picture, part: None }
+    }
+
     /// Loads the image that an argument names.
     fn load(engine: &Engine, call: &Call, index: usize) -> Answer<Image> {
         let path = assets::path(engine, call, index)?;
@@ -70,19 +74,15 @@ impl Image {
             picture::decode(&std::fs::read(path).map_err(|why| assets::reason(&why))?)
         });
         match picture {
-            Ok(picture) => Ok(Image { path: call.string(index)?.to_owned(), picture, part: None }),
+            Ok(picture) => Ok(Image::of(call.string(index)?.to_owned(), picture)),
             Err(why) => Err(assets::failure(call, index, &path, &why)),
         }
     }
 
     /// Which part of the file it is.
     fn area(&self) -> Area {
-        let all = Area {
-            x: 0,
-            y: 0,
-            width: self.picture.width as i32,
-            height: self.picture.height as i32,
-        };
+        let [width, height] = self.picture.size().map(|side| side as i32);
+        let all = Area { x: 0, y: 0, width, height };
         self.part.unwrap_or(all)
     }
 
@@ -141,11 +141,13 @@ pub fn image_class(engine: &Rc<Engine>) -> Class<Image> {
             let [Some(left), Some(top)] = at else {
                 return Err(outside(call, x, y, area));
             };
-            if left >= image.picture.width || top >= image.picture.height {
+            let [width, height] = image.picture.size();
+            if left >= width || top >= height {
                 return Err(outside(call, x, y, area));
             }
-            let start = (top as usize * image.picture.width as usize + left as usize) * 4;
-            let pixel = &image.picture.pixels[start..start + 4];
+            let start = (top as usize * width as usize + left as usize) * 4;
+            let pixels = image.picture.pixels.borrow();
+            let pixel = &pixels[start..start + 4];
             Ok(Color([pixel[0], pixel[1], pixel[2], pixel[3]]).value())
         })
         .method("setFilter", 1, |engine, image, call| {
@@ -196,19 +198,39 @@ pub fn quad_class(engine: &Rc<Engine>) -> Class<Quad> {
 // Spritesheets
 
 impl Spritesheet {
+    /// An image that is cut into frames.
+    pub fn new(image: Rc<Image>, frame: [i32; 2]) -> Spritesheet {
+        Spritesheet { image, frame: Cell::new(frame) }
+    }
+
+    /// Cuts it into frames of another size.
+    pub fn resize(&self, frame: [i32; 2]) {
+        self.frame.set(frame);
+    }
+
+    /// How many frames there are next to each other, and below each other.
+    fn grid(&self) -> [i32; 2] {
+        let (all, [width, height]) = (self.image.area(), self.frame.get());
+        // The image can get smaller while a game is being made.
+        [(all.width / width).max(1), (all.height / height).max(1)]
+    }
+
     fn count(&self) -> i32 {
-        self.columns * self.rows
+        let [columns, rows] = self.grid();
+        columns * rows
     }
 
     /// Which part of the image a frame is.
     fn part(&self, frame: i32) -> Area {
-        let [width, height] = self.frame;
+        let [width, height] = self.frame.get();
         let image = self.image.area();
-        let (column, row) = (frame % self.columns, frame / self.columns);
+        let [columns, _] = self.grid();
+        let (column, row) = (frame % columns, frame / columns);
         Area { x: image.x + column * width, y: image.y + row * height, width, height }
     }
 
-    fn draw(&self, engine: &Engine, frame: i32, place: Place) {
+    /// Draws a frame.
+    pub fn draw(&self, engine: &Engine, frame: i32, place: Place) {
         self.image.draw(engine, Some(self.part(frame)), place);
     }
 
@@ -234,11 +256,8 @@ impl Spritesheet {
 /// The class of images cut into frames.
 pub fn spritesheet_class(engine: &Rc<Engine>) -> Class<Spritesheet> {
     let class = Class::<Spritesheet>::new("Spritesheet", "a spritesheet").text(|sheet| {
-        let [width, height] = sheet.frame;
-        format!(
-            "Spritesheet: {}, {}x{} frames of {width}x{height}",
-            sheet.image.path, sheet.columns, sheet.rows
-        )
+        let ([width, height], [columns, rows]) = (sheet.frame.get(), sheet.grid());
+        format!("Spritesheet: {}, {columns}x{rows} frames of {width}x{height}", sheet.image.path)
     });
     Bound::new(engine, class)
         .made_by(2..=3, |engine, call| {
@@ -262,7 +281,7 @@ pub fn spritesheet_class(engine: &Rc<Engine>) -> Class<Spritesheet> {
                 );
                 return bind::wrong(call, 1, message, help);
             }
-            Ok(Spritesheet { image, frame: [width, height], columns, rows })
+            Ok(Spritesheet::new(image, [width, height]))
         })
         .method("draw", 3..=8, |engine, sheet, call| {
             sheet.draw(engine, sheet.frame(call, 0)?, bind::place(call, 1)?);
@@ -274,11 +293,11 @@ pub fn spritesheet_class(engine: &Rc<Engine>) -> Class<Spritesheet> {
         })
         .getter("getImage", |sheet| Value::object(sheet.image.clone()))
         .getter("getCount", |sheet| sheet.count())
-        .getter("getColumns", |sheet| sheet.columns)
-        .getter("getRows", |sheet| sheet.rows)
-        .getter("getFrameWidth", |sheet| sheet.frame[0])
-        .getter("getFrameHeight", |sheet| sheet.frame[1])
-        .getter("getFrameDimensions", |sheet| bind::list(sheet.frame))
+        .getter("getColumns", |sheet| sheet.grid()[0])
+        .getter("getRows", |sheet| sheet.grid()[1])
+        .getter("getFrameWidth", |sheet| sheet.frame.get()[0])
+        .getter("getFrameHeight", |sheet| sheet.frame.get()[1])
+        .getter("getFrameDimensions", |sheet| bind::list(sheet.frame.get()))
         .done()
 }
 

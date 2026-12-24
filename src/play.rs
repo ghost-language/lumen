@@ -5,6 +5,7 @@ use crate::game::{Event, Game};
 use crate::gamepad::Pads;
 use crate::input::Button;
 use crate::keys;
+use crate::live::link;
 use crate::paint::Painter;
 use crate::paint::gpu::Gpu;
 use crate::paint::software::Software;
@@ -28,18 +29,21 @@ use std::time::{Duration, Instant};
 const CLICK_TIME: Duration = Duration::from_millis(500);
 const CLICK_DISTANCE: f64 = 4.0;
 
-/// Runs the game that starts with a file, and answers what the process ends with.
-pub fn run(main: &Path) -> Result<i32, String> {
+/// Runs the game that starts with a file, and answers what the process ends with. If it
+/// `watches`, or an editor plays it, it goes over to files that are saved while it runs.
+pub fn run(main: &Path, watches: bool) -> Result<i32, String> {
+    let watches = watches || std::env::var_os(link::ADDRESS).is_some();
     let folder = match main.parent() {
         Some(folder) if !folder.as_os_str().is_empty() => folder.to_owned(),
         _ => PathBuf::from("."),
     };
     match std::env::var("LUMEN_HEADLESS").as_deref() {
         Err(_) | Ok("" | "0") => {}
-        Ok(how) => return run_headless(main, folder, how == "gpu"),
+        Ok(how) => return run_headless(main, folder, how == "gpu", watches),
     }
     let events = EventLoop::new().map_err(|why| format!("can't open a window: {why}"))?;
-    let mut player = Player { main: main.to_owned(), folder, open: None, status: 0, trouble: None };
+    let main = main.to_owned();
+    let mut player = Player { main, folder, watches, open: None, status: 0, trouble: None };
     events.run_app(&mut player).map_err(|why| why.to_string())?;
     match player.trouble {
         Some(why) => Err(why),
@@ -47,7 +51,12 @@ pub fn run(main: &Path) -> Result<i32, String> {
     }
 }
 
-fn run_headless(main: &Path, folder: PathBuf, uses_gpu: bool) -> Result<i32, String> {
+fn run_headless(
+    main: &Path,
+    folder: PathBuf,
+    uses_gpu: bool,
+    watches: bool,
+) -> Result<i32, String> {
     let [width, height] = SIZE.map(|side| side as u32);
     let painter: Box<dyn Painter> = if uses_gpu {
         Box::new(Gpu::new(None, width, height).map_err(|why| format!("can't use the GPU: {why}"))?)
@@ -58,6 +67,9 @@ fn run_headless(main: &Path, folder: PathBuf, uses_gpu: bool) -> Result<i32, Str
     let engine =
         Engine::new(folder, painter, Box::new(Nowhere), Pads::none(), Sound::new(true), SIZE);
     let mut game = Game::new(engine, false);
+    if watches {
+        game.watch();
+    }
     game.start(main);
     Ok(game.run_headless())
 }
@@ -172,6 +184,7 @@ impl Stage for Frame {
 struct Player {
     main: PathBuf,
     folder: PathBuf,
+    watches: bool,
     open: Option<Open>,
     status: i32,
     trouble: Option<String>,
@@ -191,7 +204,12 @@ struct Open {
 }
 
 impl Open {
-    fn new(events: &ActiveEventLoop, main: &Path, folder: PathBuf) -> Result<Open, String> {
+    fn new(
+        events: &ActiveEventLoop,
+        main: &Path,
+        folder: PathBuf,
+        watches: bool,
+    ) -> Result<Open, String> {
         let size = LogicalSize::new(f64::from(SIZE[0]), f64::from(SIZE[1]));
         // As every window until a game asks for another kind.
         let attributes =
@@ -200,8 +218,9 @@ impl Open {
             .create_window(attributes)
             .map_err(|why| format!("can't open a window: {why}"))?;
         let window = Arc::new(window);
-        let pixels = window.inner_size();
-        let painter = Gpu::new(Some(window.clone()), pixels.width.max(1), pixels.height.max(1));
+        // The picture has the size that the game counts in, not that of the display's pixels.
+        let [width, height] = SIZE.map(|side| side as u32);
+        let painter = Gpu::new(Some(window.clone()), width, height);
         let painter = painter.map_err(|why| format!("can't use the GPU: {why}"))?;
         let (pads, trouble) = Pads::new();
         if let Some(why) = trouble {
@@ -216,6 +235,9 @@ impl Open {
             SIZE,
         );
         let mut game = Game::new(engine.clone(), true);
+        if watches {
+            game.watch();
+        }
         game.start(main);
         Ok(Open { window, game, engine, size: SIZE, mouse: None, click: None, next: None })
     }
@@ -322,7 +344,7 @@ impl ApplicationHandler for Player {
         if self.open.is_some() {
             return;
         }
-        match Open::new(events, &self.main, self.folder.clone()) {
+        match Open::new(events, &self.main, self.folder.clone(), self.watches) {
             Ok(open) => self.open = Some(open),
             Err(why) => {
                 self.trouble = Some(why);

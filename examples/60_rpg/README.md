@@ -43,7 +43,6 @@ lumen examples/60_rpg
 | `battleview.gs` | drawing a battle, with no rules in it |
 | `ui.gs` | the panel, bar, and scrolling menu every screen is built from |
 | `fieldmenu.gs` | pack, equipment, status sheets, resting, saving |
-| `tilemap.gs` | loading a Tiled JSON map, per-layer collision, bridges, culling |
 | `camera.gs` | smoothed following, map bounds, zoom, screen shake |
 | `player.gs` | dt-scaled movement, axis-separated collision, walk cycles |
 | `npc.gs` | characters that talk and hand over items |
@@ -120,13 +119,13 @@ once a list outgrows its panel.
 previous frame, and speeds are multiplied by it, so the game plays the same on
 any machine.
 
-**The tilemap only draws what the camera can see.** The map is 50x50 tiles
-across nine layers — 22,500 tiles. `camera.visibleTiles()` narrows that to the
-few hundred actually on screen.
+**The map is a file, and Lumen does the rest.** The map is 50x50 tiles across
+nine layers — 22,500 tiles. `map.draw()` draws the few hundred that the camera
+can see, and `map.isSolid()` answers whether something is in the way.
 
 **Collision is per layer, and one layer takes it back.** Water, woodland,
-fences and buildings are solid; the road layer is passed as an *open* layer,
-which clears collision wherever it has a tile. That is the whole of the bridge:
+fences and buildings are solid; the road layer *opens the way*, which clears
+collision wherever it has a tile. The map says so itself, layer by layer. That is the whole of the bridge:
 plank tiles drawn on the road layer over the river.
 
 **Collision is resolved one axis at a time.** Moving x and y separately is what
@@ -165,12 +164,13 @@ is run on.
 
 ## The map
 
-`resources/map.json` is a Tiled map, and it is meant to be worth walking
-around: a village in a paved square, a pine forest and a broadleaf grove west of
+`resources/village.map` is made in Lumen's editor, and it is meant to be worth
+walking around: a village in a paved square, a pine forest and a broadleaf grove west of
 it, a lake with two islands, a river running south under a plank bridge, a
 tilled farm, a ruined shrine with a gate you can walk through, and dry
 scrubland with cacti in the south-east. Roads join them, and the signposts stand
-at the forks.
+at the forks. The people of the village and the place where the party starts are
+objects on the layer `People`, so they are moved in the editor and not in code.
 
 ## Assets
 

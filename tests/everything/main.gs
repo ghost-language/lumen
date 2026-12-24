@@ -2,12 +2,14 @@
 import audio, { Source } from "lumen:audio";
 import canvas, { Target, Quad, Shader } from "lumen:canvas";
 import "lumen:color";
+import "lumen:editor";
 import "lumen:filesystem";
 import font, { Font } from "lumen:font";
-import { Image, Spritesheet, Animation } from "lumen:image";
+import { Image, Spritesheet, Animation, Sprite } from "lumen:image";
 import "lumen:joystick";
 import "lumen:keyboard";
 import "lumen:lumen";
+import { Tilemap } from "lumen:map";
 import "lumen:mouse";
 import "lumen:system";
 import "lumen:timer";
@@ -29,6 +31,8 @@ function load() {
     files();
     images();
     animations();
+    sprites();
+    maps();
     fonts();
     windows();
     input();
@@ -86,6 +90,133 @@ function images() {
     is(sheet.getFrameDimensions(), [sheet.getFrameWidth(), sheet.getFrameHeight()]);
     is(sheet.getImage().getWidth(), image.getWidth());
     is(sheet.getQuad(1).getX(), 8);
+}
+
+function maps() {
+    let town = new Tilemap("town.map");
+    is(`${town}`, "Tilemap: town.map, 4x3 tiles, 3 layers");
+    is([town.getWidth(), town.getHeight(), town.getDimensions()], [32, 18, [32, 18]]);
+    is([town.getColumns(), town.getRows()], [4, 3]);
+    is([town.getTileWidth(), town.getTileHeight()], [8, 6]);
+    is(town.getLayers(), ["ground", "things", "bridge"]);
+
+    is([town.getTile("ground", 2, 0), town.getTile("ground", 3, 0)], [2, null]);
+    is([town.getTile("ground", -1, 0), town.getTile("bridge", 1, 1)], [null, 3]);
+    is(town.getValues("ground", 2, 0), { "kind": "water", "deep": 1.5 });
+    is([town.getValues("ground", 0, 0), town.getValues("ground", 3, 0)], [{}, null]);
+    is(town.toTile(8, 5.9), [1, 0]);
+    is(town.toTile(-1, 6), [-1, 1]);
+
+    // Tile 1 is solid, a bridge goes over it, and nobody leaves the map.
+    is([town.isSolid(8, 0), town.isSolid(8, 6), town.isSolid(0, 0)], [true, false, false]);
+    is([town.isSolid(0, 0, 8, 6), town.isSolid(1, 0, 8, 6), town.isSolid(1, 6, 8)], [false, true, false]);
+    // It is as tall as it is wide if only one is said, and so reaches out of the map here.
+    is([town.isSolid(16, 11), town.isSolid(16, 11, 8)], [false, true]);
+    is([town.isSolid(-1, 0), town.isSolid(24, 12, 8, 6), town.isSolid(24, 12, 9, 6)], [true, false, true]);
+
+    // Tile 1 is as high as a half, from its top.
+    is([town.isSolid(8, 3), town.isSolid(8, 0, 8, 3), town.isSolid(8, 3, 8, 3)], [false, true, false]);
+    let moved = town.move(1, 1, 5, 3, 4, 0);
+    is([moved.x, moved.y, moved.right, moved.left, moved.below], [3, 1, true, false, false]);
+    moved = town.move(9, 4, 2, 2, 0, -3);
+    is([moved.y, moved.above], [3, true]);
+    moved = town.move(9, 13, 2, 2, 40, 40);
+    is([moved.x, moved.y, moved.right, moved.below], [30, 16, true, true]);
+
+    is([town.hasFlag("wet", 17, 1), town.hasFlag("wet", 1, 1), town.hasFlag("wet", 9, 1, 8)], [true, false, true]);
+    // The bridge is over what is wet there.
+    is([town.hasFlag("cold", 9, 7), town.hasFlag("cold", 9, 1)], [false, true]);
+    is([town.getFlags("ground", 2, 0), town.getFlags("ground", 1, 0), town.getFlags("ground", 3, 0)], [["wet"], ["cold"], []]);
+
+    is(town.getObjects().length(), 2);
+    let door = town.getObjects("door")[0];
+    is([door.name, door.x, door.height, door.values.to, door.values.locked], ["inn", 8, 6.5, "inn.map", true]);
+    is(town.getObject("start"), { "name": "start", "kind": "", "x": 4, "y": 3, "width": 0, "height": 0, "values": {} });
+    is(town.getObject("nobody"), null);
+
+    // What a game changes is only so for this one.
+    let other = new Tilemap("town.map");
+    town.setTile("ground", 1, 0, 0);
+    town.setTile("ground", 0, 0, null);
+    is([town.getTile("ground", 1, 0), town.isSolid(8, 0), town.getTile("ground", 0, 0)], [0, false, null]);
+    is(other.getTile("ground", 1, 0), 1);
+    is([town.isVisible("bridge"), town.isVisible("ground")], [false, true]);
+    town.setVisible("bridge", true);
+    is([town.isVisible("bridge"), other.isVisible("bridge")], [true, false]);
+
+    town.draw();
+    town.draw(10, 20);
+    town.drawLayer("bridge");
+    town.drawBelow("things", 5, 5);
+    town.drawAbove("things");
+    let drawn = [];
+    town.drawSorted([
+        { y: 40, draw: () => drawn.push("guard") },
+        { y: 11.5, draw: () => { canvas.rectangle(0, 0, 1, 1); drawn.push("hero"); }, name: "hero" },
+        { y: 40, draw: () => drawn.push("dog") },
+    ]);
+    town.drawSorted([]);
+    is(drawn, ["hero", "guard", "dog"]);
+}
+
+function sprites() {
+    let hero = new Sprite("hero.sprite");
+    is(hero.getAnimations(), ["idle", "walk", "jump", "fall"]);
+    is([hero.getAnimation(), hero.getFrame(), hero.getFrameCount()], ["idle", 0, 6]);
+    is([hero.getWidth(), hero.getHeight(), hero.getDimensions()], [8, 6, [8, 6]]);
+    is(hero.getSheet().getCount(), 6);
+    is(new Image("hero.sprite").getWidth(), 24);
+
+    // Each frame is shown for as long as the file says.
+    hero.play("walk");
+    near(hero.getLength(), 0.4);
+    let seen = [];
+    for (let i in 0..<5) {
+        seen.push(hero.getFrame());
+        hero.update(0.1);
+    }
+    is(seen, [2, 3, 4, 3, 2]);
+    // The one that plays already goes on.
+    hero.play("walk");
+    near(hero.getElapsed(), 0.1);
+
+    hero.play("jump", "once");
+    is([hero.getFrame(), hero.getLength()], [4, 0.4]);
+    hero.update(0.25);
+    is([hero.getFrame(), hero.isPlaying(), hero.isFinished()], [5, true, false]);
+    hero.update(9);
+    is([hero.getFrame(), hero.isPlaying(), hero.isFinished()], [5, false, true]);
+    hero.play("jump", "once");
+    is([hero.getFrame(), hero.isFinished()], [4, false]);
+    hero.play("fall", "loop");
+    is(hero.getFrame(), 5);
+
+    hero.seek(0.35);
+    is(hero.getFrame(), 4);
+    let other = hero.clone();
+    is([other.getAnimation(), other.getElapsed()], ["fall", 0]);
+    hero.pause();
+    hero.update(0.1);
+    is([hero.isPaused(), hero.getFrame()], [true, 4]);
+    hero.resume();
+    hero.pause();
+    hero.play();
+    is(hero.isPlaying(), true);
+    hero.setSpeed(-1);
+    is(hero.getSpeed(), -1);
+    hero.seek(0.05);
+    hero.update(0.1);
+    near(hero.getElapsed(), 0.35);
+    hero.stop();
+    is([hero.isPaused(), hero.getElapsed()], [true, 0]);
+    hero.reset();
+    is(hero.isPlaying(), true);
+    is(`${hero}`, "Sprite: hero.sprite, fall");
+
+    // A picture is a sprite with one frame.
+    let still = new Sprite("player.png");
+    still.update(3);
+    is([still.getFrame(), still.getAnimation(), still.getAnimations()], [0, null, []]);
 }
 
 function animations() {
@@ -221,6 +352,8 @@ function engine() {
     is(lumen.version.split(".").length(), 3);
     lumen.setTargetFps(120);
     is(lumen.getTargetFps(), 120);
+    is(editor.isOpen, false);
+    editor.panel("Nobody looks", (panel) => { throw new Error("nobody should"); });
     is(["linux", "darwin", "windows"].contains(system.os), true);
     is(system.processorCount > 0, true);
     is(system.getPowerInfo().length(), 3);
@@ -284,6 +417,7 @@ function shapes() {
     sheet.getImage().drawQuad(sheet.getQuad(1), 10, 10);
     sheet.draw(1, 10, 10);
     new Animation(sheet, [0, 1], 0.1, "pingpong").draw(3, 4);
+    new Sprite("hero.sprite").draw(30, 4, 0, -1, 1, 4, 6);
 }
 
 function transforms() {

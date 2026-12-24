@@ -2,7 +2,7 @@
 
 use crate::bind::Bound;
 use crate::engine::Engine;
-use crate::image;
+use crate::{image, sprite};
 use ghost_lang::host::Module;
 use std::rc::Rc;
 
@@ -11,5 +11,6 @@ pub fn module(engine: &Rc<Engine>) -> Module {
         .class(image::image_class(engine))
         .class(image::spritesheet_class(engine))
         .class(image::animation_class(engine))
+        .class(sprite::sprite_class(engine))
         .done()
 }
