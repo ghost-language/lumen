@@ -415,6 +415,16 @@ fn the_editor_can_look_into_a_game_and_change_it() {
     change(5, "Something else", false.into());
     change(10, "Reset", false.into());
     assert_eq!(panels()[0].1[1].kind, slider(100.0, 0.0, 400.0, 1.0));
+    // A button does something, which isn't a value to keep.
+    change(5, "Is fast", true.into());
+    game.until(|heard| match heard {
+        ToEditor::Led(_, label, _) => {
+            assert_ne!(label, "Reset");
+            (label == "Is fast").then_some(())
+        }
+        _ => None,
+    });
+    change(10, "Reset", false.into());
 
     // Files
     let new = TUNED

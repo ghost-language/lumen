@@ -320,6 +320,7 @@ impl Game {
             return;
         };
         let Some(change) = live.changes[index][at].clone() else { return };
+        let is_button = control.kind == ControlKind::Button;
         let given = match (&control.kind, value) {
             (ControlKind::Button, _) => Vec::new(),
             (ControlKind::Color(_), Value::String(text)) => match crate::color::from_hex(&text) {
@@ -331,7 +332,12 @@ impl Game {
         // What it changed the last time is likely what it changes now, as when a slider is
         // dragged, and nothing else has to be looked at then.
         let control = (panel.to_owned(), label.to_owned());
-        let known = self.live.as_ref().and_then(|live| live.led.get(&control).cloned());
+        // A button does something. It isn't there to find a value that is to be kept.
+        let known = if is_button {
+            Some(Vec::new())
+        } else {
+            self.live.as_ref().and_then(|live| live.led.get(&control).cloned())
+        };
         let before = match &known {
             Some(places) => self.values_at(places),
             None => self.values(),
