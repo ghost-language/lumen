@@ -149,6 +149,14 @@ function maps() {
     town.drawLayer("bridge");
     town.drawBelow("things", 5, 5);
     town.drawAbove("things");
+    let drawn = [];
+    town.drawSorted([
+        { y: 40, draw: () => drawn.push("guard") },
+        { y: 11.5, draw: () => { canvas.rectangle(0, 0, 1, 1); drawn.push("hero"); }, name: "hero" },
+        { y: 40, draw: () => drawn.push("dog") },
+    ]);
+    town.drawSorted([]);
+    is(drawn, ["hero", "guard", "dog"]);
 }
 
 function sprites() {

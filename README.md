@@ -650,7 +650,7 @@ also takes a PNG, which is one frame.
 
 ### Tilemap
 
-`draw([x, y])`, `drawLayer(layer, [x, y])`, `drawBelow(layer, [x, y])`,
+`draw([x, y])`, `drawSorted(things)`, `drawLayer(layer, [x, y])`, `drawBelow(layer, [x, y])`,
 `drawAbove(layer, [x, y])`, `move(x, y, width, height, dx, dy)`,
 `isSolid(x, y, [width, height])`, `hasFlag(name, x, y, [width, height])`,
 `getFlags(layer, column, row)`,
@@ -679,16 +679,23 @@ function update(dt) {
 }
 
 function draw() {
-  village.drawBelow('People');
-  drawPlayer();
-  village.drawAbove('People');
+  village.drawSorted([{ y: player.y + player.height, draw: drawPlayer }]);
 }
 ```
 
 Only what can be seen is drawn, wherever a game has moved, turned or scaled its
-canvas to. `drawBelow` and `drawAbove` leave out the layer they name, so that a game
-can draw its characters between the layers. Tiles that move, such as water, move by
-themselves.
+canvas to. Tiles that move, such as water, move by themselves.
+
+`drawSorted` draws the map together with what the game has on it, so that somebody who
+walks in front of a tree covers it, and somebody behind it is covered. Each thing is a map
+with the `y` of its feet and a function that draws it. Which tiles stand, and where their
+feet are, is said in the editor on the page *Depth*; the crown of a tree stands where its
+trunk does. What lies flat is drawn first, then everything that stands from the back to the
+front, and the layers over the last one with something standing, such as clouds, come after
+that. `draw` keeps to the same order.
+
+A game can also draw its characters between two layers: `drawBelow` and `drawAbove` leave
+out the layer they name.
 
 `move` takes a box, in pixels, and how far it wants to go. It goes as far as nothing
 is in its way, slides along walls and up and down slopes, and answers a map with the

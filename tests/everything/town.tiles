@@ -10,5 +10,6 @@
     { "name": "cold", "color": "#2fa75a", "tiles": [1] }
   ],
   "animations": [{ "tile": 4, "frames": [4, 5], "time": 100 }],
+  "depth": { "2": 6, "4": 0 },
   "values": { "2": { "kind": "water", "deep": 1.5 } }
 }

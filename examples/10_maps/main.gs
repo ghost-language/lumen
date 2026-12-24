@@ -67,10 +67,8 @@ function draw() {
   canvas.push();
   canvas.scale(ZOOM);
   canvas.translate(-camera.x, -camera.y);
-  // What is on the layer "Above" hides whoever walks behind it.
-  island.drawBelow("Above");
-  drawPerson();
-  island.drawLayer("Above");
+  // Trees and people are drawn from the back to the front, by where their feet are.
+  island.drawSorted([{ y: person.y + person.height, draw: drawPerson }]);
   if (hasBox) {
     canvas.setColor(color.hex("#ff4d6d"));
     canvas.rectangle(person.x, person.y, person.width, person.height);

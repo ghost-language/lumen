@@ -11,10 +11,11 @@ use crate::json::{self, Value as Json};
 use crate::paint::Area;
 use crate::{assets, picture};
 use ghost_lang::fault::Kind;
-use ghost_lang::host::{Answer, Call, Class, Value, nearest};
+use ghost_lang::host::{Answer, Call, Class, Kept, Value, nearest};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::FRAC_PI_2;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -43,6 +44,8 @@ struct Sheet {
     flags: Vec<(String, HashSet<u32>)>,
     /// What is shown for a tile, and for how many seconds each.
     moving: HashMap<u32, (Vec<u32>, f64)>,
+    /// How far under the bottom of a tile the foot of what it is a part of is, for those that stand.
+    depth: HashMap<u32, i32>,
     values: HashMap<u32, Value>,
 }
 
@@ -66,6 +69,8 @@ struct Layer {
     /// Its place among the sheets of the map. A layer of objects has none.
     sheet: Option<usize>,
     tiles: Vec<Tile>,
+    /// Whether one of its tiles stands.
+    stands: bool,
     objects: Vec<Object>,
 }
 
@@ -96,6 +101,16 @@ pub struct Tilemap {
     /// The layers that the game has shown or hidden.
     shown: RefCell<HashMap<String, bool>>,
 }
+
+/// What is drawn when its turn comes: a tile that stands, or something that a game draws.
+#[derive(Debug, PartialEq)]
+enum Turn<Tile, Thing> {
+    Tile(Tile),
+    Thing(Thing),
+}
+
+/// A tile that is seen: its place, what it is, and which part of the picture shows it.
+type Seen = ([i32; 2], Tile, Area);
 
 // Files
 
@@ -210,6 +225,7 @@ impl Map {
                 },
                 sheet: None,
                 tiles: Vec::new(),
+                stands: false,
                 objects: json::list(it, "objects").iter().map(Object::read).collect(),
                 name,
             };
@@ -218,7 +234,9 @@ impl Map {
                 let sheet = json::text(it, "tiles").unwrap_or_default();
                 // One that nothing was drawn on yet may be without.
                 if !sheet.is_empty() {
-                    layer.sheet = Some(map.sheet(canvas, &folder.join(sheet), sheet)?);
+                    let at = map.sheet(canvas, &folder.join(sheet), sheet)?;
+                    layer.stands = layer.tiles.iter().any(|it| map.sheets[at].foot(*it).is_some());
+                    layer.sheet = Some(at);
                 }
             }
             map.layers.push(layer);
@@ -260,6 +278,7 @@ impl Sheet {
         let flags = json::list(&from, "flags")
             .iter()
             .filter_map(|it| Some((json::text(it, "name")?.to_owned(), tiles(it, "tiles"))));
+        let depth = from.get("depth").and_then(Json::as_object).unwrap_or_default().iter();
         let known = from.get("values").and_then(Json::as_object).unwrap_or_default().iter();
         let gap = |name| json::whole(&from, name).unwrap_or(0).clamp(0, 4096) as i32;
         Ok(Sheet {
@@ -273,6 +292,11 @@ impl Sheet {
             platforms: tiles(&from, "platforms"),
             flags: flags.collect(),
             moving: moving.collect(),
+            depth: depth
+                .filter_map(|(tile, it)| {
+                    Some((tile.parse().ok()?, i32::try_from(it.as_i64()?).ok()?))
+                })
+                .collect(),
             values: known
                 .filter_map(|(tile, it)| Some((tile.parse().ok()?, values(Some(it)))))
                 .collect(),
@@ -281,6 +305,11 @@ impl Sheet {
 
     fn flags_of(&self, tile: u32) -> impl Iterator<Item = &str> {
         self.flags.iter().filter(move |it| it.1.contains(&tile)).map(|it| it.0.as_str())
+    }
+
+    /// How far under the bottom of a tile its foot is, if it stands.
+    fn foot(&self, tile: Tile) -> Option<i32> {
+        self.depth.get(&tile.number()?).copied()
     }
 
     /// Which part of the picture shows a tile after some seconds, if there is such a one.
@@ -409,49 +438,95 @@ impl Tilemap {
         self.shown.borrow().get(&layer.name).copied().unwrap_or(layer.is_visible)
     }
 
-    fn draw(&self, engine: &Engine, map: &Map, layers: std::ops::Range<usize>, at: [f64; 2]) {
-        let mut canvas = engine.canvas.borrow_mut();
-        let seconds = engine.clock.elapsed.get();
-        let Some([left, top, width, height]) = canvas.visible() else { return };
-        for layer in map.layers[layers].iter().filter(|it| self.is_shown(it) && it.opacity > 0) {
-            let Some(sheet) = layer.sheet.map(|at| &map.sheets[at]) else { continue };
-            let (tile, size) = (map.tile, sheet.size);
-            // Tiles that are larger than their place reach over those above and to the right.
-            let more = [0, 1].map(|side| f64::from((size[side] - tile[side]).max(0)));
-            let seen = |from: f64, to: f64, side: usize| {
-                let place = |it: f64| (it - at[side]) / f64::from(tile[side]);
-                let last = f64::from(map.size[side]);
-                (place(from).floor().clamp(0.0, last) as i32)
-                    ..(place(to).ceil().clamp(0.0, last) as i32)
-            };
-            let (across, down) =
-                (seen(left - more[0], left + width, 0), seen(top, top + height + more[1], 1));
-            canvas.push(true);
-            let color = &mut canvas.color.0[3];
-            *color = (u32::from(*color) * u32::from(layer.opacity) / 255) as u8;
-            for (x, y) in down.flat_map(|y| across.clone().map(move |x| (x, y))) {
-                let tile = self.tile(map, layer, [x, y]);
-                let part = tile.number().and_then(|it| sheet.part(it, seconds));
-                let Some(part) = part else { continue };
-                let corner = [x * map.tile[0], (y + 1) * map.tile[1] - size[1]];
-                let corner = [0, 1].map(|side| at[side] + f64::from(corner[side]));
-                let mut place = Place::at(corner[0], corner[1]);
-                if tile.0 >= TURNS[2].1 {
-                    // It turns around its middle.
-                    let middle = size.map(|it| f64::from(it) / 2.0);
-                    let turned = |how| tile.is_turned(how);
-                    place = Place {
-                        x: corner[0] + middle[0],
-                        y: corner[1] + middle[1],
-                        turn: if turned(2) { FRAC_PI_2 } else { 0.0 },
-                        scale: [0, 1].map(|how| if turned(how) { -1.0 } else { 1.0 }),
-                        origin: middle,
-                    };
-                }
-                canvas.draw_picture(&sheet.picture, Some(part), place);
+    /// Draws layers. What lies flat comes first, and then what stands, from the back to the front.
+    /// The layers over the last one that has something standing come after that.
+    fn draw(
+        &self,
+        engine: &Engine,
+        map: &Map,
+        layers: Range<usize>,
+        at: [f64; 2],
+        things: Vec<(f64, Kept)>,
+        call: &mut Call,
+    ) -> Answer<()> {
+        let is_shown = |it: &usize| self.is_shown(&map.layers[*it]) && map.layers[*it].opacity > 0;
+        let all: Vec<usize> = layers.filter(is_shown).collect();
+        let last = all.iter().rposition(|it| self.stands(map, &map.layers[*it]));
+        let among = last.map_or(0, |it| it + 1);
+        // Where nothing stands, what the game has is over everything.
+        let (under, over) = all.split_at(if last.is_some() { among } else { all.len() });
+
+        let mut standing = Vec::new();
+        for (place, it) in under.iter().enumerate() {
+            let layer = &map.layers[*it];
+            let Some(sheet) = layer.sheet.map(|it| &map.sheets[it]) else { continue };
+            let mut seen = self.seen(engine, map, layer, sheet, at);
+            if place < among {
+                let foot = |it: &Seen| sheet.foot(it.1);
+                standing.extend(seen.iter().filter_map(|it| {
+                    let foot = (it.0[1] + 1) * map.tile[1] + foot(it)?;
+                    Some((at[1] + f64::from(foot), (layer, sheet, *it)))
+                }));
+                seen.retain(|it| foot(it).is_none());
             }
-            canvas.pop();
+            draw_tiles(engine, map, layer, sheet, at, &seen);
         }
+        for it in from_the_back(standing, things) {
+            match it {
+                Turn::Tile((layer, sheet, tile)) => {
+                    draw_tiles(engine, map, layer, sheet, at, &[tile]);
+                }
+                // Nothing of the engine is held here, as the game draws with it.
+                Turn::Thing(draw) => _ = call.call(&draw, &[])?,
+            }
+        }
+        for it in over {
+            let layer = &map.layers[*it];
+            let Some(sheet) = layer.sheet.map(|it| &map.sheets[it]) else { continue };
+            draw_tiles(engine, map, layer, sheet, at, &self.seen(engine, map, layer, sheet, at));
+        }
+        Ok(())
+    }
+
+    /// Whether something on a layer stands, though it may not be seen.
+    fn stands(&self, map: &Map, layer: &Layer) -> bool {
+        let Some(sheet) = layer.sheet.map(|it| &map.sheets[it]) else { return false };
+        let changed = self.changed.borrow();
+        let mut changed = changed.get(&layer.name).into_iter().flat_map(HashMap::values);
+        layer.stands || !sheet.depth.is_empty() && changed.any(|it| sheet.foot(*it).is_some())
+    }
+
+    /// The tiles of a layer that are to be seen.
+    fn seen(
+        &self,
+        engine: &Engine,
+        map: &Map,
+        layer: &Layer,
+        sheet: &Sheet,
+        at: [f64; 2],
+    ) -> Vec<Seen> {
+        let seconds = engine.clock.elapsed.get();
+        let Some([left, top, width, height]) = engine.canvas.borrow().visible() else {
+            return Vec::new();
+        };
+        let (tile, size) = (map.tile, sheet.size);
+        // Tiles that are larger than their place reach over those above and to the right.
+        let more = [0, 1].map(|side| f64::from((size[side] - tile[side]).max(0)));
+        let within = |from: f64, to: f64, side: usize| {
+            let place = |it: f64| (it - at[side]) / f64::from(tile[side]);
+            let last = f64::from(map.size[side]);
+            (place(from).floor().clamp(0.0, last) as i32)
+                ..(place(to).ceil().clamp(0.0, last) as i32)
+        };
+        let across = within(left - more[0], left + width, 0);
+        let down = within(top, top + height + more[1], 1);
+        let places = down.flat_map(|y| across.clone().map(move |x| [x, y]));
+        places
+            .filter_map(|place| {
+                let tile = self.tile(map, layer, place);
+                Some((place, tile, sheet.part(tile.number()?, seconds)?))
+            })
+            .collect()
     }
 
     /// What is in the way around a box: the edges of the map, as nobody walks out of it, and the
@@ -571,6 +646,70 @@ impl Tilemap {
     }
 }
 
+/// What stands and what a game draws, by where their feet are. What is as far to the front as
+/// something else stays in the order it came in, with tiles behind.
+fn from_the_back<A, B>(tiles: Vec<(f64, A)>, things: Vec<(f64, B)>) -> Vec<Turn<A, B>> {
+    let tiles = tiles.into_iter().map(|(foot, it)| (foot, Turn::Tile(it)));
+    let things = things.into_iter().map(|(foot, it)| (foot, Turn::Thing(it)));
+    let mut all: Vec<_> = tiles.chain(things).collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    all.into_iter().map(|it| it.1).collect()
+}
+
+/// Draws tiles of a layer where they are on the map.
+fn draw_tiles(
+    engine: &Engine,
+    map: &Map,
+    layer: &Layer,
+    sheet: &Sheet,
+    at: [f64; 2],
+    tiles: &[Seen],
+) {
+    let mut canvas = engine.canvas.borrow_mut();
+    let size = sheet.size;
+    let color = canvas.color;
+    canvas.color.0[3] = (u32::from(color.0[3]) * u32::from(layer.opacity) / 255) as u8;
+    for ([x, y], tile, part) in tiles {
+        let corner = [x * map.tile[0], (y + 1) * map.tile[1] - size[1]];
+        let corner = [0, 1].map(|side| at[side] + f64::from(corner[side]));
+        let mut place = Place::at(corner[0], corner[1]);
+        if tile.0 >= TURNS[2].1 {
+            // It turns around its middle.
+            let middle = size.map(|it| f64::from(it) / 2.0);
+            let turned = |how| tile.is_turned(how);
+            place = Place {
+                x: corner[0] + middle[0],
+                y: corner[1] + middle[1],
+                turn: if turned(2) { FRAC_PI_2 } else { 0.0 },
+                scale: [0, 1].map(|how| if turned(how) { -1.0 } else { 1.0 }),
+                origin: middle,
+            };
+        }
+        canvas.draw_picture(&sheet.picture, Some(*part), place);
+    }
+    canvas.color = color;
+}
+
+/// What a game gives to be drawn among what stands: a list of maps with a `y` and a `draw`.
+fn things(call: &Call, index: usize) -> Answer<Vec<(f64, Kept)>> {
+    let wanted = "a list of maps such as { y: hero.y, draw: drawHero }";
+    let Value::List(all) = call.value(index)? else { return Err(call.refuse(index, wanted)) };
+    let thing = |it: Value| {
+        let Value::Map(pairs) = it else { return None };
+        let of = |name: &str| pairs.iter().find(|it| it.0 == name.into()).map(|it| &it.1);
+        let foot = match of("y")? {
+            Value::Integer(it) => *it as f64,
+            Value::Decimal(it) => *it,
+            _ => return None,
+        };
+        match of("draw")? {
+            Value::Kept(draw) if draw.is_function() => Some((foot, draw.clone())),
+            _ => None,
+        }
+    };
+    all.into_iter().map(|it| thing(it).ok_or_else(|| call.refuse(index, wanted))).collect()
+}
+
 /// Where a map is drawn, which is at the start of everything unless a game says it.
 fn corner(call: &Call, first: usize) -> Answer<[f64; 2]> {
     Ok([call.number_or(first, 0.0)?, call.number_or(first + 1, 0.0)?])
@@ -599,25 +738,29 @@ pub fn tilemap_class(engine: &Rc<Engine>) -> Class<Tilemap> {
         .made_by(1, |engine, call| Tilemap::load(engine, call))
         .method("draw", 0..=2, |engine, this, call| {
             let map = this.map();
-            this.draw(engine, &map, 0..map.layers.len(), corner(call, 0)?);
-            Ok(())
+            let (layers, at) = (0..map.layers.len(), corner(call, 0)?);
+            this.draw(engine, &map, layers, at, Vec::new(), call)
+        })
+        .method("drawSorted", 1, |engine, this, call| {
+            let (map, things) = (this.map(), things(call, 0)?);
+            this.draw(engine, &map, 0..map.layers.len(), [0.0; 2], things, call)
         })
         .method("drawLayer", 1..=3, |engine, this, call| {
             let map = this.map();
             let at = this.layer(call, &map, 0)?;
-            this.draw(engine, &map, at..at + 1, corner(call, 1)?);
-            Ok(())
+            let (layers, at) = (at..at + 1, corner(call, 1)?);
+            this.draw(engine, &map, layers, at, Vec::new(), call)
         })
         .method("drawBelow", 1..=3, |engine, this, call| {
             let map = this.map();
-            this.draw(engine, &map, 0..this.layer(call, &map, 0)?, corner(call, 1)?);
-            Ok(())
+            let (layers, at) = (0..this.layer(call, &map, 0)?, corner(call, 1)?);
+            this.draw(engine, &map, layers, at, Vec::new(), call)
         })
         .method("drawAbove", 1..=3, |engine, this, call| {
             let map = this.map();
             let from = this.layer(call, &map, 0)? + 1;
-            this.draw(engine, &map, from..map.layers.len(), corner(call, 1)?);
-            Ok(())
+            let (layers, at) = (from..map.layers.len(), corner(call, 1)?);
+            this.draw(engine, &map, layers, at, Vec::new(), call)
         })
         .getter("getWidth", |this| this.map().size[0] * this.map().tile[0])
         .getter("getHeight", |this| this.map().size[1] * this.map().tile[1])
@@ -774,6 +917,17 @@ mod tests {
         assert_eq!(read("120xz"), (Some(120), [true, false, true]));
         assert_eq!(read("7y"), (Some(7), [false, true, false]));
         assert!(Tile::read("x").is_none() && Tile::read("-1").is_none());
+    }
+
+    #[test]
+    fn what_stands_further_down_is_in_front() {
+        let trees = vec![(32.0, "small tree"), (16.0, "tree"), (16.0, "bush")];
+        let people = vec![(40.0, "guard"), (15.5, "cat"), (16.0, "hero")];
+        let all = from_the_back(trees, people).into_iter().map(|it| match it {
+            Turn::Tile(it) | Turn::Thing(it) => it,
+        });
+        let wanted = ["cat", "tree", "bush", "hero", "small tree", "guard"];
+        assert_eq!(all.collect::<Vec<_>>(), wanted);
     }
 
     #[test]

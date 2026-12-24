@@ -136,6 +136,11 @@ fn failures_are_reported_where_they_are() {
             "can't use tile 6, which the sheet doesn't have",
         ),
         (
+            "sorted",
+            "let map = new Tilemap(\"town.map\"); function draw() { map.drawSorted([{ y: 1 }]); }",
+            "expects argument 1 to be a list of maps such as { y: hero.y, draw: drawHero }",
+        ),
+        (
             "tiles",
             "new Tilemap(\"lost.map\");",
             "can't load `lost.map`: `towm.tiles`, which it uses, can't be read: there is no such file",
