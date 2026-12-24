@@ -471,7 +471,7 @@ impl Frame<'_> {
         let (left, right) = (x + 10.0, x + width);
         let wide = right - left;
 
-        self.mark([x + 15.0, 14.0]);
+        self.pen.icon(Icon::Logo, [x + 25.0, 24.0], 18.0, theme.ink);
         let title = self.pen.fitted(&facts.title, right - x - 41.0 - 34.0, BRAND);
         self.pen.text(&title, [x + 41.0, 15.0], BRAND, theme.ink);
         self.pen.icon_button(Icon::SideLeft, [right - 28.0, 10.0], Action::Sidebar);
@@ -556,14 +556,6 @@ impl Frame<'_> {
         let state = self.pen.fitted(&state, right - x - 44.0 - 34.0, TITLE);
         self.pen.text(&state, [x + 44.0, middle - 10.0], TITLE, theme.ink);
         self.pen.icon_button(Icon::Theme, [right - 28.0, middle - 14.0], Action::Theme);
-    }
-
-    /// Lumen's logo: Lucide's sun, on a tile that is dark in both themes.
-    fn mark(&mut self, [x, y]: [f32; 2]) {
-        let tile = [x, y, 20.0, 20.0];
-        self.pen.round(inside(tile, -0.5), 6.0, self.theme.ring);
-        self.pen.round(tile, 5.5, Color::rgb(10, 11, 14));
-        self.pen.icon(Icon::Logo, [x + 10.0, y + 10.0], 14.0, Color::rgb(255, 208, 122));
     }
 
     fn section(&mut self, title: &str, x: f32, y: f32) -> f32 {

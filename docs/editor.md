@@ -100,9 +100,9 @@ Rules that come with it:
 - Everything can be reached with the keyboard, focus is visible, and light and dark follow
   the system until somebody chooses.
 - Affect UI is a paid kit. It is an inspiration: use none of its source, icons or logo.
-- **Lumen's logo is Lucide's `sun`**, in a warm yellow on a dark tile (`mark` in
-  `shell.rs`), so nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the
-  same everywhere, so don't improvise one.
+- **Lumen's logo is Lucide's `sun`**, on its own and in the colour of the text beside it, so
+  nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the same everywhere, so
+  don't improvise one.
 
 ```
 ┌──────────────┬────────────────────────────────────────┬───────────────┐

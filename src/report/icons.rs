@@ -68,6 +68,11 @@ impl Icon {
         }
     }
 
+    /// Whether it is solid, and not only its lines.
+    fn is_solid(self) -> bool {
+        self == Icon::Quit
+    }
+
     /// Its pixels, with a number of them a side. They begin one pixel outside of it.
     pub fn glyph(self, size: u32) -> Glyph {
         let part = size as f32 / GRID;
@@ -85,6 +90,9 @@ impl Icon {
                     .flat_map(|line| line.windows(2))
                     .map(|ends| distance(middle, ends[0], ends[1]))
                     .fold(f32::MAX, f32::min);
+                if self.is_solid() && lines.iter().any(|line| is_inside(middle, line)) {
+                    return 255;
+                }
                 ((reach - nearest).clamp(0.0, 1.0) * 255.0).round() as u8
             })
             .collect();
@@ -102,6 +110,15 @@ fn distance([x, y]: Point, [from_x, from_y]: Point, [to_x, to_y]: Point) -> f32 
         0.0
     };
     (x - from_x - across * along).hypot(y - from_y - down * along)
+}
+
+/// Whether a point is inside a line that ends where it begins.
+fn is_inside([x, y]: Point, line: &[Point]) -> bool {
+    let crossed = line.windows(2).filter(|ends| {
+        let [[from_x, from_y], [to_x, to_y]] = [ends[0], ends[1]];
+        (from_y > y) != (to_y > y) && x < from_x + (y - from_y) / (to_y - from_y) * (to_x - from_x)
+    });
+    crossed.count() % 2 == 1
 }
 
 /// The lines of an SVG file, as far as Lucide's use the format.
@@ -337,6 +354,7 @@ mod tests {
             let glyph = icon.glyph(28);
             assert_eq!(glyph.coverage.len(), 30 * 30);
             assert!(glyph.coverage.contains(&255), "{icon:?}");
+            assert!(!icon.is_solid() || glyph.coverage[15 * 30 + 15] == 255, "{icon:?}");
             // `LUMEN_PICTURES` puts them next to the rest, to be looked at.
             if let Some(folder) = std::env::var_os("LUMEN_PICTURES") {
                 let glyph = icon.glyph(96);
