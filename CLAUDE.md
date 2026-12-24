@@ -41,7 +41,8 @@ a `main.gs` in it defining callbacks; Lumen drives them.
   back into the same thing.
 - `modules/`: one file for each `lumen:` module. `bind.rs` puts them and the classes
   on Ghost's host API (`ghost_lang::host`), and reads arguments that are Lumen's, such
-  as a color or an image.
+  as a color or an image. `describe` tells a `ghost_lang::Checker` what they have, so that
+  an editor finds mistakes in a game without running it.
 - `image.rs`, `text.rs`, `color.rs`, `shader.rs`, `sound.rs`: the objects a game holds.
 - `canvas.rs`: turns what a game draws into a `Frame` of vertices and steps. Draws in
   a row with the same texture, blend mode, shader and scissor are one step. Small
