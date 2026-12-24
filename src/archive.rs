@@ -194,7 +194,7 @@ fn unpack_into(archive: &[u8], games: &Path) -> Result<PathBuf, String> {
 fn write_all(archive: &[u8], folder: &Path) -> Result<(), String> {
     let text = |why: io::Error| why.to_string();
     std::fs::create_dir_all(folder).map_err(text)?;
-    for (name, bytes) in read_zip(archive)? {
+    for (name, bytes) in read_zip(archive, |_| true)? {
         let is_safe =
             Path::new(&name).components().all(|part| matches!(part, Component::Normal(_)));
         if !is_safe || name.contains(['\\', ':']) {
@@ -248,7 +248,7 @@ fn pack(folder: &Path, target: &Path) -> Result<Vec<u8>, String> {
 }
 
 /// Writes a zip, or `None` if it would need the larger kind.
-fn write_zip(files: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
+pub fn write_zip(files: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut central = Vec::new();
     for (name, bytes) in files {
@@ -312,8 +312,16 @@ impl<'a> Zip<'a> {
     }
 }
 
-/// Every file in a zip, by its name.
-fn read_zip(archive: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// Whether some bytes begin as a zip does.
+pub fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(&LOCAL.to_le_bytes())
+}
+
+/// The files in a zip whose names are wanted.
+pub fn read_zip(
+    archive: &[u8],
+    is_wanted: impl Fn(&str) -> bool,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
     let zip = Zip(archive);
     // A comment may follow the end, so it has to be looked for.
     let last = archive.len().checked_sub(END_SIZE).ok_or(DAMAGED)?;
@@ -333,7 +341,7 @@ fn read_zip(archive: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let name = zip.bytes(at + 46, name_length)?;
         let name = String::from_utf8(name.to_vec()).map_err(|_| DAMAGED)?;
         at += 46 + name_length + zip.short(at + 30)? + zip.short(at + 32)?;
-        if name.ends_with('/') {
+        if name.ends_with('/') || !is_wanted(&name) {
             continue;
         }
         if zip.long(offset)? != LOCAL {
@@ -374,7 +382,7 @@ mod tests {
     #[test]
     fn a_zip_has_the_files_that_went_into_it() {
         let zip = write_zip(&game()).unwrap();
-        assert_eq!(read_zip(&zip).unwrap(), game());
+        assert_eq!(read_zip(&zip, |_| true).unwrap(), game());
         assert!(zip.len() < 1700, "{}", zip.len());
     }
 
@@ -382,13 +390,13 @@ mod tests {
     fn a_damaged_zip_is_refused() {
         let zip = write_zip(&game()).unwrap();
         for end in 0..zip.len() {
-            assert!(read_zip(&zip[..end]).is_err(), "{end}");
+            assert!(read_zip(&zip[..end], |_| true).is_err(), "{end}");
         }
         for at in 0..zip.len() {
             let mut damaged = zip.clone();
             damaged[at] ^= 0x55;
             // Some of it does not matter, but none of it may stop Lumen.
-            _ = read_zip(&damaged);
+            _ = read_zip(&damaged, |_| true);
         }
     }
 

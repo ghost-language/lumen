@@ -220,6 +220,63 @@ function draw() {
 }
 
 #[test]
+fn a_sprite_goes_on_with_the_frames_that_it_has_now() {
+    let sprite = |folder: &Folder, side: u32, colors: &[[u8; 4]], times: &str, name: &str| {
+        let across = side * colors.len() as u32;
+        let pixels: Vec<u8> =
+            (0..side * across).flat_map(|at| colors[(at % across / side) as usize]).collect();
+        let sheet = lumen::picture::encode(across, side, &pixels).unwrap();
+        let last = colors.len() - 1;
+        let about = format!(
+            r#"{{ "version": 1, "width": {side}, "height": {side}, "frames": [{times}],
+                "animations": [{{ "name": "{name}", "from": 0, "to": {last} }}] }}"#
+        );
+        let files =
+            [("sprite.json".to_owned(), about.into_bytes()), ("sheet.png".to_owned(), sheet)];
+        let file = lumen::archive::write_zip(&files).unwrap();
+        std::fs::write(folder.0.join("hero.sprite"), file).unwrap();
+    };
+    let folder = Folder::new("sprite");
+    let (short, long) = (r#"{ "time": 50 }"#, r#"{ "time": 5000 }"#);
+    sprite(&folder, 8, &[RED, GREEN], &format!("{short}, {long}"), "walk");
+    folder.save(
+        "main.gs",
+        r#"
+import { Sprite } from "lumen:image";
+import "lumen:window";
+let hero = new Sprite("hero.sprite"); let other = hero.clone();
+function load() { hero.play("walk"); }
+function update(dt) { hero.update(dt); }
+function draw() {
+    hero.draw(0, 0); other.draw(100, 0);
+    window.setTitle(`${hero.getFrame()} ${hero.getWidth()} ${hero.getAnimations()[0]}`);
+}
+"#,
+    );
+    let mut played = Played::new(folder);
+    let look = |played: &mut Played| [[2, 2], [102, 2]].map(|[x, y]| played.pixel(x, y));
+    assert_eq!(look(&mut played), [[0, 255, 0], [255, 0, 0]]);
+    assert_eq!(played.title(), "1 8 walk");
+
+    // Other colours, a third frame, and larger ones.
+    let times = format!("{short}, {long}, {long}");
+    sprite(&played.folder, 12, &[GREEN, RED, RED], &times, "walk");
+    assert_eq!(played.follow(&["hero.sprite"]), went_on(&["hero.sprite"]));
+    assert_eq!(look(&mut played), [[255, 0, 0], [0, 255, 0]]);
+    assert_eq!(played.title(), "1 12 walk");
+
+    // The animation is gone, and the frame that was shown as well.
+    sprite(&played.folder, 8, &[RED], short, "run");
+    played.follow(&["hero.sprite"]);
+    assert_eq!(look(&mut played), [[255, 0, 0]; 2]);
+    assert_eq!(played.title(), "0 8 run");
+
+    played.folder.save("hero.sprite", "not a sprite");
+    assert_eq!(played.follow(&["hero.sprite"]).refused, ["hero.sprite"]);
+    assert_eq!(played.title(), "0 8 run");
+}
+
+#[test]
 fn a_sound_is_read_again() {
     let folder = Folder::new("sound");
     let blip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/blip.wav");

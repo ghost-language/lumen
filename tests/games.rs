@@ -70,6 +70,8 @@ fn fails(name: &str, program: &str, wanted: &str) {
         .file("main.gs", program)
         .file("sounds/blip.wav", "")
         .file("bad.wgsl", "fn paint(pixel: Pixel) -> vec4f {\n    return vec3f(1.0);\n}\n");
+    let sprite = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/hero.sprite");
+    std::fs::copy(sprite, folder.0.join("hero.sprite")).unwrap();
     let output = folder.run(lumen(), &["."]);
     let said = said(&output);
     assert!(said.contains(wanted), "{name} should say\n{wanted}\nbut says\n{said}");
@@ -79,7 +81,7 @@ fn fails(name: &str, program: &str, wanted: &str) {
 #[test]
 fn failures_are_reported_where_they_are() {
     let import = "import canvas, { Shader } from \"lumen:canvas\";\nimport \"lumen:color\";\nimport \"lumen:keyboard\";\n\
-                  import \"lumen:filesystem\";\nimport { Image } from \"lumen:image\";\n";
+                  import \"lumen:filesystem\";\nimport { Image, Sprite } from \"lumen:image\";\n";
     let cases = [
         ("syntax", "function draw( {}", "syntax error: "),
         ("top", "let x = null;\nx.y;", "property error: `x` is null, so it has no `y`"),
@@ -107,6 +109,12 @@ fn failures_are_reported_where_they_are() {
             "can't undo the current transform",
         ),
         ("asset", "let image = new Image(\"sounds/blip.wv\");", "did you mean `blip.wav`?"),
+        (
+            "animation",
+            "let hero = new Sprite(\"hero.sprite\"); function load() { hero.play(\"wakl\"); }",
+            "can't play `wakl`, because `hero.sprite` has no such one",
+        ),
+        ("sprite", "new Sprite(\"bad.wgsl\");", "can't load `bad.wgsl`: it is not a PNG"),
         ("save", "function load() { filesystem.read(\"../secret\"); }", "can't reach `../secret`"),
         ("shader", "let shader = new Shader(\"bad.wgsl\");", "can't use `bad.wgsl:2`: "),
     ];

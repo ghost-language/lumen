@@ -318,7 +318,7 @@ import "lumen:canvas" as gfx;          // aliased
 import { setColor, print } from "lumen:canvas";  // named imports
 ```
 
-A class a module exports — `Image`, `Spritesheet`, `Animation`, `Source`,
+A class a module exports — `Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`,
 `Font`, `Target`, `Quad`, `Shader` — is pulled in the same way and `new`-ed exactly like
 a Ghost-defined class:
 
@@ -424,7 +424,7 @@ changes to the functions that it hands over.
 ### `image`
 
 No free functions of its own — it exists to hold the classes below.
-`import { Image, Spritesheet, Animation } from "lumen:image"`.
+`import { Image, Sprite, Spritesheet, Animation } from "lumen:image"`.
 
 `new Image(path)` hands back the image already in memory when a path has been
 loaded before, so loading the same sheet from two places costs one texture.
@@ -580,7 +580,7 @@ else it has `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`, `atan2`, `clamp`,
 Ghost cannot expose properties on objects a host program defines, only methods,
 so these are all method calls.
 
-`Image`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`, and
+`Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`, and
 `Shader` are native classes: built and driven by Lumen, `new`-able exactly like a
 Ghost-defined class once imported from the module that exports them (noted
 under each one below). Everything else below is returned by a call rather than
@@ -599,6 +599,49 @@ scale flips: `sprite.draw(x, y, 0, -1, 1)` mirrors horizontally.
 `clip()` returns a lightweight view onto part of the image, which is how one
 spritesheet becomes many sprites. `getPixel()` reads from the source image,
 which lets collision or spawn data be baked into a map image.
+
+The file is a PNG, a JPEG, a GIF, or a `.sprite`, which is an image of all of its
+frames.
+
+### Sprite
+
+`play([name], ['loop'|'once'])`, `update([dt])`,
+`draw(x, y, [rotation, sx, sy, ox, oy])`, `pause()`, `resume()`, `stop()`,
+`reset()`, `seek(seconds)`, `clone()`, `isPlaying()`, `isPaused()`,
+`isFinished()`, `getAnimation()`, `getAnimations()`, `getFrame()`,
+`getFrameCount()`, `getElapsed()`, `getLength()`, `getSpeed()`, `setSpeed(n)`,
+`getWidth()`, `getHeight()`, `getDimensions()`, `getSheet()`.
+
+A `.sprite` from Lumen's editor: every frame, how long each is shown, and
+animations with names. `import { Sprite } from "lumen:image"`.
+
+```ghost
+let hero = new Sprite('hero.sprite');
+
+function update(dt) {
+  if (keyboard.isDown('Right')) {
+    hero.play('walk');
+  } else {
+    hero.play('idle');
+  }
+  hero.update(dt);
+}
+
+function draw() {
+  hero.draw(x, y);
+}
+```
+
+It begins with the first animation in the file, or goes through all of the
+frames if there is none. **`play(name)` can be called in every frame**: the
+animation that plays already just goes on. `play('jump', 'once')` stops on the
+last frame, and `isFinished()` says when. Without a name, `play()` goes on after
+`pause()`.
+
+`getFrame()` is the number of the frame in the file, from 0, and `getSheet()` is
+a `Spritesheet` with all of them. Two characters need a sprite each, as each has
+its own time; the picture is loaded once, however many there are. `new Sprite`
+also takes a PNG, which is one frame.
 
 ### Spritesheet
 
@@ -908,6 +951,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `06_spritesheets` | slicing an image into tiles |
 | `07_animations` | frame animation |
 | `08_tilemap` | drawing a grid of tiles |
+| `09_sprites` | playing a sprite from the editor |
 | `11_camera` | following a player |
 | `12_mouse` | pointer position and buttons |
 | `13_mouse_select` | click-and-drag selection |

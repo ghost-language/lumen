@@ -13,7 +13,7 @@ mod watch;
 use crate::game::Game;
 use crate::panel::{Control, ControlKind, Filling};
 use crate::terminal::{note, warn};
-use crate::{assets, picture};
+use crate::{assets, picture, sprite};
 use ghost_lang::fault::{Fault, Frame};
 use ghost_lang::host::{Kept, Value};
 use link::{Link, Place, Row, Spot, ToEditor, ToGame};
@@ -221,7 +221,17 @@ impl Game {
             return self.engine.sound.reread(path);
         }
         let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-        let decoded = picture::decode(&bytes)?;
+        let sprites = self.engine.sprites.borrow();
+        let sprites: Vec<_> =
+            sprites.iter().filter(|(known, _)| assets::is_same(known, path)).collect();
+        let decoded = if sprites.is_empty() {
+            picture::decode(&bytes)?
+        } else {
+            let (sheet, about) = sprite::read(&bytes)?;
+            let about = Rc::new(about);
+            sprites.iter().for_each(|(_, sprite)| sprite.renew(about.clone()));
+            sheet
+        };
         let mut canvas = self.engine.canvas.borrow_mut();
         for picture in pictures {
             canvas.repaint(&picture, decoded.clone())?;

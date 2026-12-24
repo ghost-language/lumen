@@ -221,6 +221,7 @@ dependencies = [
  "rune-font",
  "rune-gpu",
  "rune-jpeg",
+ "rune-json",
  "rune-media-av",
  "rune-sha",
  "rune-transfer",

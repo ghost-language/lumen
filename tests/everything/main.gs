@@ -5,7 +5,7 @@ import "lumen:color";
 import "lumen:editor";
 import "lumen:filesystem";
 import font, { Font } from "lumen:font";
-import { Image, Spritesheet, Animation } from "lumen:image";
+import { Image, Spritesheet, Animation, Sprite } from "lumen:image";
 import "lumen:joystick";
 import "lumen:keyboard";
 import "lumen:lumen";
@@ -30,6 +30,7 @@ function load() {
     files();
     images();
     animations();
+    sprites();
     fonts();
     windows();
     input();
@@ -87,6 +88,66 @@ function images() {
     is(sheet.getFrameDimensions(), [sheet.getFrameWidth(), sheet.getFrameHeight()]);
     is(sheet.getImage().getWidth(), image.getWidth());
     is(sheet.getQuad(1).getX(), 8);
+}
+
+function sprites() {
+    let hero = new Sprite("hero.sprite");
+    is(hero.getAnimations(), ["idle", "walk", "jump", "fall"]);
+    is([hero.getAnimation(), hero.getFrame(), hero.getFrameCount()], ["idle", 0, 6]);
+    is([hero.getWidth(), hero.getHeight(), hero.getDimensions()], [8, 6, [8, 6]]);
+    is(hero.getSheet().getCount(), 6);
+    is(new Image("hero.sprite").getWidth(), 24);
+
+    // Each frame is shown for as long as the file says.
+    hero.play("walk");
+    near(hero.getLength(), 0.4);
+    let seen = [];
+    for (let i in 0..<5) {
+        seen.push(hero.getFrame());
+        hero.update(0.1);
+    }
+    is(seen, [2, 3, 4, 3, 2]);
+    // The one that plays already goes on.
+    hero.play("walk");
+    near(hero.getElapsed(), 0.1);
+
+    hero.play("jump", "once");
+    is([hero.getFrame(), hero.getLength()], [4, 0.4]);
+    hero.update(0.25);
+    is([hero.getFrame(), hero.isPlaying(), hero.isFinished()], [5, true, false]);
+    hero.update(9);
+    is([hero.getFrame(), hero.isPlaying(), hero.isFinished()], [5, false, true]);
+    hero.play("jump", "once");
+    is([hero.getFrame(), hero.isFinished()], [4, false]);
+    hero.play("fall", "loop");
+    is(hero.getFrame(), 5);
+
+    hero.seek(0.35);
+    is(hero.getFrame(), 4);
+    let other = hero.clone();
+    is([other.getAnimation(), other.getElapsed()], ["fall", 0]);
+    hero.pause();
+    hero.update(0.1);
+    is([hero.isPaused(), hero.getFrame()], [true, 4]);
+    hero.resume();
+    hero.pause();
+    hero.play();
+    is(hero.isPlaying(), true);
+    hero.setSpeed(-1);
+    is(hero.getSpeed(), -1);
+    hero.seek(0.05);
+    hero.update(0.1);
+    near(hero.getElapsed(), 0.35);
+    hero.stop();
+    is([hero.isPaused(), hero.getElapsed()], [true, 0]);
+    hero.reset();
+    is(hero.isPlaying(), true);
+    is(`${hero}`, "Sprite: hero.sprite, fall");
+
+    // A picture is a sprite with one frame.
+    let still = new Sprite("player.png");
+    still.update(3);
+    is([still.getFrame(), still.getAnimation(), still.getAnimations()], [0, null, []]);
 }
 
 function animations() {
@@ -287,6 +348,7 @@ function shapes() {
     sheet.getImage().drawQuad(sheet.getQuad(1), 10, 10);
     sheet.draw(1, 10, 10);
     new Animation(sheet, [0, 1], 0.1, "pingpong").draw(3, 4);
+    new Sprite("hero.sprite").draw(30, 4, 0, -1, 1, 4, 6);
 }
 
 function transforms() {
