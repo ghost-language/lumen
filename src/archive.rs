@@ -1,7 +1,7 @@
 //! Games as one file: a `.lumen` archive, which is a zip, or a program that has one at
 //! its end.
 
-use crate::assets;
+use crate::{assets, mach};
 use rune_deflate::{compress_raw, crc32, decompress_raw_limit};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -12,8 +12,8 @@ pub const ENTRY: &str = "main.gs";
 /// How the names of archives end.
 pub const EXTENSION: &str = "lumen";
 
-/// The last bytes of a program with a game in it. Before them is where the game
-/// begins, in eight bytes.
+/// The last bytes of a program with a game in it, but for the signature on a Mac. Before
+/// them is where the game begins, in eight bytes.
 const MAGIC: &[u8; 8] = b"LUMENPKG";
 const TRAILER: usize = 16;
 
@@ -54,17 +54,31 @@ pub fn build(folder: &Path, target: &Path) -> Result<(), String> {
     }
     let mut bytes =
         std::fs::read(program).map_err(|why| format!("can't read Lumen itself: {why}"))?;
-    // It may have a game in it already.
-    if let Some(start) = fused_at(&bytes)? {
-        bytes.truncate(start);
-    }
-    let start = bytes.len() as u64;
-    bytes.extend_from_slice(&archive);
-    bytes.extend_from_slice(&start.to_le_bytes());
-    bytes.extend_from_slice(MAGIC);
+    fuse(&mut bytes, &archive)?;
     write_program(target, &bytes)
         .map_err(|why| format!("can't write `{}`: {why}", target.display()))?;
     sign(target)
+}
+
+/// Puts a game into a program, in place of the one that it may have already.
+fn fuse(bytes: &mut Vec<u8>, archive: &[u8]) -> Result<(), String> {
+    let old = fused_at(bytes)?;
+    mach::unsign(bytes)?;
+    if let Some(start) = old {
+        bytes.truncate(start);
+    }
+    let start = bytes.len() as u64;
+    bytes.extend_from_slice(archive);
+    if !mach::is(bytes) {
+        bytes.extend_from_slice(&start.to_le_bytes());
+        bytes.extend_from_slice(MAGIC);
+        return Ok(());
+    }
+    // The signature comes right behind this, without a gap.
+    bytes.resize((bytes.len() + TRAILER).next_multiple_of(mach::STEP) - TRAILER, 0);
+    bytes.extend_from_slice(&start.to_le_bytes());
+    bytes.extend_from_slice(MAGIC);
+    mach::cover(bytes)
 }
 
 fn write_program(target: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -79,7 +93,7 @@ fn write_program(target: &Path, bytes: &[u8]) -> io::Result<()> {
     options.open(target)?.write_all(bytes)
 }
 
-/// A Mac only runs what is signed, and the game at the end broke Lumen's signature.
+/// A Mac only runs what is signed, and Lumen's own signature isn't one for the game too.
 fn sign(target: &Path) -> Result<(), String> {
     if !cfg!(target_os = "macos") {
         return Ok(());
@@ -96,8 +110,14 @@ fn sign(target: &Path) -> Result<(), String> {
     Err(format!("built `{}`, but it can't run until it is signed: {why}", target.display()))
 }
 
+/// Where a program ends, but for its signature.
+fn end_of(program: &[u8]) -> usize {
+    mach::signature(program).unwrap_or(program.len()).min(program.len())
+}
+
 /// Where the game in a program begins, if it has one.
 fn fused_at(program: &[u8]) -> Result<Option<usize>, String> {
+    let program = &program[..end_of(program)];
     let Some(end) = program.len().checked_sub(TRAILER) else {
         return Ok(None);
     };
@@ -117,8 +137,16 @@ pub fn unpack_own() -> Result<Option<PathBuf>, String> {
     let read = || {
         let mut file = std::fs::File::open(std::env::current_exe()?)?;
         // Most programs have none, and Lumen need not be read for that.
+        let mut head = vec![0; 32];
+        io::Read::read_exact(&mut file, &mut head)?;
+        head.resize(mach::head(&head).max(32), 0);
+        io::Read::read_exact(&mut file, &mut head[32..])?;
+        let end = match mach::signature(&head) {
+            Some(end) => end as u64,
+            None => file.metadata()?.len(),
+        };
         let mut magic = [0; MAGIC.len()];
-        io::Seek::seek(&mut file, io::SeekFrom::End(-(MAGIC.len() as i64)))?;
+        io::Seek::seek(&mut file, io::SeekFrom::Start(end.saturating_sub(MAGIC.len() as u64)))?;
         io::Read::read_exact(&mut file, &mut magic)?;
         if &magic != MAGIC {
             return Ok(None);
@@ -131,7 +159,7 @@ pub fn unpack_own() -> Result<Option<PathBuf>, String> {
     let Some(start) = fused_at(&program)? else {
         return Ok(None);
     };
-    unpack(&program[start..program.len() - TRAILER]).map(Some)
+    unpack(&program[start..end_of(&program) - TRAILER]).map(Some)
 }
 
 /// Unpacks an archive, and says where to.
@@ -361,6 +389,26 @@ mod tests {
             damaged[at] ^= 0x55;
             // Some of it does not matter, but none of it may stop Lumen.
             _ = read_zip(&damaged);
+        }
+    }
+
+    #[test]
+    fn a_game_is_found_in_every_kind_of_program() {
+        for is_mac in [false, true] {
+            let mut program = if is_mac { mach::tests::program(true) } else { vec![1; 999] };
+            // The second takes the place of the first.
+            for game in [&b"a first game"[..], b"another"] {
+                fuse(&mut program, game).unwrap();
+                if is_mac {
+                    // What `codesign` does, as far as it matters here.
+                    assert_eq!(program.len() % mach::STEP, 0);
+                    mach::tests::sign(&mut program);
+                }
+                let start = fused_at(&program).unwrap().unwrap();
+                let found = &program[start..end_of(&program) - TRAILER];
+                assert_eq!(found.strip_prefix(game).unwrap().iter().max().unwrap_or(&0), &0);
+                assert!(program.len() < 1200);
+            }
         }
     }
 

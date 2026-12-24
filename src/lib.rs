@@ -24,6 +24,7 @@ pub mod glyphs;
 pub mod image;
 pub mod input;
 pub mod keys;
+pub mod mach;
 pub mod modules;
 pub mod paint;
 pub mod picture;
