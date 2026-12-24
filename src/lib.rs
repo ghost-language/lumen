@@ -38,5 +38,6 @@ pub mod sound;
 pub mod sprite;
 pub mod terminal;
 pub mod text;
+pub mod tilemap;
 pub mod transform;
 pub mod view;

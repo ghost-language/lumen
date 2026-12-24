@@ -319,7 +319,7 @@ import { setColor, print } from "lumen:canvas";  // named imports
 ```
 
 A class a module exports — `Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`,
-`Font`, `Target`, `Quad`, `Shader` — is pulled in the same way and `new`-ed exactly like
+`Font`, `Target`, `Quad`, `Shader`, `Tilemap` — is pulled in the same way and `new`-ed exactly like
 a Ghost-defined class:
 
 ```ghost
@@ -461,6 +461,11 @@ SDL's key names and are matched case-insensitively (`'left'`, `'space'`,
 `'escape'`, `'return'`, `'f1'`, `'a'`). An unrecognised name is an error rather
 than a silent false.
 
+### `map`
+
+No free functions of its own. `new Tilemap(path)` loads a map that was made in
+Lumen's editor — see **Tilemap** below.
+
 ### `mouse`
 
 `showCursor()`, `hideCursor()`, `isVisible()`, `isButtonDown(button)`,
@@ -580,8 +585,8 @@ else it has `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`, `atan2`, `clamp`,
 Ghost cannot expose properties on objects a host program defines, only methods,
 so these are all method calls.
 
-`Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`, and
-`Shader` are native classes: built and driven by Lumen, `new`-able exactly like a
+`Image`, `Sprite`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`,
+`Shader`, and `Tilemap` are native classes: built and driven by Lumen, `new`-able exactly like a
 Ghost-defined class once imported from the module that exports them (noted
 under each one below). Everything else below is returned by a call rather than
 constructed directly — `color.rgb(...)` for a `Color`, and so on.
@@ -642,6 +647,60 @@ last frame, and `isFinished()` says when. Without a name, `play()` goes on after
 a `Spritesheet` with all of them. Two characters need a sprite each, as each has
 its own time; the picture is loaded once, however many there are. `new Sprite`
 also takes a PNG, which is one frame.
+
+### Tilemap
+
+`draw([x, y])`, `drawLayer(layer, [x, y])`, `drawBelow(layer, [x, y])`,
+`drawAbove(layer, [x, y])`, `isSolid(x, y, [width, height])`,
+`getObject(name)`, `getObjects([kind])`, `getTile(layer, column, row)`,
+`setTile(layer, column, row, tile)`, `getValues(layer, column, row)`,
+`toTile(x, y)`, `getLayers()`, `isVisible(layer)`, `setVisible(layer, bool)`,
+`getWidth()`, `getHeight()`, `getDimensions()`, `getColumns()`, `getRows()`,
+`getTileWidth()`, `getTileHeight()`.
+
+A `.map` from Lumen's editor: layers of tiles, which of them are in the way, and
+objects such as doors and where a player starts. `import { Tilemap } from
+"lumen:map"`.
+
+```ghost
+let village = new Tilemap('village.map');
+let start = village.getObject('start');
+let player = { x: start.x, y: start.y, width: 12, height: 10 };
+
+function update(dt) {
+  let x = player.x + speed * dt;
+  if (!village.isSolid(x, player.y, player.width, player.height)) {
+    player.x = x;
+  }
+}
+
+function draw() {
+  village.drawBelow('People');
+  drawPlayer();
+  village.drawAbove('People');
+}
+```
+
+Only what can be seen is drawn, wherever a game has moved, turned or scaled its
+canvas to. `drawBelow` and `drawAbove` leave out the layer they name, so that a game
+can draw its characters between the layers. Tiles that move, such as water, move by
+themselves.
+
+`isSolid` is about positions in pixels, not tiles: whether a point, or any part of a
+box, is over something that is in the way. The map knows that itself, as each layer
+says whether its solid tiles, all of them, or none are, or that it opens the way, as
+a bridge does over a river. Everything outside of the map is solid.
+
+An object is a map with `name`, `kind`, `x`, `y`, `width`, `height` and `values`,
+which has whatever was written beside it in the editor, as in `door.values.to`.
+`getObject` answers `null` if there is none with that name.
+
+Tiles are counted from 0, and so are columns and rows; `toTile(x, y)` answers which
+column and row a position is in. `getTile` answers `null` where there is none, and
+`setTile` with `null` takes one away. That is only so for this `Tilemap`, and it
+stays so while the map is changed in the editor: a door that the game has opened
+stays open. `getValues` has what the editor says of the tile that is there, such as
+`{ "kind": "grass" }`.
 
 ### Spritesheet
 
@@ -962,8 +1021,8 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `53_top_down` | a tiled world with a following camera |
 | `60_rpg` | **a complete top-down RPG with turn-based battles** |
 
-`60_rpg` is the one to read first if you are building something. It has a Tiled
-map with per-layer collision and view culling, a smoothed camera with bounds and
+`60_rpg` is the one to read first if you are building something. It has a
+map with per-layer collision, a smoothed camera with bounds and
 screen shake, dt-driven walk animations, depth-sorted characters, NPCs and
 typewriter dialogue, weighted random encounters, front-view turn-based battles
 with spells and items, levelling, a party with equipment and a shared pack,
@@ -980,8 +1039,8 @@ still missing, roughly in the order it will bite.
 running, so it builds for the machine it runs on. There is no way yet to build a
 Windows executable from a Mac.
 
-**Reloading fonts and shaders.** `lumen --watch` changes code, pictures and sounds in a
-game that runs. A font or a shader is read once: a game can make a new one in
+**Reloading fonts and shaders.** `lumen --watch` changes code, pictures, sprites, maps and
+sounds in a game that runs. A font or a shader is read once: a game can make a new one in
 `reloaded(files)`.
 
 **Text input polish.** The pieces are there — `keyboard.startTextInput()` and the
@@ -989,9 +1048,6 @@ game that runs. A font or a shader is read once: a game can make a new one in
 caret movement, selection, and clipboard handling itself.
 
 **Particles.** They can be written in Ghost, and will be fine for most games.
-
-**Tilemaps.** A layer is drawn tile by tile from Ghost, which is fast enough for a
-screen of tiles. One that keeps its tiles on the GPU does not exist.
 
 **Physics.** Axis-aligned collision is a few lines of Ghost, which covers a
 top-down RPG and most puzzle games, and covers nothing that needs slopes, joints,

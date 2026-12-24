@@ -9,6 +9,7 @@ import { Image, Spritesheet, Animation, Sprite } from "lumen:image";
 import "lumen:joystick";
 import "lumen:keyboard";
 import "lumen:lumen";
+import { Tilemap } from "lumen:map";
 import "lumen:mouse";
 import "lumen:system";
 import "lumen:timer";
@@ -31,6 +32,7 @@ function load() {
     images();
     animations();
     sprites();
+    maps();
     fonts();
     windows();
     input();
@@ -88,6 +90,51 @@ function images() {
     is(sheet.getFrameDimensions(), [sheet.getFrameWidth(), sheet.getFrameHeight()]);
     is(sheet.getImage().getWidth(), image.getWidth());
     is(sheet.getQuad(1).getX(), 8);
+}
+
+function maps() {
+    let town = new Tilemap("town.map");
+    is(`${town}`, "Tilemap: town.map, 4x3 tiles, 3 layers");
+    is([town.getWidth(), town.getHeight(), town.getDimensions()], [32, 18, [32, 18]]);
+    is([town.getColumns(), town.getRows()], [4, 3]);
+    is([town.getTileWidth(), town.getTileHeight()], [8, 6]);
+    is(town.getLayers(), ["ground", "things", "bridge"]);
+
+    is([town.getTile("ground", 2, 0), town.getTile("ground", 3, 0)], [2, null]);
+    is([town.getTile("ground", -1, 0), town.getTile("bridge", 1, 1)], [null, 3]);
+    is(town.getValues("ground", 2, 0), { "kind": "water", "deep": 1.5 });
+    is([town.getValues("ground", 0, 0), town.getValues("ground", 3, 0)], [{}, null]);
+    is(town.toTile(8, 5.9), [1, 0]);
+    is(town.toTile(-1, 6), [-1, 1]);
+
+    // Tile 1 is solid, a bridge goes over it, and nobody leaves the map.
+    is([town.isSolid(8, 0), town.isSolid(8, 6), town.isSolid(0, 0)], [true, false, false]);
+    is([town.isSolid(0, 0, 8, 6), town.isSolid(1, 0, 8, 6), town.isSolid(1, 6, 8)], [false, true, false]);
+    // It is as tall as it is wide if only one is said, and so reaches out of the map here.
+    is([town.isSolid(16, 11), town.isSolid(16, 11, 8)], [false, true]);
+    is([town.isSolid(-1, 0), town.isSolid(24, 12, 8, 6), town.isSolid(24, 12, 9, 6)], [true, false, true]);
+
+    is(town.getObjects().length(), 2);
+    let door = town.getObjects("door")[0];
+    is([door.name, door.x, door.height, door.values.to, door.values.locked], ["inn", 8, 6.5, "inn.map", true]);
+    is(town.getObject("start"), { "name": "start", "kind": "", "x": 4, "y": 3, "width": 0, "height": 0, "values": {} });
+    is(town.getObject("nobody"), null);
+
+    // What a game changes is only so for this one.
+    let other = new Tilemap("town.map");
+    town.setTile("ground", 1, 0, 0);
+    town.setTile("ground", 0, 0, null);
+    is([town.getTile("ground", 1, 0), town.isSolid(8, 0), town.getTile("ground", 0, 0)], [0, false, null]);
+    is(other.getTile("ground", 1, 0), 1);
+    is([town.isVisible("bridge"), town.isVisible("ground")], [false, true]);
+    town.setVisible("bridge", true);
+    is([town.isVisible("bridge"), other.isVisible("bridge")], [true, false]);
+
+    town.draw();
+    town.draw(10, 20);
+    town.drawLayer("bridge");
+    town.drawBelow("things", 5, 5);
+    town.drawAbove("things");
 }
 
 function sprites() {

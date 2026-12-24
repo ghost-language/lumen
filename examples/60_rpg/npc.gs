@@ -17,10 +17,10 @@ export class Npc {
   gives;
   given = false;
 
-  constructor(sheet, tileX, tileY, tileSize, options) {
+  constructor(sheet, place, options) {
     this.sheet = sheet;
-    this.x = tileX * tileSize + 1;
-    this.y = tileY * tileSize + 2;
+    this.x = place.x + 1;
+    this.y = place.y + 2;
     this.name = options.name;
     this.lines = options.lines;
     this.frame = options.frame;

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "width": 4,
+  "height": 3,
+  "tileWidth": 8,
+  "tileHeight": 6,
+  "layers": [
+    {
+      "name": "ground",
+      "kind": "tiles",
+      "visible": true,
+      "opacity": 255,
+      "tiles": "town.tiles",
+      "collision": "tiles",
+      "rows": [
+        "  0   1   2   .",
+        "  0   1  4x   .",
+        "  0   0 0yz   ."
+      ]
+    },
+    {
+      "name": "things",
+      "kind": "objects",
+      "objects": [
+        { "name": "start", "kind": "", "x": 4, "y": 3 },
+        { "name": "inn", "kind": "door", "x": 8, "y": 0, "width": 8, "height": 6.5, "values": { "to": "inn.map", "locked": true } }
+      ]
+    },
+    {
+      "name": "bridge",
+      "kind": "tiles",
+      "visible": false,
+      "opacity": 128,
+      "tiles": "town.tiles",
+      "collision": "open",
+      "rows": ["  .   .   .   .", "  .   3   .   ."]
+    }
+  ]
+}

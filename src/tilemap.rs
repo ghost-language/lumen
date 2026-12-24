@@ -1,0 +1,621 @@
+//! Maps that were made in Lumen's editor: layers of tiles, and objects over them.
+//!
+//! A `.map` is JSON, and so is the `.tiles` beside each of its pictures, which says what is known
+//! of the tiles in it.
+
+use crate::bind::{self, Bound};
+use crate::canvas::{Canvas, Picture, Place};
+use crate::engine::Engine;
+use crate::json::{self, Value as Json};
+use crate::paint::Area;
+use crate::{assets, picture};
+use ghost_lang::fault::Kind;
+use ghost_lang::host::{Answer, Call, Class, Value, nearest};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::f64::consts::FRAC_PI_2;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+/// The version of both formats that is known here.
+const VERSION: i64 = 1;
+
+/// A tile and how it is turned. 0 is nothing, and else there is one more than its number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Tile(u32);
+
+/// Mirrored across, mirrored down, and turned to the right after that.
+const TURNS: [(char, u32); 3] = [('x', 1 << 31), ('y', 1 << 30), ('z', 1 << 29)];
+
+/// What the tiles of a picture are.
+struct Sheet {
+    path: PathBuf,
+    picture: Rc<Picture>,
+    size: [i32; 2],
+    margin: i32,
+    spacing: i32,
+    solid: HashSet<u32>,
+    /// What is shown for a tile, and for how many seconds each.
+    moving: HashMap<u32, (Vec<u32>, f64)>,
+    values: HashMap<u32, Value>,
+}
+
+/// What a layer says about where somebody can go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Collision {
+    /// Its solid tiles are in the way.
+    Tiles,
+    /// All of them are.
+    All,
+    Nothing,
+    /// None is, nor what is under them.
+    Open,
+}
+
+struct Layer {
+    name: String,
+    is_visible: bool,
+    opacity: u8,
+    collision: Collision,
+    /// Its place among the sheets of the map. A layer of objects has none.
+    sheet: Option<usize>,
+    tiles: Vec<Tile>,
+    objects: Vec<Object>,
+}
+
+struct Object {
+    name: String,
+    kind: String,
+    /// What a game gets.
+    value: Value,
+}
+
+/// What is in a file.
+struct Map {
+    size: [i32; 2],
+    tile: [i32; 2],
+    layers: Vec<Layer>,
+    sheets: Vec<Sheet>,
+}
+
+/// A file that was loaded, which every map made from it shares.
+pub struct Loaded(RefCell<Rc<Map>>);
+
+/// A map of a game, with what the game has changed on it.
+pub struct Tilemap {
+    path: String,
+    loaded: Rc<Loaded>,
+    /// The tiles that the game has put somewhere, by layer and place.
+    changed: RefCell<HashMap<String, HashMap<[i32; 2], Tile>>>,
+    /// The layers that the game has shown or hidden.
+    shown: RefCell<HashMap<String, bool>>,
+}
+
+// Files
+
+impl Tile {
+    fn new(number: u32) -> Tile {
+        Tile((number + 1).min(TURNS[2].1 - 1))
+    }
+
+    fn number(self) -> Option<u32> {
+        (self.0 & (TURNS[2].1 - 1)).checked_sub(1)
+    }
+
+    fn is_turned(self, how: usize) -> bool {
+        self.0 & TURNS[how].1 != 0
+    }
+
+    /// Reads `12`, `12xz` or a `.` for nothing.
+    fn read(from: &str) -> Option<Tile> {
+        if from == "." {
+            return Some(Tile::default());
+        }
+        let number = from.trim_end_matches(TURNS.map(|it| it.0));
+        let turns = TURNS.iter().filter(|it| from[number.len()..].contains(it.0));
+        Some(Tile(turns.fold(Tile::new(number.parse().ok()?).0, |all, it| all | it.1)))
+    }
+}
+
+/// Reads JSON whose version is known.
+fn open(path: &Path) -> Result<Json, String> {
+    let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
+    let from = json::read(&bytes)?;
+    match json::whole(&from, "version") {
+        Some(1..=VERSION) => Ok(from),
+        Some(_) => Err("it was made with a newer version of Lumen".to_owned()),
+        None => Err("it doesn't say its version".to_owned()),
+    }
+}
+
+fn side(from: &Json, name: &str) -> Result<i32, String> {
+    let side = json::whole(from, name).and_then(|side| i32::try_from(side).ok());
+    side.filter(|side| (1..=4096).contains(side))
+        .ok_or_else(|| format!("its `{name}` can't be right"))
+}
+
+fn tile_number(from: &Json) -> Option<u32> {
+    from.as_i64().and_then(|it| u32::try_from(it).ok())
+}
+
+/// What a game gets for something that JSON has.
+fn value(from: &Json) -> Value {
+    if let Some(is) = from.as_bool() {
+        Value::Bool(is)
+    } else if let Some(number) = from.as_i64() {
+        Value::Integer(number)
+    } else if let Some(number) = from.as_f64() {
+        Value::Decimal(number)
+    } else if let Some(text) = from.as_str() {
+        text.to_owned().into()
+    } else {
+        Value::Null
+    }
+}
+
+fn values(from: Option<&Json>) -> Value {
+    let fields = from.and_then(Json::as_object).unwrap_or_default().iter();
+    Value::Map(fields.map(|(name, it)| (name.clone().into(), value(it))).collect())
+}
+
+impl Map {
+    fn read(canvas: &mut Canvas, path: &Path) -> Result<Map, String> {
+        let from = open(path)?;
+        let size = [side(&from, "width")?, side(&from, "height")?];
+        let mut map = Map {
+            size,
+            tile: [side(&from, "tileWidth")?, side(&from, "tileHeight")?],
+            layers: Vec::new(),
+            sheets: Vec::new(),
+        };
+        let folder = path.parent().unwrap_or(Path::new(""));
+        for it in json::list(&from, "layers") {
+            let name = json::text(it, "name").unwrap_or_default().to_owned();
+            let mut layer = Layer {
+                is_visible: it.get("visible").and_then(Json::as_bool).unwrap_or(true),
+                opacity: json::whole(it, "opacity").unwrap_or(255).clamp(0, 255) as u8,
+                collision: match json::text(it, "collision") {
+                    Some("all") => Collision::All,
+                    Some("nothing") => Collision::Nothing,
+                    Some("open") => Collision::Open,
+                    _ => Collision::Tiles,
+                },
+                sheet: None,
+                tiles: Vec::new(),
+                objects: json::list(it, "objects").iter().map(Object::read).collect(),
+                name,
+            };
+            if json::text(it, "kind") == Some("tiles") {
+                layer.read_tiles(it, size)?;
+                let sheet = json::text(it, "tiles").unwrap_or_default();
+                // One that nothing was drawn on yet may be without.
+                if !sheet.is_empty() {
+                    layer.sheet = Some(map.sheet(canvas, &folder.join(sheet), sheet)?);
+                }
+            }
+            map.layers.push(layer);
+        }
+        Ok(map)
+    }
+
+    fn sheet(&mut self, canvas: &mut Canvas, path: &Path, name: &str) -> Result<usize, String> {
+        if let Some(at) = self.sheets.iter().position(|it| it.path == path) {
+            return Ok(at);
+        }
+        let wrong = |why: String| format!("`{name}`, which it uses, can't be read: {why}");
+        self.sheets.push(Sheet::read(canvas, path).map_err(wrong)?);
+        Ok(self.sheets.len() - 1)
+    }
+}
+
+impl Sheet {
+    fn read(canvas: &mut Canvas, path: &Path) -> Result<Sheet, String> {
+        let from = open(path)?;
+        let name = json::text(&from, "picture").ok_or("it doesn't say which picture it is for")?;
+        let place = path.parent().unwrap_or(Path::new("")).join(name);
+        let load = |place: &PathBuf| {
+            let bytes = std::fs::read(place).map_err(|why| assets::reason(&why));
+            let decoded = bytes.and_then(|it| picture::decode(&it));
+            decoded.map_err(|why| format!("its picture `{name}`: {why}"))
+        };
+        let moving = json::list(&from, "animations").iter().filter_map(|it| {
+            let frames: Vec<u32> =
+                json::list(it, "frames").iter().filter_map(tile_number).collect();
+            let time = json::whole(it, "time").unwrap_or(100).max(1) as f64 / 1000.0;
+            let tile = it.get("tile").and_then(tile_number).filter(|_| !frames.is_empty());
+            Some((tile?, (frames, time)))
+        });
+        let known = from.get("values").and_then(Json::as_object).unwrap_or_default().iter();
+        let gap = |name| json::whole(&from, name).unwrap_or(0).clamp(0, 4096) as i32;
+        Ok(Sheet {
+            path: path.to_owned(),
+            picture: canvas.picture(place, load)?,
+            size: [side(&from, "width")?, side(&from, "height")?],
+            margin: gap("margin"),
+            spacing: gap("spacing"),
+            solid: json::list(&from, "solid").iter().filter_map(tile_number).collect(),
+            moving: moving.collect(),
+            values: known
+                .filter_map(|(tile, it)| Some((tile.parse().ok()?, values(Some(it)))))
+                .collect(),
+        })
+    }
+
+    /// Which part of the picture shows a tile after some seconds, if there is such a one.
+    fn part(&self, tile: u32, seconds: f64) -> Option<Area> {
+        let tile = match self.moving.get(&tile) {
+            Some((frames, time)) => frames[(seconds / time) as usize % frames.len()],
+            None => tile,
+        };
+        // The picture can change while a game is being made.
+        let picture = self.picture.size().map(|it| it as i32);
+        let [columns, rows] = [0, 1].map(|side| {
+            let room = picture[side] - 2 * self.margin + self.spacing;
+            (room / (self.size[side] + self.spacing)).max(0)
+        });
+        let tile = i32::try_from(tile).ok().filter(|it| *it < columns * rows)?;
+        let at = |it: i32, side: usize| self.margin + it * (self.size[side] + self.spacing);
+        let [width, height] = self.size;
+        Some(Area { x: at(tile % columns, 0), y: at(tile / columns, 1), width, height })
+    }
+}
+
+impl Layer {
+    fn read_tiles(&mut self, from: &Json, [across, down]: [i32; 2]) -> Result<(), String> {
+        let rows = json::list(from, "rows");
+        for y in 0..down as usize {
+            let row = rows.get(y).and_then(Json::as_str).unwrap_or_default();
+            for tile in row.split_whitespace().take(across as usize) {
+                let wrong = || format!("`{tile}` in row {} of `{}` is no tile", y + 1, self.name);
+                self.tiles.push(Tile::read(tile).ok_or_else(wrong)?);
+            }
+            self.tiles.resize((y + 1) * across as usize, Tile::default());
+        }
+        Ok(())
+    }
+}
+
+impl Object {
+    fn read(from: &Json) -> Object {
+        let text = |name| json::text(from, name).unwrap_or_default().to_owned();
+        let number = |name| from.get(name).map_or(Value::Integer(0), value);
+        let (name, kind) = (text("name"), text("kind"));
+        let pairs = [
+            ("name", name.clone().into()),
+            ("kind", kind.clone().into()),
+            ("x", number("x")),
+            ("y", number("y")),
+            ("width", number("width")),
+            ("height", number("height")),
+            ("values", values(from.get("values"))),
+        ];
+        let value =
+            Value::Map(pairs.map(|(name, it)| (name.to_owned().into(), it)).into_iter().collect());
+        Object { name, kind, value }
+    }
+}
+
+/// Reads the maps again that are made of a file, and answers whether there are any.
+pub fn reread(engine: &Engine, path: &Path) -> Result<bool, String> {
+    let maps = engine.maps.borrow();
+    let mut is_known = false;
+    for (known, loaded) in maps.iter() {
+        let is_used = assets::is_same(known, path)
+            || loaded.0.borrow().sheets.iter().any(|it| assets::is_same(&it.path, path));
+        if is_used {
+            is_known = true;
+            let map = Map::read(&mut engine.canvas.borrow_mut(), known)?;
+            *loaded.0.borrow_mut() = Rc::new(map);
+        }
+    }
+    Ok(is_known)
+}
+
+// In a game
+
+impl Tilemap {
+    fn load(engine: &Engine, call: &Call) -> Answer<Tilemap> {
+        let path = assets::path(engine, call, 0)?;
+        let known = engine.maps.borrow().get(&path).cloned();
+        let loaded = match known {
+            Some(loaded) => loaded,
+            None => {
+                let map = Map::read(&mut engine.canvas.borrow_mut(), &path);
+                let map = map.map_err(|why| assets::failure(call, 0, &path, &why))?;
+                let loaded = Rc::new(Loaded(RefCell::new(Rc::new(map))));
+                engine.maps.borrow_mut().insert(path, loaded.clone());
+                loaded
+            }
+        };
+        let path = call.string(0)?.to_owned();
+        Ok(Tilemap { path, loaded, changed: RefCell::default(), shown: RefCell::default() })
+    }
+
+    fn map(&self) -> Rc<Map> {
+        self.loaded.0.borrow().clone()
+    }
+
+    /// The layer that an argument names.
+    fn layer(&self, call: &Call, map: &Map, index: usize) -> Answer<usize> {
+        let name = call.string(index)?;
+        if let Some(at) = map.layers.iter().position(|it| it.name == name) {
+            return Ok(at);
+        }
+        let message = format!("can't find the layer `{name}` in `{}`", self.path);
+        let names: Vec<&str> = map.layers.iter().map(|it| it.name.as_str()).collect();
+        let help = match nearest(name, names.iter().copied()) {
+            Some(meant) => format!("did you mean \"{meant}\"?"),
+            None if names.is_empty() => "it has no layers yet".to_owned(),
+            None => format!("it has {}", names.join(", ")),
+        };
+        Err(Box::new(call.fault_about(index, Kind::Argument, message).with_help(help)))
+    }
+
+    /// What is at a place on a layer. Nothing is outside of the map.
+    fn tile(&self, map: &Map, layer: &Layer, at: [i32; 2]) -> Tile {
+        let [x, y] = at;
+        if x < 0 || y < 0 || x >= map.size[0] || y >= map.size[1] {
+            return Tile::default();
+        }
+        let changed = self.changed.borrow();
+        let changed = changed.get(&layer.name).and_then(|it| it.get(&at)).copied();
+        let written = || layer.tiles.get((y * map.size[0] + x) as usize).copied();
+        changed.or_else(written).unwrap_or_default()
+    }
+
+    fn is_shown(&self, layer: &Layer) -> bool {
+        self.shown.borrow().get(&layer.name).copied().unwrap_or(layer.is_visible)
+    }
+
+    fn draw(&self, engine: &Engine, map: &Map, layers: std::ops::Range<usize>, at: [f64; 2]) {
+        let mut canvas = engine.canvas.borrow_mut();
+        let seconds = engine.clock.elapsed.get();
+        let Some([left, top, width, height]) = canvas.visible() else { return };
+        for layer in map.layers[layers].iter().filter(|it| self.is_shown(it) && it.opacity > 0) {
+            let Some(sheet) = layer.sheet.map(|at| &map.sheets[at]) else { continue };
+            let (tile, size) = (map.tile, sheet.size);
+            // Tiles that are larger than their place reach over those above and to the right.
+            let more = [0, 1].map(|side| f64::from((size[side] - tile[side]).max(0)));
+            let seen = |from: f64, to: f64, side: usize| {
+                let place = |it: f64| (it - at[side]) / f64::from(tile[side]);
+                let last = f64::from(map.size[side]);
+                (place(from).floor().clamp(0.0, last) as i32)
+                    ..(place(to).ceil().clamp(0.0, last) as i32)
+            };
+            let (across, down) =
+                (seen(left - more[0], left + width, 0), seen(top, top + height + more[1], 1));
+            canvas.push(true);
+            let color = &mut canvas.color.0[3];
+            *color = (u32::from(*color) * u32::from(layer.opacity) / 255) as u8;
+            for (x, y) in down.flat_map(|y| across.clone().map(move |x| (x, y))) {
+                let tile = self.tile(map, layer, [x, y]);
+                let part = tile.number().and_then(|it| sheet.part(it, seconds));
+                let Some(part) = part else { continue };
+                let corner = [x * map.tile[0], (y + 1) * map.tile[1] - size[1]];
+                let corner = [0, 1].map(|side| at[side] + f64::from(corner[side]));
+                let mut place = Place::at(corner[0], corner[1]);
+                if tile.0 >= TURNS[2].1 {
+                    // It turns around its middle.
+                    let middle = size.map(|it| f64::from(it) / 2.0);
+                    let turned = |how| tile.is_turned(how);
+                    place = Place {
+                        x: corner[0] + middle[0],
+                        y: corner[1] + middle[1],
+                        turn: if turned(2) { FRAC_PI_2 } else { 0.0 },
+                        scale: [0, 1].map(|how| if turned(how) { -1.0 } else { 1.0 }),
+                        origin: middle,
+                    };
+                }
+                canvas.draw_picture(&sheet.picture, Some(part), place);
+            }
+            canvas.pop();
+        }
+    }
+
+    /// Whether something at a place is in the way.
+    fn is_solid(&self, map: &Map, at: [i32; 2]) -> bool {
+        // Nobody walks out of the map.
+        if at[0] < 0 || at[1] < 0 || at[0] >= map.size[0] || at[1] >= map.size[1] {
+            return true;
+        }
+        let mut is_solid = false;
+        for layer in &map.layers {
+            let Some(tile) = self.tile(map, layer, at).number() else { continue };
+            match layer.collision {
+                Collision::Open => return false,
+                Collision::All => is_solid = true,
+                Collision::Tiles => {
+                    is_solid |= layer.sheet.is_some_and(|it| map.sheets[it].solid.contains(&tile));
+                }
+                Collision::Nothing => {}
+            }
+        }
+        is_solid
+    }
+
+    /// The places that a box is over.
+    fn places(map: &Map, from: [f64; 2], size: [f64; 2]) -> [std::ops::RangeInclusive<i32>; 2] {
+        [0, 1].map(|side| {
+            let tile = f64::from(map.tile[side]);
+            let first = (from[side] / tile).floor() as i32;
+            // Its far edge is only beside what it touches.
+            let last = ((from[side] + size[side].max(0.0)) / tile).ceil() as i32 - 1;
+            first..=last.max(first)
+        })
+    }
+}
+
+/// Where a map is drawn, which is at the start of everything unless a game says it.
+fn corner(call: &Call, first: usize) -> Answer<[f64; 2]> {
+    Ok([call.number_or(first, 0.0)?, call.number_or(first + 1, 0.0)?])
+}
+
+fn cell(call: &Call, first: usize) -> Answer<[i32; 2]> {
+    Ok([bind::pixels(call, first)?, bind::pixels(call, first + 1)?])
+}
+
+/// The class of maps.
+pub fn tilemap_class(engine: &Rc<Engine>) -> Class<Tilemap> {
+    let class = Class::<Tilemap>::new("Tilemap", "a tilemap").text(|this| {
+        let map = this.map();
+        let [across, down] = map.size;
+        format!("Tilemap: {}, {across}x{down} tiles, {} layers", this.path, map.layers.len())
+    });
+    let class = Bound::new(engine, class)
+        .made_by(1, |engine, call| Tilemap::load(engine, call))
+        .method("draw", 0..=2, |engine, this, call| {
+            let map = this.map();
+            this.draw(engine, &map, 0..map.layers.len(), corner(call, 0)?);
+            Ok(())
+        })
+        .method("drawLayer", 1..=3, |engine, this, call| {
+            let map = this.map();
+            let at = this.layer(call, &map, 0)?;
+            this.draw(engine, &map, at..at + 1, corner(call, 1)?);
+            Ok(())
+        })
+        .method("drawBelow", 1..=3, |engine, this, call| {
+            let map = this.map();
+            this.draw(engine, &map, 0..this.layer(call, &map, 0)?, corner(call, 1)?);
+            Ok(())
+        })
+        .method("drawAbove", 1..=3, |engine, this, call| {
+            let map = this.map();
+            let from = this.layer(call, &map, 0)? + 1;
+            this.draw(engine, &map, from..map.layers.len(), corner(call, 1)?);
+            Ok(())
+        })
+        .getter("getWidth", |this| this.map().size[0] * this.map().tile[0])
+        .getter("getHeight", |this| this.map().size[1] * this.map().tile[1])
+        .getter("getDimensions", |this| {
+            let map = this.map();
+            bind::list([0, 1].map(|side| map.size[side] * map.tile[side]))
+        })
+        .getter("getColumns", |this| this.map().size[0])
+        .getter("getRows", |this| this.map().size[1])
+        .getter("getTileWidth", |this| this.map().tile[0])
+        .getter("getTileHeight", |this| this.map().tile[1]);
+    with_tiles(class).done()
+}
+
+fn with_tiles(class: Bound<Class<Tilemap>>) -> Bound<Class<Tilemap>> {
+    class
+        .getter("getLayers", |this| {
+            let map = this.map();
+            bind::list(map.layers.iter().map(|it| it.name.clone()))
+        })
+        .method("isVisible", 1, |_, this, call| {
+            let map = this.map();
+            Ok(this.is_shown(&map.layers[this.layer(call, &map, 0)?]))
+        })
+        .method("setVisible", 2, |_, this, call| {
+            let map = this.map();
+            let name = map.layers[this.layer(call, &map, 0)?].name.clone();
+            this.shown.borrow_mut().insert(name, call.boolean(1)?);
+            Ok(())
+        })
+        .method("getTile", 3, |_, this, call| {
+            let map = this.map();
+            let layer = &map.layers[this.layer(call, &map, 0)?];
+            let tile = this.tile(&map, layer, cell(call, 1)?).number();
+            Ok(tile.map_or(Value::Null, |it| Value::Integer(it.into())))
+        })
+        .method("setTile", 4, |_, this, call| {
+            let map = this.map();
+            let layer = &map.layers[this.layer(call, &map, 0)?];
+            let at = cell(call, 1)?;
+            let [across, down] = map.size;
+            if at[0] < 0 || at[1] < 0 || at[0] >= across || at[1] >= down {
+                let message =
+                    format!("can't change ({}, {}), which is outside the map", at[0], at[1]);
+                let help = format!(
+                    "it is {across}x{down} tiles, and they are counted from 0. `toTile(x, y)` \
+                     answers which one is at a position"
+                );
+                return Err(Box::new(call.fault_about(1, Kind::Index, message).with_help(help)));
+            }
+            let Some(sheet) = layer.sheet.map(|it| &map.sheets[it]) else {
+                let message = format!("can't put a tile on `{}`, which has none", layer.name);
+                return bind::wrong(call, 0, message, "it has objects, or no picture yet");
+            };
+            let mut tile = Tile::default();
+            if !call.is_null(3) {
+                let number = bind::pixels(call, 3)?;
+                let is_there = |it: &u32| sheet.part(*it, 0.0).is_some();
+                let Some(number) = u32::try_from(number).ok().filter(is_there) else {
+                    let message = format!("can't use tile {number}, which the sheet doesn't have");
+                    let help = "tiles are numbered from 0, from left to right and top to bottom, \
+                                and `null` takes away what is there";
+                    let fault = call.fault_about(3, Kind::Index, message);
+                    return Err(Box::new(fault.with_help(help)));
+                };
+                tile = Tile::new(number);
+            }
+            this.changed.borrow_mut().entry(layer.name.clone()).or_default().insert(at, tile);
+            Ok(())
+        })
+        .method("getValues", 3, |_, this, call| {
+            let map = this.map();
+            let layer = &map.layers[this.layer(call, &map, 0)?];
+            let Some(tile) = this.tile(&map, layer, cell(call, 1)?).number() else {
+                return Ok(Value::Null);
+            };
+            let known = layer.sheet.and_then(|it| map.sheets[it].values.get(&tile).cloned());
+            Ok(known.unwrap_or(Value::Map(Vec::new())))
+        })
+        .method("toTile", 2, |_, this, call| {
+            let tile = this.map().tile;
+            let [x, y] = call.numbers()?;
+            let place = |it: f64, side: usize| (it / f64::from(tile[side])).floor() as i64;
+            Ok(bind::list([place(x, 0), place(y, 1)]))
+        })
+        .method("isSolid", 2..=4, |_, this, call| {
+            let map = this.map();
+            let from = [call.number(0)?, call.number(1)?];
+            let width = call.number_or(2, 0.0)?;
+            let size = [width, call.number_or(3, width)?];
+            let [across, down] = Tilemap::places(&map, from, size);
+            let mut all = down.flat_map(|y| across.clone().map(move |x| [x, y]));
+            // What is far outside is found at its first place already.
+            Ok(all.any(|at| this.is_solid(&map, at)))
+        })
+        .method("getObjects", 0..=1, |_, this, call| {
+            let kind = if call.count() == 1 { Some(call.string(0)?) } else { None };
+            let map = this.map();
+            let all = map.layers.iter().flat_map(|it| &it.objects);
+            let all = all.filter(|it| kind.is_none_or(|kind| it.kind == kind));
+            Ok(bind::list(all.map(|it| it.value.clone())))
+        })
+        .method("getObject", 1, |_, this, call| {
+            let (name, map) = (call.string(0)?, this.map());
+            let found = map.layers.iter().flat_map(|it| &it.objects).find(|it| it.name == name);
+            Ok(found.map_or(Value::Null, |it| it.value.clone()))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_tiles_and_how_they_are_turned() {
+        let read = |from: &str| {
+            let tile = Tile::read(from).unwrap();
+            (tile.number(), [0, 1, 2].map(|how| tile.is_turned(how)))
+        };
+        assert_eq!(read("."), (None, [false; 3]));
+        assert_eq!(read("0"), (Some(0), [false; 3]));
+        assert_eq!(read("120xz"), (Some(120), [true, false, true]));
+        assert_eq!(read("7y"), (Some(7), [false, true, false]));
+        assert!(Tile::read("x").is_none() && Tile::read("-1").is_none());
+    }
+
+    #[test]
+    fn a_box_is_over_the_places_it_covers() {
+        let map = Map { size: [9, 9], tile: [16, 16], layers: Vec::new(), sheets: Vec::new() };
+        let places = |from, size| Tilemap::places(&map, from, size);
+        assert_eq!(places([16.0, 0.0], [16.0, 17.0]), [1..=1, 0..=1]);
+        assert_eq!(places([15.5, -1.0], [1.0, 0.0]), [0..=1, -1..=-1]);
+        assert_eq!(places([32.0, 32.0], [0.0, 0.0]), [2..=2, 2..=2]);
+    }
+}

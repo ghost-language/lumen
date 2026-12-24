@@ -277,6 +277,51 @@ function draw() {
 }
 
 #[test]
+fn a_map_goes_on_with_its_new_tiles_and_what_the_game_has_changed() {
+    let folder = Folder::new("map");
+    folder.paint("red.png", [8, 8], RED);
+    folder.paint("green.png", [8, 8], GREEN);
+    let tiles = |picture: &str, solid: &str| {
+        format!(
+            r#"{{ "version": 1, "picture": "{picture}", "width": 8, "height": 8, "solid": [{solid}] }}"#
+        )
+    };
+    let map = |rows: &str| {
+        format!(
+            r#"{{ "version": 1, "width": 3, "height": 1, "tileWidth": 8, "tileHeight": 8, "layers": [
+                {{ "name": "ground", "kind": "tiles", "tiles": "a.tiles", "rows": ["{rows}"] }}] }}"#
+        )
+    };
+    folder.save("a.tiles", &tiles("red.png", ""));
+    folder.save("town.map", &map("0 . ."));
+    folder.save(
+        "main.gs",
+        r#"
+import { Tilemap } from "lumen:map";
+import "lumen:window";
+let town = new Tilemap("town.map");
+function load() { town.setTile("ground", 2, 0, 0); }
+function draw() { town.draw(); window.setTitle(`${town.isSolid(1, 1)}`); }
+"#,
+    );
+    let mut played = Played::new(folder);
+    let look = |played: &mut Played| [2, 10, 18].map(|x| played.pixel(x, 2));
+    let [none, red, green] = [[0, 0, 0], [255, 0, 0], [0, 255, 0]];
+    assert_eq!(look(&mut played), [red, none, red]);
+    assert_eq!(played.title(), "false");
+
+    let done = played.change("town.map", &map("0 0 ."));
+    assert_eq!(done, went_on(&["town.map"]));
+    assert_eq!(look(&mut played), [red, red, red], "the game has put the last one there itself");
+    played.change("a.tiles", &tiles("green.png", "0"));
+    assert_eq!(look(&mut played), [green; 3]);
+    assert_eq!(played.title(), "true");
+
+    assert_eq!(played.change("town.map", "{}").refused, ["town.map"]);
+    assert_eq!(look(&mut played), [green; 3]);
+}
+
+#[test]
 fn a_sound_is_read_again() {
     let folder = Folder::new("sound");
     let blip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/blip.wav");

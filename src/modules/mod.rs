@@ -10,6 +10,7 @@ mod image;
 mod joystick;
 mod keyboard;
 mod lumen;
+mod map;
 mod mouse;
 mod system;
 mod timer;
@@ -32,6 +33,7 @@ pub fn register(engine: &Rc<Engine>, ghost: &mut Interpreter) {
         joystick::module,
         keyboard::module,
         lumen::module,
+        map::module,
         mouse::module,
         system::module,
         timer::module,

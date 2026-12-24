@@ -20,10 +20,10 @@ export class Player {
   walked;
   animations;
 
-  constructor(sheet, tileX, tileY, tileSize, characterIndex) {
+  constructor(sheet, place, characterIndex) {
     this.sheet = sheet;
-    this.x = tileX * tileSize + 1;
-    this.y = tileY * tileSize + 2;
+    this.x = place.x + 1;
+    this.y = place.y + 2;
 
     // How far the player has walked since the last encounter roll.
     this.walked = 0;
@@ -135,16 +135,10 @@ export class Player {
     }
   }
 
-  // canOccupy tests the four corners of the player's collision box. A box this
-  // small never spans more than one tile, so the corners are enough.
+  // canOccupy asks the map whether the player's collision box would touch
+  // anything that is in the way there.
   canOccupy(x, y, map) {
-    let right = x + this.width - 1;
-    let bottom = y + this.height - 1;
-
-    return !map.isSolidAt(x, y)
-      and !map.isSolidAt(right, y)
-      and !map.isSolidAt(x, bottom)
-      and !map.isSolidAt(right, bottom);
+    return !map.isSolid(x, y, this.width, this.height);
   }
 
   // facingPoint is the spot just in front of the player, which is what

@@ -11,6 +11,7 @@ use crate::panel::Panels;
 use crate::sound::Sound;
 use crate::sprite::Loaded;
 use crate::text::{Font, SILVER_SIZE};
+use crate::tilemap;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -121,6 +122,8 @@ pub struct Engine {
     pub canvas: RefCell<Canvas>,
     /// The sprites that were loaded, by the paths of their files.
     pub sprites: RefCell<HashMap<PathBuf, Rc<Loaded>>>,
+    /// The maps, in the same way.
+    pub maps: RefCell<HashMap<PathBuf, Rc<tilemap::Loaded>>>,
     /// The font that `canvas.print()` writes with.
     pub font: RefCell<Rc<Font>>,
     /// The one that is there from the start.
@@ -164,6 +167,7 @@ impl Engine {
             folder,
             canvas: RefCell::new(canvas),
             sprites: RefCell::default(),
+            maps: RefCell::default(),
             font: RefCell::new(first_font.clone()),
             first_font,
             // As on every system with a keyboard, a game hears of what is typed from the
@@ -194,6 +198,7 @@ impl Engine {
             folder: _,
             canvas,
             sprites,
+            maps,
             font,
             first_font,
             input,
@@ -208,6 +213,7 @@ impl Engine {
         } = self;
         canvas.borrow_mut().reset(SIZE);
         sprites.borrow_mut().clear();
+        maps.borrow_mut().clear();
         *font.borrow_mut() = first_font.clone();
         let mouse = input.borrow().mouse;
         *input.borrow_mut() = Input { is_typing: true, mouse, ..Input::default() };

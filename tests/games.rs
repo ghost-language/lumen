@@ -72,6 +72,10 @@ fn fails(name: &str, program: &str, wanted: &str) {
         .file("bad.wgsl", "fn paint(pixel: Pixel) -> vec4f {\n    return vec3f(1.0);\n}\n");
     let sprite = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/hero.sprite");
     std::fs::copy(sprite, folder.0.join("hero.sprite")).unwrap();
+    for (name, old, new) in [("town.map", "", ""), ("lost.map", "town.tiles", "towm.tiles")] {
+        folder.file(name, &include_str!("everything/town.map").replace(old, new));
+    }
+    folder.file("town.tiles", include_str!("everything/town.tiles"));
     let output = folder.run(lumen(), &["."]);
     let said = said(&output);
     assert!(said.contains(wanted), "{name} should say\n{wanted}\nbut says\n{said}");
@@ -81,7 +85,8 @@ fn fails(name: &str, program: &str, wanted: &str) {
 #[test]
 fn failures_are_reported_where_they_are() {
     let import = "import canvas, { Shader } from \"lumen:canvas\";\nimport \"lumen:color\";\nimport \"lumen:keyboard\";\n\
-                  import \"lumen:filesystem\";\nimport { Image, Sprite } from \"lumen:image\";\n";
+                  import \"lumen:filesystem\";\nimport { Image, Sprite } from \"lumen:image\";\n\
+                  import { Tilemap } from \"lumen:map\";\n";
     let cases = [
         ("syntax", "function draw( {}", "syntax error: "),
         ("top", "let x = null;\nx.y;", "property error: `x` is null, so it has no `y`"),
@@ -115,6 +120,26 @@ fn failures_are_reported_where_they_are() {
             "can't play `wakl`, because `hero.sprite` has no such one",
         ),
         ("sprite", "new Sprite(\"bad.wgsl\");", "can't load `bad.wgsl`: it is not a PNG"),
+        (
+            "layer",
+            "let map = new Tilemap(\"town.map\"); map.getTile(\"grund\", 0, 0);",
+            "can't find the layer `grund` in `town.map`",
+        ),
+        (
+            "place",
+            "let map = new Tilemap(\"town.map\"); map.setTile(\"ground\", 4, 0, 0);",
+            "can't change (4, 0), which is outside the map",
+        ),
+        (
+            "tile",
+            "let map = new Tilemap(\"town.map\"); map.setTile(\"ground\", 0, 0, 6);",
+            "can't use tile 6, which the sheet doesn't have",
+        ),
+        (
+            "tiles",
+            "new Tilemap(\"lost.map\");",
+            "can't load `lost.map`: `towm.tiles`, which it uses, can't be read: there is no such file",
+        ),
         ("save", "function load() { filesystem.read(\"../secret\"); }", "can't reach `../secret`"),
         ("shader", "let shader = new Shader(\"bad.wgsl\");", "can't use `bad.wgsl:2`: "),
     ];
