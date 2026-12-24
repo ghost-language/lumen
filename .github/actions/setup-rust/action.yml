@@ -1,0 +1,54 @@
+name: Set up what Lumen is built with
+description: >-
+  Checks out Ghost beside Lumen, where Cargo.toml looks for it, and installs the
+  toolchain that rust-toolchain.toml names.
+
+inputs:
+  ghost-ref:
+    description: The ghost-language/ghost ref to build against.
+    required: true
+
+runs:
+  using: composite
+  steps:
+
+    - name: Check out Ghost
+      uses: actions/checkout@v4
+      with:
+        repository: ghost-language/ghost
+        ref: ${{ inputs.ghost-ref }}
+        path: ghost
+
+    - name: Install Rust
+      shell: bash
+      working-directory: lumen
+      run: |
+        if ! command -v rustup >/dev/null; then
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        rustup toolchain install
+        cargo --version
+
+    # For gamepads. The container that releases are built in is not a Debian.
+    - name: Install libudev (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        if command -v dnf >/dev/null; then
+          dnf install -y systemd-devel pkgconf-pkg-config
+        else
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libudev-dev pkg-config
+        fi
+
+    - name: Keep what was built
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          lumen/target
+        key: rust-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('lumen/Cargo.lock', 'lumen/rust-toolchain.toml') }}
+        restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-

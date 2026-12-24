@@ -1,14 +1,14 @@
-import "lumen:canvas"
-import Map from 'map'
+import "lumen:canvas";
+import { Map } from 'map';
 
-map = new Map('resources/map.json')
+let map = new Map('resources/map.json');
 
 function update() {
-  map.update()
+  map.update();
 }
 
 function draw() {
-  canvas.scale(4)
+  canvas.scale(4);
   
-  map.draw()
+  map.draw();
 }

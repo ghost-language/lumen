@@ -1,14 +1,14 @@
-import "lumen:canvas"
-import "lumen:color"
-import "lumen:mouse"
-import "lumen:window"
-import { Image } from "lumen:image"
+import "lumen:canvas";
+import "lumen:color";
+import "lumen:mouse";
+import "lumen:window";
+import { Image } from "lumen:image";
 
-cursor = new Image('resources/cursor.png')
-dots = []
+let cursor = new Image('resources/cursor.png');
+let dots = [];
 
 function load() {
-  mouse.hideCursor()
+  mouse.hideCursor();
 }
 
 function update() {
@@ -16,23 +16,23 @@ function update() {
     dots.push({
       x: mouse.x.floor(),
       y: mouse.y.floor()
-    })
+    });
   }
 }
 
 function draw() {
-  scale = 4
+  let scale = 4;
 
-  canvas.scale(scale)
-  canvas.setColor(color.white)
+  canvas.scale(scale);
+  canvas.setColor(color.white);
 
-  for (i = 0; i < dots.length(); i++) {
-    canvas.point(dots[i].x / scale, dots[i].y / scale)
+  for (let i = 0; i < dots.length(); i++) {
+    canvas.point(dots[i].x / scale, dots[i].y / scale);
   }
 
-  cursor.draw(mouse.x / scale, mouse.y / scale)
+  cursor.draw(mouse.x / scale, mouse.y / scale);
 
-  canvas.scale(2)
-  canvas.print('FPS: ' + window.fps.toString(), 5, 5)
-  canvas.print('Points: ' + dots.length().toString(), 5, 20)
+  canvas.scale(2);
+  canvas.print('FPS: ' + window.fps.toString(), 5, 5);
+  canvas.print('Points: ' + dots.length().toString(), 5, 20);
 }

@@ -1,14 +1,14 @@
-import "lumen:canvas"
-import Player from 'player'
+import "lumen:canvas";
+import { Player } from 'player';
 
-player = new Player()
+let player = new Player();
 
 function update() {
-  player.update()
+  player.update();
 }
 
 function draw() {
-  canvas.scale(2)
+  canvas.scale(2);
   
-  player.draw()
+  player.draw();
 }

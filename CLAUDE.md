@@ -2,15 +2,110 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## The move to Rust
+
+Lumen is moving from Go to Rust together with Ghost, whose `RUST.md` has the plan.
+Phases 5 and 7 there are about Lumen. `src/` is the Rust version, and the examples,
+the README and `install.sh` are for it. `cmd/`, `engine/`, `modules/` and
+`resources/*.go` are the Go version, which stays only to compare with: it reads
+programs from before Ghost 1.0, which the examples no longer are. Change it only when
+asked.
+
 ## Build and Development Commands
 
 ```bash
-make build              # Build dist/lumen for this machine
-make run EXAMPLE=60_rpg # Build and run an example
-make test               # Unit tests, headless through SDL's dummy driver
-make examples           # Start every example for a few seconds, reporting any that fail
-make check              # fmt, vet, test, examples — what CI runs
+make build              # target/release/lumen
+make run EXAMPLE=60_rpg # build and run an example
+make test               # unit tests, small games, and every example played at random
+make examples           # run every example for a few seconds, without a window
+make check              # fmt, clippy, test, examples: what CI runs
+make go                 # the Go version, which needs SDL2
 ```
+
+`Cargo.toml` looks for Ghost in `../ghost`, so Lumen is built against whatever is
+checked out there. `LUMEN_HEADLESS=1` runs a game without a window, sound or GPU, and
+`LUMEN_HEADLESS=gpu` without a window.
+
+## Architecture Overview
+
+Lumen is a game engine that runs games written in Ghost. A game is a folder with
+a `main.gs` in it defining callbacks; Lumen drives them.
+
+- `main.rs`, `cli.rs`: the command. `archive.rs` packages a game, and appends one to
+  the program for `lumen build`.
+- `play.rs`: the window and its events. `game.rs`: starts a game, calls its callbacks,
+  keeps time, and is all that a run without a window needs.
+- `mach.rs`: makes room for a game in a program for the Mac, which has to be signed.
+- `engine.rs`: `Engine`, what every module and object shares, as an `Rc` with cells
+  inside. **Never hold a borrow of one across a call into Ghost**: the game may call
+  back into the same thing.
+- `modules/`: one file for each `lumen:` module. `bind.rs` puts them and the classes
+  on Ghost's host API (`ghost_lang::host`), and reads arguments that are Lumen's, such
+  as a color or an image.
+- `image.rs`, `text.rs`, `color.rs`, `shader.rs`, `sound.rs`: the objects a game holds.
+- `canvas.rs`: turns what a game draws into a `Frame` of vertices and steps. Draws in
+  a row with the same texture, blend mode, shader and scissor are one step. Small
+  images share one texture (`atlas.rs`), and what is off screen is left out.
+- `paint/`: a `Painter` turns a `Frame` into pixels. `gpu.rs` is the one for a window,
+  and `software.rs` the one for tests and servers, which has no shaders.
+- `gamepad.rs`, `clipboard.rs`, `picture.rs`, `glyphs.rs`: each wraps one library.
+
+### Dependencies
+
+Windows, the GPU, sound and the decoders are from
+[Rune](https://github.com/anomalyco/rune), pinned to one commit in `Cargo.toml`, and
+gamepads are from `gilrs`. Each crate is used from one file, which `Cargo.toml` names,
+so that it can be replaced. Add no others without asking. `unsafe` is forbidden.
+
+### Reports
+
+Ghost's rules apply: read the paragraph on reports in its `CLAUDE.md`. Messages start
+lower-case, say "can't", name values with their article, and quote code in backticks.
+Whatever goes wrong because of an argument is made with `Call::fault` or
+`bind::wrong`, never by hand. `report.rs` writes a failure to the console and shows it
+in the window, as a player has no terminal. A panic in Lumen is reported as an
+internal error, and ends the game. Anything else the command says goes through
+`terminal.rs`, which paints it like `ghost` does.
+
+The window is an app of its own, in `src/report/`. What it says comes from Ghost
+(`Interpreter::parts`), so that it says the same as the terminal: change it there.
+- `letters.rs`: text in Inter and JetBrains Mono, placed to a quarter of a pixel.
+- `icons.rs`: icons from [Lucide](https://lucide.dev/icons/), read from their own files in
+  `resources/icons/`. For another, add its file as it is and a line to `Icon`. Lucide's
+  `sun` is Lumen's logo, so use it for nothing else.
+- `pen.rs`: the colours of both themes, and parts such as buttons, rows and badges. A part
+  that can be pressed leaves a `Zone` with its `Action`.
+- `shell.rs`: `Shell` has what is open, chosen and scrolled, and `Frame` lays out the
+  sidebar, the page and the panel. Everything is laid out again for each frame, in
+  pixels of the design; `report.rs` works out how many of the display's that is.
+
+The layout, its sizes and its colours are modelled on Affect UI's app shell. Nothing of
+theirs is in here. The fonts in `resources/` are cut down to the letters that a report
+needs, and their licences are next to them. A letter that they lack comes from the
+built-in font.
+
+### Tests
+
+`tests/everything/main.gs` calls every function and method there is: a new one goes in
+there. `tests/games.rs` runs it and the reports, `package` and `build` through the real
+program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
+`Engine::reset`, too. `tests/play.rs` plays each example with random keys. To compare
+what is drawn, use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder>
+cargo test report` writes a picture of the error window in every size, theme and state:
+look at them after changing it.
+
+### Releases
+
+`.github/workflows/build.yml` builds, tests and archives every platform, for CI and for
+a release. Players install with `install.sh`, which `install_test.sh` tests, and which
+depends on the names of the archives. There is no Homebrew cask and no crate. Before
+tagging, change the version in `Cargo.toml`.
+
+# The Go version
+
+What follows is about the Go version only.
+
+Its examples are gone from here: `git show 30d3d31` has them as they were.
 
 Lumen links SDL2 through cgo, so a build always targets the machine that ran it.
 `go.mod` points at `../ghost`, so the Ghost that Lumen builds against is whatever

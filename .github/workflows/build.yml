@@ -1,0 +1,101 @@
+name: Build
+
+# Builds, tests and archives Lumen for every platform. CI does it for each change,
+# so that a release does nothing for the first time.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The Lumen ref to build.
+        type: string
+        default: ""
+      ghost-ref:
+        description: The Ghost ref to build against.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 45
+    strategy:
+      # Knowing which other platforms are broken is the useful part.
+      fail-fast: false
+      matrix:
+        include:
+          # In a container with a C library from 2018, because a program runs with
+          # the one it was built with or a newer one.
+          - name: linux_amd64
+            os: ubuntu-latest
+            container: quay.io/pypa/manylinux_2_28_x86_64
+          - name: linux_arm64
+            os: ubuntu-24.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64
+          - name: darwin_amd64
+            os: macos-15-intel
+          - name: darwin_arm64
+            os: macos-latest
+          - name: windows_amd64
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: lumen
+    steps:
+
+    - name: Check out Lumen
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref }}
+        path: lumen
+
+    - name: Set up Rust
+      uses: ./lumen/.github/actions/setup-rust
+      with:
+        ghost-ref: ${{ inputs.ghost-ref }}
+
+    # Windows would otherwise ask players for the Visual C++ runtime.
+    - name: Build
+      env:
+        RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+      run: cargo build --release --locked
+
+    # These package a game and build one, and run both.
+    - name: Test
+      env:
+        RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+      run: cargo test --release --locked
+
+    # install.sh takes `lumen` from the top of lumen_<version>_<platform>.tar.gz.
+    - name: Archive
+      env:
+        NAME: ${{ matrix.name }}
+      run: |
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+        archive="lumen_${version}_$NAME"
+        mkdir -p stage dist-archive
+        cp LICENSE README.md stage
+        # The fonts and icons inside Lumen ask for theirs to be there too.
+        cat resources/*-LICENSE.txt resources/icons/LICENSE.txt > stage/NOTICES.txt
+        if [ "$RUNNER_OS" = Windows ]; then
+          cp target/release/lumen.exe stage
+          (cd stage && 7z a -tzip "../dist-archive/$archive.zip" ./* >/dev/null)
+        else
+          cp target/release/lumen stage
+          tar -czf "dist-archive/$archive.tar.gz" -C stage lumen LICENSE NOTICES.txt README.md
+        fi
+        ls -l dist-archive
+
+    - name: Upload the archive
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ matrix.name }}
+        path: lumen/dist-archive/*
+        if-no-files-found: error
+        retention-days: 7

@@ -1,0 +1,51 @@
+[package]
+name = "lumen"
+version = "0.3.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "A 2D game engine for games written in Ghost."
+repository = "https://github.com/ghost-language/lumen"
+
+[dependencies]
+ghost-lang = { path = "../ghost/crates/ghost-lang" }
+
+# Rune: windows, the GPU, sound output, and the decoders. Every crate is pinned to
+# the one commit, and each is used from one file, which is named here.
+rune-audio = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }       # src/sound.rs
+rune-codecs = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }      # src/picture.rs
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }        # src/paint/gpu.rs
+rune-deflate = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }     # src/archive.rs
+rune-font = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }        # src/glyphs.rs
+rune-gpu = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }         # src/paint/gpu.rs
+rune-jpeg = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }        # src/picture.rs
+rune-media-av = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }    # src/sound.rs
+rune-sha = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }         # src/archive.rs
+rune-transfer = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }    # src/clipboard.rs
+rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }        # src/shader.rs
+rune-wgsl-gpu = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }    # src/paint/gpu.rs
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }      # src/play.rs, src/keys.rs
+
+# Gamepads, which Rune does not have.
+gilrs = "0.11"                                                                                                      # src/gamepad.rs
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", features = ["macos"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", features = ["windows"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+rune-window = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", features = ["wayland", "wayland-dlopen", "x11"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+# Decoding and drawing are too slow to work with otherwise.
+[profile.dev.package."*"]
+opt-level = 2
