@@ -84,8 +84,11 @@ export class Player {
 
       let before = { x: this.x, y: this.y };
 
-      this.moveX(dx, map);
-      this.moveY(dy, map);
+      // The map stops the player at what is in the way, one axis at a time, so
+      // that pressing into a wall diagonally slides along it.
+      let moved = map.move(this.x, this.y, this.width, this.height, dx, dy);
+      this.x = moved.x;
+      this.y = moved.y;
 
       this.walked = this.walked + math.distance(before.x, before.y, this.x, this.y);
 
@@ -115,30 +118,6 @@ export class Player {
     }
 
     if (direction.y < 0) { this.facing = 'up'; } else { this.facing = 'down'; }
-  }
-
-  // Movement is resolved one axis at a time: a player pressing into a wall
-  // diagonally then slides along it instead of sticking.
-  moveX(amount, map) {
-    let target = this.x + amount;
-
-    if (this.canOccupy(target, this.y, map)) {
-      this.x = target;
-    }
-  }
-
-  moveY(amount, map) {
-    let target = this.y + amount;
-
-    if (this.canOccupy(this.x, target, map)) {
-      this.y = target;
-    }
-  }
-
-  // canOccupy asks the map whether the player's collision box would touch
-  // anything that is in the way there.
-  canOccupy(x, y, map) {
-    return !map.isSolid(x, y, this.width, this.height);
   }
 
   // facingPoint is the spot just in front of the player, which is what

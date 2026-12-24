@@ -114,6 +114,20 @@ function maps() {
     is([town.isSolid(16, 11), town.isSolid(16, 11, 8)], [false, true]);
     is([town.isSolid(-1, 0), town.isSolid(24, 12, 8, 6), town.isSolid(24, 12, 9, 6)], [true, false, true]);
 
+    // Tile 1 is as high as a half, from its top.
+    is([town.isSolid(8, 3), town.isSolid(8, 0, 8, 3), town.isSolid(8, 3, 8, 3)], [false, true, false]);
+    let moved = town.move(1, 1, 5, 3, 4, 0);
+    is([moved.x, moved.y, moved.right, moved.left, moved.below], [3, 1, true, false, false]);
+    moved = town.move(9, 4, 2, 2, 0, -3);
+    is([moved.y, moved.above], [3, true]);
+    moved = town.move(9, 13, 2, 2, 40, 40);
+    is([moved.x, moved.y, moved.right, moved.below], [30, 16, true, true]);
+
+    is([town.hasFlag("wet", 17, 1), town.hasFlag("wet", 1, 1), town.hasFlag("wet", 9, 1, 8)], [true, false, true]);
+    // The bridge is over what is wet there.
+    is([town.hasFlag("cold", 9, 7), town.hasFlag("cold", 9, 1)], [false, true]);
+    is([town.getFlags("ground", 2, 0), town.getFlags("ground", 1, 0), town.getFlags("ground", 3, 0)], [["wet"], ["cold"], []]);
+
     is(town.getObjects().length(), 2);
     let door = town.getObjects("door")[0];
     is([door.name, door.x, door.height, door.values.to, door.values.locked], ["inn", 8, 6.5, "inn.map", true]);

@@ -140,15 +140,14 @@ Pencil, eraser, fill, line, rectangle, select and move, pick a colour; layers; a
 taken from the picture; frames with onion skin, and a preview that plays. Saves one `.png`
 in a grid of equal cells, which is what `new Spritesheet(path, width, height)` reads.
 
-A PNG can't hold layers or the names and speeds of animations. Those go in `hero.json`
-beside `hero.png`, and without it the picture still opens, as one layer. Lumen would have
-to learn to read the names (§6).
+A PNG can't hold layers or the names and speeds of animations. Those go in a
+`.sprite`, which is a ZIP with the picture in it. `new Sprite(path)` reads it, or a PNG.
 
 ### Maps
 Tiles from a sheet, several layers, stamp, erase, fill, rectangle, automatic edges between
 terrains, and objects: points and boxes with a name and values, for where a player starts
-or a door leads. **Saves Tiled's JSON**, as `52_tiled_maps` and `60_rpg` read it already, and Tiled
-opens it too. What Tiled knows and we don't must survive being saved: keep it, untouched.
+or a door leads. **Saves a format of our own**, a `.map` for the layers and a `.tiles` for what is known
+of the tiles, which `new Tilemap(path)` reads. A map from Tiled can be turned into one.
 
 ### Sounds
 A generator for jumps, coins, hits and lasers in the manner of sfxr, with a button for a
@@ -189,8 +188,8 @@ nothing to Lumen that is only for the editor.
 
 | What | For | When |
 |---|---|---|
-| A `Tilemap` that reads Tiled's JSON, and draws only what is seen. Two examples carry one of their own today. | Maps. Useful without an editor. | Phase 3 |
-| Animations by name, from `hero.json`. | Sprites. Useful without an editor. | Phase 2 |
+| A `Tilemap` that reads the editor's maps, draws only what is seen, and moves a box among what is in its way. | Maps. Useful without an editor. | **Built** |
+| Animations by name, from a `.sprite`. | Sprites. Useful without an editor. | **Built** |
 | Starting again when a file changes, as `lumen --watch`. `Game::restart` is there. | Play. Useful with any editor. | Phase 1 |
 | A painter that draws into somebody else's device, and a way to stop a game that hangs. | The game inside the editor | Phase 5 |
 

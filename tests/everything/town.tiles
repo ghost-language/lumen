@@ -4,6 +4,11 @@
   "width": 8,
   "height": 6,
   "solid": [1],
+  "shapes": { "1": "0,0 8,0 8,3 0,3" },
+  "flags": [
+    { "name": "wet", "color": "#2379ea", "tiles": [2, 4] },
+    { "name": "cold", "color": "#2fa75a", "tiles": [1] }
+  ],
   "animations": [{ "tile": 4, "frames": [4, 5], "time": 100 }],
   "values": { "2": { "kind": "water", "deep": 1.5 } }
 }

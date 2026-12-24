@@ -16,6 +16,7 @@ pub mod bind;
 pub mod canvas;
 pub mod cli;
 pub mod clipboard;
+mod collide;
 pub mod color;
 pub mod engine;
 pub mod game;

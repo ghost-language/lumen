@@ -651,7 +651,9 @@ also takes a PNG, which is one frame.
 ### Tilemap
 
 `draw([x, y])`, `drawLayer(layer, [x, y])`, `drawBelow(layer, [x, y])`,
-`drawAbove(layer, [x, y])`, `isSolid(x, y, [width, height])`,
+`drawAbove(layer, [x, y])`, `move(x, y, width, height, dx, dy)`,
+`isSolid(x, y, [width, height])`, `hasFlag(name, x, y, [width, height])`,
+`getFlags(layer, column, row)`,
 `getObject(name)`, `getObjects([kind])`, `getTile(layer, column, row)`,
 `setTile(layer, column, row, tile)`, `getValues(layer, column, row)`,
 `toTile(x, y)`, `getLayers()`, `isVisible(layer)`, `setVisible(layer, bool)`,
@@ -668,10 +670,12 @@ let start = village.getObject('start');
 let player = { x: start.x, y: start.y, width: 12, height: 10 };
 
 function update(dt) {
-  let x = player.x + speed * dt;
-  if (!village.isSolid(x, player.y, player.width, player.height)) {
-    player.x = x;
-  }
+  let { x, y, width, height } = player;
+  let speed = 60 * dt;
+  if (village.hasFlag('mud', x, y, width, height)) { speed = speed / 2; }
+  let moved = village.move(x, y, width, height, speed, 0);
+  player.x = moved.x;
+  player.y = moved.y;
 }
 
 function draw() {
@@ -686,10 +690,24 @@ canvas to. `drawBelow` and `drawAbove` leave out the layer they name, so that a 
 can draw its characters between the layers. Tiles that move, such as water, move by
 themselves.
 
-`isSolid` is about positions in pixels, not tiles: whether a point, or any part of a
-box, is over something that is in the way. The map knows that itself, as each layer
-says whether its solid tiles, all of them, or none are, or that it opens the way, as
-a bridge does over a river. Everything outside of the map is solid.
+`move` takes a box, in pixels, and how far it wants to go. It goes as far as nothing
+is in its way, slides along walls and up and down slopes, and answers a map with the
+`x` and `y` it has come to, and `left`, `right`, `above` and `below`, which say on
+which sides it was stopped. The map knows what is in the way itself: in the editor
+each tile can be, all of it or a part with up to 16 corners, and each layer says
+whether its solid tiles, all of them, or none are, or that it opens the way, as a
+bridge does over a river. A tile can also be a platform, which only holds what comes
+from above. Everything outside of the map is solid.
+
+`isSolid` only asks: whether a point, or any part of a box, is over something that is
+in the way. Platforms aren't.
+
+A flag is a name that tiles have in the editor, such as `water`, `ladder` or `hurts`,
+and what it means is up to the game. `hasFlag` is true if a tile with it is under a
+point or any part of a box, on any layer. What is under a layer that opens the way
+doesn't count, so nobody gets wet on a bridge. A name that no tile sheet of the map
+has is an error, with the one that was probably meant. `getFlags` answers the names
+that the tile at one place has.
 
 An object is a map with `name`, `kind`, `x`, `y`, `width`, `height` and `values`,
 which has whatever was written beside it in the editor, as in `door.values.to`.
@@ -1011,6 +1029,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `07_animations` | frame animation |
 | `08_tilemap` | drawing a grid of tiles |
 | `09_sprites` | playing a sprite from the editor |
+| `10_maps` | walking around on a map from the editor |
 | `11_camera` | following a player |
 | `12_mouse` | pointer position and buttons |
 | `13_mouse_select` | click-and-drag selection |

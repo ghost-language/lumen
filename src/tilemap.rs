@@ -5,6 +5,7 @@
 
 use crate::bind::{self, Bound};
 use crate::canvas::{Canvas, Picture, Place};
+use crate::collide::{self, Mover, Shape};
 use crate::engine::Engine;
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
@@ -35,6 +36,11 @@ struct Sheet {
     margin: i32,
     spacing: i32,
     solid: HashSet<u32>,
+    /// The corners of those that aren't all solid, in pixels of the tile.
+    shapes: HashMap<u32, Vec<[f64; 2]>>,
+    /// Those that only hold what comes from above.
+    platforms: HashSet<u32>,
+    flags: Vec<(String, HashSet<u32>)>,
     /// What is shown for a tile, and for how many seconds each.
     moving: HashMap<u32, (Vec<u32>, f64)>,
     values: HashMap<u32, Value>,
@@ -106,6 +112,18 @@ impl Tile {
         self.0 & TURNS[how].1 != 0
     }
 
+    /// Where a point of the tile is once it is turned: mirrored, and then to the right.
+    fn place(self, [x, y]: [f64; 2], [wide, tall]: [f64; 2]) -> [f64; 2] {
+        let x = if self.is_turned(0) { wide - x } else { x };
+        let y = if self.is_turned(1) { tall - y } else { y };
+        let middle = [wide / 2.0, tall / 2.0];
+        if self.is_turned(2) {
+            [middle[0] + middle[1] - y, middle[1] + x - middle[0]]
+        } else {
+            [x, y]
+        }
+    }
+
     /// Reads `12`, `12xz` or a `.` for nothing.
     fn read(from: &str) -> Option<Tile> {
         if from == "." {
@@ -132,6 +150,16 @@ fn side(from: &Json, name: &str) -> Result<i32, String> {
     let side = json::whole(from, name).and_then(|side| i32::try_from(side).ok());
     side.filter(|side| (1..=4096).contains(side))
         .ok_or_else(|| format!("its `{name}` can't be right"))
+}
+
+/// Reads `0,8 16,8 16,16`, which are the corners of a shape.
+fn corners(from: &Json) -> Option<Vec<[f64; 2]>> {
+    let corner = |it: &str| {
+        let (x, y) = it.split_once(',')?;
+        Some([x.parse::<i32>().ok()?.into(), y.parse::<i32>().ok()?.into()])
+    };
+    let all: Option<Vec<_>> = from.as_str()?.split_whitespace().map(corner).collect();
+    all.filter(|it| it.len() > 2)
 }
 
 fn tile_number(from: &Json) -> Option<u32> {
@@ -225,6 +253,13 @@ impl Sheet {
             let tile = it.get("tile").and_then(tile_number).filter(|_| !frames.is_empty());
             Some((tile?, (frames, time)))
         });
+        let tiles = |of: &Json, name| -> HashSet<u32> {
+            json::list(of, name).iter().filter_map(tile_number).collect()
+        };
+        let shapes = from.get("shapes").and_then(Json::as_object).unwrap_or_default().iter();
+        let flags = json::list(&from, "flags")
+            .iter()
+            .filter_map(|it| Some((json::text(it, "name")?.to_owned(), tiles(it, "tiles"))));
         let known = from.get("values").and_then(Json::as_object).unwrap_or_default().iter();
         let gap = |name| json::whole(&from, name).unwrap_or(0).clamp(0, 4096) as i32;
         Ok(Sheet {
@@ -233,12 +268,19 @@ impl Sheet {
             size: [side(&from, "width")?, side(&from, "height")?],
             margin: gap("margin"),
             spacing: gap("spacing"),
-            solid: json::list(&from, "solid").iter().filter_map(tile_number).collect(),
+            solid: tiles(&from, "solid"),
+            shapes: shapes.filter_map(|(it, of)| Some((it.parse().ok()?, corners(of)?))).collect(),
+            platforms: tiles(&from, "platforms"),
+            flags: flags.collect(),
             moving: moving.collect(),
             values: known
                 .filter_map(|(tile, it)| Some((tile.parse().ok()?, values(Some(it)))))
                 .collect(),
         })
+    }
+
+    fn flags_of(&self, tile: u32) -> impl Iterator<Item = &str> {
+        self.flags.iter().filter(move |it| it.1.contains(&tile)).map(|it| it.0.as_str())
     }
 
     /// Which part of the picture shows a tile after some seconds, if there is such a one.
@@ -412,25 +454,109 @@ impl Tilemap {
         }
     }
 
-    /// Whether something at a place is in the way.
-    fn is_solid(&self, map: &Map, at: [i32; 2]) -> bool {
-        // Nobody walks out of the map.
-        if at[0] < 0 || at[1] < 0 || at[0] >= map.size[0] || at[1] >= map.size[1] {
-            return true;
+    /// What is in the way around a box: the edges of the map, as nobody walks out of it, and the
+    /// solid tiles near it.
+    fn shapes(&self, map: &Map, it: Mover) -> Vec<Shape> {
+        let end = [0, 1].map(|side| f64::from(map.size[side] * map.tile[side]));
+        let far = 1e9;
+        let mut shapes = Vec::new();
+        for (is_near, edge) in [
+            (it.at[0] < 0.0, [-far, -far, 0.0, far]),
+            (it.at[1] < 0.0, [-far, -far, far, 0.0]),
+            (it.at[0] + it.size[0] >= end[0], [end[0], -far, far, far]),
+            (it.at[1] + it.size[1] >= end[1], [-far, end[1], far, far]),
+        ] {
+            shapes.extend(is_near.then(|| Shape::block(edge, false)));
         }
-        let mut is_solid = false;
-        for layer in &map.layers {
-            let Some(tile) = self.tile(map, layer, at).number() else { continue };
-            match layer.collision {
-                Collision::Open => return false,
-                Collision::All => is_solid = true,
-                Collision::Tiles => {
-                    is_solid |= layer.sheet.is_some_and(|it| map.sheets[it].solid.contains(&tile));
-                }
-                Collision::Nothing => {}
+        // A tile that is larger than its place reaches over those above and to the right.
+        let more = [0, 1].map(|side| {
+            let more = map.sheets.iter().filter(|it| !it.shapes.is_empty()).map(|it| it.size[side]);
+            (more.max().unwrap_or(0) - 1).max(0) / map.tile[side]
+        });
+        let [across, down] = Tilemap::places(map, it.at, it.size);
+        let within = |from: i32, to: i32, side: usize| from.max(0)..=to.min(map.size[side] - 1);
+        let across = within(across.start().saturating_sub(more[0]), *across.end(), 0);
+        for y in within(*down.start(), down.end().saturating_add(more[1]), 1) {
+            for x in across.clone() {
+                self.shapes_at(map, [x, y], &mut shapes);
             }
         }
-        is_solid
+        shapes
+    }
+
+    fn shapes_at(&self, map: &Map, at: [i32; 2], shapes: &mut Vec<Shape>) {
+        let before = shapes.len();
+        for layer in &map.layers {
+            let tile = self.tile(map, layer, at);
+            let Some(number) = tile.number() else { continue };
+            let sheet = layer.sheet.map(|it| &map.sheets[it]);
+            match layer.collision {
+                // It is free here whatever else there is.
+                Collision::Open => return shapes.truncate(before),
+                Collision::Nothing => continue,
+                Collision::Tiles if !sheet.is_some_and(|it| it.solid.contains(&number)) => continue,
+                Collision::Tiles | Collision::All => {}
+            }
+            let is_platform = sheet.is_some_and(|it| it.platforms.contains(&number));
+            let [left, top] = [0, 1].map(|side| f64::from(at[side] * map.tile[side]));
+            let [wide, tall] = map.tile.map(f64::from);
+            let shape = sheet.and_then(|it| Some((it, it.shapes.get(&number)?)));
+            let Some((sheet, corners)) = shape else {
+                shapes.push(Shape::block([left, top, left + wide, top + tall], is_platform));
+                continue;
+            };
+            let size = sheet.size.map(f64::from);
+            let from = [left, top + tall - size[1]];
+            let corners = corners.iter().map(|it| {
+                let it = tile.place(*it, size);
+                [from[0] + it[0], from[1] + it[1]]
+            });
+            shapes.push(Shape::new(corners.collect(), is_platform));
+        }
+    }
+
+    /// Whether a tile that a box is over has a flag. What is under a bridge doesn't count.
+    fn has_flag(&self, map: &Map, flag: &str, it: Mover) -> bool {
+        let [across, down] = Tilemap::places(map, it.at, it.size);
+        let within = |of: &std::ops::RangeInclusive<i32>, side: usize| {
+            (*of.start()).max(0)..=(*of.end()).min(map.size[side] - 1)
+        };
+        let across = within(&across, 0);
+        within(&down, 1).flat_map(|y| across.clone().map(move |x| [x, y])).any(|at| {
+            for layer in map.layers.iter().rev() {
+                let Some(tile) = self.tile(map, layer, at).number() else { continue };
+                let sheet = layer.sheet.map(|it| &map.sheets[it]);
+                if sheet.is_some_and(|it| it.flags_of(tile).any(|name| name == flag)) {
+                    return true;
+                }
+                if layer.collision == Collision::Open {
+                    break;
+                }
+            }
+            false
+        })
+    }
+
+    /// The flag that an argument names, which one of the map's sheets has to know.
+    fn flag<'a>(&self, call: &'a Call, map: &Map, index: usize) -> Answer<&'a str> {
+        let name = call.string(index)?;
+        let mut names: Vec<&str> =
+            map.sheets.iter().flat_map(|it| &it.flags).map(|it| it.0.as_str()).collect();
+        if names.contains(&name) {
+            return Ok(name);
+        }
+        names.sort_unstable();
+        names.dedup();
+        let message = format!("can't find the flag `{name}` in the tiles of `{}`", self.path);
+        let help = match nearest(name, names.iter().copied()) {
+            Some(meant) => format!("did you mean \"{meant}\"?"),
+            None if names.is_empty() => {
+                "they have none yet. Flags are made in the editor, on the page of the tiles"
+                    .to_owned()
+            }
+            None => format!("they have {}", names.join(", ")),
+        };
+        Err(Box::new(call.fault_about(index, Kind::Argument, message).with_help(help)))
     }
 
     /// The places that a box is over.
@@ -439,7 +565,7 @@ impl Tilemap {
             let tile = f64::from(map.tile[side]);
             let first = (from[side] / tile).floor() as i32;
             // Its far edge is only beside what it touches.
-            let last = ((from[side] + size[side].max(0.0)) / tile).ceil() as i32 - 1;
+            let last = ((from[side] + size[side].max(0.0)) / tile - 1e-7).ceil() as i32 - 1;
             first..=last.max(first)
         })
     }
@@ -452,6 +578,14 @@ fn corner(call: &Call, first: usize) -> Answer<[f64; 2]> {
 
 fn cell(call: &Call, first: usize) -> Answer<[i32; 2]> {
     Ok([bind::pixels(call, first)?, bind::pixels(call, first + 1)?])
+}
+
+/// A box, of which the size can be left out for a point, or the height for a square.
+fn mover(call: &Call, first: usize) -> Answer<Mover> {
+    let at = [call.number(first)?, call.number(first + 1)?];
+    let wide = call.number_or(first + 2, 0.0)?;
+    let tall = call.number_or(first + 3, wide)?;
+    Ok(Mover { at, size: [wide.max(0.0), tall.max(0.0)] })
 }
 
 /// The class of maps.
@@ -571,13 +705,45 @@ fn with_tiles(class: Bound<Class<Tilemap>>) -> Bound<Class<Tilemap>> {
         })
         .method("isSolid", 2..=4, |_, this, call| {
             let map = this.map();
-            let from = [call.number(0)?, call.number(1)?];
-            let width = call.number_or(2, 0.0)?;
-            let size = [width, call.number_or(3, width)?];
-            let [across, down] = Tilemap::places(&map, from, size);
-            let mut all = down.flat_map(|y| across.clone().map(move |x| [x, y]));
-            // What is far outside is found at its first place already.
-            Ok(all.any(|at| this.is_solid(&map, at)))
+            let it = mover(call, 0)?;
+            Ok(collide::is_blocked(&this.shapes(&map, it), it))
+        })
+        .method("move", 6, |_, this, call| {
+            let map = this.map();
+            let it = mover(call, 0)?;
+            let by = [call.number(4)?, call.number(5)?];
+            // What is around it all the way, and a little more for the slopes on it.
+            let more = by[0].abs().max(1.0) * 2.0 + 1.0;
+            let around = Mover {
+                at: [it.at[0] + by[0].min(0.0) - 1.0, it.at[1] + by[1].min(0.0) - more],
+                size: [it.size[0] + by[0].abs() + 2.0, it.size[1] + by[1].abs() + more * 2.0],
+            };
+            let moved = collide::go(&this.shapes(&map, around), it, by);
+            let fields = [
+                ("x", Value::Decimal(moved.at[0])),
+                ("y", Value::Decimal(moved.at[1])),
+                ("left", Value::Bool(moved.left)),
+                ("right", Value::Bool(moved.right)),
+                ("above", Value::Bool(moved.above)),
+                ("below", Value::Bool(moved.below)),
+            ];
+            let fields = fields.into_iter().map(|(name, it)| (name.to_owned().into(), it));
+            Ok(Value::Map(fields.collect()))
+        })
+        .method("hasFlag", 3..=5, |_, this, call| {
+            let map = this.map();
+            let flag = this.flag(call, &map, 0)?;
+            Ok(this.has_flag(&map, flag, mover(call, 1)?))
+        })
+        .method("getFlags", 3, |_, this, call| {
+            let map = this.map();
+            let layer = &map.layers[this.layer(call, &map, 0)?];
+            let tile = this.tile(&map, layer, cell(call, 1)?).number();
+            let flags = tile
+                .zip(layer.sheet)
+                .into_iter()
+                .flat_map(|(tile, sheet)| map.sheets[sheet].flags_of(tile).map(str::to_owned));
+            Ok(bind::list(flags))
         })
         .method("getObjects", 0..=1, |_, this, call| {
             let kind = if call.count() == 1 { Some(call.string(0)?) } else { None };
@@ -617,5 +783,6 @@ mod tests {
         assert_eq!(places([16.0, 0.0], [16.0, 17.0]), [1..=1, 0..=1]);
         assert_eq!(places([15.5, -1.0], [1.0, 0.0]), [0..=1, -1..=-1]);
         assert_eq!(places([32.0, 32.0], [0.0, 0.0]), [2..=2, 2..=2]);
+        assert_eq!(places([19.7, 0.0], [12.3, 16.0]), [1..=1, 0..=0], "it is a little over 32");
     }
 }
