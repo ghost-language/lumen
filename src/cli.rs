@@ -20,6 +20,8 @@ Flags:
     -v  show version
     -o  output path for build and package
 
+    --watch  go on with files as they are saved, without starting again
+
 Running a game:
 
     lumen main.gs             run a game from its entry file
@@ -27,6 +29,7 @@ Running a game:
     lumen game.lumen          run a packaged game
     lumen                     run the main.gs beside the binary,
                               or in the working directory
+    lumen --watch mygame      run a game while you work on it
 
     With LUMEN_HEADLESS=1 a game runs without a window or sound, and stops
     at the first failure. With LUMEN_HEADLESS=gpu it draws with the GPU.
@@ -60,7 +63,7 @@ fn try_run(arguments: Vec<OsString>) -> Result<i32, String> {
     // A game that is in here gets everything else for itself.
     match archive::unpack_own() {
         Ok(None) => {}
-        Ok(Some(folder)) => return play::run(&folder.join(ENTRY)),
+        Ok(Some(folder)) => return play::run(&folder.join(ENTRY), false),
         Err(why) => return Err(format!("can't unpack the game in this program: {why}")),
     }
     let first = arguments.first().map(|first| first.to_string_lossy().into_owned());
@@ -74,11 +77,15 @@ fn try_run(arguments: Vec<OsString>) -> Result<i32, String> {
             Ok(0)
         }
         Some(command @ ("package" | "build" | "fuse")) => ship(command, &arguments[1..]),
+        Some("--watch") => match arguments.get(1) {
+            Some(target) => play::run(&find(Path::new(target))?, true),
+            None => play::run(&find_here()?, true),
+        },
         Some(flag) if flag.starts_with('-') => {
             Err(format!("there is no flag `{flag}`; `lumen -h` lists them"))
         }
-        Some(_) => play::run(&find(Path::new(&arguments[0]))?),
-        None => play::run(&find_here()?),
+        Some(_) => play::run(&find(Path::new(&arguments[0]))?, false),
+        None => play::run(&find_here()?, false),
     }
 }
 

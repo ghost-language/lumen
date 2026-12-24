@@ -2,6 +2,7 @@
 import audio, { Source } from "lumen:audio";
 import canvas, { Target, Quad, Shader } from "lumen:canvas";
 import "lumen:color";
+import "lumen:editor";
 import "lumen:filesystem";
 import font, { Font } from "lumen:font";
 import { Image, Spritesheet, Animation } from "lumen:image";
@@ -221,6 +222,8 @@ function engine() {
     is(lumen.version.split(".").length(), 3);
     lumen.setTargetFps(120);
     is(lumen.getTargetFps(), 120);
+    is(editor.isOpen, false);
+    editor.panel("Nobody looks", (panel) => { throw new Error("nobody should"); });
     is(["linux", "darwin", "windows"].contains(system.os), true);
     is(system.processorCount > 0, true);
     is(system.getPowerInfo().length(), 3);

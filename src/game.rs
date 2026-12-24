@@ -3,6 +3,7 @@
 use crate::engine::{Engine, SIZE};
 use crate::gamepad::Change;
 use crate::input::Button;
+use crate::live::Live;
 use crate::modules;
 use crate::report::{Reports, Verdict};
 use crate::terminal::warn;
@@ -66,9 +67,9 @@ pub enum Event {
 
 /// A game and the engine it runs in.
 pub struct Game {
-    ghost: Interpreter,
-    engine: Rc<Engine>,
-    reports: Reports,
+    pub(crate) ghost: Interpreter,
+    pub(crate) engine: Rc<Engine>,
+    pub(crate) reports: Reports,
     last: Instant,
     /// When the current frame should have begun.
     due: Instant,
@@ -81,6 +82,8 @@ pub struct Game {
     main: PathBuf,
     /// Whether it began again since somebody asked.
     has_restarted: bool,
+    /// What changes it while it runs, if anything does.
+    pub(crate) live: Option<Live>,
 }
 
 impl Game {
@@ -99,11 +102,17 @@ impl Game {
             status: None,
             main: PathBuf::new(),
             has_restarted: false,
+            live: None,
         }
     }
 
     /// Runs the file of a game, and then its `load()`.
     pub fn start(&mut self, main: &Path) {
+        self.run(main);
+        self.tell_beginning();
+    }
+
+    fn run(&mut self, main: &Path) {
         main.clone_into(&mut self.main);
         let name = main.file_name().unwrap_or_default().to_string_lossy();
         let done = match std::fs::read_to_string(main) {
@@ -164,7 +173,7 @@ impl Game {
         self.status.unwrap_or(i32::from(has_failed))
     }
 
-    fn raise(&mut self, faults: &[Fault], place: &str, can_resume: bool) {
+    pub(crate) fn raise(&mut self, faults: &[Fault], place: &str, can_resume: bool) {
         self.reports.raise(&self.engine, &self.ghost, faults, place, can_resume);
         if self.reports.shown.is_some() {
             self.show_cursor(true);
@@ -176,7 +185,7 @@ impl Game {
     }
 
     /// A program can end itself, with a status or without.
-    fn follow_exit(&mut self) {
+    pub(crate) fn follow_exit(&mut self) {
         if let Some(status) = self.ghost.exit_status() {
             self.status = Some(status);
             self.engine.is_running.set(false);
@@ -184,7 +193,7 @@ impl Game {
     }
 
     /// Calls a function of the game, if it has one by that name.
-    fn callback(&mut self, name: &str, given: &[Value]) -> Value {
+    pub(crate) fn callback(&mut self, name: &str, given: &[Value]) -> Value {
         if self.reports.shown.is_some() || self.is_over() || !self.ghost.declares(name) {
             return Value::Null;
         }
@@ -309,7 +318,7 @@ impl Game {
 
     /// Gives the player the cursor while there is a report, or lets the game have it
     /// again as it was.
-    fn show_cursor(&self, has_report: bool) {
+    pub(crate) fn show_cursor(&self, has_report: bool) {
         let (stage, window) = (&self.engine.stage, &self.engine.window);
         stage.set_hand(false);
         stage.show_cursor(has_report || !self.engine.input.borrow().is_cursor_hidden);
@@ -346,6 +355,7 @@ impl Game {
     }
 
     fn run_frame(&mut self, delta: f64, window: [u32; 2]) {
+        self.follow_live();
         let engine = self.engine.clone();
         let changes = engine.pads.borrow_mut().poll();
         for change in changes {

@@ -7,6 +7,7 @@ use crate::canvas::Canvas;
 use crate::gamepad::Pads;
 use crate::input::Input;
 use crate::paint::Painter;
+use crate::panel::Panels;
 use crate::sound::Sound;
 use crate::text::{Font, SILVER_SIZE};
 use std::cell::{Cell, RefCell};
@@ -134,6 +135,8 @@ pub struct Engine {
     pub window: WindowState,
     /// The name of the folder that it saves in.
     pub identity: RefCell<String>,
+    /// What it shows in the editor.
+    pub panels: Panels,
     /// Whether it goes on.
     pub is_running: Cell<bool>,
 }
@@ -173,6 +176,7 @@ impl Engine {
                 is_relative: Cell::new(false),
             },
             identity: RefCell::new("lumen".to_owned()),
+            panels: Panels::default(),
             is_running: Cell::new(true),
         })
     }
@@ -193,6 +197,7 @@ impl Engine {
             stage,
             window,
             identity,
+            panels,
             is_running,
         } = self;
         canvas.borrow_mut().reset(SIZE);
@@ -214,6 +219,7 @@ impl Engine {
         stage.set_typing(true);
 
         "lumen".clone_into(&mut identity.borrow_mut());
+        panels.all.borrow_mut().clear();
         is_running.set(true);
     }
 

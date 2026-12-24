@@ -89,7 +89,9 @@ built-in font.
 `tests/everything/main.gs` calls every function and method there is: a new one goes in
 there. `tests/games.rs` runs it and the reports, `package` and `build` through the real
 program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
-`Engine::reset`, too. `tests/play.rs` plays each example with random keys. To compare
+`Engine::reset`, too. `src/live.rs` changes a game while it runs and talks to the editor
+that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` does both. What a
+game has loaded from a file has to be read again in `Game::reread`. `tests/play.rs` plays each example with random keys. To compare
 what is drawn, use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder>
 cargo test report` writes a picture of the error window in every size, theme and state:
 look at them after changing it.

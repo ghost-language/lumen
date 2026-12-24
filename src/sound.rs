@@ -8,7 +8,7 @@ use ghost_lang::host::{Answer, Call, Class, Value};
 use rune_media_av::audio::{AudioOutput, AudioOutputSpec, SampleFormat};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -142,7 +142,7 @@ pub struct Sound {
     /// Why nothing is heard, if nothing is.
     trouble: RefCell<Option<String>>,
     is_silent: bool,
-    clips: RefCell<HashMap<PathBuf, Arc<Clip>>>,
+    clips: RefCell<HashMap<PathBuf, Rc<RefCell<Arc<Clip>>>>>,
 }
 
 impl Sound {
@@ -229,6 +229,20 @@ impl Sound {
         self.clips.borrow_mut().clear();
     }
 
+    /// Reads a file again if it is one of a sound, and answers whether it is. What is
+    /// playing plays on as it was.
+    pub fn reread(&self, path: &Path) -> Result<bool, String> {
+        let clips = self.clips.borrow();
+        let mut known = clips.iter().filter(|(known, _)| assets::is_same(known, path)).peekable();
+        if known.peek().is_none() {
+            return Ok(false);
+        }
+        let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
+        let clip = Arc::new(Clip::decode(&bytes)?);
+        known.for_each(|(_, it)| *it.borrow_mut() = clip.clone());
+        Ok(true)
+    }
+
     /// Holds every sound, or lets it go on.
     pub fn pause(&self, is_paused: bool) {
         self.mixer().voices.iter_mut().for_each(|voice| voice.is_paused = is_paused);
@@ -238,7 +252,8 @@ impl Sound {
 /// A sound that a game can play.
 pub struct Source {
     path: String,
-    clip: Arc<Clip>,
+    /// What is in the file, for everything that plays it.
+    clip: Rc<RefCell<Arc<Clip>>>,
     is_stream: bool,
     is_looping: Cell<bool>,
     volume: Cell<f64>,
@@ -257,7 +272,7 @@ impl Source {
         }
         let voice = Voice {
             id: 0,
-            clip: self.clip.clone(),
+            clip: self.clip.borrow().clone(),
             place: 0.0,
             is_looping: self.is_looping.get(),
             is_paused: false,
@@ -332,7 +347,7 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
                     let bytes = assets::read(engine, call, 0)?;
                     let clip = Clip::decode(&bytes)
                         .map_err(|why| assets::failure(call, 0, &path, &why))?;
-                    let clip = Arc::new(clip);
+                    let clip = Rc::new(RefCell::new(Arc::new(clip)));
                     engine.sound.clips.borrow_mut().insert(path, clip.clone());
                     clip
                 }

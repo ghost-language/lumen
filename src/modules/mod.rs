@@ -3,6 +3,7 @@
 mod audio;
 mod canvas;
 mod color;
+mod editor;
 mod filesystem;
 mod font;
 mod image;
@@ -24,6 +25,7 @@ pub fn register(engine: &Rc<Engine>, ghost: &mut Interpreter) {
         audio::module,
         canvas::module,
         color::module,
+        editor::module,
         filesystem::module,
         font::module,
         image::module,

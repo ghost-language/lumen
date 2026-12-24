@@ -73,6 +73,7 @@ lumen examples/60_rpg # run the main.gs inside a directory
 lumen game.lumen      # run a packaged game
 lumen                 # run the main.gs beside the binary, or in the
                       # working directory
+lumen --watch mygame  # go on with files as you save them
 ```
 
 Asset paths (`new Image(path)`, `new Font(path, size)`, `new Source(path)`,
@@ -158,9 +159,58 @@ Every callback below is optional; define the ones a game needs.
 | `focus(hasFocus)` | the window gains or loses focus |
 | `joystickadded(count)` / `joystickremoved(count)` | a controller is plugged in or unplugged |
 | `quit()` | the window is closed; return `true` to cancel |
+| `reloaded(files)` | files were saved while the game runs, and it uses them now ([below](#changing-a-game-while-it-runs)) |
 
 Use `keypressed` rather than `keyboard.isDown` for menus and dialogue: it fires
 once per physical press, where `isDown` is true on every frame the key is held.
+
+## Changing a game while it runs
+
+```bash
+lumen --watch mygame
+```
+
+Save a file, and the game that runs has it, with the player where they were. A game that
+Lumen's editor plays does this too.
+
+**What you changed runs again, and everything else keeps what it has.**
+
+```ghost
+let score = 0;
+const GRAVITY = 900;
+
+class Player {
+  speed = 100;
+  jump() { ... }
+}
+```
+
+| You change | What happens |
+| --- | --- |
+| a function or a method | it does the new thing from the next frame on, for every instance |
+| `const GRAVITY = 900` to `700` | gravity is 700, and so is every `const` worked out from it |
+| `speed = 100` to `150` | every `Player` that is there has a speed of 150 |
+| anything else in the file | `score` stays what it was |
+| a picture or a sound | everything that uses it has the new one |
+| any other file | `reloaded(files)` is called, so that the game can read it again |
+
+`reloaded(files)` is called each time, with the paths of what was saved. It is the place to
+read a map again, or to make something new out of a value that was changed:
+
+```ghost
+function reloaded(files) {
+  if (files.contains("maps/town.json")) { loadMap("maps/town.json"); }
+}
+```
+
+A file with a mistake is reported in the console and the game goes on without it. If the
+error window is up, saving a file that puts it right carries on. A game that never got
+through `load()` starts again.
+
+Calls and loops that stand outside of any function are not run again: they set the game up,
+and doing that twice would be wrong. The console says which new ones wait for the next start.
+A function that was made inside another one, and that something keeps, does the old thing
+until it is made again.
 
 ## Coordinates and transforms
 
@@ -336,6 +386,40 @@ is set, of the window otherwise).
 
 Named colors: `black`, `white`, `transparent`, `red`, `green`, `blue`, `yellow`,
 `orange`, `purple`, `cyan`, `magenta`, `brown`, `gray`, `lightGray`, `darkGray`.
+
+### `editor`
+
+Panels in Lumen's editor, for changing values while the game runs. Without the editor they
+do nothing, so they can stay in a game that you give to others.
+
+```ghost
+import "lumen:editor";
+
+editor.panel("Player", (panel) => {
+  panel.slider("Speed", player.speed, 0, 400, (value) => { player.speed = value; });
+  panel.toggle("Can't be hurt", player.isSafe, (value) => { player.isSafe = value; });
+  panel.button("Back to the start", () => { player.restart(); });
+});
+```
+
+The function is called about ten times a second while somebody looks at the panel, so it
+shows what the game has at that time. It should only say what is in the panel, and leave
+changes to the functions that it hands over.
+
+- `editor.panel(name, fill)` makes a panel, or gives the one of that name another function
+- `editor.isOpen` is whether the editor plays the game
+
+| On the panel | What it is |
+| --- | --- |
+| `slider(label, value, least, most, change)` | a number between two others; a step can go before `change` |
+| `number(label, value, change)` | any number |
+| `toggle(label, value, change)` | yes or no |
+| `text(label, value, change)` | something to type |
+| `choice(label, value, words, change)` | one of a list of strings |
+| `color(label, value, change)` | a `Color` |
+| `button(label, press)` | something to do |
+| `show(label, value)` | something to read |
+| `group(title)` | a title for what comes after it |
 
 ### `image`
 
@@ -852,10 +936,9 @@ still missing, roughly in the order it will bite.
 running, so it builds for the machine it runs on. There is no way yet to build a
 Windows executable from a Mac.
 
-**Asset hot-reloading.** Changing a sprite or a line of dialogue means restarting
-the game. For a tool people iterate in, watching the game directory and
-reloading changed images, fonts, and sounds is among the highest-value things
-left.
+**Reloading fonts and shaders.** `lumen --watch` changes code, pictures and sounds in a
+game that runs. A font or a shader is read once: a game can make a new one in
+`reloaded(files)`.
 
 **Text input polish.** The pieces are there — `keyboard.startTextInput()` and the
 `textinput` callback — but every game that wants a name entry field has to build
