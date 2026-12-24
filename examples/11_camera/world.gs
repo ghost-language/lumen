@@ -1,10 +1,12 @@
-import { Image } from "lumen:image"
+import { Image } from "lumen:image";
 
-class World {
+export class World {
+  rows = 20;
+  cols = 20;
+  grass;
+
   constructor() {
-    this.rows = 20
-    this.cols = 20
-    this.grass = new Image('resources/grass.png')
+    this.grass = new Image('resources/grass.png');
   }
 
   update() {
@@ -12,9 +14,9 @@ class World {
   }
 
   draw() {
-    for (x = 0; x < this.rows; x++) {
-      for (y = 0; y < this.cols; y++) {
-        this.grass.draw(x * 16, y * 16)
+    for (let x = 0; x < this.rows; x++) {
+      for (let y = 0; y < this.cols; y++) {
+        this.grass.draw(x * 16, y * 16);
       }
     }
   }

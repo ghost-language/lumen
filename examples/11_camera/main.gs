@@ -1,22 +1,22 @@
-import Camera from 'camera'
-import Player from 'player'
-import World from 'world'
+import { Camera } from 'camera';
+import { Player } from 'player';
+import { World } from 'world';
 
-camera = new Camera()
-player = new Player()
-world = new World()
+let camera = new Camera();
+let player = new Player();
+let world = new World();
 
 function update() {
-  world.update()
+  world.update();
   
-  player.update()
-  camera.update()
-  camera.follow(player)
+  player.update();
+  camera.update();
+  camera.follow(player);
 }
 
 function draw() {
-  camera.draw()
-  world.draw()
+  camera.draw();
+  world.draw();
 
-  player.draw()
+  player.draw();
 }

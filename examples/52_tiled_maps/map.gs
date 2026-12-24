@@ -1,39 +1,43 @@
-import "ghost:file"
-import "ghost:json"
-import Spritesheet from 'spritesheet'
+import "ghost:file";
+import "ghost:json";
+import { Spritesheet } from 'spritesheet';
 
-class Map {
+export class Map {
+  root;
+  map;
+  tilesets;
+
   constructor(filepath, root = 'resources') {
-    this.root = root
-    this.map = this.loadMap(filepath)
-    this.tilesets = this.loadTilesets()
+    this.root = root;
+    this.map = this.loadMap(filepath);
+    this.tilesets = this.loadTilesets();
 
-    console.log('map loaded')
+    console.log('map loaded');
   }
 
   loadMap(filepath) {
-    data = file.read(filepath)
+    let data = file.read(filepath);
 
-    return json.decode(data)
+    return json.decode(data);
   }
 
   loadTilesets() {
-    tilesets = {}
+    let tilesets = {};
 
-    for (i = 0; i < this.map.tilesets.length(); i++) {
-      tileset = this.map.tilesets[i]
+    for (let i = 0; i < this.map.tilesets.length(); i++) {
+      let tileset = this.map.tilesets[i];
       tilesets[tileset.name] = {
         spritesheet: new Spritesheet(this.root + '/' + tileset.image, tileset.tilewidth),
         firstgid: tileset.firstgid,
         lastgid: tileset.firstgid + tileset.tilecount,
         size: tileset.tilewidth
-      }
+      };
     }
 
-    console.log('loaded tilesets')
-    console.log(tilesets)
+    console.log('loaded tilesets');
+    console.log(tilesets);
 
-    return tilesets
+    return tilesets;
   }
 
   update() {
@@ -41,43 +45,43 @@ class Map {
   }
 
   draw() {
-    for (i = 0; i < this.map.layers.length(); i++) {
-      layer = this.map.layers[i]
+    for (let i = 0; i < this.map.layers.length(); i++) {
+      let layer = this.map.layers[i];
 
       if (layer.type == 'tilelayer') {
-        this.drawTileLayer(layer)
+        this.drawTileLayer(layer);
       }
     }
   }
 
   drawTileLayer(layer) {
-    for (y = 0; y < layer.height; y++) {
-      for (x = 0; x < layer.width; x++) {
-        index = x + y * layer.width
-        gid = layer.data[index]
+    for (let y = 0; y < layer.height; y++) {
+      for (let x = 0; x < layer.width; x++) {
+        let index = x + y * layer.width;
+        let gid = layer.data[index];
 
         if (gid == 0) {
-          continue
+          continue;
         }
 
-        tileset = this.getTileset(gid)
+        let tileset = this.getTileset(gid);
         
-        frame = gid - tileset.firstgid
+        let frame = gid - tileset.firstgid;
 
-        tileset.spritesheet.draw(frame, x * tileset.size, y * tileset.size)
+        tileset.spritesheet.draw(frame, x * tileset.size, y * tileset.size);
       }
     }
   }
 
   getTileset(gid) {
-    foundTileset = null
-    for (tileset in this.tilesets) {
+    let foundTileset = null;
+    for (let tileset in this.tilesets) {
       if (gid >= tileset.firstgid and gid <= tileset.lastgid) {
-        foundTileset = tileset
+        foundTileset = tileset;
       }
     }
 
-    return foundTileset
+    return foundTileset;
   }
 
   // function drawTileLayer(layer) {

@@ -1,13 +1,16 @@
-import "lumen:canvas"
-import "lumen:color"
+import "lumen:canvas";
+import "lumen:color";
 
-class Enemy {
+export class Enemy {
+  x = 175;
+  y = 100;
+  size = 50;
+  width;
+  height;
+
   constructor() {
-    this.x = 175
-    this.y = 100
-    this.size = 50
-    this.width = this.size
-    this.height = this.size
+    this.width = this.size;
+    this.height = this.size;
   }
 
   update() {
@@ -15,7 +18,7 @@ class Enemy {
   }
 
   draw() {
-    canvas.setColor(color.rgb(255, 0, 0))
-    canvas.rectangle(this.x, this.y, this.size, this.size)
+    canvas.setColor(color.rgb(255, 0, 0));
+    canvas.rectangle(this.x, this.y, this.size, this.size);
   }
 }

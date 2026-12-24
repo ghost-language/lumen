@@ -5,9 +5,6 @@ on:
   # a draft is exactly the state where binaries should not be built yet.
   release:
     types: [published]
-  # A dry run. Builds and packages every platform without publishing, so the
-  # pipeline can be proven from a branch before a tag is cut.
-  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}
@@ -16,403 +13,64 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Keep in step with ci.yml. go.mod points at ../ghost, so this ref - not the
-  # version in `require` - decides which Ghost ends up inside the binaries.
-  GHOST_REF: "1.0"
-
 jobs:
 
-  # A release is the one build nobody gets to re-run cheaply, so it is checked
-  # before four runners start producing artifacts.
+  # A program that says it is another version than it was released as would have
+  # install.sh and everybody's bug reports disagree.
   verify:
     name: Verify
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
 
     - name: Check out Lumen
       uses: actions/checkout@v4
       with:
-        # On a release event the default ref is the branch head, which can
-        # already have moved past what was tagged.
-        ref: ${{ github.event.release.tag_name || github.ref }}
-        path: lumen
+        ref: ${{ github.event.release.tag_name }}
 
-    - name: Set up the build environment
-      uses: ./lumen/.github/actions/setup-sdl2
-      with:
-        ghost-ref: ${{ env.GHOST_REF }}
-
-    # engine.Version is a constant, so it cannot be stamped in at link time. It
-    # has to be bumped by hand before tagging, which means it can disagree with
-    # the tag. Shipping a v0.3.0 binary that reports 0.2.0 to `lumen.version`
-    # is worse than not shipping at all.
-    - name: Check the tag matches engine.Version
-      if: github.event_name == 'release'
-      working-directory: lumen
+    - name: Check that the tag is the version in Cargo.toml
       env:
         TAG: ${{ github.event.release.tag_name }}
       run: |
-        declared=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' engine/engine.go)
-        if [ -z "$declared" ]; then
-          echo "::error file=engine/engine.go::could not read the version constant"
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+        if [ "$TAG" != "v$version" ]; then
+          echo "::error file=Cargo.toml::the tag is $TAG, but Cargo.toml says $version"
           exit 1
         fi
-        if [ "$TAG" != "v$declared" ]; then
-          echo "::error file=engine/engine.go::tag $TAG does not match engine.Version (v$declared)"
-          echo "Bump engine.Version to match the tag, or retag, then re-run this workflow."
-          exit 1
-        fi
-        echo "$TAG matches engine.Version"
 
-    # The cask is pushed at the very end, after four runners have produced
-    # archives and they have been attached to the release. A token discovered
-    # missing at that point means a published release with no tap update, so
-    # it is checked here instead - before anything is built.
-    - name: Check the Homebrew tap token is present
-      if: github.event_name == 'release'
-      env:
-        HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-      run: |
-        if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
-          echo "::error::HOMEBREW_TAP_TOKEN is not set on this repository."
-          echo "The cask in ghost-language/homebrew-tap cannot be updated without it."
-          echo "Add a token with contents:write on ghost-language/homebrew-tap, then re-run."
-          exit 1
-        fi
-        echo "HOMEBREW_TAP_TOKEN is present"
-
-    - name: Check formatting
-      working-directory: lumen
-      run: make fmt
-
-    - name: Vet
-      working-directory: lumen
-      run: make vet
-
-  # cgo rules out cross-compiling: a Lumen binary can only be built on the
-  # platform it runs on, so every platform gets its own runner.
   build:
-    name: Build (${{ matrix.name }})
+    name: Build
     needs: verify
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: linux-amd64
-            os: ubuntu-latest
-          - name: darwin-arm64
-            os: macos-latest
-          - name: darwin-amd64
-            # Not macos-13: that image is retired, and a job asking for a label
-            # with no runners queues forever rather than failing - timeout-minutes
-            # only starts counting once a job is running. macos-15-intel is the
-            # remaining Intel image.
-            os: macos-15-intel
-          - name: windows-amd64
-            os: windows-latest
-    steps:
-
-    - name: Check out Lumen
-      uses: actions/checkout@v4
-      with:
-        ref: ${{ github.event.release.tag_name || github.ref }}
-        path: lumen
-
-    - name: Set up the build environment
-      uses: ./lumen/.github/actions/setup-sdl2
-      with:
-        ghost-ref: ${{ env.GHOST_REF }}
-
-    - name: Work out the version
-      id: version
-      shell: bash
-      run: |
-        if [ -n "${{ github.event.release.tag_name }}" ]; then
-          version="${{ github.event.release.tag_name }}"
-        else
-          # A dry run has no tag. Name it after the constant and the commit so
-          # the artifact is never mistaken for a real release.
-          version="v$(sed -n 's/^const Version = "\(.*\)"$/\1/p' lumen/engine/engine.go)-snapshot"
-        fi
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "stage=lumen_${version}_${{ matrix.name }}" >> "$GITHUB_OUTPUT"
-
-    # Deliberately not `make release`: GNU make is not on PATH on the Windows
-    # runner, and the output name has to differ per platform anyway. The flags
-    # are the Makefile's release flags.
-    - name: Build
-      shell: bash
-      working-directory: lumen
-      run: |
-        mkdir -p dist
-        go build -ldflags "-s -w" -o "dist/lumen${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd
-
-    - name: Stage the archive
-      shell: bash
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        mkdir -p "stage/$STAGE"
-        cp lumen/LICENSE lumen/README.md "stage/$STAGE/"
-        if [ "${{ runner.os }}" = "Windows" ]; then
-          cp lumen/dist/lumen.exe "stage/$STAGE/lumen.exe"
-        else
-          cp lumen/dist/lumen "stage/$STAGE/lumen"
-        fi
-
-    # SDL2 is linked dynamically. On Linux that is the normal arrangement and
-    # the libraries come from the distribution, so the archive only says which
-    # packages to install. On macOS and Windows nobody has them, so they are
-    # bundled and the archive is self-contained.
-    - name: Note the runtime dependencies (Linux)
-      if: runner.os == 'Linux'
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        cat > "stage/$STAGE/INSTALL.txt" <<'TXT'
-        Lumen links SDL2 dynamically, so the shared libraries have to be
-        present. They are in every distribution's repositories:
-
-          Debian/Ubuntu  sudo apt install libsdl2-2.0-0 libsdl2-image-2.0-0 \
-                                          libsdl2-ttf-2.0-0 libsdl2-mixer-2.0-0
-          Fedora         sudo dnf install SDL2 SDL2_image SDL2_ttf SDL2_mixer
-          Arch           sudo pacman -S sdl2 sdl2_image sdl2_ttf sdl2_mixer
-
-        Then run ./lumen <game-folder>.
-        TXT
-
-    - name: Bundle the SDL2 libraries (macOS)
-      if: runner.os == 'macOS'
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        brew install dylibbundler
-        # Rewrites each Homebrew dylib reference to @executable_path/libs and
-        # copies the libraries in, so the archive runs on a machine with no
-        # Homebrew at all.
-        # --create-dir is not optional: without it dylibbundler treats a
-        # missing destination as an error rather than creating it, which is
-        # every run on a fresh runner.
-        dylibbundler --create-dir --overwrite-files --bundle-deps \
-          --fix-file "stage/$STAGE/lumen" \
-          --dest-dir "stage/$STAGE/libs" \
-          --install-path "@executable_path/libs/"
-        # Editing a Mach-O binary invalidates its signature, and Apple Silicon
-        # refuses to run an unsigned one. Ad-hoc signing is enough for that;
-        # it is not notarisation, so Gatekeeper will still warn on first run.
-        # Homebrew's sdl2 is sdl2_compat: the SDL2 API reimplemented over SDL3,
-        # which it dlopen()s at runtime rather than linking against. There is
-        # no LC_LOAD_DYLIB entry for it, so dylibbundler - which walks static
-        # link references - cannot see it, and the archive comes out looking
-        # self-contained while aborting with "Failed loading SDL3 library" on
-        # any machine without Homebrew. That is what v0.2.0 shipped.
-        # libSDL2 searches @loader_path first, so SDL3 goes beside it.
-        if strings "stage/$STAGE/libs/libSDL2-2.0.0.dylib" | grep -q SDL2_COMPAT; then
-          sdl3="$(brew --prefix sdl3)/lib/libSDL3.dylib"
-          if [ ! -f "$sdl3" ]; then
-            echo "::error::libSDL2 is sdl2_compat but $sdl3 does not exist"
-            exit 1
-          fi
-          # -L because Homebrew's libSDL3.dylib is a symlink into the Cellar.
-          cp -L "$sdl3" "stage/$STAGE/libs/libSDL3.dylib"
-          echo "bundled $(basename "$sdl3") for sdl2_compat"
-        fi
-        find "stage/$STAGE/libs" -name '*.dylib' -exec codesign --force --sign - {} +
-        codesign --force --sign - "stage/$STAGE/lumen"
-
-    # The bundling above is only believable if the result runs somewhere the
-    # libraries it was built against are not on the search path. Emptying the
-    # fallback library path takes /usr/local/lib out of dyld's reach, which is
-    # the only reason a v0.2.0 binary appeared to work on the runner: every
-    # reference resolves through @executable_path or it does not resolve.
-    - name: Check the bundle runs without Homebrew (macOS)
-      if: runner.os == 'macOS'
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        output=$(DYLD_FALLBACK_LIBRARY_PATH=/var/empty \
-          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-          "stage/$STAGE/lumen" -h 2>&1) && status=0 || status=$?
-        echo "$output"
-        # -h exits non-zero on some paths; what matters is that it got far
-        # enough to print its own help rather than dying in the loader.
-        if printf '%s' "$output" | grep -qiE 'SDL3 library|image not found|Library not loaded'; then
-          echo "::error::the bundle cannot run without Homebrew - a library is missing from libs/"
-          exit 1
-        fi
-        if [ -z "$output" ]; then
-          echo "::error::lumen produced no output at all (exit $status) - it aborted in the loader"
-          exit 1
-        fi
-
-    - name: Bundle the SDL2 libraries (Windows)
-      if: runner.os == 'Windows'
-      shell: bash
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        # Windows resolves DLLs from the executable's own directory first, so
-        # copying them beside lumen.exe is all the bundling needed. objdump
-        # comes from the same mingw toolchain that built the binary.
-        # Locate the toolchain through gcc rather than objdump: Git Bash ships
-        # its own objdump, whose sibling DLLs are the wrong ones.
-        mingw_bin=$(dirname "$(command -v gcc)")
-        collect() {
-          objdump -p "$1" | grep -F 'DLL Name:' | awk '{print $3}' | while read -r dll; do
-            if [ -f "$mingw_bin/$dll" ] && [ ! -f "stage/$STAGE/$dll" ]; then
-              cp "$mingw_bin/$dll" "stage/$STAGE/$dll"
-              # Transitive: SDL2_mixer and SDL2_image pull in their codecs.
-              collect "stage/$STAGE/$dll"
-            fi
-          done
-        }
-        collect "stage/$STAGE/lumen.exe"
-        ls -1 "stage/$STAGE"
-
-    - name: Archive
-      shell: bash
-      env:
-        STAGE: ${{ steps.version.outputs.stage }}
-      run: |
-        cd stage
-        if [ "${{ runner.os }}" = "Windows" ]; then
-          7z a -tzip "$STAGE.zip" "$STAGE" > /dev/null
-        else
-          tar -czf "$STAGE.tar.gz" "$STAGE"
-        fi
-
-    - name: Upload the archive
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ steps.version.outputs.stage }}
-        path: |
-          stage/*.tar.gz
-          stage/*.zip
-        if-no-files-found: error
-        retention-days: 7
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.event.release.tag_name }}
+      # Keep in step with ci.yml.
+      ghost-ref: "1.0"
 
   publish:
     name: Publish
     needs: build
-    # A dry run stops here: the archives are on the workflow run as artifacts,
-    # and nothing is attached to a release.
-    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      # Attaching archives to the release, and nothing else.
+      # To attach the archives to the release.
       contents: write
     steps:
 
-    - name: Download every platform's archive
+    - name: Download the archives
       uses: actions/download-artifact@v4
       with:
         path: dist
         merge-multiple: true
 
-    - name: Checksum
+    # install.sh checks what it downloads against this file.
+    - name: Write the checksums
       working-directory: dist
-      shell: bash
-      run: |
-        shopt -s nullglob
-        archives=(*.tar.gz *.zip)
-        if [ ${#archives[@]} -eq 0 ]; then
-          echo "::error::the build jobs produced no archives to publish"
-          exit 1
-        fi
-        sha256sum "${archives[@]}" | tee checksums.txt
+      run: sha256sum lumen_* | tee checksums.txt
 
-    - name: Attach the archives to the release
+    - name: Attach them to the release
       working-directory: dist
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         TAG: ${{ github.event.release.tag_name }}
       run: gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
-
-    # Homebrew asks projects shipping pre-built binaries to use a cask rather
-    # than a formula, and casks are macOS-only - so only the two darwin
-    # archives take part. Linux and Windows users take the archives above.
-    #
-    # This is written by hand rather than by GoReleaser: Lumen's cgo/SDL2
-    # builds cannot cross-compile, so the release is a native build matrix and
-    # GoReleaser is not in the pipeline at all.
-    - name: Build the cask
-      working-directory: dist
-      env:
-        TAG: ${{ github.event.release.tag_name }}
-      run: |
-        version="${TAG#v}"
-        arm_archive="lumen_${TAG}_darwin-arm64.tar.gz"
-        intel_archive="lumen_${TAG}_darwin-amd64.tar.gz"
-        for archive in "$arm_archive" "$intel_archive"; do
-          if [ ! -f "$archive" ]; then
-            echo "::error::$archive is missing - the darwin build jobs did not produce it"
-            exit 1
-          fi
-        done
-        arm_sha=$(sha256sum "$arm_archive" | awk '{print $1}')
-        intel_sha=$(sha256sum "$intel_archive" | awk '{print $1}')
-
-        mkdir -p ../cask
-        # Unquoted heredoc so the shas interpolate. Ruby's #{} survives it:
-        # bash only expands $, and there is no $ in the cask's own templating.
-        cat > ../cask/lumen.rb <<CASK
-        # This file is generated by Lumen's release workflow. DO NOT EDIT.
-        cask "lumen" do
-          arch arm: "arm64", intel: "amd64"
-
-          version "$version"
-          sha256 arm:   "$arm_sha",
-                 intel: "$intel_sha"
-
-          url "https://github.com/ghost-language/lumen/releases/download/v#{version}/lumen_v#{version}_darwin-#{arch}.tar.gz"
-          name "Lumen"
-          desc "Lightweight 2D game engine for Ghost"
-          homepage "https://github.com/ghost-language/lumen"
-
-          # The archive holds a folder, not a bare binary: SDL2 is linked
-          # dynamically and its libraries travel beside the executable, with
-          # their install names rewritten to @executable_path/libs. Only the
-          # executable is linked onto PATH; the libraries stay next to it.
-          binary "lumen_v#{version}_darwin-#{arch}/lumen"
-
-          # The binaries are ad-hoc signed but not notarised, so macOS
-          # quarantines them on download and refuses the first run. The whole
-          # staged folder is cleared, not just the executable - a quarantined
-          # dylib is refused just as firmly as a quarantined binary.
-          postflight do
-            system_command "/usr/bin/xattr",
-                           args: ["-dr", "com.apple.quarantine", staged_path]
-          end
-        end
-        CASK
-        cat ../cask/lumen.rb
-
-    - name: Push the cask to the tap
-      env:
-        TAG: ${{ github.event.release.tag_name }}
-        HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-      run: |
-        git clone --depth 1 \
-          "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/ghost-language/homebrew-tap.git" tap
-        mkdir -p tap/Casks
-        cp cask/lumen.rb tap/Casks/lumen.rb
-        cd tap
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        # Stage first, then compare against the index. `git diff` on its own
-        # ignores untracked files, so on the release that first adds the cask
-        # it reports no change and skips the push - silently, and green. That
-        # is what v0.2.0 did.
-        git add Casks/lumen.rb
-        if git diff --cached --quiet; then
-          echo "the cask is already up to date"
-          exit 0
-        fi
-        git commit -m "Cask update for lumen version $TAG"
-        git push
-        echo "pushed Casks/lumen.rb for $TAG" >> "$GITHUB_STEP_SUMMARY"

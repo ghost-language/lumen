@@ -1,22 +1,22 @@
-import "lumen:canvas"
-import "lumen:window"
-import World from 'world'
+import "lumen:canvas";
+import "lumen:window";
+import { World } from 'world';
 
-world = new World()
+let world = new World();
 
 function load() {
-  window.setTitle("Conway's Game of Life")
+  window.setTitle("Conway's Game of Life");
   
-  world.load()
+  world.load();
 }
 
 function update() {
-  world.update()
+  world.update();
 }
 
 function draw() {
-  canvas.scale(2)
-  canvas.print('FPS: ' + window.fps.toString(), 10, 10)
+  canvas.scale(2);
+  canvas.print('FPS: ' + window.fps.toString(), 10, 10);
   
-  world.draw()
+  world.draw();
 }

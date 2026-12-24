@@ -20,7 +20,11 @@ vendor/
 # Go workspace file
 go.work
 
-# Build directory
+# Build directories
 dist/
+stage/
+dist-archive/
 
 .DS_Store
+# Rust
+/target/

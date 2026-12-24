@@ -1,0 +1,368 @@
+//! The window that a game runs in, through Rune.
+
+use crate::engine::{Engine, Nowhere, SIZE, Stage};
+use crate::game::{Event, Game};
+use crate::gamepad::Pads;
+use crate::input::Button;
+use crate::keys;
+use crate::paint::Painter;
+use crate::paint::gpu::Gpu;
+use crate::paint::software::Software;
+use crate::sound::Sound;
+use crate::terminal::warn;
+use rune_window::application::ApplicationHandler;
+use rune_window::cursor::CursorIcon;
+use rune_window::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
+use rune_window::event::{
+    DeviceEvent, DeviceId, ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent,
+};
+use rune_window::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use rune_window::icon::Icon;
+use rune_window::keyboard::PhysicalKey;
+use rune_window::window::{CursorGrabMode, Fullscreen, Theme, Window, WindowAttributes, WindowId};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// How quickly one click has to follow another to belong to it, and how near.
+const CLICK_TIME: Duration = Duration::from_millis(500);
+const CLICK_DISTANCE: f64 = 4.0;
+
+/// Runs the game that starts with a file, and answers what the process ends with.
+pub fn run(main: &Path) -> Result<i32, String> {
+    let folder = match main.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder.to_owned(),
+        _ => PathBuf::from("."),
+    };
+    match std::env::var("LUMEN_HEADLESS").as_deref() {
+        Err(_) | Ok("" | "0") => {}
+        Ok(how) => return run_headless(main, folder, how == "gpu"),
+    }
+    let events = EventLoop::new().map_err(|why| format!("can't open a window: {why}"))?;
+    let mut player = Player { main: main.to_owned(), folder, open: None, status: 0, trouble: None };
+    events.run_app(&mut player).map_err(|why| why.to_string())?;
+    match player.trouble {
+        Some(why) => Err(why),
+        None => Ok(player.status),
+    }
+}
+
+fn run_headless(main: &Path, folder: PathBuf, uses_gpu: bool) -> Result<i32, String> {
+    let [width, height] = SIZE.map(|side| side as u32);
+    let painter: Box<dyn Painter> = if uses_gpu {
+        Box::new(Gpu::new(None, width, height).map_err(|why| format!("can't use the GPU: {why}"))?)
+    } else {
+        Box::new(Software::new(width, height))
+    };
+    // A gamepad that happens to be there should not play.
+    let engine =
+        Engine::new(folder, painter, Box::new(Nowhere), Pads::none(), Sound::new(true), SIZE);
+    let mut game = Game::new(engine, false);
+    game.start(main);
+    Ok(game.run_headless())
+}
+
+/// The window, as a game sees it.
+struct Frame(Arc<Window>);
+
+impl Stage for Frame {
+    fn set_title(&self, title: &str) {
+        self.0.set_title(title);
+    }
+
+    fn set_size(&self, width: i32, height: i32) {
+        // If it is granted at once, no event says so, but the game has it already.
+        _ = self.0.request_inner_size(LogicalSize::new(f64::from(width), f64::from(height)));
+    }
+
+    fn set_fullscreen(&self, enabled: bool) {
+        self.0.set_fullscreen(enabled.then_some(Fullscreen::Borderless(None)));
+    }
+
+    fn set_resizable(&self, enabled: bool) {
+        self.0.set_resizable(enabled);
+    }
+
+    fn set_bordered(&self, enabled: bool) {
+        self.0.set_decorations(enabled);
+    }
+
+    fn set_icon(&self, width: u32, height: u32, pixels: &[u8]) {
+        match Icon::from_rgba(pixels.to_vec(), width, height) {
+            Ok(icon) => self.0.set_window_icon(Some(icon)),
+            Err(why) => warn(format!("can't use that picture as an icon: {why}")),
+        }
+    }
+
+    fn set_position(&self, x: i32, y: i32) {
+        self.0.set_outer_position(LogicalPosition::new(f64::from(x), f64::from(y)));
+    }
+
+    fn center(&self) {
+        let Some(monitor) = self.0.current_monitor().or_else(|| self.0.primary_monitor()) else {
+            return;
+        };
+        let (all, from, own) = (monitor.size(), monitor.position(), self.0.outer_size());
+        let middle = |from: i32, all: u32, own: u32| from + (all as i32 - own as i32) / 2;
+        let (x, y) = (middle(from.x, all.width, own.width), middle(from.y, all.height, own.height));
+        self.0.set_outer_position(PhysicalPosition::new(x, y));
+    }
+
+    fn maximize(&self) {
+        self.0.set_maximized(true);
+    }
+
+    fn minimize(&self) {
+        self.0.set_minimized(true);
+    }
+
+    fn restore(&self) {
+        self.0.set_minimized(false);
+        self.0.set_maximized(false);
+    }
+
+    fn desktop(&self) -> [i32; 2] {
+        let Some(monitor) = self.0.current_monitor().or_else(|| self.0.primary_monitor()) else {
+            return SIZE;
+        };
+        let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
+        [size.width.round() as i32, size.height.round() as i32]
+    }
+
+    fn show_cursor(&self, shown: bool) {
+        self.0.set_cursor_visible(shown);
+    }
+
+    fn set_hand(&self, is_hand: bool) {
+        self.0.set_cursor_icon(if is_hand { CursorIcon::Pointer } else { CursorIcon::Default });
+    }
+
+    fn is_light(&self) -> bool {
+        self.0.theme() == Some(Theme::Light)
+    }
+
+    fn move_cursor(&self, x: f64, y: f64) {
+        // Not every system lets a program do that.
+        _ = self.0.set_cursor_position(LogicalPosition::new(x, y));
+    }
+
+    fn hold_cursor(&self, inside: bool, still: bool) {
+        let done = if still {
+            self.0
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| self.0.set_cursor_grab(CursorGrabMode::Confined))
+        } else if inside {
+            self.0
+                .set_cursor_grab(CursorGrabMode::Confined)
+                .or_else(|_| self.0.set_cursor_grab(CursorGrabMode::Locked))
+        } else {
+            self.0.set_cursor_grab(CursorGrabMode::None)
+        };
+        if let Err(why) = done {
+            warn(format!("can't hold the cursor: {why}"));
+        }
+    }
+
+    fn set_typing(&self, enabled: bool) {
+        self.0.set_ime_allowed(enabled);
+    }
+}
+
+/// What Rune tells of everything that happens.
+struct Player {
+    main: PathBuf,
+    folder: PathBuf,
+    open: Option<Open>,
+    status: i32,
+    trouble: Option<String>,
+}
+
+/// A game in its window.
+struct Open {
+    window: Arc<Window>,
+    game: Game,
+    engine: std::rc::Rc<Engine>,
+    /// How large the window was last, in the units that a game uses.
+    size: [i32; 2],
+    mouse: Option<[f64; 2]>,
+    /// The last click: with what, when, where, and how many there were.
+    click: Option<(Button, Instant, [f64; 2], u32)>,
+    next: Option<Instant>,
+}
+
+impl Open {
+    fn new(events: &ActiveEventLoop, main: &Path, folder: PathBuf) -> Result<Open, String> {
+        let size = LogicalSize::new(f64::from(SIZE[0]), f64::from(SIZE[1]));
+        // As every window until a game asks for another kind.
+        let attributes =
+            WindowAttributes::new().with_title("Lumen").with_inner_size(size).with_resizable(false);
+        let window = events
+            .create_window(attributes)
+            .map_err(|why| format!("can't open a window: {why}"))?;
+        let window = Arc::new(window);
+        let pixels = window.inner_size();
+        let painter = Gpu::new(Some(window.clone()), pixels.width.max(1), pixels.height.max(1));
+        let painter = painter.map_err(|why| format!("can't use the GPU: {why}"))?;
+        let (pads, trouble) = Pads::new();
+        if let Some(why) = trouble {
+            warn(format!("gamepads can't be used: {why}"));
+        }
+        let engine = Engine::new(
+            folder,
+            Box::new(painter),
+            Box::new(Frame(window.clone())),
+            pads,
+            Sound::new(false),
+            SIZE,
+        );
+        let mut game = Game::new(engine.clone(), true);
+        game.start(main);
+        Ok(Open { window, game, engine, size: SIZE, mouse: None, click: None, next: None })
+    }
+
+    /// Tells the game of a size that it did not ask for itself.
+    fn follow_size(&mut self) {
+        let pixels = self.window.inner_size();
+        if pixels.width == 0 || pixels.height == 0 {
+            // It was put away.
+            return;
+        }
+        let size = pixels.to_logical::<f64>(self.window.scale_factor());
+        let size = [size.width.round().max(1.0) as i32, size.height.round().max(1.0) as i32];
+        if size != self.size {
+            self.size = size;
+            self.game.handle(Event::Resized(size));
+        }
+    }
+
+    fn type_text(&mut self, text: &str) {
+        let text: String = text.chars().filter(|character| !character.is_control()).collect();
+        if !text.is_empty() && self.engine.input.borrow().is_typing {
+            self.game.handle(Event::Typed(text));
+        }
+    }
+
+    fn handle_key(&mut self, key: KeyEvent) {
+        let is_down = key.state == ElementState::Pressed;
+        if let PhysicalKey::Code(code) = key.physical_key
+            && let Some(name) = keys::name(code)
+        {
+            self.game.handle(Event::Key { name, is_down, is_repeat: key.repeat });
+        }
+        if is_down && let Some(text) = key.text {
+            self.type_text(&text);
+        }
+    }
+
+    fn handle_button(&mut self, button: MouseButton, is_down: bool) {
+        let button = match button {
+            MouseButton::Left => Button::Left,
+            MouseButton::Right => Button::Right,
+            MouseButton::Middle => Button::Middle,
+            MouseButton::Back => Button::Back,
+            MouseButton::Forward => Button::Forward,
+            MouseButton::Other(_) => return,
+        };
+        let place = self.engine.input.borrow().mouse;
+        let mut clicks = 1;
+        if is_down {
+            if let Some((last, time, at, count)) = self.click
+                && last == button
+                && time.elapsed() < CLICK_TIME
+                && (at[0] - place[0]).hypot(at[1] - place[1]) < CLICK_DISTANCE
+            {
+                clicks = count + 1;
+            }
+            self.click = Some((button, Instant::now(), place, clicks));
+        }
+        self.game.handle(Event::Button { button, is_down, clicks });
+    }
+
+    fn handle(&mut self, event: WindowEvent) {
+        let scale = self.window.scale_factor();
+        match event {
+            WindowEvent::CloseRequested => self.game.handle(Event::Close),
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.follow_size(),
+            WindowEvent::Focused(is_focused) => self.game.handle(Event::Focused(is_focused)),
+            // What was down before the window had the keyboard is not for the game.
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => self.handle_key(event),
+            WindowEvent::Ime(Ime::Commit(text)) => self.type_text(&text),
+            WindowEvent::CursorMoved { position, .. } => {
+                let position = position.to_logical::<f64>(scale);
+                let to = [position.x, position.y];
+                let from = self.mouse.replace(to).unwrap_or(to);
+                if !self.engine.window.is_relative.get() || self.game.has_report() {
+                    self.game.handle(Event::Moved {
+                        to: Some(to),
+                        by: [to[0] - from[0], to[1] - from[1]],
+                    });
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
+                self.handle_button(button, state == ElementState::Pressed);
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let turned = match delta {
+                    MouseScrollDelta::LineDelta(x, y) => [f64::from(x), f64::from(y)],
+                    // A touchpad counts in pixels, of which a line has about this many.
+                    MouseScrollDelta::PixelDelta(by) => [by.x / scale / 20.0, by.y / scale / 20.0],
+                };
+                self.game.handle(Event::Wheel(turned));
+            }
+            _ => {}
+        }
+    }
+}
+
+impl ApplicationHandler for Player {
+    fn resumed(&mut self, events: &ActiveEventLoop) {
+        if self.open.is_some() {
+            return;
+        }
+        match Open::new(events, &self.main, self.folder.clone()) {
+            Ok(open) => self.open = Some(open),
+            Err(why) => {
+                self.trouble = Some(why);
+                events.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if let Some(open) = &mut self.open {
+            open.handle(event);
+        }
+    }
+
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        if let Some(open) = &mut self.open
+            && let DeviceEvent::MouseMotion { delta: (x, y) } = event
+            && open.engine.window.is_relative.get()
+            && open.engine.window.is_focused.get()
+        {
+            open.game.handle(Event::Moved { to: None, by: [x, y] });
+        }
+    }
+
+    fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        let Some(open) = &mut self.open else { return };
+        if !open.game.is_over() && open.next.is_none_or(|next| Instant::now() >= next) {
+            open.follow_size();
+            let pixels = open.window.inner_size();
+            open.window.pre_present_notify();
+            open.game.frame([pixels.width.max(1), pixels.height.max(1)]);
+            open.next = open.game.next_frame();
+        }
+        if open.game.is_over() {
+            self.status = open.game.status();
+            events.exit();
+            return;
+        }
+        events.set_control_flow(open.next.map_or(ControlFlow::Poll, ControlFlow::WaitUntil));
+    }
+
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        // Everything that draws in the window goes before the window does.
+        self.open = None;
+    }
+}

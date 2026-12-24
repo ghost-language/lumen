@@ -1,7 +1,7 @@
-import "lumen:canvas"
-import Map from 'map'
+import "lumen:canvas";
+import { Map } from 'map';
 
-map = new Map('resources/tilemap.png', 16)
+let map = new Map('resources/tilemap.png', 16);
 
 map.addLayer([
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -14,12 +14,12 @@ map.addLayer([
   [0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 14, 0],
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0],
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-])
+]);
 
 function draw() {
-  canvas.scale(4)
-  map.draw()
+  canvas.scale(4);
+  map.draw();
 
-  canvas.scale(2)
-  canvas.print('Tilemap Demo', 5, 5)
+  canvas.scale(2);
+  canvas.print('Tilemap Demo', 5, 5);
 }

@@ -3,57 +3,67 @@
 A lightweight 2D game engine for [Ghost](https://github.com/ghost-language/ghost).
 
 Lumen gives Ghost a game loop, a renderer, input, audio, and file access, so a
-whole game can be written in Ghost and nothing else. It is built on SDL2 and
-takes its shape from [LÖVE](https://love2d.org): the same game loop, the same
-transform stack, the same drawing model.
+whole game can be written in Ghost and nothing else. It takes its shape from
+[LÖVE](https://love2d.org): the same game loop, the same transform stack, the
+same drawing model.
 
 ```ghost
-import "lumen:keyboard"
-import { Image } from "lumen:image"
+import "lumen:keyboard";
+import { Image } from "lumen:image";
 
-game = { x: 100, y: 100 }
-
-function load() {
-  game.sprite = new Image('resources/player.png')
-}
+let player = new Image('resources/player.png');
+let x = 100;
 
 function update(dt) {
   if (keyboard.isDown('right', 'd')) {
-    game.x = game.x + 120 * dt
+    x += 120 * dt;
   }
 }
 
 function draw() {
-  game.sprite.draw(game.x, game.y)
+  player.draw(x, 100);
 }
 ```
 
-## Requirements
+## Installation
 
-Lumen links against SDL2 through cgo, so the SDL development libraries have to
-be present to build it:
-
-- SDL2
-- SDL2_image
-- SDL2_ttf
-- SDL2_mixer
+On macOS and Linux:
 
 ```bash
-# macOS
-brew install sdl2 sdl2_image sdl2_ttf sdl2_mixer
-
-# Debian / Ubuntu
-apt install libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsdl2-mixer-dev
+curl -fsSL https://github.com/ghost-language/lumen/raw/HEAD/install.sh | sh
 ```
 
-Ghost is expected as a sibling checkout (`../ghost`), which is what the
-`replace` directive in `go.mod` points at.
+This puts `lumen` in `~/.lumen/bin`, and says how to add that folder to your
+`PATH`. Run it again to update. `LUMEN_VERSION` picks a version and `LUMEN_HOME`
+another folder. To uninstall, delete the folder.
+
+On Windows, download the archive for the
+[latest release](https://github.com/ghost-language/lumen/releases/latest) and put
+`lumen.exe` somewhere in your `PATH`.
+
+If you installed Lumen with Homebrew, remove that one first with
+`brew uninstall --cask lumen`: the tap no longer gets new versions.
+
+There is nothing else to install on macOS and Windows. On Linux, Lumen uses what a
+desktop already has: Vulkan, Wayland or X11, and PulseAudio or ALSA. On X11 it also
+needs `libxkbcommon-x11`, which Debian and Ubuntu call `libxkbcommon-x11-0`.
+
+## Building Lumen
+
+Lumen is written in Rust, and `rust-toolchain.toml` names the version it is built
+with. Ghost is expected beside it, in `../ghost`.
 
 ```bash
-make build                  # builds dist/lumen
+make build                  # builds target/release/lumen
 make run EXAMPLE=60_rpg     # builds and runs an example
-make examples               # starts every example briefly and reports failures
+make check                  # formatting, lints, tests and every example
 ```
+
+On Linux the build needs `libudev-dev` and `pkg-config`, for gamepads.
+
+The Go version of Lumen, in `cmd/`, `engine/` and `modules/`, is still here to
+compare with, and reads only programs from before Ghost 1.0. `make go` builds it,
+which needs SDL2, SDL2_image, SDL2_ttf and SDL2_mixer.
 
 ## Running a game
 
@@ -116,7 +126,7 @@ written as pixels-per-second does not.
 
 ```ghost
 function update(dt) {
-  game.x = game.x + 90 * dt   // 90 pixels per second, on any machine
+  x += 90 * dt;   // 90 pixels per second, on any machine
 }
 ```
 
@@ -160,16 +170,16 @@ transform stack, which is how cameras and zoom work.
 
 ```ghost
 function draw() {
-  canvas.push()                 // save the current transform
-  canvas.scale(3)               // 16px tiles drawn at 48px
-  canvas.translate(-camera.x, -camera.y)
+  canvas.push();                 // save the current transform
+  canvas.scale(3);               // 16px tiles drawn at 48px
+  canvas.translate(-camera.x, -camera.y);
 
-  map.draw()                    // world coordinates
-  player.draw()
+  map.draw();                    // world coordinates
+  player.draw();
 
-  canvas.pop()                  // back to screen coordinates
+  canvas.pop();                  // back to screen coordinates
 
-  canvas.print('Score', 20, 20) // unaffected by the camera
+  canvas.print('Score', 20, 20); // unaffected by the camera
 }
 ```
 
@@ -187,16 +197,16 @@ world larger than the window uses it to loop over only the part of the world the
 player can see, without having to redo the camera's arithmetic itself.
 
 ```ghost
-visible = canvas.getVisible()
+let visible = canvas.getVisible();
 
-left = math.max(0, math.floor(visible[0] / tileSize))
-right = math.min(map.width - 1, math.ceil((visible[0] + visible[2]) / tileSize))
+let left = math.max(0, math.floor(visible[0] / tileSize));
+let right = math.min(map.width - 1, math.ceil((visible[0] + visible[2]) / tileSize));
 ```
 
 ## Drawing performance
 
-Sprites are not handed to SDL one at a time. Consecutive draws that share a
-texture, blend mode, and scissor box are collected into a single call, and any
+Sprites are not handed to the GPU one at a time. Consecutive draws that share a
+texture, blend mode, shader, and scissor box are collected into a single call, and any
 sprite whose transformed corners fall entirely off screen is dropped before it
 gets that far. A tilemap drawing a few thousand tiles from one tileset costs one
 call, not a few thousand.
@@ -209,16 +219,16 @@ sprites through each other. Drawing a rectangle between every two sprites is
 therefore correct but slow. Drawing the sprites together and the primitives
 together is the same picture for a fraction of the calls.
 
-**Changing texture ends it too.** Sprites clipped from one sheet batch together;
-alternating between two sheets does not. This is the usual argument for packing a
-game's art into as few sheets as it can stand.
+**Changing texture ends it too**, but less often than it seems. Lumen packs small
+images into one large texture, so sprites from several files usually still draw
+together. Large images, and images with `setFilter('linear')`, have a texture of
+their own.
 
 Neither is something a game has to manage, and neither changes what is drawn —
 they are the two things that decide whether a frame is one call or a thousand.
 
-Measured on `53_top_down`, a 50x50 map across six layers: 33 FPS before, 116
-after, drawing a pixel-identical frame. `60_rpg`, which was already culling its
-tilemap by hand, gains a fifth on top of that.
+As a measure, moving and drawing 10,000 sprites from Ghost takes about 2 ms of each
+frame on one core of a server, out of the 16 ms that 60 frames a second allow.
 
 Loading the same file twice hands back the same image rather than uploading a
 second copy of it, and `clip()` reuses the view it made for a region last time,
@@ -233,11 +243,11 @@ value cannot tell `1` (nearly transparent) from `1.0` (fully opaque), and gets
 it silently wrong either way.
 
 ```ghost
-color.rgb(255, 128, 0)          // opaque orange
-color.rgb(255, 128, 0, 0.5)     // the same orange at half opacity
-color.hex('#ff8800')            // #rgb, #rgba, #rrggbb, and #rrggbbaa
-color.hsl(30, 1, 0.5)           // hue in degrees, saturation and lightness 0-1
-color.white.withAlpha(0.25)
+color.rgb(255, 128, 0);          // opaque orange
+color.rgb(255, 128, 0, 0.5);     // the same orange at half opacity
+color.hex('#ff8800');            // #rgb, #rgba, #rrggbb, and #rrggbbaa
+color.hsl(30, 1, 0.5);           // hue in degrees, saturation and lightness 0-1
+color.white.withAlpha(0.25);
 ```
 
 The current color tints everything drawn, images and text included. Set it back
@@ -252,20 +262,20 @@ registered under their own `lumen:` scheme rather than borrowed from Ghost's
 under:
 
 ```ghost
-import "ghost:math"                    // Ghost's own standard library
-import "lumen:canvas"                  // the whole module, bound to `canvas`
-import "lumen:canvas" as gfx           // aliased
-import { setColor, print } from "lumen:canvas"   // named imports
+import "ghost:math";                   // Ghost's own standard library
+import "lumen:canvas";                 // the whole module, bound to `canvas`
+import "lumen:canvas" as gfx;          // aliased
+import { setColor, print } from "lumen:canvas";  // named imports
 ```
 
 A class a module exports — `Image`, `Spritesheet`, `Animation`, `Source`,
-`Font`, `Target`, `Quad` — is pulled in the same way and `new`-ed exactly like
+`Font`, `Target`, `Quad`, `Shader` — is pulled in the same way and `new`-ed exactly like
 a Ghost-defined class:
 
 ```ghost
-import { Image } from "lumen:image"
+import { Image } from "lumen:image";
 
-sprite = new Image('resources/player.png')
+let sprite = new Image('resources/player.png');
 ```
 
 Needing both the module and one of its classes doesn't take two lines — the
@@ -273,10 +283,10 @@ two forms combine, JS-style, with the module name first and the named list
 braced after it:
 
 ```ghost
-import audio, { Source } from "lumen:audio"
+import audio, { Source } from "lumen:audio";
 
-audio.setVolume(0.5)
-sound = new Source('resources/hit.wav')
+audio.setVolume(0.5);
+let hit = new Source('resources/hit.wav');
 ```
 
 The reference below names, for each module, which scheme it lives under —
@@ -314,6 +324,8 @@ corner, not the window's. Clearing it restores the transform the window draws
 with. `new Target(w, h)` and `new Quad(x, y, w, h)` — see **Target** and
 **Quad** below — are exported classes, imported with
 `import { Target, Quad } from "lumen:canvas"`.
+
+**Shaders** — `setShader([shader])`; see **Shader** below.
 
 **Properties** — `canvas.width`, `canvas.height` (of the render target when one
 is set, of the window otherwise).
@@ -361,7 +373,7 @@ MP3 are supported.
 
 Each takes any number of key names and is true if any of them matches, so one
 action can be bound to several keys: `keyboard.isDown('left', 'a')`. Names are
-SDL key names and are matched case-insensitively (`'left'`, `'space'`,
+SDL's key names and are matched case-insensitively (`'left'`, `'space'`,
 `'escape'`, `'return'`, `'f1'`, `'a'`). An unrecognised name is an error rather
 than a silent false.
 
@@ -384,7 +396,7 @@ Buttons are `'left'`, `'middle'`, `'right'`, `'x1'`, `'x2'`.
 
 **Property** — `joystick.count`.
 
-Controllers are numbered from 1. Buttons use SDL game-controller names: `'a'`,
+Controllers are numbered from 1. Buttons use SDL's game-controller names: `'a'`,
 `'b'`, `'x'`, `'y'`, `'start'`, `'back'`, `'guide'`, `'leftshoulder'`,
 `'rightshoulder'`, `'leftstick'`, `'rightstick'`, `'dpup'`, `'dpdown'`,
 `'dpleft'`, `'dpright'`. Axes are `'leftx'`, `'lefty'`, `'rightx'`, `'righty'`,
@@ -418,9 +430,9 @@ world at the same size and leaves the interface stranded in the corner it was
 placed in. That is the right answer for an application and the wrong one for a
 game, where the layout of the screen is part of the design.
 
-```js
-window.setLogicalSize(320, 180)   // the game now draws in a 320x180 space
-window.setPixelPerfect(true)      // ...scaled by whole numbers only
+```ghost
+window.setLogicalSize(320, 180);   // the game now draws in a 320x180 space
+window.setPixelPerfect(true);      // ...scaled by whole numbers only
 ```
 
 With a logical size set, Lumen scales that space to fill as much of the window
@@ -475,21 +487,17 @@ only), `getPowerInfo()`.
 
 ### `math`
 
-`import "ghost:math"` — this is Ghost's own module, not one of Lumen's.
-Lumen extends it rather than competing with it. Added:
-`floor`, `ceil`, `round`, `sqrt`, `pow`, `exp`, `log`, `sign`, `asin`, `acos`,
-`atan`, `atan2`, `degrees`, `radians`, `clamp(v, low, high)`,
-`lerp(from, to, amount)`, `distance(x1, y1, x2, y2)`, `angle(x1, y1, x2, y2)`,
-`random()`, `random(n)`, `random(low, high)`, `randomSeed(n)`,
-`noise(x, [y])`.
+`import "ghost:math"` — this is Ghost's own module, not one of Lumen's. Among much
+else it has `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`, `atan2`, `clamp`,
+`lerp` and `distance`. Random numbers are in `ghost:random`.
 
 ## Objects
 
 Ghost cannot expose properties on objects a host program defines, only methods,
 so these are all method calls.
 
-`Image`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, and `Quad` are
-native classes: built and driven by Lumen, `new`-able exactly like a
+`Image`, `Spritesheet`, `Animation`, `Source`, `Font`, `Target`, `Quad`, and
+`Shader` are native classes: built and driven by Lumen, `new`-able exactly like a
 Ghost-defined class once imported from the module that exports them (noted
 under each one below). Everything else below is returned by a call rather than
 constructed directly — `color.rgb(...)` for a `Color`, and so on.
@@ -519,9 +527,9 @@ top to bottom from zero. The quads are built once, when the sheet is made, so
 drawing a frame never allocates. `import { Spritesheet } from "lumen:image"`.
 
 ```ghost
-sheet = new Spritesheet('characters.png', 16)   // square frames
-sheet = new Spritesheet('characters.png', 16, 24)
-sheet.draw(4, x, y)
+let icons = new Spritesheet('icons.png', 16);   // square frames
+let people = new Spritesheet('characters.png', 16, 24);
+people.draw(4, x, y);
 ```
 
 The first argument may also be an image that is already loaded, which is how two
@@ -545,14 +553,14 @@ walk cycle runs at the same speed on a machine managing 30 FPS as on one managin
 what two of the examples in this repository used to do.
 
 ```ghost
-walk = new Animation(sheet, [4, 5, 6, 7], 0.16)
+let walk = new Animation(sheet, [4, 5, 6, 7], 0.16);
 
 function update(dt) {
-  walk.update(dt)     // or walk.update() to use the last frame's time
+  walk.update(dt);     // or walk.update() to use the last frame's time
 }
 
 function draw() {
-  walk.draw(x, y)
+  walk.draw(x, y);
 }
 ```
 
@@ -599,6 +607,53 @@ An off-screen surface. Draw into it with `canvas.setTarget(target)`, return to
 the window with `canvas.setTarget()`, then draw it like any image.
 `new Target(w, h)`; `import { Target } from "lumen:canvas"`.
 
+### Shader
+
+`send(name, value)`.
+
+A shader decides the color of every pixel that is drawn while it is set, which is
+how a game gets lighting, palette swaps, outlines, and effects on the whole screen.
+It is a file in [WGSL](https://www.w3.org/TR/WGSL/) with one function, `paint`:
+
+```wgsl
+struct Numbers { amount: f32 }
+
+fn paint(pixel: Pixel) -> vec4f {
+    let color = texel(pixel.uv) * pixel.color;
+    let gray = dot(color.rgb, vec3f(0.3, 0.6, 0.1));
+    return vec4f(mix(color.rgb, vec3f(gray), numbers.amount), color.a);
+}
+```
+
+```ghost
+import canvas, { Shader } from "lumen:canvas";
+
+let gray = new Shader('gray.wgsl');
+
+function draw() {
+  gray.send('amount', 0.5);
+  canvas.setShader(gray);
+  map.draw();
+  canvas.setShader();
+}
+```
+
+| In a shader | What it is |
+| --- | --- |
+| `pixel.position` | where the pixel is, in pixels of the window or target |
+| `pixel.uv` | where it is in the texture, from 0 to 1 |
+| `pixel.color` | the current color, as four numbers from 0 to 1 |
+| `texel(uv)` | the color of the texture there |
+| `texture_size()` | the size of the texture in pixels |
+| `time()` | seconds since the game started |
+| `numbers` | what the game sent; its own `struct Numbers` says what there is |
+
+`send()` takes a number, a list of numbers for a vector or matrix, or a color. A
+mistake in the shader is reported like any other, with the line it is on. For an
+effect on the whole screen, draw the game into a `Target`, and draw that with the
+shader. `14_shaders` shows two of them. With `LUMEN_HEADLESS=1` they
+change nothing, as there is no GPU to run them.
+
 ### Source
 
 `play()`, `stop()`, `pause()`, `resume()`, `isPlaying()`, `isPaused()`,
@@ -611,41 +666,32 @@ the window with `canvas.setTarget()`, then draw it like any image.
 `setPanning` takes a volume per speaker, each 0 to 1, so `setPanning(1, 0)` is
 hard left. `setPosition` is the convenient form for a sound with a place in the
 world: an angle in degrees, where 0 is ahead and 90 is to the right, and a
-distance from 0 to 1. Both apply to `'static'` sources only — SDL_mixer places
-channels, and music does not play on one.
+distance from 0 to 1. Both apply to `'static'` sources only.
 
-A sound that cannot find a free channel is dropped rather than raising. In a
+Up to 32 sounds play at once, and one more is dropped rather than raising. In a
 loud moment the least important effect should go missing, not the frame that
 triggered it.
 
 ## Writing Ghost for Lumen
 
-A few of Ghost's rules surprise people coming from other languages, and every
-one of them bites hardest inside a game loop.
+A few of Ghost's rules surprise people coming from other languages.
 
-**Assignment is local to the function it happens in.** A bare `score = score + 1`
-inside `update()` creates a new local each frame; the outer `score` never
-changes. Keep mutable state on a map or a class instance, where assignment goes
-through a property and mutates in place:
+**`let` makes a variable, and `=` changes one that exists.** State that lasts from
+frame to frame is a variable outside the functions:
 
 ```ghost
-game = { score: 0 }
+let score = 0;
 
 function update(dt) {
-  game.score = game.score + 1   // works
+  score += 1;   // changes the one outside
 }
 ```
 
-**`and` and `or` evaluate both sides.** They do not short-circuit, so a guard
-cannot protect the test beside it:
+**Only `false` and `null` count as false.** `0` and the empty string do not. A
+negative or out-of-range list index reads as `null` rather than raising.
 
-```ghost
-if (j >= 0 and list[j].y > 0) { }   // list[j] is read even when j is -1
-```
-
-Split it into nested `if`s instead. A negative or out-of-range list index reads
-as `null` rather than raising, so the failure shows up later as "cannot read
-property of null".
+**A program from before Ghost 1.0** has neither `let` nor `;`. `ghost convert`
+followed by the game's folder adds them.
 
 **An imported name shadows anything else you'd call it.** If a file imports
 `"lumen:font"`, naming a variable or parameter `font` in that file hides the
@@ -663,29 +709,46 @@ A game runs in its own window, and often on a machine nobody started it from a
 terminal on. So every failure is reported twice: once to the console, and once
 into the window, where whoever is looking at the game will actually see it.
 
-Both reports say the same things in the same order — what sort of failure it is,
-what happened, where, the line it happened on with the offending part marked,
-what was in flight at the time, and what to do about it.
+Both say what sort of failure it is, what happened, where, which values were
+involved, what was in flight at the time, and what to do about it. In a terminal the
+report is drawn the way `ghost` draws one. In a file or a pipe it is plain text:
 
 ```
-argument error: `canvas.print()` expects argument 1 to be a string, got number
- --> main.gs:12:5
-   |
-12 |     canvas.print(score, 10, 10)
-   |     ^^^^^^^^^^^^
-   |
-   = in drawScore(), called at main.gs:30:3
-   = in draw()
-   = help: did you mean `text(score)`?
+argument error: `canvas.printf()` expects argument 3 to be a number, got a string
+ --> main.gs:6:10
+  |
+6 |   canvas.printf(score, 10, "10", 100);
+  |          ^^^^^^
+  |
+  = in drawScore(), called at main.gs:10:3
+  = in draw()
 ```
 
-The window shows that report on an error screen, and the game holds still on it:
+In the window, the game holds still while you look around:
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/error-window-light.png">
+  <img alt="The error window" src="docs/error-window.png" width="800">
+</picture>
+
+- **The sidebar** lists what went wrong, what caused it, and the calls that led
+  there. Pick a call to see the code that made it.
+- **The page** has the code, with what each value was tied to it, where a bad value
+  came from, and a suggestion. Each block of code has a button that copies it.
+- **The panel** has the values in full, and the report as text.
+
+It follows the light or dark setting of your system. In a small window the sidebar
+and the panel become drawers. Everything can be clicked, and has a key:
 
 | Key | What it does |
 | --- | --- |
 | `esc` or `q` | close the game |
-| `enter` or `space` | carry on, if carrying on is possible |
-| `c` | copy the report to the clipboard |
+| `enter` or `space` | press what is selected, or else carry on, if that is possible |
+| `tab` | select the next button, or with `shift` the one before |
+| `c` | copy the whole report to the clipboard |
+| `b`, `i` | open or close the sidebar, or the panel |
+| `t` | change between light and dark |
+| arrows, `page up`, `page down`, `home`, `end` | scroll |
 
 Carrying on is offered for a failure inside `update()`, `draw()`, or an input
 callback — one bad frame is worth watching past. It is not offered for a failure
@@ -694,9 +757,9 @@ later frame reads. A failure carried on past is not stopped for again: it is
 counted in the console instead, so the same broken frame cannot bury everything
 above it.
 
-While the error screen is up, no game code runs at all — not `update()`, not
+While the error window is up, no game code runs at all — not `update()`, not
 `draw()`, and not the input callbacks, so the keys above always belong to the
-error screen even in a game that has bound them.
+error window even in a game that has bound them.
 
 ### What the kinds mean
 
@@ -720,11 +783,11 @@ answered with the file sitting next to it, and a misremembered mode, key, button
 or axis name with the nearest real one:
 
 ```
-system error: `Image()` could not load `playr.png`: No such file or directory
- --> main.gs:2:20
+system error: `new Image()` can't load `playr.png`: there is no such file
+ --> main.gs:5:12
   |
-2 |     player = new Image("playr.png")
-  |                    ^^^^
+5 |   player = new Image("playr.png");
+  |            ^^^
   |
   = in load()
   = help: did you mean `player.png`?
@@ -732,17 +795,16 @@ system error: `Image()` could not load `playr.png`: No such file or directory
 
 ### Running without a window
 
-A game run headlessly — in CI, in a build script, over ssh — has a window nobody
-can see and no way to dismiss what is on it, so Lumen writes the report to the
-console and stops rather than holding a window open that nothing will ever
-close. A run that ended on a failure exits non-zero.
+With `LUMEN_HEADLESS=1` a game runs without a window, for CI, a build script, or
+ssh. Lumen then draws everything itself, without a GPU, plays no sound, and has no
+gamepads. `canvas.screenshot()` works as always. Nobody could dismiss an error
+screen, so the first failure is written to the console and ends the run, which
+exits non-zero.
+
+`LUMEN_HEADLESS=gpu` is the same, but draws with the GPU, which shaders need.
 
 Console reports are colored when the terminal can show it, and follow the usual
 switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
-
-Set `LUMEN_DEBUG=1` to attach the Go stack to an `internal error`. It is only
-worth doing when filing a bug: it says nothing about the game, and everything
-about where Lumen broke.
 
 ## Examples
 
@@ -761,6 +823,7 @@ about where Lumen broke.
 | `11_camera` | following a player |
 | `12_mouse` | pointer position and buttons |
 | `13_mouse_select` | click-and-drag selection |
+| `14_shaders` | water and an outline, drawn by shaders |
 | `50_conway` | Conway's Game of Life |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |
@@ -781,18 +844,9 @@ Lumen can now carry a real game from an empty folder to a file you hand someone.
 build, in Ghost and nothing else. What follows is an honest account of what is
 still missing, roughly in the order it will bite.
 
-**Cross-compiling.** This is the sharpest edge. Lumen links SDL2 through cgo, so
-`lumen build` produces a binary for the machine that ran it, and only that. There
-is no way to build a Windows executable from a Mac. Shipping to three platforms
-today means building on three platforms. Until that is solved with CI that
-builds and fuses per platform, "shippable" has an asterisk on it.
-
-**A test suite.** What a failure says is tested; what a frame looks like is not.
-The engine's drawing correctness still rests on running the examples and looking
-at them. The pieces to fix that already exist — SDL's dummy video driver runs the
-whole engine headless, and `canvas.screenshot()` can capture a frame — so
-golden-image tests of the drawing paths are reachable, and worth having before
-the module surface grows further.
+**Cross-compiling.** `lumen build` appends the game to a copy of the Lumen that is
+running, so it builds for the machine it runs on. There is no way yet to build a
+Windows executable from a Mac.
 
 **Asset hot-reloading.** Changing a sprite or a line of dialogue means restarting
 the game. For a tool people iterate in, watching the game directory and
@@ -803,20 +857,14 @@ left.
 `textinput` callback — but every game that wants a name entry field has to build
 caret movement, selection, and clipboard handling itself.
 
-**Shaders and particles.** Neither exists. Particles can be written in Ghost and
-will be fine for most games; shaders cannot be worked around, and rule out
-lighting, palette swaps, and whole-screen effects.
+**Particles.** They can be written in Ghost, and will be fine for most games.
 
-**Physics.** There is no Box2D equivalent. Axis-aligned collision is a few lines
-of Ghost, which covers a top-down RPG and most puzzle games, and covers nothing
-that needs slopes, joints, or stacking.
+**Tilemaps.** A layer is drawn tile by tile from Ghost, which is fast enough for a
+screen of tiles. One that keeps its tiles on the GPU does not exist.
 
-**Ghost-side gaps that surface as engine gaps.** Ghost has no string slicing (the
-dialogue box in `60_rpg` builds its typewriter effect a character at a time), no
-list removal or sorting (the party rebuilds lists to remove an item, and sorts by
-hand), and no way for a host program to expose properties on its own objects, so
-everything Lumen hands back is a method call. None of these belong to Lumen, but
-every one of them is felt while writing a game in it.
+**Physics.** Axis-aligned collision is a few lines of Ghost, which covers a
+top-down RPG and most puzzle games, and covers nothing that needs slopes, joints,
+or stacking.
 
 None of that stops a game shipping today on the platform it was built on. It is
 the difference between an engine that works and one that gets out of your way.
@@ -835,10 +883,10 @@ Lumen follows LÖVE's model but is not a port, and does not try to be.
 - Batching is automatic rather than an object a game builds. There is no
   `SpriteBatch` to fill: consecutive draws that share a texture are collected
   into one call as they are made, and off-screen sprites are dropped before they
-  reach SDL. See **Drawing performance** below for what keeps that working.
+  reach the GPU. See **Drawing performance** below for what keeps that working.
 - Spritesheets and animations are engine objects. LÖVE leaves both to libraries
   like `anim8`; Lumen has no package ecosystem to leave them to, so
   `Spritesheet` and `Animation` ship with it as native classes.
-- Not implemented: shaders, particle systems, physics (Box2D), meshes, threads,
+- Not implemented: particle systems, physics (Box2D), meshes, threads,
   video, and touch. Simple axis-aligned collision is a few lines of Ghost —
   `04_collision` and `60_rpg` both show it.

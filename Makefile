@@ -1,51 +1,36 @@
-.PHONY: build release run clean examples fmt vet test check
+.PHONY: build run examples fmt lint test check go clean
 
-# Xcode 15's linker warns that it's "ignoring duplicate libraries" when SDL2
-# and SDL2_ttf's cgo directives both pull in -lSDL2; the flag below silences
-# that (harmless) warning on macOS. Other platforms leave this empty.
-ifeq ($(shell uname -s),Darwin)
-EXTLDFLAGS := -extldflags=-Wl,-no_warn_duplicate_libraries
-endif
-
-# Build for the host platform. Lumen links against SDL2 through cgo, so a build
-# always targets the machine it runs on unless a cross-compiler is set up.
-build: clean
-	go build -ldflags "$(EXTLDFLAGS)" -o dist/lumen ./cmd
-
-# A stripped release build.
-release: clean
-	go build -ldflags "-s -w $(EXTLDFLAGS)" -o dist/lumen ./cmd
+build:
+	cargo build --release
 
 # make run EXAMPLE=60_rpg
 EXAMPLE ?= 60_rpg
 
 run: build
-	./dist/lumen examples/$(EXAMPLE)
+	./target/release/lumen examples/$(EXAMPLE)
 
-# Start every example in turn for a few seconds, reporting any that fail. Useful
-# after changing the module layer.
+# Runs every example for a few seconds without a window. One that is still running
+# then has not failed, and is stopped, which `timeout` answers with 124.
 examples: build
-	@for dir in examples/*/; do \
-		name=$$(basename $$dir); \
-		[ -f "$$dir/main.gs" ] || continue; \
-		printf '%-24s' "$$name"; \
-		output=$$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 3 ./dist/lumen "$$dir" 2>&1 | grep -Ei 'error|syntax' | head -3); \
-		if [ -n "$$output" ]; then echo "FAIL"; echo "$$output"; else echo "ok"; fi; \
-	done
+	@ls -d examples/*/ | xargs -P 4 -I {} sh -c '\
+		output=$$(LUMEN_HEADLESS=1 timeout 3 ./target/release/lumen {} 2>&1); status=$$?; \
+		if [ $$status = 124 ] || [ $$status = 0 ]; then echo "ok    {}"; \
+		else echo "FAIL  {}"; echo "$$output"; exit 1; fi'
 
-# Mirrors Ghost's Makefile so CI and a local check run the same thing.
 fmt:
-	@test -z "$$(gofmt -l . | tee /dev/stderr)" || (echo "run gofmt -w ." && exit 1)
+	cargo fmt --check
 
-vet:
-	go vet ./...
+lint:
+	cargo clippy --all-targets -- -D warnings
 
-# The engine's tests open a window through SDL's dummy driver, so they run on a
-# headless machine as well as a desk.
 test:
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy go test ./...
+	cargo test --release
 
-check: fmt vet test examples
+check: fmt lint test examples
+
+# The Go version, which needs SDL2.
+go:
+	go build -o dist/lumen ./cmd
 
 clean:
-	@rm -rf dist/lumen dist/lumen.exe
+	rm -rf target dist
