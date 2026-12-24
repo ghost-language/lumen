@@ -163,6 +163,7 @@ pub enum Icon {
     Moon,
     Play,
     Quit,
+    Restart,
     SideLeft,
     SideRight,
     Spark,
@@ -221,6 +222,11 @@ impl Icon {
             Icon::Moon => &[Arc([12.0, 12.0], 9.0, 0.03, 0.72), Arc([17.0, 7.0], 6.8, 0.16, 0.59)],
             Icon::Play => &[Path(&[[7.0, 5.0], [18.5, 12.0], [7.0, 19.0], [7.0, 5.0]])],
             Icon::Quit => &[Box([4.5, 4.5, 15.0, 15.0], 4.0)],
+            Icon::Restart => &[
+                Arc([12.0, 12.0], 8.5, 0.0, 0.875),
+                Path(&[[18.0, 6.0], [19.75, 7.75]]),
+                Path(&[[19.75, 3.0], [19.75, 7.75], [15.0, 7.75]]),
+            ],
             Icon::SideLeft => {
                 &[Box([2.75, 3.75, 18.5, 16.5], 4.0), Path(&[[9.0, 3.75], [9.0, 20.25]])]
             }
@@ -275,6 +281,7 @@ fn arc([x, y]: [f32; 2], radius: f32, from: f32, to: f32) -> impl Iterator<Item 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Action {
     Quit,
+    Restart,
     Resume,
     /// Copies something, each with a number of its own. 0 is the whole report.
     Copy(usize),
@@ -641,6 +648,18 @@ impl<'a> Pen<'a> {
         self.focus(area, 8.0, action);
         self.zone(area, action);
         width
+    }
+
+    /// The same without a label, for where there is no room for one.
+    pub fn small_button(&mut self, icon: Icon, right: f32, y: f32, action: Action) -> f32 {
+        let area = [right - 28.0, y, 28.0, 28.0];
+        self.raised(area, 8.0);
+        let heat = self.heat(action);
+        self.round(area, 8.0, self.theme.hover.faded(heat));
+        self.icon(icon, [right - 14.0, y + 14.0], 14.0, self.theme.ink);
+        self.focus(area, 8.0, action);
+        self.zone(area, action);
+        28.0
     }
 
     /// A button that is only an icon, 28 pixels a side.

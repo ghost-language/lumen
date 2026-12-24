@@ -222,6 +222,13 @@ impl Sound {
         self.mixer().voices.clear();
     }
 
+    /// Goes back to how a game finds it. Sounds are read again, as they may have changed.
+    pub fn reset(&self) {
+        self.stop();
+        self.set_volume(1.0);
+        self.clips.borrow_mut().clear();
+    }
+
     /// Holds every sound, or lets it go on.
     pub fn pause(&self, is_paused: bool) {
         self.mixer().voices.iter_mut().for_each(|voice| voice.is_paused = is_paused);

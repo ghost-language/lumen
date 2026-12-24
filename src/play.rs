@@ -229,6 +229,9 @@ impl Open {
         }
         let size = pixels.to_logical::<f64>(self.window.scale_factor());
         let size = [size.width.round().max(1.0) as i32, size.height.round().max(1.0) as i32];
+        if self.game.has_restarted() {
+            self.size = self.engine.canvas.borrow().view.window;
+        }
         if size != self.size {
             self.size = size;
             self.game.handle(Event::Resized(size));

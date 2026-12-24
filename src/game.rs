@@ -1,6 +1,6 @@
 //! A game that is running: its program, and what calls it.
 
-use crate::engine::Engine;
+use crate::engine::{Engine, SIZE};
 use crate::gamepad::Change;
 use crate::input::Button;
 use crate::modules;
@@ -13,7 +13,7 @@ use ghost_lang::host::Value;
 use ghost_lang::render::Look;
 use std::io::{IsTerminal, stderr, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -77,18 +77,16 @@ pub struct Game {
     /// Whether there is a window for a report to be read in.
     has_window: bool,
     status: Option<i32>,
+    /// The file that it starts with.
+    main: PathBuf,
+    /// Whether it began again since somebody asked.
+    has_restarted: bool,
 }
 
 impl Game {
     /// Gives an engine a program, which [`Game::start`] runs.
     pub fn new(engine: Rc<Engine>, has_window: bool) -> Game {
-        let mut ghost = Interpreter::new(stdout());
-        ghost.set_profile(Profile::detect(&stdout()));
-        ghost.set_reports(stderr(), Look::detect(&stderr()));
-        ghost.set_terminal(stdout().is_terminal());
-        ghost.set_directory(&engine.folder);
-        ghost.seed_random(1);
-        modules::register(&engine, &mut ghost);
+        let ghost = interpreter(&engine);
         let now = Instant::now();
         Game {
             ghost,
@@ -99,11 +97,14 @@ impl Game {
             counted: (now, 0),
             has_window,
             status: None,
+            main: PathBuf::new(),
+            has_restarted: false,
         }
     }
 
     /// Runs the file of a game, and then its `load()`.
     pub fn start(&mut self, main: &Path) {
+        main.clone_into(&mut self.main);
         let name = main.file_name().unwrap_or_default().to_string_lossy();
         let done = match std::fs::read_to_string(main) {
             Ok(text) => self.ghost.run(&name, &text),
@@ -118,6 +119,36 @@ impl Game {
         self.follow_exit();
         self.callback("load", &[]);
         self.last = Instant::now();
+    }
+
+    /// Reads the game again and starts it from the beginning, in the same window.
+    pub fn restart(&mut self) {
+        let engine = self.engine.clone();
+        let old_size = engine.canvas.borrow().view.window;
+        let was_fullscreen = engine.window.is_fullscreen.get();
+        self.reports.reset();
+        // What the old program held goes first, while everything it uses is still there.
+        self.ghost = Interpreter::new(stdout());
+        engine.reset();
+        self.ghost = interpreter(&engine);
+        self.status = None;
+        self.has_restarted = true;
+        let main = self.main.clone();
+        self.start(&main);
+
+        // The window only changes if the game didn't ask for what it has already.
+        if was_fullscreen && !engine.window.is_fullscreen.get() {
+            engine.stage.set_fullscreen(false);
+        }
+        if old_size != SIZE && engine.canvas.borrow().view.window == SIZE {
+            engine.stage.set_size(SIZE[0], SIZE[1]);
+        }
+    }
+
+    /// Whether it began again since this was last asked. Its window may then have another
+    /// size than it was told.
+    pub fn has_restarted(&mut self) -> bool {
+        std::mem::take(&mut self.has_restarted)
     }
 
     /// Whether it is time to close the window.
@@ -180,8 +211,11 @@ impl Game {
                 engine.input.borrow_mut().keys.set(name, is_down);
                 if self.reports.shown.is_some() {
                     if is_down {
-                        let keys = &engine.input.borrow().keys;
-                        let with_shift = keys.is_down("Left Shift") || keys.is_down("Right Shift");
+                        // Not held any longer: the answer may be to start again.
+                        let with_shift = {
+                            let keys = &engine.input.borrow().keys;
+                            keys.is_down("Left Shift") || keys.is_down("Right Shift")
+                        };
                         let verdict = self.reports.key(name, with_shift, is_repeat);
                         self.follow_verdict(verdict);
                     }
@@ -268,6 +302,7 @@ impl Game {
         match verdict {
             Verdict::Undecided => {}
             Verdict::Resume => self.show_cursor(false),
+            Verdict::Restart => self.restart(),
             Verdict::Quit => self.engine.is_running.set(false),
         }
     }
@@ -387,6 +422,18 @@ impl Game {
         }
         self.status()
     }
+}
+
+/// What runs the program of a game.
+fn interpreter(engine: &Rc<Engine>) -> Interpreter {
+    let mut ghost = Interpreter::new(stdout());
+    ghost.set_profile(Profile::detect(&stdout()));
+    ghost.set_reports(stderr(), Look::detect(&stderr()));
+    ghost.set_terminal(stdout().is_terminal());
+    ghost.set_directory(&engine.folder);
+    ghost.seed_random(1);
+    modules::register(engine, &mut ghost);
+    ghost
 }
 
 /// How far a wheel turned: a whole number, unless it is one that turns smoothly.

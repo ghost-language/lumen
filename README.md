@@ -743,12 +743,16 @@ and the panel become drawers. Everything can be clicked, and has a key:
 | Key | What it does |
 | --- | --- |
 | `esc` or `q` | close the game |
-| `enter` or `space` | press what is selected, or else carry on, if that is possible |
+| `enter` or `space` | press what is selected, or else carry on, or start again if the game can't |
+| `r` | start the game again, with every file read anew |
 | `tab` | select the next button, or with `shift` the one before |
 | `c` | copy the whole report to the clipboard |
 | `b`, `i` | open or close the sidebar, or the panel |
 | `t` | change between light and dark |
 | arrows, `page up`, `page down`, `home`, `end` | scroll |
+
+**Restart** is for when you have changed the game: it reads every file again, images and
+sounds too, and starts from `load()` in the same window. Nothing of the old run is left.
 
 Carrying on is offered for a failure inside `update()`, `draw()`, or an input
 callback — one bad frame is worth watching past. It is not offered for a failure

@@ -86,6 +86,15 @@ pub struct Clock {
     pub target_fps: Cell<i64>,
 }
 
+impl Clock {
+    fn reset(&self) {
+        let Clock { delta, average, elapsed, frame, fps, target_fps } = self;
+        [delta, average, elapsed].iter().for_each(|time| time.set(0.0));
+        [frame, fps].iter().for_each(|count| count.set(0));
+        target_fps.set(60);
+    }
+}
+
 /// What the window is like, as far as it is known here.
 #[derive(Debug)]
 pub struct WindowState {
@@ -142,7 +151,8 @@ impl Engine {
         let canvas = Canvas::new(painter, size[0], size[1]);
         let first_font = Rc::new(Font::silver(SILVER_SIZE, canvas.bin()));
         let folder = std::path::absolute(&folder).unwrap_or(folder);
-        let clock = Clock { target_fps: Cell::new(60), ..Clock::default() };
+        let clock = Clock::default();
+        clock.reset();
         Rc::new(Engine {
             folder,
             canvas: RefCell::new(canvas),
@@ -165,6 +175,46 @@ impl Engine {
             identity: RefCell::new("lumen".to_owned()),
             is_running: Cell::new(true),
         })
+    }
+
+    /// Goes back to how a game finds it, for one that starts again in the same window.
+    /// Nothing of the old one may be left that uses it.
+    pub fn reset(&self) {
+        // Every part is named, so that a new one is not forgotten here.
+        let Engine {
+            folder: _,
+            canvas,
+            font,
+            first_font,
+            input,
+            pads: _,
+            sound,
+            clock,
+            stage,
+            window,
+            identity,
+            is_running,
+        } = self;
+        canvas.borrow_mut().reset(SIZE);
+        *font.borrow_mut() = first_font.clone();
+        let mouse = input.borrow().mouse;
+        *input.borrow_mut() = Input { is_typing: true, mouse, ..Input::default() };
+        sound.reset();
+        clock.reset();
+
+        let WindowState { title, is_fullscreen, is_focused: _, is_grabbed, is_relative } = window;
+        "Lumen".clone_into(&mut title.borrow_mut());
+        [is_fullscreen, is_grabbed, is_relative].iter().for_each(|is| is.set(false));
+        stage.set_title("Lumen");
+        stage.set_resizable(false);
+        stage.set_bordered(true);
+        stage.show_cursor(true);
+        stage.set_hand(false);
+        stage.hold_cursor(false, false);
+        stage.set_typing(true);
+
+        "lumen".clone_into(&mut identity.borrow_mut());
+        is_running.set(true);
     }
 
     /// Where the mouse is in the game's space.

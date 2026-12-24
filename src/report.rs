@@ -54,6 +54,8 @@ pub enum Verdict {
     Undecided,
     /// The game goes on.
     Resume,
+    /// It starts from the beginning.
+    Restart,
     /// The window closes.
     Quit,
 }
@@ -93,6 +95,13 @@ impl Reports {
         };
         let shell = Shell::new(engine.stage.is_light(), &facts);
         self.shown = Some(Shown { facts, summary, shell, zoom: 1.0 });
+    }
+
+    /// Forgets everything that failed, for a game that starts again.
+    pub fn reset(&mut self) {
+        self.flush();
+        // The letters are the same in the next one.
+        *self = Reports { letters: self.letters.take(), ..Reports::default() };
     }
 
     /// Says how often the last failure came again.
@@ -139,6 +148,7 @@ impl Reports {
         let Some(shown) = &mut self.shown else { return Verdict::Undecided };
         match reply {
             Reply::Quit => return Verdict::Quit,
+            Reply::Restart => return Verdict::Restart,
             Reply::Resume if shown.facts.can_resume => {
                 self.dismissed.extend(self.shown.take().map(|shown| shown.summary));
                 return Verdict::Resume;
@@ -307,6 +317,7 @@ mod tests {
         screen.click(Action::Theme);
         assert!(has(&screen.pixels("calls-light.png"), LIGHT.shell));
         assert_eq!(screen.click(Action::Quit), Verdict::Quit);
+        assert_eq!(screen.click(Action::Restart), Verdict::Restart);
         assert_eq!(screen.click(Action::Resume), Verdict::Resume);
         assert!(screen.reports.shown.is_none());
     }
@@ -381,11 +392,15 @@ mod tests {
     }
 
     #[test]
-    fn a_game_that_can_not_go_on_does_not() {
+    fn a_game_that_can_not_go_on_starts_again() {
         let mut screen = Screen::new(SYNTAX, [800, 600], 1);
         screen.pixels("stopped.png");
         assert!(screen.shell().zone(Action::Resume).is_none());
-        assert_eq!(screen.reports.key("Return", false, false), Verdict::Undecided);
+        assert_eq!(screen.click(Action::Restart), Verdict::Restart);
+        assert_eq!(screen.reports.key("Return", false, false), Verdict::Restart);
+        assert_eq!(screen.reports.key("R", false, false), Verdict::Restart);
         assert!(screen.reports.shown.is_some() && screen.reports.has_failed);
+        screen.reports.reset();
+        assert!(screen.reports.shown.is_none() && !screen.reports.has_failed);
     }
 }

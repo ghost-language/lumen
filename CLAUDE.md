@@ -35,6 +35,7 @@ a `main.gs` in it defining callbacks; Lumen drives them.
   the program for `lumen build`.
 - `play.rs`: the window and its events. `game.rs`: starts a game, calls its callbacks,
   keeps time, and is all that a run without a window needs.
+- `mach.rs`: makes room for a game in a program for the Mac, which has to be signed.
 - `engine.rs`: `Engine`, what every module and object shares, as an `Rc` with cells
   inside. **Never hold a borrow of one across a call into Ghost**: the game may call
   back into the same thing.
@@ -84,10 +85,11 @@ letter that they lack comes from the built-in font.
 
 `tests/everything/main.gs` calls every function and method there is: a new one goes in
 there. `tests/games.rs` runs it and the reports, `package` and `build` through the real
-program. `tests/play.rs` plays each example with random keys. To compare what is drawn,
-use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder> cargo test report`
-writes a picture of the error window in every size, theme and state: look at them after
-changing it.
+program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
+`Engine::reset`, too. `tests/play.rs` plays each example with random keys. To compare
+what is drawn, use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder>
+cargo test report` writes a picture of the error window in every size, theme and state:
+look at them after changing it.
 
 ### Releases
 

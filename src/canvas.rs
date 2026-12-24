@@ -157,6 +157,24 @@ impl Canvas {
         }
     }
 
+    /// Goes back to how a game finds it, in a window of a size. Images are read again, as
+    /// they may have changed.
+    pub fn reset(&mut self, [width, height]: [i32; 2]) {
+        self.begin();
+        self.flush();
+        for picture in self.pictures.drain().map(|(_, picture)| picture) {
+            if let Some(texture) = picture.own.take() {
+                self.painter.drop_texture(texture);
+            }
+        }
+        if let Some((texture, _)) = self.page.take() {
+            self.painter.drop_texture(texture);
+        }
+        self.view = View::new(width, height);
+        self.background = Color::BLACK;
+        self.time = 0.0;
+    }
+
     /// What it paints with.
     pub fn painter(&mut self) -> &mut dyn Painter {
         &mut *self.painter

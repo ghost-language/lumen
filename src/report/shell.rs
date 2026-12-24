@@ -66,6 +66,8 @@ pub enum Reply {
     Nothing,
     /// The game goes on.
     Resume,
+    /// It starts from the beginning.
+    Restart,
     /// The window closes.
     Quit,
     /// Something is copied, or the whole report.
@@ -96,6 +98,9 @@ const PANEL_BODY: usize = 2;
 
 /// How the window is.
 pub struct Shell {
+    /// Whether the button for what most people want is the one to go on, or else the one
+    /// to start again.
+    can_resume: bool,
     page: Page,
     tab: Tab,
     /// Whether they are open, if the player decided that.
@@ -121,6 +126,7 @@ impl Shell {
     pub fn new(is_light: bool, facts: &Facts) -> Shell {
         let has_values = facts.problems.first().is_some_and(|first| !values(first).is_empty());
         Shell {
+            can_resume: facts.can_resume,
             page: Page::Problem(0),
             tab: if has_values { Tab::Values } else { Tab::Report },
             sidebar: None,
@@ -199,8 +205,10 @@ impl Shell {
             "Return" | "Keypad Enter" | "Space" => {
                 let focus = self.touch.focus;
                 let zone = self.zones.iter().find(|zone| Some(zone.action) == focus).cloned();
-                return zone.map_or(Reply::Resume, |zone| self.act(&zone));
+                let main = if self.can_resume { Reply::Resume } else { Reply::Restart };
+                return zone.map_or(main, |zone| self.act(&zone));
             }
+            "R" => return Reply::Restart,
             "C" => return self.act_on(Action::Copy(0)),
             "B" => _ = self.act_on(Action::Sidebar),
             "I" => _ = self.act_on(Action::Panel),
@@ -241,6 +249,7 @@ impl Shell {
         match zone.action {
             Action::Quit => return Reply::Quit,
             Action::Resume => return Reply::Resume,
+            Action::Restart => return Reply::Restart,
             Action::Copy(_) => {
                 self.copying = zone.action;
                 return Reply::Copy(zone.text.clone());
@@ -627,8 +636,23 @@ impl Frame<'_> {
             let wide = self.pen.button(Icon::Play, "Continue", button, true, true, Action::Resume);
             right -= wide + 8.0;
         }
+        // The title needs some room too.
+        let is_narrow = right - left < 330.0;
         let button = [right, y + 23.0];
-        right -= self.pen.button(Icon::Quit, "Quit", button, true, false, Action::Quit) + 10.0;
+        let is_main = !facts.can_resume;
+        right -= 8.0
+            + if is_narrow && !is_main {
+                self.pen.small_button(Icon::Restart, right, y + 23.0, Action::Restart)
+            } else {
+                self.pen.button(Icon::Restart, "Restart", button, true, is_main, Action::Restart)
+            };
+        let button = [right, y + 23.0];
+        right -= 10.0
+            + if is_narrow {
+                self.pen.small_button(Icon::Quit, right, y + 23.0, Action::Quit)
+            } else {
+                self.pen.button(Icon::Quit, "Quit", button, true, false, Action::Quit)
+            };
         if right - left > 260.0 {
             let (label, tint) =
                 if facts.can_resume { ("Paused", theme.amber) } else { ("Stopped", theme.red) };
