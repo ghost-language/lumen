@@ -69,9 +69,12 @@ fn fails(name: &str, program: &str, wanted: &str) {
     folder
         .file("main.gs", program)
         .file("sounds/blip.wav", "")
+        .file("theme.song", include_str!("everything/theme.song"))
         .file("bad.wgsl", "fn paint(pixel: Pixel) -> vec4f {\n    return vec3f(1.0);\n}\n");
     let sprite = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/hero.sprite");
     std::fs::copy(sprite, folder.0.join("hero.sprite")).unwrap();
+    let blip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/everything/blip.wav");
+    std::fs::copy(blip, folder.0.join("tick.wav")).unwrap();
     for (name, old, new) in [("town.map", "", ""), ("lost.map", "town.tiles", "towm.tiles")] {
         folder.file(name, &include_str!("everything/town.map").replace(old, new));
     }
@@ -118,6 +121,16 @@ fn failures_are_reported_where_they_are() {
             "animation",
             "let hero = new Sprite(\"hero.sprite\"); function load() { hero.play(\"wakl\"); }",
             "can't play `wakl`, because `hero.sprite` has no such one",
+        ),
+        (
+            "song",
+            "import { Source } from \"lumen:audio\"; new Source(\"theme.song\").goTo(\"Batle\");",
+            "did you mean \"Battle\"?",
+        ),
+        (
+            "track",
+            "import { Source } from \"lumen:audio\"; new Source(\"tick.wav\").getTempo();",
+            "can only be used on a `.song`",
         ),
         ("sprite", "new Sprite(\"bad.wgsl\");", "can't load `bad.wgsl`: it is not a PNG"),
         (

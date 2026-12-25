@@ -1,0 +1,27 @@
+{
+  "format": "lumen-song",
+  "version": 1,
+  "tempo": 120,
+  "bar": 4,
+  "marks": [[192, "Battle"]],
+  "tracks": [
+    {
+      "name": "Lead",
+      "color": 0,
+      "synth": { "osc1": { "wave": "square" } },
+      "patterns": [
+        {
+          "name": "",
+          "length": 384,
+          "notes": [
+            [0, 48, 60, 0.8],
+            [96, 48, 64, 0.8],
+            [192, 48, 67, 0.8],
+            [288, 96, 72, 0.8]
+          ]
+        }
+      ],
+      "clips": [[0, 0, 384]]
+    }
+  ]
+}

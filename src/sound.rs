@@ -1,9 +1,11 @@
 //! Sounds. A file is decoded once, and a mixer of Lumen's own adds up everything that
-//! plays. Rune decodes the files and takes the sound to the speakers.
+//! plays. Rune decodes the files and takes the sound to the speakers. What the editor made is
+//! played by [`crate::synth`]: a `.sound` once, when it is read, and a `.song` while it is heard.
 
 use crate::assets;
 use crate::bind::{self, Bound};
 use crate::engine::Engine;
+use crate::synth::{self, BEAT, Player, Samples, Song, file, player::Sample};
 use ghost_lang::host::{Answer, Call, Class, Value};
 use rune_media_av::audio::{AudioOutput, AudioOutputSpec, SampleFormat};
 use std::cell::{Cell, RefCell};
@@ -56,10 +58,61 @@ impl Clip {
     }
 }
 
+/// How many seconds a `.sound` can have at most.
+const LONGEST: f32 = 60.0;
+
+/// What is in a file.
+#[derive(Clone)]
+pub enum Heard {
+    /// The samples of it.
+    Clip(Arc<Clip>),
+    /// The notes of it, and the files that its instruments play.
+    Song(Arc<Song>, Arc<Samples>),
+}
+
+impl Heard {
+    /// Reads a file. `path` is where it is, for what it needs beside it.
+    pub fn read(path: &Path, bytes: &[u8]) -> Result<Heard, String> {
+        if !file::is_one(&path.to_string_lossy()) {
+            return Clip::decode(bytes).map(|clip| Heard::Clip(Arc::new(clip)));
+        }
+        let song = Arc::new(file::read(bytes)?);
+        let samples = Arc::new(samples(&song, path.parent().unwrap_or(Path::new("")))?);
+        if path.extension().is_some_and(|it| it.eq_ignore_ascii_case("song")) {
+            return Ok(Heard::Song(song, samples));
+        }
+        let whole = |it: f32| (it.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16;
+        let frames = synth::render(&song, &samples, RATE, LONGEST);
+        let frames = frames.into_iter().map(|frame| frame.map(whole)).collect();
+        Ok(Heard::Clip(Arc::new(Clip { rate: RATE, frames })))
+    }
+}
+
+/// Reads the files that the instruments of a song play, which are named from its folder.
+pub fn samples(song: &Song, folder: &Path) -> Result<Samples, String> {
+    let read = |name: &str| {
+        let wrong = |why: String| format!("`{name}`, which it plays, can't be read: {why}");
+        let bytes = std::fs::read(folder.join(name)).map_err(|it| wrong(assets::reason(&it)))?;
+        let clip = Clip::decode(&bytes).map_err(wrong)?;
+        let frames = clip.frames.iter().map(|frame| frame.map(|it| f32::from(it) / 32768.0));
+        let sample = Sample { rate: clip.rate, frames: frames.collect() };
+        Ok((name.to_owned(), Arc::new(sample)))
+    };
+    song.files().into_iter().map(read).collect()
+}
+
+/// What a voice plays.
+enum Playing {
+    Clip(Arc<Clip>),
+    Song(Box<Player>),
+}
+
 /// A sound that is playing.
 struct Voice {
     id: u64,
-    clip: Arc<Clip>,
+    playing: Playing,
+    /// The file it is from.
+    path: Arc<Path>,
     /// The sample that is next.
     place: f64,
     is_looping: bool,
@@ -72,6 +125,29 @@ struct Voice {
     fade: f32,
     /// How much that changes with each sample.
     fading: f32,
+    /// Whether it faded to nothing.
+    is_over: bool,
+}
+
+impl Voice {
+    /// Whether there is more of it to come.
+    fn goes_on(&self) -> bool {
+        self.is_looping
+            || match &self.playing {
+                Playing::Clip(clip) => self.place < clip.frames.len() as f64,
+                // It is over with its last echo.
+                Playing::Song(player) => {
+                    player.tick() < player.song().length().into() || player.is_loud()
+                }
+            }
+    }
+
+    fn song(&mut self) -> Option<&mut Player> {
+        match &mut self.playing {
+            Playing::Song(player) => Some(player),
+            Playing::Clip(_) => None,
+        }
+    }
 }
 
 /// Everything that is playing.
@@ -102,17 +178,30 @@ impl Mixer {
         out.fill(0.0);
         let master = self.volume;
         for voice in self.voices.iter_mut().filter(|voice| !voice.is_paused) {
-            let step = f64::from(voice.clip.rate) / f64::from(rate);
-            let length = voice.clip.frames.len() as f64;
+            if let Playing::Song(player) = &mut voice.playing {
+                player.is_repeating = voice.is_looping;
+            }
             for frame in out.chunks_exact_mut(channels) {
-                if voice.place >= length {
-                    if !voice.is_looping || length == 0.0 {
-                        break;
-                    }
-                    voice.place %= length;
-                }
                 let volume = master * voice.volume * voice.fade;
-                let [left, right] = voice.clip.at(voice.place, voice.is_looping);
+                let [left, right] = match &mut voice.playing {
+                    Playing::Clip(clip) => {
+                        let length = clip.frames.len() as f64;
+                        if voice.place >= length {
+                            if !voice.is_looping || length == 0.0 {
+                                break;
+                            }
+                            voice.place %= length;
+                        }
+                        let both = clip.at(voice.place, voice.is_looping);
+                        voice.place += f64::from(clip.rate) / f64::from(rate);
+                        both
+                    }
+                    Playing::Song(player) => {
+                        let mut one = [[0.0; 2]];
+                        player.fill(&mut one);
+                        one[0]
+                    }
+                };
                 let (left, right) =
                     (left * volume * voice.sides[0], right * volume * voice.sides[1]);
                 if let [first, second, ..] = frame {
@@ -121,17 +210,15 @@ impl Mixer {
                 } else {
                     frame[0] += (left + right) / 2.0;
                 }
-                voice.place += step;
                 voice.fade = (voice.fade + voice.fading).clamp(0.0, 1.0);
                 if voice.fading < 0.0 && voice.fade == 0.0 {
-                    voice.is_looping = false;
-                    voice.place = length;
+                    voice.is_over = true;
+                    break;
                 }
             }
         }
         out.iter_mut().for_each(|sample| *sample = sample.clamp(-1.0, 1.0));
-        self.voices
-            .retain(|voice| voice.is_looping || voice.place < voice.clip.frames.len() as f64);
+        self.voices.retain(|voice| !voice.is_over && voice.goes_on());
     }
 }
 
@@ -142,7 +229,7 @@ pub struct Sound {
     /// Why nothing is heard, if nothing is.
     trouble: RefCell<Option<String>>,
     is_silent: bool,
-    clips: RefCell<HashMap<PathBuf, Rc<RefCell<Arc<Clip>>>>>,
+    clips: RefCell<HashMap<PathBuf, Rc<RefCell<Heard>>>>,
 }
 
 impl Sound {
@@ -230,7 +317,7 @@ impl Sound {
     }
 
     /// Reads a file again if it is one of a sound, and answers whether it is. What is
-    /// playing plays on as it was.
+    /// playing plays on as it was, and a song with what was changed.
     pub fn reread(&self, path: &Path) -> Result<bool, String> {
         let clips = self.clips.borrow();
         let mut known = clips.iter().filter(|(known, _)| assets::is_same(known, path)).peekable();
@@ -238,8 +325,19 @@ impl Sound {
             return Ok(false);
         }
         let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-        let clip = Arc::new(Clip::decode(&bytes)?);
-        known.for_each(|(_, it)| *it.borrow_mut() = clip.clone());
+        let heard = Heard::read(path, &bytes)?;
+        for (path, it) in known {
+            if let Heard::Song(song, samples) = &heard {
+                // Music goes on where it is, with what was changed.
+                for voice in self.mixer().voices.iter_mut().filter(|voice| *voice.path == **path) {
+                    if let Some(player) = voice.song() {
+                        player.change_samples(samples.clone());
+                        player.change(song.clone());
+                    }
+                }
+            }
+            *it.borrow_mut() = heard.clone();
+        }
         Ok(true)
     }
 
@@ -252,13 +350,20 @@ impl Sound {
 /// A sound that a game can play.
 pub struct Source {
     path: String,
+    /// Where the file is.
+    file: Arc<Path>,
     /// What is in the file, for everything that plays it.
-    clip: Rc<RefCell<Arc<Clip>>>,
+    heard: Rc<RefCell<Heard>>,
     is_stream: bool,
     is_looping: Cell<bool>,
     volume: Cell<f64>,
     sides: Cell<[f32; 2]>,
     voice: Cell<Option<u64>>,
+    /// What the game changed about a song, which stays when it is played again.
+    volumes: RefCell<Vec<f32>>,
+    tempo: Cell<Option<f32>>,
+    /// Where it begins when it is played.
+    start: Cell<u32>,
 }
 
 impl Source {
@@ -270,9 +375,23 @@ impl Source {
             // Music replaces music.
             mixer.voices.retain(|voice| !voice.is_stream);
         }
+        let playing = match &*self.heard.borrow() {
+            Heard::Clip(clip) => Playing::Clip(clip.clone()),
+            Heard::Song(song, samples) => {
+                let mut player = Player::new(RATE, song.clone(), samples.clone());
+                player.tempo = self.tempo.get();
+                for (volume, by) in player.volumes.iter_mut().zip(&*self.volumes.borrow()) {
+                    *volume = *by;
+                }
+                player.go_to(self.start.take().into());
+                player.play();
+                Playing::Song(Box::new(player))
+            }
+        };
         let voice = Voice {
             id: 0,
-            clip: self.clip.borrow().clone(),
+            playing,
+            path: self.file.clone(),
             place: 0.0,
             is_looping: self.is_looping.get(),
             is_paused: false,
@@ -281,6 +400,7 @@ impl Source {
             sides: self.sides.get(),
             fade: if seconds > 0.0 { 0.0 } else { 1.0 },
             fading: if seconds > 0.0 { step(seconds) } else { 0.0 },
+            is_over: false,
         };
         if let Some(id) = mixer.start(voice) {
             self.voice.set(Some(id));
@@ -304,6 +424,30 @@ impl Source {
     fn set_sides(&self, engine: &Engine, sides: [f32; 2]) {
         self.sides.set(sides);
         self.change(&engine.sound, |voice| voice.sides = sides);
+    }
+
+    /// The song in its file. Only that has tracks, a tempo and marks.
+    fn song(&self, call: &Call) -> Answer<Arc<Song>> {
+        if let Heard::Song(song, _) = &*self.heard.borrow() {
+            return Ok(song.clone());
+        }
+        let fault = call.fault(ghost_lang::fault::Kind::Type, "can only be used on a `.song`");
+        Err(Box::new(fault.with_help("a song is made in the editor, and has tracks and notes")))
+    }
+
+    /// Which track an argument names.
+    fn track(&self, call: &Call, index: usize) -> Answer<usize> {
+        let song = self.song(call)?;
+        let names: Vec<&str> = song.tracks.iter().map(|track| &*track.name).collect();
+        call.one_of(index, &names)
+    }
+
+    fn change_song(&self, sound: &Sound, change: impl FnOnce(&mut Player)) {
+        self.change(sound, |voice| {
+            if let Some(player) = voice.song() {
+                change(player);
+            }
+        });
     }
 
     /// Music has no place of its own, and there is only one of it.
@@ -337,29 +481,36 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
     });
     Bound::new(engine, class)
         .made_by(1..=2, |engine, call| {
-            let is_stream = call.count() == 2
-                && bind::choice(call, 1, &[("static", false), ("stream", true)], &[])?;
             let path = assets::path(engine, call, 0)?;
+            let is_stream = match call.count() {
+                2 => bind::choice(call, 1, &[("static", false), ("stream", true)], &[])?,
+                // Nobody has to say of a song that it is music.
+                _ => path.extension().is_some_and(|it| it.eq_ignore_ascii_case("song")),
+            };
             let known = engine.sound.clips.borrow().get(&path).cloned();
-            let clip = match known {
-                Some(clip) => clip,
+            let heard = match known {
+                Some(heard) => heard,
                 None => {
                     let bytes = assets::read(engine, call, 0)?;
-                    let clip = Clip::decode(&bytes)
+                    let heard = Heard::read(&path, &bytes)
                         .map_err(|why| assets::failure(call, 0, &path, &why))?;
-                    let clip = Rc::new(RefCell::new(Arc::new(clip)));
-                    engine.sound.clips.borrow_mut().insert(path, clip.clone());
-                    clip
+                    let heard = Rc::new(RefCell::new(heard));
+                    engine.sound.clips.borrow_mut().insert(path.clone(), heard.clone());
+                    heard
                 }
             };
             Ok(Source {
                 path: call.string(0)?.to_owned(),
-                clip,
+                file: path.into(),
+                heard,
                 is_stream,
                 is_looping: Cell::new(false),
                 volume: Cell::new(1.0),
                 sides: Cell::new([1.0; 2]),
                 voice: Cell::new(None),
+                volumes: RefCell::default(),
+                tempo: Cell::new(None),
+                start: Cell::new(0),
             })
         })
         .method("play", 0, |engine, source, _| {
@@ -432,13 +583,66 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
             }
             Ok(Value::object(Rc::new(Source {
                 path: source.path.clone(),
-                clip: source.clip.clone(),
+                file: source.file.clone(),
+                heard: source.heard.clone(),
                 is_stream: false,
                 is_looping: source.is_looping.clone(),
                 volume: source.volume.clone(),
                 sides: source.sides.clone(),
                 voice: Cell::new(None),
+                volumes: source.volumes.clone(),
+                tempo: source.tempo.clone(),
+                start: source.start.clone(),
             })))
+        })
+        .method("setTrackVolume", 2, |engine, source, call| {
+            let (track, volume) = (source.track(call, 0)?, call.number(1)?.clamp(0.0, 1.0) as f32);
+            {
+                let mut volumes = source.volumes.borrow_mut();
+                if volumes.len() <= track {
+                    volumes.resize(track + 1, 1.0);
+                }
+                volumes[track] = volume;
+            }
+            source.change_song(&engine.sound, |player| {
+                if let Some(it) = player.volumes.get_mut(track) {
+                    *it = volume;
+                }
+            });
+            Ok(())
+        })
+        .method("getTrackVolume", 1, |_, source, call| {
+            let track = source.track(call, 0)?;
+            Ok(f64::from(source.volumes.borrow().get(track).copied().unwrap_or(1.0)))
+        })
+        .method("setTempo", 1, |engine, source, call| {
+            source.song(call)?;
+            let tempo = call.number(0)?.clamp(20.0, 400.0) as f32;
+            source.tempo.set(Some(tempo));
+            source.change_song(&engine.sound, |player| player.tempo = Some(tempo));
+            Ok(())
+        })
+        .method("getTempo", 0, |_, source, call| {
+            let song = source.song(call)?;
+            Ok(f64::from(source.tempo.get().unwrap_or(song.tempo)))
+        })
+        .method("goTo", 1, |engine, source, call| {
+            let song = source.song(call)?;
+            let names: Vec<&str> = song.marks.iter().map(|(_, name)| &**name).collect();
+            let (tick, _) = song.marks[call.one_of(0, &names)?];
+            // The next one that is played begins there, if nothing plays now.
+            source.start.set(tick);
+            source.change_song(&engine.sound, |player| {
+                source.start.set(0);
+                player.go_to(tick.into());
+            });
+            Ok(())
+        })
+        .method("getBeat", 0, |engine, source, call| {
+            source.song(call)?;
+            let mut beat = f64::from(source.start.get()) / f64::from(BEAT);
+            source.change_song(&engine.sound, |player| beat = player.tick() / f64::from(BEAT));
+            Ok(beat)
         })
         .done()
 }
@@ -450,7 +654,8 @@ mod tests {
     fn voice(frames: Vec<[i16; 2]>, rate: u32) -> Voice {
         Voice {
             id: 0,
-            clip: Arc::new(Clip { rate, frames }),
+            playing: Playing::Clip(Arc::new(Clip { rate, frames })),
+            path: Path::new("").into(),
             place: 0.0,
             is_looping: false,
             is_paused: false,
@@ -459,6 +664,7 @@ mod tests {
             sides: [1.0; 2],
             fade: 1.0,
             fading: 0.0,
+            is_over: false,
         }
     }
 

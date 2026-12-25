@@ -19,7 +19,7 @@ function keypressed(key) {
 }
 ```
 
-A sound is a `Source`, made from a WAV, OGG or MP3 file. Up to 32 of them are heard at once.
+A sound is a `Source`, made from a `.sound` or a `.song` of the editor, or from a WAV, OGG or MP3 file. Up to 32 of them are heard at once.
 
 ### `play(source: Source)`
 

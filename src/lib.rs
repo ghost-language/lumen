@@ -37,6 +37,7 @@ pub mod report;
 pub mod shader;
 pub mod sound;
 pub mod sprite;
+pub mod synth;
 pub mod terminal;
 pub mod text;
 pub mod tilemap;

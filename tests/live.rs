@@ -343,6 +343,52 @@ function update(dt) { blip.play(); }
     assert!(!played.game.has_report());
 }
 
+/// A song with one track that has so many notes to a beat.
+fn song(name: &str, notes: u32) -> String {
+    use lumen::synth::{Clip, Instrument, Note, Pattern, Song, Track, file};
+    let mut track = Track::new(name, Instrument::Synth(Box::default()));
+    let mut pattern = Pattern::new("", 384);
+    pattern.notes = (0..notes * 4).map(|at| Note::new(at * 96 / notes, 24, 60)).collect();
+    track.patterns.push(pattern);
+    track.clips.push(Clip { pattern: 0, at: 0, length: 384 });
+    let marks = vec![(192, "Middle".to_owned())];
+    file::write(&Song { marks, tracks: vec![track], ..Song::default() })
+}
+
+#[test]
+fn a_song_is_changed_while_it_plays() {
+    let folder = Folder::new("song");
+    folder.save("theme.song", &song("Lead", 1));
+    folder.save("jump.sound", &song("Jump", 1));
+    folder.save(
+        "main.gs",
+        r#"
+import { Source } from "lumen:audio";
+let theme = new Source("theme.song");
+let jump = new Source("jump.sound");
+theme.setLooping(true);
+theme.play();
+jump.play();
+assert theme.isPlaying() and jump.isPlaying();
+theme.setTrackVolume("Lead", 0.25);
+theme.setTempo(150);
+theme.goTo("Middle");
+assert theme.getTrackVolume("Lead") == 0.25;
+assert theme.getTempo() == 150;
+assert theme.getBeat() >= 2;
+function update(dt) { assert theme.isPlaying(); }
+"#,
+    );
+    let mut played = Played::new(folder);
+    played.frame();
+    assert!(!played.game.has_report());
+    assert_eq!(played.change("theme.song", &song("Lead", 4)), went_on(&["theme.song"]));
+    assert_eq!(played.change("jump.sound", &song("Jump", 2)), went_on(&["jump.sound"]));
+    played.frame();
+    assert!(!played.game.has_report());
+    assert_eq!(played.change("theme.song", "{}").refused, ["theme.song"]);
+}
+
 /// A game in a process of its own, as the editor plays it.
 struct Process {
     desk: Desk,
