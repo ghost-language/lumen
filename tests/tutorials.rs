@@ -1,0 +1,215 @@
+//! Follows the tutorials as a reader would, one piece of code after the other. Each chapter has
+//! to end with a game that `ghost check` finds nothing wrong with and that can be played, and
+//! the last one with the example that the tutorial is about.
+//!
+//! `LUMEN_TUTORIAL=<folder> cargo test --test tutorials` leaves the game there as it is after
+//! each chapter. The last one is what belongs in the example after changing the text.
+
+mod common;
+
+use ghost_lang::Checker;
+use std::collections::BTreeMap;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+/// What is in each file.
+type Files = BTreeMap<String, Vec<String>>;
+
+/// Where a piece of code goes. The text says so above each, such as
+/// "**`main.gs`**, in place of `draw`:".
+#[derive(Debug)]
+enum Spot<'a> {
+    New,
+    Imports,
+    BelowImports,
+    Top(&'a str),
+    End(&'a str),
+    Instead { name: &'a str, class: Option<&'a str> },
+}
+
+fn spot(line: &str) -> Option<(&str, Spot<'_>)> {
+    let (file, rest) = line.strip_prefix("**`")?.split_once("`**")?;
+    let names: Vec<&str> = rest.split('`').skip(1).step_by(2).collect();
+    let spot = match rest {
+        " is new:" => Spot::New,
+        ", with the imports:" => Spot::Imports,
+        ", below the imports:" => Spot::BelowImports,
+        _ if rest.starts_with(", at the top of `") => Spot::Top(names[0]),
+        _ if rest.starts_with(", at the end of `") => Spot::End(names[0]),
+        _ if rest.starts_with(", in place of `") => {
+            Spot::Instead { name: names[0], class: names.get(1).copied() }
+        }
+        _ => panic!("nobody knows where this goes: {line}"),
+    };
+    Some((file, spot))
+}
+
+/// The lines of a class, without its first and its last.
+fn class_in(lines: &[String], name: &str) -> Range<usize> {
+    let is_head = |line: &String| {
+        let line = line.strip_prefix("export ").unwrap_or(line);
+        line.strip_prefix("class ").is_some_and(|rest| rest.split(' ').next() == Some(name))
+    };
+    let head = lines.iter().position(is_head).unwrap_or_else(|| panic!("no class {name}"));
+    let end = lines[head..].iter().position(|line| line == "}").expect("a class ends");
+    head + 1..head + end
+}
+
+/// The lines of a function or a method, with the comment above it.
+fn function_in(lines: &[String], name: &str, within: Range<usize>, indent: &str) -> Range<usize> {
+    let is_head = |line: &String| {
+        let Some(line) = line.strip_prefix(indent) else { return false };
+        let mut line = line;
+        for word in ["export ", "private ", "function "] {
+            line = line.strip_prefix(word).unwrap_or(line);
+        }
+        line.strip_prefix(name).is_some_and(|rest| rest.starts_with('('))
+    };
+    let mut start = within.start
+        + lines[within.clone()].iter().position(is_head).unwrap_or_else(|| panic!("no {name}()"));
+    let end = if lines[start].ends_with('}') {
+        start + 1
+    } else {
+        let last = format!("{indent}}}");
+        start + lines[start..].iter().position(|line| *line == last).expect("a function ends") + 1
+    };
+    while start > within.start && lines[start - 1].starts_with(&format!("{indent}//")) {
+        start -= 1;
+    }
+    start..end
+}
+
+/// Where the imports end.
+fn below_imports(lines: &[String]) -> usize {
+    lines.iter().rposition(|line| line.starts_with("import ")).expect("there are imports") + 1
+}
+
+fn module(import: &str) -> &str {
+    import.split('"').nth(1).expect("an import names a module")
+}
+
+fn put(files: &mut Files, file: &str, spot: &Spot, code: Vec<String>) {
+    if matches!(spot, Spot::New) {
+        assert!(files.insert(file.to_owned(), code).is_none(), "{file} is there already");
+        return;
+    }
+    let lines = files.get_mut(file).unwrap_or_else(|| panic!("there is no {file} yet"));
+    let empty = String::new;
+    match *spot {
+        Spot::New => unreachable!(),
+        Spot::Imports => {
+            for import in code {
+                let same =
+                    |line: &String| line.starts_with("import ") && module(line) == module(&import);
+                match lines.iter().position(same) {
+                    Some(at) => lines[at] = import,
+                    None => lines.insert(below_imports(lines), import),
+                }
+            }
+        }
+        Spot::BelowImports => {
+            let at = below_imports(lines);
+            lines.splice(at..at, std::iter::once(empty()).chain(code));
+        }
+        Spot::Top(class) => {
+            let at = class_in(lines, class).start;
+            lines.splice(at..at, code.into_iter().chain([empty()]));
+        }
+        Spot::End(class) => {
+            let at = class_in(lines, class).end;
+            lines.splice(at..at, std::iter::once(empty()).chain(code));
+        }
+        Spot::Instead { name, class } => {
+            let (within, indent) = match class {
+                Some(class) => (class_in(lines, class), "    "),
+                None => (0..lines.len(), ""),
+            };
+            let old = function_in(lines, name, within, indent);
+            lines.splice(old, code);
+        }
+    }
+}
+
+/// The game after each chapter that has code, with the title of the chapter.
+fn follow(text: &str) -> Vec<(String, Files)> {
+    let mut chapters: Vec<(String, Files)> = Vec::new();
+    let mut title = String::new();
+    let mut files = Files::new();
+    let mut lines = text.lines();
+    let mut next = None;
+    while let Some(line) = lines.next() {
+        if let Some(name) = line.strip_prefix("## ") {
+            if chapters.last().map_or(!files.is_empty(), |last| last.1 != files) {
+                chapters.push((title.clone(), files.clone()));
+            }
+            name.clone_into(&mut title);
+        } else if line.starts_with("**`") {
+            next = spot(line);
+        } else if line == "```ghost" {
+            let code = lines.by_ref().take_while(|line| *line != "```").map(str::to_owned);
+            let code = code.collect();
+            let (file, spot) =
+                next.take().unwrap_or_else(|| panic!("where does this go? {code:?}"));
+            put(&mut files, file, &spot, code);
+        }
+    }
+    chapters
+}
+
+fn write(folder: &Path, files: &Files, resources: &Path) {
+    std::fs::create_dir_all(folder.join("resources")).unwrap();
+    for (name, lines) in files {
+        std::fs::write(folder.join(name), lines.join("\n") + "\n").unwrap();
+    }
+    for file in std::fs::read_dir(resources).unwrap() {
+        let file = file.unwrap();
+        std::fs::copy(file.path(), folder.join("resources").join(file.file_name())).unwrap();
+    }
+}
+
+#[test]
+fn the_strategy_game_can_be_made() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let example = root.join("examples/70_rts");
+    let text = std::fs::read_to_string(root.join("docs/tutorials/rts.md")).unwrap();
+    let kept = std::env::var_os("LUMEN_TUTORIAL").map(PathBuf::from);
+    let folder = kept.clone().unwrap_or_else(|| {
+        std::env::temp_dir().join(format!("lumen-tutorial-{}", std::process::id()))
+    });
+
+    let chapters = follow(&text.replace('\r', ""));
+    assert_eq!(chapters.len(), 11, "a chapter has no code, or a new one has");
+    std::thread::scope(|threads| {
+        for (number, (title, files)) in chapters.iter().enumerate() {
+            let folder = folder.join((number + 1).to_string());
+            write(&folder, files, &example.join("resources"));
+            threads.spawn(move || {
+                for main in ["viewer.gs", "parade.gs", "main.gs"] {
+                    if !files.contains_key(main) {
+                        continue;
+                    }
+                    let mut checker = Checker::new();
+                    checker.set_directory(&folder);
+                    lumen::modules::describe(&mut checker);
+                    checker.add_file(main).unwrap();
+                    let faults = checker.finish();
+                    let report = checker.render_all(&faults, ghost_lang::color::Profile::Plain);
+                    assert!(faults.is_empty(), "{main} after \"{title}\":\n{report}");
+                    common::play(&folder.join(main), 1, 1200);
+                }
+            });
+        }
+    });
+    if kept.is_none() {
+        _ = std::fs::remove_dir_all(&folder);
+    }
+
+    let (_, last) = chapters.last().unwrap();
+    for (name, lines) in last {
+        let there = std::fs::read_to_string(example.join(name)).unwrap_or_default();
+        assert!(
+            there.replace('\r', "").lines().eq(lines),
+            "examples/70_rts/{name} is not what the tutorial makes"
+        );
+    }
+}

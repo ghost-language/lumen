@@ -102,6 +102,9 @@ synthesizer: `Song` is what a `.song` and a `.sound` hold, `file.rs` reads and w
 `Player` plays one. It is `pub` because the editor plays with it, so that what somebody hears
 there is what the game plays. Whatever changes how it sounds changes every song there is. It is
 small on purpose: each part and each effect has four knobs, and a test counts them.
+`docs/tutorials/rts.md` makes the game in
+`examples/70_rts`, and `tests/tutorials.rs` follows it, so change the tutorial first:
+`LUMEN_TUTORIAL=<folder>` keeps the game after each chapter, and the last one is the example.
 `src/sprite.rs` and
 `src/tilemap.rs` read what the editor saves, both through `src/json.rs`, and `src/collide.rs`
 moves a box among the shapes that are in its way. `tests/play.rs` plays each example with random keys. To compare
