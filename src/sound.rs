@@ -5,7 +5,7 @@
 use crate::assets;
 use crate::bind::{self, Bound};
 use crate::engine::Engine;
-use crate::synth::{self, BEAT, Player, Samples, Song, file, player::Sample};
+use crate::synth::{self, BEAT, Player, Song, file};
 use ghost_lang::host::{Answer, Call, Class, Value};
 use rune_media_av::audio::{AudioOutput, AudioOutputSpec, SampleFormat};
 use std::cell::{Cell, RefCell};
@@ -66,39 +66,25 @@ const LONGEST: f32 = 60.0;
 pub enum Heard {
     /// The samples of it.
     Clip(Arc<Clip>),
-    /// The notes of it, and the files that its instruments play.
-    Song(Arc<Song>, Arc<Samples>),
+    /// The notes of it.
+    Song(Arc<Song>),
 }
 
 impl Heard {
-    /// Reads a file. `path` is where it is, for what it needs beside it.
+    /// Reads a file. What it is called says what is in it.
     pub fn read(path: &Path, bytes: &[u8]) -> Result<Heard, String> {
         if !file::is_one(&path.to_string_lossy()) {
             return Clip::decode(bytes).map(|clip| Heard::Clip(Arc::new(clip)));
         }
         let song = Arc::new(file::read(bytes)?);
-        let samples = Arc::new(samples(&song, path.parent().unwrap_or(Path::new("")))?);
         if path.extension().is_some_and(|it| it.eq_ignore_ascii_case("song")) {
-            return Ok(Heard::Song(song, samples));
+            return Ok(Heard::Song(song));
         }
         let whole = |it: f32| (it.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16;
-        let frames = synth::render(&song, &samples, RATE, LONGEST);
+        let frames = synth::render(&song, RATE, LONGEST);
         let frames = frames.into_iter().map(|frame| frame.map(whole)).collect();
         Ok(Heard::Clip(Arc::new(Clip { rate: RATE, frames })))
     }
-}
-
-/// Reads the files that the instruments of a song play, which are named from its folder.
-pub fn samples(song: &Song, folder: &Path) -> Result<Samples, String> {
-    let read = |name: &str| {
-        let wrong = |why: String| format!("`{name}`, which it plays, can't be read: {why}");
-        let bytes = std::fs::read(folder.join(name)).map_err(|it| wrong(assets::reason(&it)))?;
-        let clip = Clip::decode(&bytes).map_err(wrong)?;
-        let frames = clip.frames.iter().map(|frame| frame.map(|it| f32::from(it) / 32768.0));
-        let sample = Sample { rate: clip.rate, frames: frames.collect() };
-        Ok((name.to_owned(), Arc::new(sample)))
-    };
-    song.files().into_iter().map(read).collect()
 }
 
 /// What a voice plays.
@@ -327,11 +313,10 @@ impl Sound {
         let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
         let heard = Heard::read(path, &bytes)?;
         for (path, it) in known {
-            if let Heard::Song(song, samples) = &heard {
+            if let Heard::Song(song) = &heard {
                 // Music goes on where it is, with what was changed.
                 for voice in self.mixer().voices.iter_mut().filter(|voice| *voice.path == **path) {
                     if let Some(player) = voice.song() {
-                        player.change_samples(samples.clone());
                         player.change(song.clone());
                     }
                 }
@@ -377,8 +362,8 @@ impl Source {
         }
         let playing = match &*self.heard.borrow() {
             Heard::Clip(clip) => Playing::Clip(clip.clone()),
-            Heard::Song(song, samples) => {
-                let mut player = Player::new(RATE, song.clone(), samples.clone());
+            Heard::Song(song) => {
+                let mut player = Player::new(RATE, song.clone());
                 player.tempo = self.tempo.get();
                 for (volume, by) in player.volumes.iter_mut().zip(&*self.volumes.borrow()) {
                     *volume = *by;
@@ -426,9 +411,9 @@ impl Source {
         self.change(&engine.sound, |voice| voice.sides = sides);
     }
 
-    /// The song in its file. Only that has tracks, a tempo and marks.
+    /// The song in its file. Only that has tracks and a tempo.
     fn song(&self, call: &Call) -> Answer<Arc<Song>> {
-        if let Heard::Song(song, _) = &*self.heard.borrow() {
+        if let Heard::Song(song) = &*self.heard.borrow() {
             return Ok(song.clone());
         }
         let fault = call.fault(ghost_lang::fault::Kind::Type, "can only be used on a `.song`");
@@ -627,9 +612,8 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
             Ok(f64::from(source.tempo.get().unwrap_or(song.tempo)))
         })
         .method("goTo", 1, |engine, source, call| {
-            let song = source.song(call)?;
-            let names: Vec<&str> = song.marks.iter().map(|(_, name)| &**name).collect();
-            let (tick, _) = song.marks[call.one_of(0, &names)?];
+            source.song(call)?;
+            let tick = (call.number(0)?.max(0.0) * f64::from(BEAT)).round() as u32;
             // The next one that is played begins there, if nothing plays now.
             source.start.set(tick);
             source.change_song(&engine.sound, |player| {

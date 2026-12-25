@@ -351,8 +351,7 @@ fn song(name: &str, notes: u32) -> String {
     pattern.notes = (0..notes * 4).map(|at| Note::new(at * 96 / notes, 24, 60)).collect();
     track.patterns.push(pattern);
     track.clips.push(Clip { pattern: 0, at: 0, length: 384 });
-    let marks = vec![(192, "Middle".to_owned())];
-    file::write(&Song { marks, tracks: vec![track], ..Song::default() })
+    file::write(&Song { tracks: vec![track], ..Song::default() })
 }
 
 #[test]
@@ -372,7 +371,7 @@ jump.play();
 assert theme.isPlaying() and jump.isPlaying();
 theme.setTrackVolume("Lead", 0.25);
 theme.setTempo(150);
-theme.goTo("Middle");
+theme.goTo(2);
 assert theme.getTrackVolume("Lead") == 0.25;
 assert theme.getTempo() == 150;
 assert theme.getBeat() >= 2;

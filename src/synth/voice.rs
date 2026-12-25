@@ -2,30 +2,18 @@
 
 use super::filter::{Filter, Set};
 use super::patch::{
-    COUNT, FILTER_AT, FIRST_ENV, FIRST_LFO, FIRST_OSC, OSCILLATORS, PITCH_AT, Patch, SAMPLE, Spot,
-    Start, WHOLE_AT, beats, filter, lfo, osc, pitch, whole,
+    FILTER_AT, LOUDNESS_AT, MOTION_AT, Patch, SECOND_AT, WAVE_AT, filter, motion, slid, swept,
+    wave, wobbles,
 };
-use super::player::Samples;
-use super::{BLOCK, Chance, envelope, frequency, gain, wave};
+use super::{BLOCK, Chance, envelope, frequency};
 use std::f32::consts::{FRAC_PI_4, SQRT_2};
 
-/// How many of an oscillator there can be.
-const MOST: usize = 7;
-
-/// What a note needs to know of what is around it.
-#[derive(Clone, Copy)]
-pub struct Around<'a> {
-    /// Samples a second.
-    pub rate: f32,
-    /// How many seconds a beat has.
-    pub beat: f32,
-    /// How many beats went by.
-    pub place: f64,
-    /// The files that instruments play.
-    pub samples: &'a Samples,
-    /// The dials that a curve turns, and how far.
-    pub turned: &'a [(Spot, f32)],
-}
+/// How many there are of a wave that is detuned.
+const VOICES: usize = 3;
+/// How long a note that slides takes from the one before it, in seconds.
+const GLIDE: f32 = 0.07;
+/// How loud one note is, so that several still fit.
+const LOUD: f32 = 0.6;
 
 /// One note that is heard.
 #[derive(Clone, Debug)]
@@ -40,61 +28,48 @@ pub struct Voice {
     pub until: Option<f32>,
     /// The tick at which it is let go. One that somebody plays has none.
     pub ends: Option<f64>,
-    /// What every dial is on for it, with all that moves them.
-    pub values: [f32; COUNT],
     /// The key it sounds like, and where it slides from, and since when.
     sounds: f32,
     from: f32,
     since: f32,
+    /// How hard it was struck.
     touch: f32,
-    /// Something else for each note.
-    random: f32,
-    seed: u32,
-    places: [[f64; MOST]; OSCILLATORS],
-    filters: [[Filter; 2]; 2],
-    gains: [[f32; 2]; OSCILLATORS],
-    loud: [f32; 2],
+    places: [[f64; VOICES]; 2],
+    filters: [Filter; 2],
+    loud: f32,
     /// Goes to 0 in a moment when it has to make room.
     left: f32,
     is_cut: bool,
 }
 
+/// How one wave is for as long as a block.
+struct Wave {
+    kind: usize,
+    shape: f32,
+    level: f32,
+    key: f32,
+    detune: f32,
+}
+
 impl Voice {
     /// Strikes a key. `sounds` is the key it sounds like, and `from` where it slides from.
-    pub fn new(
-        patch: &Patch,
-        key: u8,
-        sounds: u8,
-        touch: f32,
-        from: Option<f32>,
-        seed: u32,
-    ) -> Voice {
+    pub fn new(key: u8, sounds: u8, touch: f32, from: Option<f32>, seed: u32) -> Voice {
         let mut chance = Chance::new(seed);
-        let mut places = [[0.0; MOST]; OSCILLATORS];
-        for (at, places) in places.iter_mut().enumerate() {
-            let start = f64::from(patch.get(Spot::new(FIRST_OSC + at, osc::PHASE)));
-            for (voice, place) in places.iter_mut().enumerate() {
-                // All but the first begin anywhere, or they would be one loud one.
-                *place = if voice == 0 { start } else { start + f64::from(chance.part()) };
-            }
-        }
+        // All but the first begin anywhere, or they would be one loud one.
+        let places = [(); 2].map(|()| [0.0, chance.part().into(), chance.part().into()]);
         Voice {
             key,
             pad: 0,
             age: 0.0,
             until: None,
             ends: None,
-            values: patch.values,
             sounds: sounds.into(),
             from: from.unwrap_or(sounds.into()),
             since: 0.0,
             touch: touch.clamp(0.0, 1.0),
-            random: chance.side(),
-            seed,
             places,
             filters: Default::default(),
-            gains: [[0.0; 2]; OSCILLATORS],
-            loud: [0.0; 2],
+            loud: 0.0,
             left: 1.0,
             is_cut: false,
         }
@@ -123,252 +98,133 @@ impl Voice {
         self.until.is_none() && !self.is_cut
     }
 
-    fn get(&self, section: usize, dial: usize) -> f32 {
-        self.values[Spot::new(section, dial).index()]
-    }
-
     /// The key it sounds like right now, while it slides.
-    pub fn pitch(&self) -> f32 {
-        let glide = self.get(PITCH_AT, pitch::GLIDE);
-        let part = if glide > 0.0 { ((self.age - self.since) / glide).min(1.0) } else { 1.0 };
-        self.from + (self.sounds - self.from) * part
-    }
-
-    /// How far something moves right now.
-    pub fn from(&self, patch: &Patch, start: Start, around: &Around) -> f32 {
-        match start {
-            Start::Env(at) => {
-                envelope::level(patch.section(FIRST_ENV + usize::from(at)), self.age, self.until)
-            }
-            Start::Lfo(at) => {
-                let dials = patch.section(FIRST_LFO + usize::from(at));
-                let speed = match beats(dials[lfo::SYNC]) {
-                    Some(beats) => 1.0 / (beats * around.beat),
-                    None => dials[lfo::RATE],
-                };
-                let turns = if dials[lfo::ANEW] >= 0.5 {
-                    f64::from(self.age * speed)
-                } else {
-                    around.place * f64::from(around.beat * speed)
-                };
-                let fade = dials[lfo::FADE];
-                let part = if fade > 0.0 { (self.age / fade).min(1.0) } else { 1.0 };
-                let seed = if dials[lfo::ANEW] >= 0.5 { self.seed } else { 1 };
-                wave::slow(dials[lfo::WAVE] as usize, turns + f64::from(dials[lfo::PHASE]), seed)
-                    * part
-            }
-            Start::Touch => self.touch,
-            Start::Key => (self.sounds - 60.0) / 60.0,
-            Start::Random => self.random,
-        }
-    }
-
-    /// Finds what every dial is on now.
-    fn turn(&mut self, patch: &Patch, around: &Around) {
-        self.values = patch.values;
-        for (spot, part) in around.turned {
-            self.values[spot.index()] = spot.dial().keep(spot.dial().at(*part));
-        }
-        for link in &patch.links {
-            let (dial, value) = (link.to.dial(), self.values[link.to.index()]);
-            // What is a whole number for a hand isn't one for a wave.
-            let far = link.amount * self.from(patch, link.from, around);
-            self.values[link.to.index()] = dial.at(dial.part(value) + far);
-        }
+    fn pitch(&self) -> f32 {
+        self.from + (self.sounds - self.from) * ((self.age - self.since) / GLIDE).min(1.0)
     }
 
     /// Adds what it sounds like, and answers whether it goes on.
-    pub fn pass(&mut self, patch: &Patch, out: &mut [[f32; 2]; BLOCK], around: &Around) -> bool {
-        self.turn(patch, around);
-        let share = BLOCK as f32 / around.rate;
-
-        let sweep = self.get(PITCH_AT, pitch::SWEEP);
-        let time = self.get(PITCH_AT, pitch::TIME);
-        let mut key = self.pitch() + self.get(PITCH_AT, pitch::TUNE);
-        if sweep != 0.0 && self.age < time {
-            key += sweep * (1.0 - self.age / time).powi(2);
+    pub fn pass(&mut self, patch: &Patch, out: &mut [[f32; 2]; BLOCK], rate: f32) -> bool {
+        let mut key = self.pitch();
+        // How far each of `MOVES` wobbles.
+        let mut far = [0.0; 4];
+        if patch.is_on(MOTION_AT) {
+            let dials = patch.section(MOTION_AT);
+            key += slid(dials, self.age);
+            far[dials[motion::MOVES] as usize] = wobbles(dials, self.age);
         }
-        let vibrato = self.get(PITCH_AT, pitch::VIBRATO);
-        if vibrato > 0.0 {
-            let turns = f64::from(self.age * self.get(PITCH_AT, pitch::RATE));
-            key += vibrato / 100.0 * wave::slow(0, turns, 0);
-        }
+        // Small wobbles of the pitch are finer than large ones, up to an octave.
+        key += far[0] * far[0].abs() * 12.0;
 
-        let mut both = [[0.0; 2]; BLOCK];
-        // What the one after changes, from the last to the first.
-        let mut change: Option<(bool, f32, [f32; BLOCK])> = None;
-        for at in (0..OSCILLATORS).rev() {
-            let section = FIRST_OSC + at;
-            if self.get(section, osc::ON) < 0.5 {
-                change = None;
-                continue;
+        let set = |section: usize| {
+            let get = |dial| patch.get(section, dial);
+            Wave {
+                kind: get(wave::KIND) as usize,
+                shape: (get(wave::SHAPE) + far[3]).clamp(0.0, 1.0),
+                level: get(wave::LEVEL),
+                key: key + get(wave::TUNE),
+                detune: get(wave::DETUNE),
             }
-            let mix = self.get(section, osc::MIX) as usize;
-            let is_change = at > 0 && mix > 0 && self.get(section - 1, osc::ON) >= 0.5;
-            let mut mono = [0.0; BLOCK];
-            self.oscillate(
-                at,
-                key,
-                patch,
-                around,
-                change.as_ref(),
-                is_change.then_some(&mut mono),
-                &mut both,
-            );
-            change = is_change.then(|| (mix == 1, self.get(section, osc::LEVEL), mono));
+        };
+        let mut both = [[0.0; 2]; BLOCK];
+        let mut change = None;
+        if patch.is_on(SECOND_AT) {
+            let (second, mix) = (set(SECOND_AT), patch.get(SECOND_AT, wave::MIX) as usize);
+            if mix == 0 {
+                self.oscillate(1, &second, rate, None, &mut both);
+            } else {
+                let mut mono = [[0.0; 2]; BLOCK];
+                let one = Wave { detune: 0.0, level: 1.0, ..second };
+                self.oscillate(1, &one, rate, None, &mut mono);
+                change = Some((mix == 1, second.level, mono));
+            }
         }
+        self.oscillate(0, &set(WAVE_AT), rate, change.as_ref(), &mut both);
 
-        if self.get(FILTER_AT, filter::ON) >= 0.5 {
-            let follow = self.get(FILTER_AT, filter::FOLLOW) * (key - 60.0) / 12.0;
-            let cutoff = self.get(FILTER_AT, filter::CUTOFF) * follow.exp2();
-            let set = Set::new(cutoff, self.get(FILTER_AT, filter::PEAK), around.rate);
-            let kind = self.get(FILTER_AT, filter::KIND) as usize;
-            let push = 1.0 + self.get(FILTER_AT, filter::DRIVE).powi(2) * 15.0;
+        if patch.is_on(FILTER_AT) {
+            let dials = patch.section(FILTER_AT);
+            let cutoff = swept(dials, self.age) * (far[2] * 3.0).exp2();
+            let set = Set::new(cutoff, dials[filter::PEAK], rate);
             for frame in &mut both {
-                for (it, two) in frame.iter_mut().zip(&mut self.filters) {
-                    if push > 1.0 {
-                        *it = (*it * push).tanh() / push.sqrt();
-                    }
-                    *it = Filter::pass(two, kind, *it, set);
+                for (it, filter) in frame.iter_mut().zip(&mut self.filters) {
+                    *it = filter.pass(dials[filter::KIND] as usize, *it, set);
                 }
             }
         }
 
-        self.age += share;
+        self.age += BLOCK as f32 / rate;
         if self.is_cut {
             self.left = (self.left - 0.2).max(0.0);
         }
-        let dials =
-            &self.values[Spot::new(FIRST_ENV, 0).index()..Spot::new(FIRST_ENV + 1, 0).index()];
-        let touch = self.get(WHOLE_AT, whole::TOUCH);
-        let loud = envelope::level(dials, self.age, self.until)
-            * gain(self.get(WHOLE_AT, whole::VOLUME))
-            * (1.0 - touch + touch * self.touch.powf(1.5))
+        let dials = patch.section(LOUDNESS_AT);
+        let goal = envelope::level(dials, self.age, self.until)
+            * (0.3 + 0.7 * self.touch.powf(1.5))
+            * (1.0 - far[1].abs() * 0.5 + far[1] * 0.5)
+            * LOUD
             * self.left;
-        let is_over = envelope::is_over(dials, self.age, self.until) || self.left <= 0.0;
-        let goal = sides(self.get(WHOLE_AT, whole::PAN)).map(|side| side * loud);
         glide(&mut self.loud, goal, |at, loud| {
             for side in 0..2 {
-                out[at][side] += both[at][side] * loud[side];
+                out[at][side] += both[at][side] * loud;
             }
         });
-        !is_over
+        !envelope::is_over(dials, self.age, self.until) && self.left > 0.0
     }
 
-    /// One oscillator: into `mono` if it changes the one before it, and into `both` if it is
-    /// heard.
-    #[allow(clippy::too_many_arguments, reason = "it is one step of `pass`")]
+    /// Adds one of its waves. `change` is what the second one does to it: whether it moves it
+    /// back and forth, how much, and how it goes.
     fn oscillate(
         &mut self,
         at: usize,
-        key: f32,
-        patch: &Patch,
-        around: &Around,
-        change: Option<&(bool, f32, [f32; BLOCK])>,
-        mono: Option<&mut [f32; BLOCK]>,
+        set: &Wave,
+        rate: f32,
+        change: Option<&(bool, f32, [[f32; 2]; BLOCK])>,
         both: &mut [[f32; 2]; BLOCK],
     ) {
-        let section = FIRST_OSC + at;
-        let kind = self.get(section, osc::WAVE) as usize;
-        let shape = self.get(section, osc::SHAPE);
-        let key = key + self.get(section, osc::TUNE) + self.get(section, osc::FINE) / 100.0;
-        let sample = if kind == SAMPLE { around.samples.get(&patch.samples[at]) } else { None };
-        if kind == SAMPLE && sample.is_none() {
-            return;
-        }
-        let voices = if mono.is_some() { 1 } else { self.get(section, osc::VOICES) as usize };
-        let voices = voices.clamp(1, MOST);
-        let detune = self.get(section, osc::DETUNE).powi(2);
-        let spread = self.get(section, osc::SPREAD);
-        let mut heard = [[0.0; 2]; BLOCK];
+        let voices = if set.detune > 0.0 { VOICES } else { 1 };
+        let level = set.level / (voices as f32).sqrt();
         for voice in 0..voices {
-            // From -1 for the first to 1 for the last.
-            let side =
-                if voices == 1 { 0.0 } else { voice as f32 / (voices - 1) as f32 * 2.0 - 1.0 };
-            let step = frequency(key + side * detune) / around.rate;
-            let sides = sides(side * spread);
-            let place = &mut self.places[at][voice];
-            if let Some(sample) = sample {
-                let frames = &sample.frames;
-                let step = f64::from(step * around.rate / frequency(60.0)) * f64::from(sample.rate)
-                    / f64::from(around.rate);
-                // Its place is in frames, and it began at a part of all of them.
-                if self.age == 0.0 {
-                    *place = place.fract() * frames.len() as f64;
-                }
-                let long = (f64::from(shape) * frames.len() as f64).floor();
-                for frame in &mut heard {
-                    let first = *place as usize;
-                    let Some(from) = frames.get(first) else { break };
-                    let to = frames.get(first + 1).unwrap_or(from);
-                    let part = place.fract() as f32;
-                    for side in 0..2 {
-                        frame[side] += (from[side] + (to[side] - from[side]) * part) * sides[side];
-                    }
-                    *place += step;
-                    // With a shape, the last part of it is played again and again.
-                    if long >= 32.0 && *place >= frames.len() as f64 {
-                        *place -= long;
-                    }
-                }
-                continue;
-            }
+            // The first is in the middle, and the others are on both sides of it.
+            let side = [0.0, -1.0, 1.0][voice];
+            let step = frequency(set.key + side * set.detune.powi(2)) / rate;
             let step = step.min(0.49);
-            for (index, frame) in heard.iter_mut().enumerate() {
+            let loud = sides(side * set.detune.sqrt() * 0.8).map(|side| side * level);
+            let place = &mut self.places[at][voice];
+            for (index, frame) in both.iter_mut().enumerate() {
                 let far = match change {
-                    Some((true, level, by)) => f64::from(by[index] * level * level * 1.5),
+                    Some((true, by, it)) => f64::from(it[index][0] * by * by * 1.5),
                     _ => 0.0,
                 };
                 let turns = *place + far;
                 let cycle = turns.floor();
-                let mut it = wave::at(
-                    kind,
+                let mut it = super::wave::at(
+                    set.kind,
                     (turns - cycle) as f32,
                     step,
-                    shape,
+                    set.shape,
                     cycle as i64,
-                    &patch.drawn[at],
                 );
-                if let Some((false, level, by)) = change {
-                    it *= 1.0 - level + level * by[index];
+                if let Some((false, by, other)) = change {
+                    it *= 1.0 - by + by * other[index][0];
                 }
-                frame[0] += it * sides[0];
-                frame[1] += it * sides[1];
+                frame[0] += it * loud[0];
+                frame[1] += it * loud[1];
                 *place += f64::from(step);
             }
         }
-        if let Some(mono) = mono {
-            for (to, from) in mono.iter_mut().zip(&heard) {
-                *to = from[0];
-            }
-            return;
-        }
-        let level = self.get(section, osc::LEVEL) / (voices as f32).sqrt();
-        let goal = self::sides(self.get(section, osc::PAN)).map(|side| side * level);
-        if self.age == 0.0 {
-            self.gains[at] = goal;
-        }
-        glide(&mut self.gains[at], goal, |at, loud| {
-            for side in 0..2 {
-                both[at][side] += heard[at][side] * loud[side];
-            }
-        });
     }
 }
 
 /// How loud each side is for something that is so far left or right. In the middle it is 1.
-pub fn sides(pan: f32) -> [f32; 2] {
-    let turn = (pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
+fn sides(far: f32) -> [f32; 2] {
+    let turn = (far.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
     [turn.cos() * SQRT_2, turn.sin() * SQRT_2]
 }
 
 /// Goes from how loud something was to how loud it is, sample by sample.
-pub fn glide(now: &mut [f32; 2], goal: [f32; 2], mut each: impl FnMut(usize, [f32; 2])) {
-    let step = [0, 1].map(|side| (goal[side] - now[side]) / BLOCK as f32);
-    let mut loud = *now;
+pub fn glide(now: &mut f32, goal: f32, mut each: impl FnMut(usize, f32)) {
+    let step = (goal - *now) / BLOCK as f32;
     for at in 0..BLOCK {
-        loud = [loud[0] + step[0], loud[1] + step[1]];
-        each(at, loud);
+        each(at, *now + step * (at + 1) as f32);
     }
     *now = goal;
 }

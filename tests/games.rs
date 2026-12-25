@@ -124,8 +124,8 @@ fn failures_are_reported_where_they_are() {
         ),
         (
             "song",
-            "import { Source } from \"lumen:audio\"; new Source(\"theme.song\").goTo(\"Batle\");",
-            "did you mean \"Battle\"?",
+            "import { Source } from \"lumen:audio\"; new Source(\"theme.song\").getTrackVolume(\"Leed\");",
+            "did you mean \"Lead\"?",
         ),
         (
             "track",

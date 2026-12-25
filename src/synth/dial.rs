@@ -14,19 +14,28 @@ pub enum Unit {
     Seconds,
     /// Keys of a piano.
     Keys,
-    /// Hundredths of a key.
-    Cents,
     /// How loud.
     Decibels,
-    /// How many times as much.
-    Times,
-    /// Left is below 0.
-    Side,
     /// On or off.
     Switch,
+    /// How long, in time with the music: one of [`TIMES`].
+    Beats,
     /// One of these.
     Choice(&'static [&'static str]),
 }
+
+/// The times that go with the music, and how many beats each of them has.
+pub const TIMES: [(&str, f32); 9] = [
+    ("1/32", 0.125),
+    ("1/16", 0.25),
+    ("1/8T", 1.0 / 3.0),
+    ("1/8", 0.5),
+    ("1/8.", 0.75),
+    ("1/4", 1.0),
+    ("1/4.", 1.5),
+    ("1/2", 2.0),
+    ("1/1", 4.0),
+];
 
 /// Something that can be turned.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,9 +99,14 @@ impl Dial {
         Dial { key, name, does, low: 0.0, high: 1.0, start, unit: Unit::Switch, bend: 1.0 }
     }
 
+    /// Whether it is one of some words, or on and off, and not a knob.
+    pub fn is_word(&self) -> bool {
+        matches!(self.unit, Unit::Switch | Unit::Choice(_))
+    }
+
     /// Whether it only stops at some places.
     pub fn is_stepped(&self) -> bool {
-        matches!(self.unit, Unit::Switch | Unit::Choice(_) | Unit::Keys)
+        matches!(self.unit, Unit::Switch | Unit::Choice(_) | Unit::Keys | Unit::Beats)
             || (self.unit == Unit::Plain && self.high > 1.0)
     }
 
@@ -121,8 +135,22 @@ impl Dial {
 
     /// The word it is on, if it is one of words.
     pub fn word(&self, value: f32) -> Option<&'static str> {
-        let Unit::Choice(words) = self.unit else { return None };
-        words.get(value.max(0.0) as usize).copied()
+        let at = value.max(0.0) as usize;
+        match self.unit {
+            Unit::Choice(words) => words.get(at).copied(),
+            Unit::Beats => TIMES.get(at).map(|(name, _)| *name),
+            _ => None,
+        }
+    }
+
+    /// Which of its words this is, if it has some.
+    pub fn place(&self, is_it: impl Fn(&str) -> bool) -> Option<f32> {
+        let at = match self.unit {
+            Unit::Choice(words) => words.iter().position(|word| is_it(word)),
+            Unit::Beats => TIMES.iter().position(|(name, _)| is_it(name)),
+            _ => None,
+        };
+        at.map(|at| at as f32)
     }
 
     /// How it is written for a person.
@@ -140,23 +168,18 @@ impl Dial {
             Unit::Seconds if value >= 0.01 || value == 0.0 => format!("{:.0} ms", value * 1000.0),
             Unit::Seconds => format!("{:.1} ms", value * 1000.0),
             Unit::Keys => format!("{sign}{value:.0} st"),
-            Unit::Cents => format!("{sign}{value:.0} ct"),
             Unit::Decibels if value <= -60.0 => "−∞ dB".to_owned(),
             Unit::Decibels => format!("{sign}{value:.1} dB").replace('-', "−"),
-            Unit::Times => format!("{value:.1} : 1"),
-            Unit::Side if value == 0.0 => "C".to_owned(),
-            Unit::Side if value < 0.0 => format!("L {:.0}", -value * 100.0),
-            Unit::Side => format!("R {:.0}", value * 100.0),
             Unit::Switch => if value >= 0.5 { "On" } else { "Off" }.to_owned(),
-            Unit::Choice(_) => self.word(value).unwrap_or_default().to_owned(),
+            Unit::Choice(_) | Unit::Beats => self.word(value).unwrap_or_default().to_owned(),
         }
     }
 
     /// The number that somebody typed, in the unit that it is shown in.
     pub fn read(&self, text: &str) -> Option<f32> {
         let text = text.trim().to_lowercase().replace('−', "-").replace(',', ".");
-        if let Unit::Choice(words) = self.unit {
-            return words.iter().position(|word| word.to_lowercase() == text).map(|at| at as f32);
+        if matches!(self.unit, Unit::Choice(_) | Unit::Beats) {
+            return self.place(|word| word.to_lowercase() == text);
         }
         let end = text
             .find(|it: char| !(it.is_ascii_digit() || matches!(it, '.' | '-' | '+')))
@@ -164,14 +187,6 @@ impl Dial {
         let (number, unit) = (text[..end].parse::<f32>().ok(), text[end..].trim());
         let value = match (self.unit, unit) {
             (Unit::Percent, _) => number? / 100.0,
-            (Unit::Side, "c") => 0.0,
-            (Unit::Side, side) if side.starts_with('l') => {
-                -side[1..].trim().parse::<f32>().ok()? / 100.0
-            }
-            (Unit::Side, side) if side.starts_with('r') => {
-                side[1..].trim().parse::<f32>().ok()? / 100.0
-            }
-            (Unit::Side, _) => number? / 100.0,
             (Unit::Hertz, unit) if unit.starts_with('k') => number? * 1000.0,
             // What is shown in thousandths is typed in them.
             (Unit::Seconds, "s") => number?,
@@ -206,22 +221,16 @@ mod tests {
     #[test]
     fn what_is_shown_can_be_typed() {
         let time = Dial::new("attack", "Attack", [0.0, 0.0, 10.0], Unit::Seconds, "").bent(3.0);
-        let side = Dial::new("pan", "Pan", [-1.0, 0.0, 1.0], Unit::Side, "");
         let level = Dial::new("volume", "Volume", [-60.0, 0.0, 6.0], Unit::Decibels, "");
-        for (dial, value) in [
-            (CUTOFF, 440.0),
-            (CUTOFF, 1_500.0),
-            (time, 0.25),
-            (time, 2.5),
-            (side, -0.3),
-            (side, 0.0),
-            (side, 1.0),
-            (level, -6.5),
-        ] {
+        for (dial, value) in
+            [(CUTOFF, 440.0), (CUTOFF, 1_500.0), (time, 0.25), (time, 2.5), (level, -6.5)]
+        {
             let text = dial.write(value);
             let read = dial.read(&text).unwrap_or_else(|| panic!("`{text}` isn't read"));
             assert!((read - value).abs() < 0.001 * value.abs().max(1.0), "`{text}` is {read}");
         }
+        let echo = Dial::new("time", "Time", [0.0, 3.0, 8.0], Unit::Beats, "");
+        assert_eq!((echo.write(3.0).as_str(), echo.read("1/8T")), ("1/8", Some(2.0)));
         assert_eq!(CUTOFF.read("loud"), None);
         assert_eq!(CUTOFF.read("99999"), Some(20_000.0));
     }

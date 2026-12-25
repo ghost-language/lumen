@@ -105,7 +105,7 @@ function load() {
 
 function fight() {
     music.setTrackVolume("Drums", 1);
-    music.goTo("Battle");
+    music.goTo(64);
 }
 ```
 
@@ -125,9 +125,9 @@ How many beats there are in a minute, from 20 to 400. The notes are as high as b
 
 How many beats there are in a minute.
 
-### `goTo(mark: string)`
+### `goTo(beat: number)`
 
-Goes on from a mark that the song has in the editor. If it isn't playing, it begins there.
+Goes on from a beat, counted from 0 as in the editor. If it isn't playing, it begins there.
 
 ### `getBeat(): number`
 

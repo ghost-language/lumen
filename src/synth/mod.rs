@@ -6,9 +6,9 @@
 //! a .sound or .song → file → Song → Player → Voice, Effect → two channels
 //! ```
 //!
+//! It is small on purpose: an instrument has five parts and five effects, each with four knobs.
 //! Nothing here knows of Rune, of files or of the speakers.
 
-pub mod arp;
 pub mod dial;
 pub mod effect;
 pub mod envelope;
@@ -17,19 +17,20 @@ pub mod filter;
 pub mod patch;
 pub mod player;
 pub mod song;
-pub mod trick;
 pub mod voice;
 pub mod wave;
 
 pub use dial::{Dial, Unit};
 pub use effect::Kind;
-pub use patch::{Link, Patch, Spot, Start};
-pub use player::{Player, Samples, render};
-pub use song::{Clip, Curve, Effect, Instrument, Note, Pad, Pattern, Place, Song, Track};
-pub use trick::Trick;
+pub use patch::Patch;
+pub use player::{Player, render};
+pub use song::{Clip, Effect, Instrument, Note, Pad, Pattern, Song, Track};
 
 /// How many ticks a beat has. A sixteenth is 24 of them, and a triplet of eighths 32.
 pub const BEAT: u32 = 96;
+
+/// How many ticks a bar has.
+pub const BAR: u32 = 4 * BEAT;
 
 /// How many samples are made at once. What moves a sound is asked for once in each such block,
 /// and goes in a straight line between two.

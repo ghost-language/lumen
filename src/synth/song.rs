@@ -1,8 +1,11 @@
 //! A song: its tracks, what they play and when. A sound for a game is a short one.
 
 use super::BEAT;
-use super::effect::Kind;
-use super::patch::{Patch, Spot};
+use super::effect::{DIALS, Kind};
+use super::patch::Patch;
+
+/// How many tracks a song can have.
+pub const TRACKS: usize = 8;
 
 /// Something that is played once.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,56 +20,17 @@ pub struct Note {
     pub touch: f32,
     /// Whether it slides from the one before it.
     pub slides: bool,
-    /// How often it is played, from 0 to 1.
-    pub chance: f32,
-    /// How many times it is struck in its length.
-    pub times: u8,
 }
 
 impl Note {
     /// One as most are.
     pub fn new(at: u32, length: u32, key: u8) -> Note {
-        Note { at, length, key, touch: 0.8, slides: false, chance: 1.0, times: 1 }
+        Note { at, length, key, touch: 0.8, slides: false }
     }
 
     /// When it ends.
     pub fn end(&self) -> u32 {
         self.at + self.length
-    }
-}
-
-/// What a curve turns.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Place {
-    /// How loud the track is.
-    Volume,
-    /// How far left or right it is.
-    Pan,
-    /// A dial of the instrument.
-    Dial(Spot),
-    /// A dial of an effect, by the places of both.
-    Effect(u8, u8),
-}
-
-/// A dial that is turned while a pattern plays.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Curve {
-    /// What it turns.
-    pub turns: Place,
-    /// When and how far, from 0 to 1, in the order of time.
-    pub points: Vec<(u32, f32)>,
-}
-
-impl Curve {
-    /// How far it is turned at a tick, which needn't be a whole one.
-    pub fn at(&self, tick: f32) -> Option<f32> {
-        let next = self.points.partition_point(|(at, _)| *at as f32 <= tick);
-        let Some((from, first)) = next.checked_sub(1).map(|at| self.points[at]) else {
-            return self.points.first().map(|(_, part)| *part);
-        };
-        let Some((to, second)) = self.points.get(next).copied() else { return Some(first) };
-        let share = (tick - from as f32) / (to - from).max(1) as f32;
-        Some(first + (second - first) * share)
     }
 }
 
@@ -79,14 +43,12 @@ pub struct Pattern {
     pub length: u32,
     /// Its notes, in the order of time.
     pub notes: Vec<Note>,
-    /// What is turned while it plays.
-    pub curves: Vec<Curve>,
 }
 
 impl Pattern {
     /// One without a note.
     pub fn new(name: impl Into<String>, length: u32) -> Pattern {
-        Pattern { name: name.into(), length, notes: Vec::new(), curves: Vec::new() }
+        Pattern { name: name.into(), length, notes: Vec::new() }
     }
 
     /// Puts the notes in the order they are played in.
@@ -114,39 +76,33 @@ impl Clip {
 }
 
 /// An effect, with what its dials are on.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Effect {
     /// Which one.
     pub kind: Kind,
     /// Whether the sound goes through it.
     pub is_on: bool,
     /// What each of [`Kind::dials`] is on.
-    pub values: Vec<f32>,
+    pub values: [f32; DIALS],
 }
 
 impl Effect {
-    /// One that nobody has changed.
+    /// One that nobody has changed, which is off.
     pub fn new(kind: Kind) -> Effect {
-        Effect { kind, is_on: true, values: kind.dials().iter().map(|dial| dial.start).collect() }
+        let mut dials = kind.dials().iter();
+        let values = [(); DIALS].map(|()| dials.next().map_or(0.0, |dial| dial.start));
+        Effect { kind, is_on: false, values }
     }
 
-    /// The same, with a dial on something else.
-    #[must_use]
-    pub fn with(mut self, key: &str, value: f32) -> Effect {
-        self.set_key(key, value);
-        self
+    /// All of them, in the order that the sound goes through them.
+    pub fn all() -> [Effect; Kind::ALL.len()] {
+        Kind::ALL.map(Effect::new)
     }
 
     /// Turns a dial.
     pub fn set(&mut self, dial: usize, value: f32) {
-        if let (Some(kept), Some(dial)) = (self.values.get_mut(dial), self.kind.dials().get(dial)) {
-            *kept = dial.keep(value);
-        }
-    }
-
-    fn set_key(&mut self, key: &str, value: f32) {
-        if let Some(at) = self.kind.dials().iter().position(|dial| dial.key == key) {
-            self.set(at, value);
+        if let Some(about) = self.kind.dials().get(dial) {
+            self.values[dial] = about.keep(value);
         }
     }
 }
@@ -214,16 +170,12 @@ pub struct Track {
     pub color: u8,
     /// How loud it is, in decibels.
     pub volume: f32,
-    /// How far left or right it is, from -1 to 1.
-    pub pan: f32,
     /// Whether it is left out.
     pub is_muted: bool,
-    /// Whether only it is heard, and others that say so.
-    pub is_alone: bool,
     /// What it is played on.
     pub instrument: Instrument,
-    /// What is done to its sound, one after the other.
-    pub effects: Vec<Effect>,
+    /// What is done to its sound, by the place of each in [`Kind::ALL`].
+    pub effects: [Effect; Kind::ALL.len()],
     /// What it can play.
     pub patterns: Vec<Pattern>,
     /// What it plays when.
@@ -237,11 +189,9 @@ impl Track {
             name: name.into(),
             color: 0,
             volume: 0.0,
-            pan: 0.0,
             is_muted: false,
-            is_alone: false,
             instrument,
-            effects: Vec::new(),
+            effects: Effect::all(),
             patterns: Vec::new(),
             clips: Vec::new(),
         }
@@ -261,24 +211,16 @@ impl Track {
 pub struct Song {
     /// Beats in a minute.
     pub tempo: f32,
-    /// How many beats a bar has.
-    pub bar: u32,
-    /// How late every second sixteenth is, from 0 to 1.
-    pub swing: f32,
     /// The key it is in, from 0 for C to 11 for B.
     pub root: u8,
     /// Which of [`SCALES`] it keeps to.
     pub scale: u8,
     /// The part that is played again and again, in ticks.
     pub repeats: Option<[u32; 2]>,
-    /// Places with a name, in the order of time.
-    pub marks: Vec<(u32, String)>,
-    /// What is played, all at once.
+    /// What is played, all at once: [`TRACKS`] at most.
     pub tracks: Vec<Track>,
     /// How loud everything is, in decibels.
     pub volume: f32,
-    /// What is done to all of it.
-    pub effects: Vec<Effect>,
 }
 
 /// Which keys belong together, counted from the root.
@@ -299,18 +241,7 @@ pub const SCALES: &[(&str, &[u8])] = &[
 
 impl Default for Song {
     fn default() -> Song {
-        Song {
-            tempo: 120.0,
-            bar: 4,
-            swing: 0.0,
-            root: 0,
-            scale: 0,
-            repeats: None,
-            marks: Vec::new(),
-            tracks: Vec::new(),
-            volume: 0.0,
-            effects: Vec::new(),
-        }
+        Song { tempo: 120.0, root: 0, scale: 0, repeats: None, tracks: Vec::new(), volume: 0.0 }
     }
 }
 
@@ -326,30 +257,9 @@ impl Song {
         clips.map(Clip::end).max().unwrap_or(0)
     }
 
-    /// Whether a track is heard.
-    pub fn is_heard(&self, track: usize) -> bool {
-        let is_any_alone = self.tracks.iter().any(|track| track.is_alone);
-        self.tracks.get(track).is_some_and(|it| !it.is_muted && (it.is_alone || !is_any_alone))
-    }
-
     /// Whether a key belongs to its scale.
     pub fn is_in_scale(&self, key: u8) -> bool {
         let place = (key + 12 - self.root % 12) % 12;
         SCALES.get(usize::from(self.scale)).is_none_or(|(_, keys)| keys.contains(&place))
-    }
-
-    /// Which files its instruments need, from its own folder.
-    pub fn files(&self) -> Vec<&str> {
-        let mut files: Vec<_> = self
-            .tracks
-            .iter()
-            .flat_map(|track| match &track.instrument {
-                Instrument::Synth(patch) => patch.files().collect::<Vec<_>>(),
-                Instrument::Kit(pads) => pads.iter().flat_map(|pad| pad.patch.files()).collect(),
-            })
-            .collect();
-        files.sort_unstable();
-        files.dedup();
-        files
     }
 }

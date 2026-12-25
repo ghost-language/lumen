@@ -332,7 +332,7 @@ function sounds() {
     is(song.getTempo(), 120);
     song.setTempo(90);
     is(song.getTempo(), 90);
-    song.goTo("Battle");
+    song.goTo(2);
     is(song.getBeat(), 2);
     song.play();
     is(song.isPlaying(), true);

@@ -149,11 +149,12 @@ terrains, and objects: points and boxes with a name and values, for where a play
 or a door leads. **Saves a format of our own**, a `.map` for the layers and a `.tiles` for what is known
 of the tiles, which `new Tilemap(path)` reads. A map from Tiled can be turned into one.
 
-### Sounds
-A generator for jumps, coins, hits and lasers in the manner of sfxr, with a button for a
-random one and a few sliders; and a view of any `.wav` to cut, fade and loop. Saves `.wav`.
-The sliders of a generated one go in a chunk of that file, which players skip, so that it
-can be opened again. Music is out of it for now.
+### Sounds and music
+As small as Picotron's: a few notes, and an instrument with five parts and five effects, each
+with one picture and four knobs. Buttons make a coin, a jump or a laser to begin with. A song
+has up to eight tracks of patterns. Saves a `.sound` or a `.song`, which `new Source(path)`
+plays: they hold notes and instruments, not samples, and the game plays them with the same
+code as the editor.
 
 ### Code
 Rune's code editor with Ghost's own scanner for colours and its parser for mistakes while
