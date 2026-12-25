@@ -77,6 +77,8 @@ pub struct Player {
     song: Arc<Song>,
     lanes: Vec<Lane>,
     limiter: Limiter,
+    /// What is left of a sound that was cut off, so that no click is heard.
+    rest: [f32; 2],
     tick: f64,
     is_playing: bool,
     /// Whether it goes on at the start of what is repeated, or of the song.
@@ -105,6 +107,7 @@ impl Player {
             song: Arc::default(),
             lanes: Vec::new(),
             limiter: Limiter::default(),
+            rest: [0.0; 2],
             tick: 0.0,
             is_playing: false,
             is_repeating: false,
@@ -169,6 +172,7 @@ impl Player {
 
     /// Ends every sound at once, with its echoes.
     pub fn silence(&mut self) {
+        self.rest = self.block[BLOCK - 1];
         for (lane, track) in self.lanes.iter_mut().zip(&self.song.tracks) {
             *lane = Lane::new();
             lane.put_to_work(track, self.rate);
@@ -357,6 +361,12 @@ impl Player {
             all[at] = all[at].map(|it| it * loud);
         });
         self.limiter.pass(&mut all, self.rate);
+        if self.rest != [0.0; 2] {
+            for both in &mut all {
+                self.rest = self.rest.map(|it| if it.abs() < 0.000_1 { 0.0 } else { it * 0.99 });
+                *both = [both[0] + self.rest[0], both[1] + self.rest[1]];
+            }
+        }
         self.level = self.level.map(|level| level * fall);
         peak(&mut self.level, &all);
         self.heard[0][self.at..self.at + BLOCK].copy_from_slice(&all);
@@ -597,6 +607,28 @@ mod tests {
         assert_eq!(seen.keys, [1 << 69]);
         assert!(seen.is_playing && seen.tick > 50.0 && seen.heard.len() == SEEN);
         assert_eq!(seen.ages.len(), 1);
+    }
+
+    #[test]
+    fn what_is_cut_off_makes_no_click() {
+        let mut player = Player::new(RATE, Arc::new(song(sine(), &[(0, 384, 57)])));
+        player.play();
+        let mut part = vec![[0.0; 2]; 4_813];
+        let mut most = 0.0_f32;
+        // Wherever in a wave it is cut off.
+        for _ in 0..20 {
+            player.fill(&mut part);
+            player.silence();
+            player.stop();
+            let before = part[4_812];
+            player.fill(&mut part);
+            most = most.max((part[0][0] - before[0]).abs());
+            most = part.windows(2).fold(most, |most, it| most.max((it[0][0] - it[1][0]).abs()));
+            assert!(loud(&part[2_400..]) < 0.000_1, "it goes on");
+            player.go_to(0.0);
+            player.play();
+        }
+        assert!(most < 0.05, "it jumps by {most}");
     }
 
     #[test]

@@ -32,6 +32,10 @@ pub const BEAT: u32 = 96;
 /// How many ticks a bar has.
 pub const BAR: u32 = 4 * BEAT;
 
+/// How much sound is kept ready for the speakers. A computer that is busy for longer than this
+/// is heard as a crackle, and a key that is pressed is heard this much later.
+pub const AHEAD: std::time::Duration = std::time::Duration::from_millis(50);
+
 /// How many samples are made at once. What moves a sound is asked for once in each such block,
 /// and goes in a straight line between two.
 pub const BLOCK: usize = 32;

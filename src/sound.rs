@@ -153,6 +153,16 @@ impl Mixer {
         Some(self.next)
     }
 
+    /// Ends sounds. A wave that is cut off is heard as a click, so they fade for a moment.
+    fn end(&mut self, is: impl Fn(&Voice) -> bool) {
+        self.voices.retain(|voice| !(voice.is_paused && is(voice)));
+        for voice in self.voices.iter_mut().filter(|voice| is(voice)) {
+            voice.fading = -step(0.008);
+            // It is in nobody's way any more.
+            voice.is_stream = false;
+        }
+    }
+
     fn change(&mut self, id: Option<u64>, change: impl FnOnce(&mut Voice)) {
         if let Some(voice) = id.and_then(|id| self.voices.iter_mut().find(|voice| voice.id == id)) {
             change(voice);
@@ -246,6 +256,7 @@ impl Sound {
             AudioOutputSpec::new(SampleFormat::F32, RATE, 2)
                 .app_name("Lumen")
                 .stream_name("game")
+                .target_latency(synth::AHEAD)
                 .on_render(move |out, info| {
                     let channels = usize::from(info.channels()).max(1);
                     mixer.lock().unwrap_or_else(PoisonError::into_inner).mix(
@@ -292,7 +303,7 @@ impl Sound {
 
     /// Ends every sound.
     pub fn stop(&self) {
-        self.mixer().voices.clear();
+        self.mixer().end(|_| true);
     }
 
     /// Goes back to how a game finds it. Sounds are read again, as they may have changed.
@@ -358,7 +369,7 @@ impl Source {
         let mut mixer = sound.mixer();
         if self.is_stream {
             // Music replaces music.
-            mixer.voices.retain(|voice| !voice.is_stream);
+            mixer.end(|voice| voice.is_stream);
         }
         let playing = match &*self.heard.borrow() {
             Heard::Clip(clip) => Playing::Clip(clip.clone()),
@@ -395,7 +406,7 @@ impl Source {
     /// Ends it.
     pub fn stop(&self, sound: &Sound) {
         let voice = self.voice.take();
-        sound.mixer().voices.retain(|other| Some(other.id) != voice);
+        sound.mixer().end(|other| Some(other.id) == voice);
     }
 
     fn change(&self, sound: &Sound, change: impl FnOnce(&mut Voice)) {
@@ -684,6 +695,20 @@ mod tests {
         let mut out = [0.0; 6];
         mixer.mix(&mut out, 2, 100);
         assert_eq!(out, [0.0, 0.0, 0.25, 0.25, 0.5, 0.5]);
+    }
+
+    #[test]
+    fn what_is_ended_makes_no_click() {
+        let mut mixer = mixer();
+        let long = || Voice { is_looping: true, ..voice(vec![[16384; 2]; 100], RATE) };
+        mixer.start(long());
+        mixer.start(Voice { is_paused: true, ..long() });
+        mixer.end(|_| true);
+        assert_eq!(mixer.voices.len(), 1, "what is held isn't heard, and ends at once");
+        let mut out = [0.0; 1000];
+        mixer.mix(&mut out, 2, RATE);
+        assert!(out[0] > 0.49 && out[999] == 0.0 && mixer.voices.is_empty());
+        assert!(out.windows(3).all(|it| (it[0] - it[2]).abs() < 0.01));
     }
 
     #[test]
