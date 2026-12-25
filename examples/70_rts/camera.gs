@@ -9,9 +9,9 @@ import { TILE } from "./art";
 import { world } from "./world";
 
 // How much of the screen shows the world. The rest is the sidebar.
-export const VIEW = { width: 320, height: 216 };
+export const VIEW = { width: 512, height: 360 };
 
-const SPEED = 200;
+const SPEED = 420;
 const EDGE = 3;
 
 class Camera {
@@ -43,30 +43,36 @@ class Camera {
     // What is in the world at a place on the screen.
     toWorld(x, y) { return [x + this.x, y + this.y]; }
 
-    shows(x, y) {
-        let isAcross = x >= this.x and x <= this.x + VIEW.width;
-        return isAcross and y >= this.y and y <= this.y + VIEW.height;
+    // Whether something there is on the screen, or a part of it.
+    shows(x, y, margin = 0) {
+        let isAcross = x >= this.x - margin and x <= this.x + VIEW.width + margin;
+        return isAcross and y >= this.y - margin and y <= this.y + VIEW.height + margin;
     }
 
-    // Between these two, everything is drawn in the world. Whole pixels keep the tiles from
-    // having gaps between them.
+    // Between these two, everything is drawn in the world, and only in its part of the screen.
     begin() {
-        canvas.push();
+        canvas.push("all");
         canvas.translate(-this.x.round(), -this.y.round());
+        this.onlyBelow(this.y.round());
     }
 
     end() { canvas.pop(); }
 
-    // Calls a function for every cell that is on the screen, with where its corner is.
-    eachCell(act) {
+    // From here on, only what is below a height in the world is drawn.
+    onlyBelow(y) {
+        let top = math.max(y.round(), this.y.round());
+        let bottom = this.y.round() + VIEW.height;
+        canvas.setScissor(this.x.round(), top, VIEW.width, math.max(0, bottom - top));
+    }
+
+    // Calls a function for every place on the screen where four cells meet.
+    eachCorner(act) {
         let left = (this.x / TILE).floor();
         let top = (this.y / TILE).floor();
-        let right = math.min(world.columns - 1, ((this.x + VIEW.width) / TILE).floor());
-        let bottom = math.min(world.rows - 1, ((this.y + VIEW.height) / TILE).floor());
+        let right = ((this.x + VIEW.width) / TILE).floor() + 1;
+        let bottom = ((this.y + VIEW.height) / TILE).floor() + 1;
         for (let row in top..bottom) {
-            for (let column in left..right) {
-                act(world.cell(column, row), column * TILE, row * TILE);
-            }
+            for (let column in left..right) { act(column, row); }
         }
     }
 }

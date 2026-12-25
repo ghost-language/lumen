@@ -10,7 +10,9 @@
 import "lumen:canvas";
 import "lumen:color";
 import "lumen:window";
+import { drawPicture } from "./art";
 import { camera, VIEW } from "./camera";
+import { ground, Tree } from "./ground";
 import { world } from "./world";
 import { Pointer } from "./pointer";
 import { Side } from "./side";
@@ -18,7 +20,6 @@ import { effects } from "./effects";
 import { drawNews, tell, updateNews } from "./news";
 import { paths } from "./unit";
 import { Sidebar } from "./sidebar";
-import { TILE } from "./art";
 import { Commander } from "./commander";
 
 let commander;
@@ -28,17 +29,21 @@ let sidebar;
 let sides = [];
 let pointer;
 
+let trees = [];
+
 function load() {
     window.setTitle("Dust and Ore");
-    window.setLogicalSize(384, 216);
+    window.setLogicalSize(640, 360);
     window.setPixelPerfect(true);
-    window.setMode(1152, 648);
+    window.setMode(1280, 720);
     window.setResizable(true);
     begin();
 }
 
 function begin() {
     world.load("resources/level.txt");
+    ground.paint();
+    plantTrees();
     effects.clear();
     sides = [new Side(0, true), new Side(1, false)];
     sides[0].enemy = sides[1];
@@ -46,7 +51,7 @@ function begin() {
     for (let index, side in sides) {
         let start = world.starts[index];
         side.addBuilding("yard", start).finish();
-        for (let cell in world.freeCells(start + world.columns * 4, 3)) { side.addUnit("rifle", cell); }
+        for (let cell in world.freeCells(start + world.columns * 6, 3)) { side.addUnit("rifle", cell); }
     }
     commander = new Commander(sides[1]);
     pointer = new Pointer(sides[0]);
@@ -55,17 +60,25 @@ function begin() {
     tell("Build a power plant");
 }
 
+function plantTrees() {
+    trees = [];
+    for (let cell, it in world.map) {
+        if (it == "^") { trees.push(new Tree(cell)); }
+    }
+}
+
 function isOver() { return sides.some((it) => it.isBeaten); }
 
 function update(dt) {
     updateNews(dt);
     camera.update(dt);
     if (!isOver()) {
-        paths.left = 3;
+        paths.left = 2;
         for (let side in sides) { side.update(dt); }
         commander.update(dt);
     }
     effects.update(dt);
+    ground.update();
     for (let side in sides) { side.bury(); }
     pointer.update();
     sidebar.update(dt);
@@ -73,15 +86,12 @@ function update(dt) {
 
 function draw() {
     camera.begin();
-    world.draw(camera);
-    for (let side in sides) {
-        for (let building in side.buildings) { building.draw(); }
-    }
-    for (let side in sides) {
-        for (let unit in side.units) { unit.draw(); }
-    }
-    effects.draw();
-    drawShroud();
+    ground.draw();
+    drawOre();
+    effects.drawLow();
+    drawThings();
+    effects.drawHigh();
+    ground.drawClouds(camera);
     pointer.draw();
     camera.end();
 
@@ -91,25 +101,28 @@ function draw() {
 }
 
 function drawEnd() {
-    canvas.setColor(0, 0, 0, 0.6);
-    canvas.filledRectangle(0, 80, VIEW.width, 50);
+    canvas.setColor(24, 20, 37, 0.75);
+    canvas.filledRectangle(0, 140, VIEW.width, 64);
     canvas.setColor(color.white);
     let words = sides[0].isBeaten ? "Your base is gone" : "Mission accomplished";
-    canvas.printf(words, 0, 86, VIEW.width, "center");
-    canvas.printf("Press R to play again", 0, 104, VIEW.width, "center");
+    canvas.printf(words, 0, 152, VIEW.width, "center");
+    canvas.printf("Press R to play again", 0, 172, VIEW.width, "center");
 }
 
-// What nobody has seen yet is black, with a shadow that reaches into the cells beside it.
-function drawShroud() {
-    canvas.setColor(0, 0, 0, 0.35);
-    camera.eachCell((cell, x, y) => {
-        if (!world.seen[cell]) { canvas.filledRectangle(x - 3, y - 3, TILE + 6, TILE + 6); }
+function drawOre() {
+    camera.eachCorner((column, row) => {
+        let cell = world.inside(column, row);
+        let ore = world.ore[cell];
+        if (ore > 0) { drawPicture("ore", ...world.middle(cell), 0, 0, (ore / 101).floor()); }
     });
-    canvas.setColor(color.black);
-    camera.eachCell((cell, x, y) => {
-        if (!world.seen[cell]) { canvas.filledRectangle(x, y, TILE, TILE); }
-    });
-    canvas.setColor(color.white);
+}
+
+// Whatever is further down is nearer, so it is drawn later and hides what is behind it.
+function drawThings() {
+    let things = trees;
+    for (let side in sides) { things = things.concat(side.buildings).concat(side.units); }
+    let shown = things.filter((it) => camera.shows(it.x, it.y, 50));
+    for (let thing in shown.sort((a, b) => a.y - b.y)) { thing.draw(); }
 }
 
 function mousemoved(x, y, byX, byY) { camera.hasMouse = true; }

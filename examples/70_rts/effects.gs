@@ -2,53 +2,66 @@
 
 import "lumen:canvas";
 import "lumen:color";
-import "ghost:math";
-import { drawPicture, drawTile, frameOf, TILE } from "./art";
+import { drawPicture, frameOf } from "./art";
 import { camera } from "./camera";
+import "ghost:math";
+import "ghost:random";
 import { play } from "./news";
 
 class Shot {
-    private x;
-    private y;
+    x;
+    y;
+    private angle;
     private weapon;
 
     constructor(shooter, private target) {
-        this.x = shooter.x;
-        this.y = shooter.y;
+        let { x, y, aim } = shooter;
         this.weapon = shooter.data.weapon;
+        this.angle = aim;
+        this.x = x + math.cos(aim) * this.weapon.barrel;
+        this.y = y + math.sin(aim) * this.weapon.barrel * 0.8 - this.weapon.up;
     }
 
     // Answers whether it still flies.
     update(dt) {
-        let { x, y } = this.target;
+        let x = this.target.x;
+        let y = this.target.y - 3;
         let distance = math.distance(this.x, this.y, x, y);
         let step = this.weapon.speed * dt;
-        if (distance <= step + 2) {
+        if (distance <= step + 4) {
             let armor = this.target.isBuilding ? "building" : this.target.data.armor;
             this.target.hurt(this.weapon.damage * this.weapon.versus[armor]);
-            if (this.weapon.damage > 10) { effects.blast(x, y); }
+            if (this.weapon.damage > 10) { effects.blast(x, y, true); } else { effects.puff("dust", x, y); }
             return false;
         }
-        this.x += (x - this.x) / distance * step;
-        this.y += (y - this.y) / distance * step;
+        this.angle = math.angle(this.x, this.y, x, y);
+        this.x += math.cos(this.angle) * step;
+        this.y += math.sin(this.angle) * step;
+        if (this.weapon.shot == "missile") { effects.puff("smoke", this.x, this.y); }
         return true;
     }
 
-    draw() { drawTile(this.weapon.shot, 0, this.x - TILE / 2, this.y - TILE / 2); }
+    draw() { drawPicture(this.weapon.shot, this.x, this.y, 0, this.angle); }
 }
 
 class Effects {
     private shots = [];
 
-    private shows = [];
+    // What lies on the ground, and what is above everything.
+    private low = [];
+    private high = [];
 
     clear() {
-        this.shows = [];
         this.shots = [];
+        this.low = [];
+        this.high = [];
     }
 
     fire(shooter, target) {
-        this.shots.push(new Shot(shooter, target));
+        let shot = new Shot(shooter, target);
+        this.shots.push(shot);
+        let { x, y } = shot;
+        this.show(0.09, (share) => drawPicture("flash", x, y, 0, 0, (share * 2.99).floor()));
         this.hear("shot", shooter);
     }
 
@@ -57,44 +70,82 @@ class Effects {
         if (camera.shows(thing.x, thing.y)) { play(sound); }
     }
 
-    blast(x, y) {
-        let left = x - TILE / 2;
-        let top = y - TILE / 2;
-        this.show(0.35, (share) => drawTile("blast", (share * 3.99).floor(), left, top));
+    blast(x, y, isSmall = false, delay = 0) {
+        this.show(isSmall ? 0.3 : 0.7, (share) => {
+            if (isSmall) {
+                canvas.push();
+                canvas.translate(x, y);
+                canvas.scale(0.5);
+                drawPicture("fire", 0, 0, 0, 0, 1 + (share * 5.99).floor());
+                canvas.pop();
+            } else {
+                drawPicture("fire", x, y, 0, 0, (share * 7.99).floor());
+            }
+        }, delay);
+    }
+
+    // Something that is badly damaged smokes.
+    smoke(thing, up) {
+        if (random.integer(1, 7) == 1) {
+            let x = thing.x + random.integer(-4, 4);
+            let y = thing.y - up;
+            this.show(0.9, (share) => {
+                drawPicture("smoke", x + share * 5, y - share * 18, 0, 0, (share * 3.99).floor());
+            });
+        }
     }
 
     // A soldier who falls, and lies there for a while.
     fall(unit) {
-        let { kind, x, y, facing } = unit;
+        let { kind, x, y, angle } = unit;
         let side = unit.side.index;
-        this.show(4, (share) => {
-            let frame = frameOf(kind, "fall", share < 0.05 ? 0 : 0.125);
-            drawPicture(kind, x, y, side, facing, frame);
-        });
+        let draw = (share) => {
+            canvas.setColor(255, 255, 255, math.min(1, (1 - share) * 4));
+            drawPicture(kind, x, y, side, angle, frameOf("fall", share * 5, false));
+            canvas.setColor(color.white);
+        };
+        this.low.push({ seconds: 5, draw, age: 0 });
     }
 
     // Shows something for some seconds: `draw` gets how much of the time is over, from 0 to 1.
-    show(seconds, draw) { this.shows.push({ seconds, draw, age: 0 }); }
+    // An age below zero is one that is still to come.
+    show(seconds, draw, delay = 0) { this.high.push({ seconds, draw, age: -delay / seconds }); }
 
-    // A square that closes in on where somebody was sent.
+    // A small cloud that rises and is gone.
+    puff(kind, x, y) {
+        if (!camera.shows(x, y, 10)) { return; }
+        this.show(0.45, (share) => drawPicture(kind, x, y - share * 5, 0, 0, (share * 3.99).floor()));
+    }
+
+    // A ring that closes in on where somebody was sent.
     mark(x, y, tint) {
         this.show(0.4, (share) => {
-            let size = 7 - 4 * share;
+            let size = 12 - 8 * share;
             canvas.setColor(tint);
-            canvas.rectangle(x - size, y - size, size * 2, size * 2);
+            canvas.ellipse(x, y, size, size * 0.7);
             canvas.setColor(color.white);
         });
     }
 
     update(dt) {
         this.shots = this.shots.filter((it) => it.update(dt));
-        for (let show in this.shows) { show.age += dt / show.seconds; }
-        this.shows = this.shows.filter((it) => it.age < 1);
+        let goOn = (shows) => {
+            for (let show in shows) { show.age += dt / show.seconds; }
+            return shows.filter((it) => it.age < 1);
+        };
+        this.low = goOn(this.low);
+        this.high = goOn(this.high);
     }
 
-    draw() {
-        for (let show in this.shows) { show.draw(show.age); }
+    drawLow() {
+        for (let show in this.low) { show.draw(show.age); }
+    }
+
+    drawHigh() {
         for (let shot in this.shots) { shot.draw(); }
+        for (let show in this.high) {
+            if (show.age >= 0) { show.draw(show.age); }
+        }
     }
 }
 

@@ -1,34 +1,59 @@
 // Shows everything in art.gs, to check the numbers.
 
+import "ghost:math";
 import "lumen:canvas";
 import "lumen:timer";
 import "lumen:window";
 import { drawPicture, FINISHED, frameOf } from "./art";
 
-const UNITS = ["rifle", "rocket", "buggy", "tank", "harvester"];
-const BUILDINGS = ["yard", "power", "refinery", "barracks", "factory", "turret"];
 const POSES = ["idle", "walk", "shoot", "fall"];
+const VEHICLES = ["buggy", "tank", "harvester"];
+const BUILDINGS = ["yard", "power", "refinery", "barracks", "factory", "turret", "tower"];
 
 function load() {
     window.setTitle("Parade");
-    window.setLogicalSize(384, 216);
+    window.setLogicalSize(640, 360);
     window.setPixelPerfect(true);
-    window.setMode(1152, 648);
+    window.setMode(1280, 720);
 }
 
 function draw() {
-    canvas.clear(222, 184, 128);
-    let pose = POSES[timer.time.floor() % POSES.length()];
+    canvas.clear(99, 199, 77);
     for (let side in 0..1) {
-        for (let index, kind in UNITS) {
-            for (let facing in 0..7) {
-                let frame = frameOf(kind, pose, timer.time);
-                drawPicture(kind, 20 + facing * 16, 20 + (index + side * 6) * 14, side, facing, frame);
-            }
-        }
-        for (let index, kind in BUILDINGS) {
-            let frame = timer.time.floor() % (FINISHED + 1);
-            drawPicture(kind, 170 + index * 36, 40 + side * 90, side, 0, frame);
-        }
+        drawBuildings(side, 72 + side * 176);
+        drawUnits(side, 128 + side * 176);
+    }
+}
+
+function drawBuildings(side, y) {
+    let frame = math.min(FINISHED, (timer.time * 1.5).floor() % 10);
+    let x = 8;
+    for (let kind in BUILDINGS) {
+        let half = kind == "yard" or kind == "refinery" or kind == "factory" ? 44 : 28;
+        x += half;
+        drawPicture(kind, x, y, side, 0, frame);
+        x += half;
+    }
+    drawPicture("gun", x + 24, y, side, timer.time);
+    drawPicture("gunner", x + 60, y, side, timer.time);
+}
+
+// The hulls turn one way and the turrets the other, so that each is seen at every angle.
+function drawUnits(side, y) {
+    let time = timer.time;
+    let pose = POSES[(time / 2).floor() % POSES.length()];
+    for (let turn in 0..7) {
+        let angle = turn / 8 * math.tau;
+        drawPicture("rifle", 24 + turn * 18, y, side, angle, frameOf(pose, time));
+        drawPicture("rocket", 24 + turn * 18, y + 22, side, angle, frameOf(pose, time));
+    }
+    for (let index, kind in VEHICLES) {
+        let x = 200 + index * 46;
+        let frame = (time * 10).floor() % 2;
+        drawPicture(kind, x, y + 8, side, time, frame);
+        if (kind != "harvester") { drawPicture(kind + "Turret", x, y + 8, side, -time); }
+    }
+    for (let joins in 0..<16) {
+        drawPicture("wall", 350 + joins % 8 * 34, y + (joins / 8).floor() * 30, side, 0, joins);
     }
 }

@@ -45,10 +45,16 @@ export class Pointer {
 
     private build(x, y) {
         let cell = this.corner(x, y);
-        if (cell == null or !this.side.canPlace(this.placing, cell)) { return; }
+        let { isReady } = this.side.lines.building;
+        if (!isReady or cell == null or !this.side.canPlace(this.placing, cell)) { return; }
         this.side.place(this.placing, cell);
-        this.placing = null;
         play("click");
+        // Nobody wants just one piece of a wall, so the next one is ordered already.
+        if (BUILDINGS[this.placing].isFence ?? false) {
+            this.side.order(this.placing);
+        } else {
+            this.placing = null;
+        }
     }
 
     // The building under the mouse, on cells that are green if it can stand there.
@@ -57,6 +63,7 @@ export class Pointer {
         let cells = cell == null ? null : footprint(this.placing, cell);
         if (cells == null) { return; }
         let canPlace = this.side.canPlace(this.placing, cell);
+        if (canPlace) { cells = cells.concat(this.side.gapsTo(this.placing, cell)); }
         for (let it in cells) {
             let [x, y] = world.middle(it);
             // Yellow is good ground that is too far away.
@@ -68,7 +75,8 @@ export class Pointer {
         let x = (world.column(cell) + columns / 2) * TILE;
         let y = (world.row(cell) + rows / 2) * TILE;
         canvas.setColor(255, 255, 255, 0.6);
-        drawPicture(this.placing, x, y, this.side.index, 0, FINISHED);
+        let isFence = BUILDINGS[this.placing].isFence ?? false;
+        drawPicture(this.placing, x, y, this.side.index, 0, isFence ? 0 : FINISHED);
         canvas.setColor(color.white);
     }
 
@@ -98,18 +106,12 @@ export class Pointer {
         return building?.side == this.side.enemy ? building : null;
     }
 
-    update() { this.selected = this.selected.filter((it) => !it.isDead); }
-
-    // Everybody gets a cell of their own, and the nearest one there is.
+    // Everybody gets a place of their own. Whoever is nearest gets the first one, and vehicles
+    // choose before soldiers, who can stand in between.
     private send(cell, isHunting) {
-        let cells = world.freeCells(cell, this.selected.length());
-        for (let unit in this.selected) {
-            let steps = (it) => world.steps(unit.cell, it);
-            let nearest = cells.sort((a, b) => steps(a) - steps(b)).first();
-            if (nearest == null) { return; }
-            cells.removeAt(cells.indexOf(nearest));
-            unit.moveTo(nearest, isHunting);
-        }
+        let steps = (it) => world.steps(it.cell, cell) + (it.isSoldier ? 1000 : 0);
+        let units = this.selected.sort((a, b) => steps(a) - steps(b));
+        for (let index, place in world.placesFor(units, cell)) { units[index].moveTo(place, isHunting); }
     }
 
     released(button) {
@@ -157,6 +159,8 @@ export class Pointer {
         let near = side.units.filter((it) => distance(it) < TILE * 0.8);
         return near.sort((a, b) => distance(a) - distance(b)).first();
     }
+
+    update() { this.selected = this.selected.filter((it) => !it.isDead); }
 
     // This is drawn in the world.
     draw() {

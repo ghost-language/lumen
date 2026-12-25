@@ -60,7 +60,7 @@ fn function_in(lines: &[String], name: &str, within: Range<usize>, indent: &str)
     let is_head = |line: &String| {
         let Some(line) = line.strip_prefix(indent) else { return false };
         let mut line = line;
-        for word in ["export ", "private ", "function "] {
+        for word in ["export ", "private ", "function ", "get "] {
             line = line.strip_prefix(word).unwrap_or(line);
         }
         line.strip_prefix(name).is_some_and(|rest| rest.starts_with('('))
@@ -99,8 +99,12 @@ fn put(files: &mut Files, file: &str, spot: &Spot, code: Vec<String>) {
         Spot::New => unreachable!(),
         Spot::Imports => {
             for import in code {
-                let same =
-                    |line: &String| line.starts_with("import ") && module(line) == module(&import);
+                let has_names = |line: &str| line.starts_with("import {");
+                let same = |line: &String| {
+                    line.starts_with("import ")
+                        && module(line) == module(&import)
+                        && has_names(line) == has_names(&import)
+                };
                 match lines.iter().position(same) {
                     Some(at) => lines[at] = import,
                     None => lines.insert(below_imports(lines), import),

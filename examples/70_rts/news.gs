@@ -1,6 +1,7 @@
 // What the player is told, one line at a time, and what they hear.
 
 import "lumen:canvas";
+import "lumen:color";
 import { Source } from "lumen:audio";
 
 const SOUNDS = {
@@ -23,5 +24,10 @@ export function tell(text, sound = null) {
 export function updateNews(dt) { news.left -= dt; }
 
 export function drawNews() {
-    if (news.left > 0) { canvas.print(news.text, 6, 2); }
+    if (news.left <= 0) { return; }
+    let width = canvas.getFont().getWidth(news.text) + 14;
+    canvas.setColor(24, 20, 37, 0.75);
+    canvas.filledRectangle(6, 6, width, 20);
+    canvas.setColor(color.white);
+    canvas.print(news.text, 13, 6);
 }

@@ -8,8 +8,8 @@ import { world } from "./world";
 
 // What it builds, in this order. Whatever is destroyed is built again.
 const PLAN = [
-    "power", "refinery", "barracks", "turret", "factory", "power", "turret", "refinery", "turret",
-    "power", "turret",
+    "power", "refinery", "barracks", "tower", "factory", "power", "turret", "refinery", "tower",
+    "power", "turret", "tower", "turret",
 ];
 
 export class Commander {
@@ -58,8 +58,8 @@ export class Commander {
         let { buildings } = this.side;
         for (let _ in 1..60) {
             let near = buildings[random.integer(0, buildings.length() - 1)];
-            let column = world.column(near.cell) + random.integer(-4, 5);
-            let row = world.row(near.cell) + random.integer(-4, 5);
+            let column = world.column(near.cell) + random.integer(-8, 9);
+            let row = world.row(near.cell) + random.integer(-8, 9);
             if (!this.hasRoom(kind, column, row)) { continue; }
             let cell = world.cell(column, row);
             if (this.side.canPlace(kind, cell)) { return cell; }
@@ -69,8 +69,8 @@ export class Commander {
 
     private hasRoom(kind, column, row) {
         let [columns, rows] = BUILDINGS[kind].size;
-        for (let y in row - 1..row + rows) {
-            for (let x in column - 1..column + columns) {
+        for (let y in row - 2..row + rows + 1) {
+            for (let x in column - 2..column + columns + 1) {
                 if (!world.has(x, y) or !world.isOpen(world.cell(x, y))) { return false; }
             }
         }
@@ -91,9 +91,13 @@ export class Commander {
 
     // Once it is time and enough of them stand around, they go. The next wave is a larger one.
     private attack() {
-        let idle = this.side.units.filter((it) => it.data.weapon != null and it.goal == null);
+        let idle = this.side.units.filter((it) => {
+            return it.data.weapon != null and it.goal == null and it.foe == null;
+        });
         let home = idle.filter((it) => !it.isHunting);
-        if (this.untilWave <= 0 and home.length() >= this.wave) {
+        // Whoever can't afford a full wave goes with what there is after another minute.
+        let isEnough = home.length() >= this.wave or this.untilWave < -60;
+        if (this.untilWave <= 0 and isEnough and !home.isEmpty()) {
             this.untilWave = 60;
             this.wave = math.min(this.wave + 2, 24);
             for (let unit in home) { this.hunt(unit); }
@@ -106,7 +110,8 @@ export class Commander {
 
     private hunt(unit) {
         let steps = (it) => world.steps(unit.cell, it.nearestCell(unit.cell));
-        let nearest = this.side.enemy.buildings.sort((a, b) => steps(a) - steps(b)).first();
+        let buildings = this.side.enemy.buildings.filter((it) => !it.isFence);
+        let nearest = buildings.sort((a, b) => steps(a) - steps(b)).first();
         if (nearest != null) { unit.moveTo(nearest.nearestCell(unit.cell), true); }
     }
 }

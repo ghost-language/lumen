@@ -5,8 +5,8 @@ import { WAYS, world } from "./world";
 
 const DIAGONAL = 1.4;
 
-// After looking at this many cells it gives up. The longest way on this map takes 700.
-const ENOUGH = 800;
+// After looking at this many cells it gives up, and goes as near as it can.
+const ENOUGH = 1500;
 
 // The cells that are still to be looked at. The one with the lowest score is always first:
 // the two below entry `n` are at `2n + 1` and `2n + 2`, and neither is lower than it.
@@ -63,7 +63,8 @@ function guess(cell, goal) {
 
 // The cells to go through, with the next one last, so that `pop()` takes it. If there is no
 // way, it leads as near as possible. With `avoidsUnits` it goes around everybody.
-export function findPath(start, goal, avoidsUnits = false) {
+export function findPath(unit, goal, avoidsUnits = false) {
+    let start = unit.cell;
     let costs = {};
     let before = {};
     let isDone = {};
@@ -96,12 +97,13 @@ export function findPath(start, goal, avoidsUnits = false) {
             if (!world.has(column, row)) { continue; }
             let beside = world.cell(column, row);
             if (beside != goal) {
-                if (!world.isOpen(beside)) { continue; }
+                if (!world.isOpen(beside, unit)) { continue; }
                 if (avoidsUnits and world.units[beside] != null) { continue; }
             }
             let isDiagonal = across != 0 and down != 0;
             // Nobody squeezes through between two corners.
-            if (isDiagonal and !(world.isOpen(cell + across) and world.isOpen(beside - across))) { continue; }
+            let hasRoom = world.isOpen(cell + across, unit) and world.isOpen(beside - across, unit);
+            if (isDiagonal and !hasRoom) { continue; }
             let cost = costs[cell] + (isDiagonal ? DIAGONAL : 1);
             if (cost < (costs[beside] ?? math.infinity)) {
                 costs[beside] = cost;
@@ -118,6 +120,6 @@ export function findPath(start, goal, avoidsUnits = false) {
         cell = before[cell];
     }
     // The goal may be a rock or a building. Then the way ends beside it.
-    if (!path.isEmpty() and !world.isOpen(path[0])) { path.removeAt(0); }
+    if (!path.isEmpty() and !world.isOpen(path[0], unit)) { path.removeAt(0); }
     return path;
 }

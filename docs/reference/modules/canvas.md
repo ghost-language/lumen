@@ -269,7 +269,7 @@ Draws with a `Shader`, or without one again.
 
 ### `setScissor(x: number, y: number, width: number, height: number)`
 
-Draws only inside of a rectangle, such as a list that scrolls. It is in pixels of the screen, whatever the transform is.
+Draws only inside of a rectangle, such as a list that scrolls. It goes through the transform like all that is drawn, so inside of a camera it is a place in the world.
 
 ### `clearScissor()`
 
