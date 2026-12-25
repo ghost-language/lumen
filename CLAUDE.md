@@ -97,7 +97,12 @@ there. `tests/games.rs` runs it and the reports, `package` and `build` through t
 program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
 `Engine::reset`, too. `src/live.rs` changes a game while it runs and talks to the editor
 that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` does both. What a
-game has loaded from a file has to be read again in `Game::reread`. `src/sprite.rs` and
+game has loaded from a file has to be read again in `Game::reread`. `src/synth/` is the
+synthesizer: `Song` is what a `.song` and a `.sound` hold, `file.rs` reads and writes them, and
+`Player` plays one. It is `pub` because the editor plays with it, so that what somebody hears
+there is what the game plays. Whatever changes how it sounds changes every song there is. It is
+small on purpose: each part and each effect has four knobs, and a test counts them.
+`src/sprite.rs` and
 `src/tilemap.rs` read what the editor saves, both through `src/json.rs`, and `src/collide.rs`
 moves a box among the shapes that are in its way. `tests/play.rs` plays each example with random keys. To compare
 what is drawn, use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder>

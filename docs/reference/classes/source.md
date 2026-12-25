@@ -1,6 +1,6 @@
 # Source
 
-A sound or a piece of music, from a WAV, OGG or MP3 file.
+A sound or a piece of music: a `.sound` or a `.song` from the editor, or a WAV, OGG or MP3 file.
 
 ```ghost
 import { Source } from "lumen:audio";
@@ -20,7 +20,7 @@ It comes from `lumen:audio`.
 
 ### `new Source(path: string, kind = "static")`
 
-Loads one. `"static"` is for sounds, which can be heard several times at once. `"stream"` is for music, which is read while it plays.
+Loads one. `"static"` is for sounds, which can be heard several times at once. `"stream"` is for music, which is read while it plays. A `.song` is always music, so nothing has to be said of it.
 
 ### `play()`
 
@@ -87,3 +87,48 @@ Where it comes from: an angle in degrees, with 0 ahead and 90 to the right, and 
 ### `clearEffects()`
 
 Is heard from both sides alike again.
+
+## Songs
+
+A `.song` isn't a recording. It has notes and instruments, and is played while it is heard, so a game can change it while it plays: let the drums in when somebody is near, or go faster when time runs out. These are only for a `.song`, and what they set stays when it is played again.
+
+```ghost
+import { Source } from "lumen:audio";
+
+let music = new Source("overworld.song");
+
+function load() {
+    music.setLooping(true);
+    music.setTrackVolume("Drums", 0);
+    music.play();
+}
+
+function fight() {
+    music.setTrackVolume("Drums", 1);
+    music.goTo(64);
+}
+```
+
+### `setTrackVolume(track: string, volume: number)`
+
+How loud one of its tracks is, from 0 to 1, by the name that the track has in the editor.
+
+### `getTrackVolume(track: string): number`
+
+How loud one of its tracks is.
+
+### `setTempo(tempo: number)`
+
+How many beats there are in a minute, from 20 to 400. The notes are as high as before.
+
+### `getTempo(): number`
+
+How many beats there are in a minute.
+
+### `goTo(beat: number)`
+
+Goes on from a beat, counted from 0 as in the editor. If it isn't playing, it begins there.
+
+### `getBeat(): number`
+
+Which beat it is at, with what has passed of it: `2.5` is in the middle of the third. This is for a game that moves with its music.

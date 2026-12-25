@@ -67,7 +67,7 @@ Draws one layer.
 
 ### `drawBelow(layer: string | number, x: number = 0, y: number = 0)`
 
-Draws all layers below one, without that one. A game that draws its people itself does so after this.
+Draws all layers below one, without that one. With people between two layers, a tree covers them even when they are in front of it, so a game with trees and houses uses `drawSorted`.
 
 ### `drawAbove(layer: string | number, x: number = 0, y: number = 0)`
 

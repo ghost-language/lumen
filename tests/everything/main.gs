@@ -326,6 +326,17 @@ function input() {
 function sounds() {
     audio.setVolume(0.5);
     is(audio.getVolume(), 0.5);
+    let song = new Source("theme.song");
+    song.setTrackVolume("Lead", 0.5);
+    is(song.getTrackVolume("Lead"), 0.5);
+    is(song.getTempo(), 120);
+    song.setTempo(90);
+    is(song.getTempo(), 90);
+    song.goTo(2);
+    is(song.getBeat(), 2);
+    song.play();
+    is(song.isPlaying(), true);
+    song.stop();
     let sound = new Source("blip.wav");
     sound.setVolume(0.25);
     is(sound.getVolume(), 0.25);
