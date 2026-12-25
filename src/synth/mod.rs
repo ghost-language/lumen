@@ -17,6 +17,7 @@ pub mod filter;
 pub mod patch;
 pub mod player;
 pub mod song;
+pub mod trick;
 pub mod voice;
 pub mod wave;
 
@@ -25,6 +26,7 @@ pub use effect::Kind;
 pub use patch::{Link, Patch, Spot, Start};
 pub use player::{Player, Samples, render};
 pub use song::{Clip, Curve, Effect, Instrument, Note, Pad, Pattern, Place, Song, Track};
+pub use trick::Trick;
 
 /// How many ticks a beat has. A sixteenth is 24 of them, and a triplet of eighths 32.
 pub const BEAT: u32 = 96;

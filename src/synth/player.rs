@@ -3,6 +3,7 @@
 use super::effect::{Limiter, Working};
 use super::patch::{ARP_AT, COUNT, Patch, Spot, WHOLE_AT, arp, beats, whole};
 use super::song::{Clip, Effect, Note, Place, Song, Track};
+use super::trick::{Trick, Tricks};
 use super::voice::{Around, Voice, glide, sides};
 use super::{BEAT, BLOCK, Chance, gain};
 use std::collections::HashMap;
@@ -94,6 +95,8 @@ pub struct Seen {
     pub effects: Vec<f32>,
     /// The same, of those of the song.
     pub all: Vec<f32>,
+    /// How fast the tape runs: 1, less while it is stopped, and less than 0 backwards.
+    pub speed: f32,
 }
 
 /// Plays a song.
@@ -120,6 +123,9 @@ pub struct Player {
     taken: usize,
     /// Another tempo than that of the song, for games.
     pub tempo: Option<f32>,
+    /// What is done to all of it, for as long as somebody holds it.
+    pub trick: Option<Trick>,
+    tricks: Tricks,
     /// The track that is looked at.
     pub watched: usize,
     /// How loud each track is made besides, for games. 1 is as it is in the song.
@@ -150,6 +156,8 @@ impl Player {
             block: [[0.0; 2]; BLOCK],
             taken: BLOCK,
             tempo: None,
+            trick: None,
+            tricks: Tricks::default(),
             watched: 0,
             volumes: Vec::new(),
             heard: [vec![[0.0; 2]; SEEN], vec![[0.0; 2]; SEEN]],
@@ -529,6 +537,8 @@ impl Player {
                 all[at][side] *= loud[side];
             }
         });
+        self.tricks.held = self.trick;
+        self.tricks.pass(&mut all, beat, self.rate);
         let held = self.limiter.pass(&mut all, self.rate);
         self.held = (self.held + (1.0 - self.held) * (1.0 - fall)).min(held);
         self.level = self.level.map(|level| level * fall);
@@ -577,6 +587,7 @@ impl Player {
         seen.ages.extend(voices.iter().map(|voice| (voice.age, voice.until)));
         seen.effects.clear();
         seen.effects.extend(lane.iter().flat_map(|lane| &lane.effects).map(|effect| effect.now));
+        seen.speed = self.tricks.speed(self.rate);
         seen.all.clear();
         seen.all.extend(self.effects.iter().map(|effect| effect.now));
     }

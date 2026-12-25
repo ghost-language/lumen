@@ -3,7 +3,7 @@
 use super::dial::{Dial, Unit};
 use super::filter::{Band, Filter, Reach, Set};
 use super::patch::{FILTERS, RATES, beats};
-use super::{BLOCK, gain, wave};
+use super::{BLOCK, Chance, gain, scatter, wave};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// An effect.
@@ -19,6 +19,10 @@ pub enum Kind {
     Phaser,
     Echo,
     Reverb,
+    Spring,
+    Tape,
+    Radio,
+    Stutter,
 }
 
 const fn part(key: &'static str, name: &'static str, start: f32, does: &'static str) -> Dial {
@@ -145,9 +149,51 @@ const REVERB: &[Dial] = &[
     part("mix", "Mix", 0.25, "How loud it is."),
 ];
 
+const SPRING: &[Dial] = &[
+    part("tension", "Tension", 0.5, "How tight it is. A loose one takes longer to answer."),
+    part("boing", "Boing", 0.6, "How much the high tones are behind the low ones."),
+    Dial::new("time", "Time", [0.1, 1.6, 6.0], Unit::Seconds, "How long it swings.").bent(2.0),
+    part("mix", "Mix", 0.3, "How loud it is."),
+];
+
+const TAPE: &[Dial] = &[
+    part("wobble", "Wobble", 0.35, "How unevenly it runs."),
+    part("flutter", "Flutter", 0.2, "How much it trembles."),
+    part("age", "Age", 0.3, "How often it was played: duller, and it hisses."),
+    part("warm", "Warm", 0.4, "How loud it was recorded."),
+    part("mix", "Mix", 1.0, "How much of it is heard."),
+];
+
+const RADIO: &[Dial] = &[
+    Dial::new("tune", "Tune", [250.0, 1_100.0, 4_000.0], Unit::Hertz, "Which tones get through.")
+        .bent(2.0),
+    part("small", "Small", 0.5, "How small its speaker is."),
+    part("dirt", "Dirt", 0.3, "How much too loud it is turned up."),
+    part("crackle", "Crackle", 0.2, "How far away the station is."),
+    part("mix", "Mix", 1.0, "How much of it is heard."),
+];
+
+const STUTTER: &[Dial] = &[
+    Dial {
+        start: 11.0,
+        low: 1.0,
+        ..Dial::choice("sync", "Length", RATES, "How long a piece is, in beats of the music.")
+    },
+    Dial::new("times", "Times", [1.0, 4.0, 8.0], Unit::Plain, "How often a piece is heard."),
+    part("chance", "Chance", 0.5, "How often it does it at all."),
+    part("gate", "Gate", 1.0, "How much of a piece is heard before it is cut."),
+    Dial::choice(
+        "way",
+        "Way",
+        &["Same", "Backwards", "Falling", "Rising"],
+        "What becomes of a piece when it comes again.",
+    ),
+    part("mix", "Mix", 1.0, "How much of it is heard."),
+];
+
 impl Kind {
     /// All of them, in the order they are offered in.
-    pub const ALL: [Kind; 9] = [
+    pub const ALL: [Kind; 13] = [
         Kind::Equalizer,
         Kind::Filter,
         Kind::Compressor,
@@ -157,6 +203,10 @@ impl Kind {
         Kind::Phaser,
         Kind::Echo,
         Kind::Reverb,
+        Kind::Spring,
+        Kind::Tape,
+        Kind::Radio,
+        Kind::Stutter,
     ];
 
     /// What it is called in a file.
@@ -171,6 +221,10 @@ impl Kind {
             Kind::Phaser => "phaser",
             Kind::Echo => "echo",
             Kind::Reverb => "reverb",
+            Kind::Spring => "spring",
+            Kind::Tape => "tape",
+            Kind::Radio => "radio",
+            Kind::Stutter => "stutter",
         }
     }
 
@@ -186,6 +240,10 @@ impl Kind {
             Kind::Phaser => "Phaser",
             Kind::Echo => "Echo",
             Kind::Reverb => "Reverb",
+            Kind::Spring => "Spring",
+            Kind::Tape => "Tape",
+            Kind::Radio => "Radio",
+            Kind::Stutter => "Stutter",
         }
     }
 
@@ -201,6 +259,10 @@ impl Kind {
             Kind::Phaser => "Holes in the sound that go up and down.",
             Kind::Echo => "It comes back, in time with the music.",
             Kind::Reverb => "The room it is in.",
+            Kind::Spring => "A spring in a box, which is kicked by every sound.",
+            Kind::Tape => "An old tape, which wobbles and hisses.",
+            Kind::Radio => "A small speaker, and a station that is far away.",
+            Kind::Stutter => "Cuts pieces out of the music and plays them again.",
         }
     }
 
@@ -216,6 +278,10 @@ impl Kind {
             Kind::Phaser => PHASER,
             Kind::Echo => ECHO,
             Kind::Reverb => REVERB,
+            Kind::Spring => SPRING,
+            Kind::Tape => TAPE,
+            Kind::Radio => RADIO,
+            Kind::Stutter => STUTTER,
         }
     }
 
@@ -306,19 +372,77 @@ impl Soft {
 /// How long the lines of a room are, in thousandths of a second. No two are in step.
 const ROOM: [f32; 8] = [29.7, 37.1, 41.1, 43.7, 53.3, 61.9, 71.3, 79.7];
 
+/// How many steps a spring has, in which its high tones fall behind.
+const COILS: usize = 48;
+/// How many seconds a piece of a stutter can have.
+const PIECE: f32 = 4.0;
+
 /// How many steps a phaser has.
 const STEPS: usize = 6;
 
 enum Inside {
-    Equalizer { bands: [Band; 4], kept: [[[f32; 2]; 4]; 2], values: Vec<f32> },
-    Filter { two: [[Filter; 2]; 2] },
-    Drive { soft: [Soft; 2], still: [Soft; 2] },
-    Crush { held: [f32; 2], place: f32 },
-    Compressor { loud: f32 },
-    Chorus { lines: [Line; 2], turns: f32 },
-    Phaser { steps: [[f32; STEPS]; 2], back: [f32; 2], turns: f32 },
-    Echo { lines: [Line; 2], low: [Soft; 2], high: [Soft; 2], time: f32 },
-    Reverb { wait: [Line; 2], lines: Vec<Line>, soft: [Soft; 8], turns: f32 },
+    Equalizer {
+        bands: [Band; 4],
+        kept: [[[f32; 2]; 4]; 2],
+        values: Vec<f32>,
+    },
+    Filter {
+        two: [[Filter; 2]; 2],
+    },
+    Drive {
+        soft: [Soft; 2],
+        still: [Soft; 2],
+    },
+    Crush {
+        held: [f32; 2],
+        place: f32,
+    },
+    Compressor {
+        loud: f32,
+    },
+    Chorus {
+        lines: [Line; 2],
+        turns: f32,
+    },
+    Phaser {
+        steps: [[f32; STEPS]; 2],
+        back: [f32; 2],
+        turns: f32,
+    },
+    Echo {
+        lines: [Line; 2],
+        low: [Soft; 2],
+        high: [Soft; 2],
+        time: f32,
+    },
+    Reverb {
+        wait: [Line; 2],
+        lines: Vec<Line>,
+        soft: [Soft; 8],
+        turns: f32,
+    },
+    Spring {
+        lines: [Line; 2],
+        coils: [[f32; COILS]; 2],
+        soft: [Soft; 2],
+    },
+    Tape {
+        lines: [Line; 2],
+        soft: [Soft; 2],
+        turns: [f32; 2],
+        drift: f32,
+        loud: f32,
+        chance: Chance,
+    },
+    Radio {
+        two: [[Filter; 2]; 2],
+        loud: f32,
+        chance: Chance,
+        pop: f32,
+    },
+    Stutter {
+        kept: Vec<[f32; 2]>,
+    },
 }
 
 /// An effect at work, with what it has to remember.
@@ -363,6 +487,26 @@ impl Working {
                 soft: Default::default(),
                 turns: 0.0,
             },
+            Kind::Spring => Inside::Spring {
+                lines: [long(0.12), long(0.12)],
+                coils: [[0.0; COILS]; 2],
+                soft: Default::default(),
+            },
+            Kind::Tape => Inside::Tape {
+                lines: [long(0.06), long(0.06)],
+                soft: Default::default(),
+                turns: [0.0; 2],
+                drift: 0.0,
+                loud: 0.0,
+                chance: Chance::new(5),
+            },
+            Kind::Radio => Inside::Radio {
+                two: Default::default(),
+                loud: 0.0,
+                chance: Chance::new(9),
+                pop: 0.0,
+            },
+            Kind::Stutter => Inside::Stutter { kept: vec![[0.0; 2]; (PIECE * rate) as usize + 1] },
         };
         Working { kind, rate, inside, now: 0.0 }
     }
@@ -507,9 +651,7 @@ impl Working {
                     if *sides >= 0.5 {
                         let middle = (frame[0] + frame[1]) / 2.0;
                         lines[0].put(middle + wet[1] * back);
-                        lines[1].put(wet[0] * if *back > 0.0 { back.max(0.001) } else { 0.0 });
-                        // The other side is as loud the first time.
-                        wet[1] *= 1.0;
+                        lines[1].put(wet[0] * back);
                     } else {
                         for side in 0..2 {
                             lines[side].put(frame[side] + wet[side] * back);
@@ -559,6 +701,117 @@ impl Working {
                     let middle = (wet[0] + wet[1]) / 2.0;
                     for side in 0..2 {
                         frame[side] += (middle + (wet[side] - middle) * wide) * mix;
+                    }
+                }
+            }
+            Inside::Spring { lines, coils, soft } => {
+                let [tension, boing, time, ..] = values else { return };
+                let long = 0.095 - 0.06 * tension;
+                let keep = 10.0_f32.powf(-3.0 * long / time);
+                let tone = Soft::share(4_800.0, rate);
+                let bend = -0.15 - boing * 0.6;
+                let mut most = 0.0_f32;
+                for frame in both {
+                    for side in 0..2 {
+                        // The two sides are of springs that aren't quite as long.
+                        let long = long * (1.0 + side as f32 * 0.13);
+                        let back = lines[side].ago(long * rate);
+                        let mut it = frame[side] * 0.7 + back * keep;
+                        for kept in &mut coils[side] {
+                            let out = bend * it + *kept;
+                            *kept = it - bend * out;
+                            it = out;
+                        }
+                        let it = soft[side].low(it, tone);
+                        lines[side].put(it);
+                        most = most.max(it.abs());
+                        frame[side] += it * mix;
+                    }
+                }
+                self.now = most;
+            }
+            Inside::Tape { lines, soft, turns, drift, loud, chance } => {
+                let [wobble, flutter, age, warm, ..] = values else { return };
+                let tone = Soft::share(16_000.0 * (1.0 - age * 0.84), rate);
+                let push = 1.0 + warm * 5.0;
+                let less = 1.0 / push.powf(0.75);
+                *drift += (chance.side() - *drift) * 0.004;
+                for frame in both {
+                    turns[0] = (turns[0] + 0.55 / rate).fract();
+                    turns[1] = (turns[1] + 7.3 / rate).fract();
+                    let slow = (turns[0] * TAU).sin() * 0.7 + *drift * 4.0;
+                    let far =
+                        slow * wobble * wobble * 0.007 + (turns[1] * TAU).sin() * flutter * 0.000_5;
+                    self.now = slow.clamp(-1.0, 1.0) * wobble;
+                    let come = frame[0].abs().max(frame[1].abs());
+                    *loud = come.max(*loud * (1.0 - 1.5 / rate));
+                    // It hisses only while something is on it.
+                    let hiss = chance.side() * age * loud.min(0.25) * 0.05;
+                    for side in 0..2 {
+                        lines[side].put(frame[side]);
+                        let it = lines[side].ago((0.018 + far) * rate);
+                        let it = soft[side].low((it * push).tanh() * less + hiss, tone);
+                        frame[side] += (it - frame[side]) * mix;
+                    }
+                }
+            }
+            Inside::Radio { two, loud, chance, pop } => {
+                let [tune, small, dirt, crackle, ..] = values else { return };
+                let set = Set::new(*tune, 0.1 + small * 0.6, rate);
+                let push = 1.0 + dirt * 14.0;
+                let less = 1.0 / push.powf(0.6);
+                for frame in both {
+                    let middle = (frame[0] + frame[1]) / 2.0;
+                    *loud = middle.abs().max(*loud * (1.0 - 2.0 / rate));
+                    if chance.part() < crackle * crackle * 0.002 {
+                        *pop = chance.side();
+                    }
+                    *pop *= 0.86;
+                    let noise = (*pop + chance.side() * 0.06) * crackle * loud.min(0.5);
+                    let once = Filter::pass(&mut two[0], 2, middle + noise, set);
+                    let wide = 1.0 - small;
+                    let twice = Filter::pass(&mut two[1], 2, once, set);
+                    let it = twice + (once - twice) * wide;
+                    let it = (it * push * 2.0).tanh() * less;
+                    *frame = frame.map(|dry| dry + (it - dry) * mix);
+                }
+            }
+            Inside::Stutter { kept } => {
+                let [sync, times, chance, gate, way, ..] = values else { return };
+                let piece = beats(*sync).unwrap_or(0.25).min(PIECE / beat);
+                let long = piece * beat * rate;
+                let edge = 96.0_f32.min(long / 4.0);
+                self.now = 0.0;
+                for (at, frame) in both.iter_mut().enumerate() {
+                    let pieces = (place + at as f64 / f64::from(rate * beat)) / f64::from(piece);
+                    let times = times.round().max(1.0) as i64;
+                    let (whole, part) = (pieces.floor() as i64, pieces.fract() as f32);
+                    let (group, again) = (whole.div_euclid(times), whole.rem_euclid(times));
+                    let here = part * long;
+                    let to = (here as usize).min(kept.len() - 1);
+                    if again == 0 {
+                        kept[to] = *frame;
+                    }
+                    if scatter(group, 21) * 0.5 + 0.5 >= *chance {
+                        continue;
+                    }
+                    let from = match *way as usize {
+                        0 => here,
+                        _ if again == 0 => here,
+                        1 => long - 1.0 - here,
+                        2 => here * 0.84_f32.powi(again as i32),
+                        _ => (here * 1.19_f32.powi(again as i32)) % long,
+                    };
+                    let from = (from.max(0.0) as usize).min(kept.len() - 1);
+                    // Its edges are soft, or every one of them would click.
+                    let open = (gate * long).max(edge * 2.0);
+                    let soft = (here / edge).min((open - here) / edge).clamp(0.0, 1.0);
+                    let soft =
+                        if again == 0 { soft.max(1.0 - (here / edge).min(1.0)) } else { soft };
+                    self.now = (again + 1) as f32;
+                    for side in 0..2 {
+                        let it = kept[from][side] * soft;
+                        frame[side] += (it - frame[side]) * mix;
                     }
                 }
             }
@@ -670,6 +923,27 @@ mod tests {
         };
         let fell = 20.0 * (loud(0.8) / loud(0.3)).log10();
         assert!((-36.0..-24.0).contains(&fell), "half its time took {fell} dB of the 60");
+    }
+
+    #[test]
+    fn a_spring_swings_and_a_stutter_repeats() {
+        let mut values = starts(Kind::Spring);
+        values[3] = 1.0;
+        let all = click(Kind::Spring, &values, 3.0);
+        assert!(most(&all[4_800..24_000]) > 0.02, "{}", most(&all[4_800..24_000]));
+        assert!(most(&all[134_400..]) < most(&all[4_800..24_000]) / 10.0);
+
+        // A click at the start of each group of four sixteenths is heard four times.
+        let mut values = starts(Kind::Stutter);
+        values[2] = 1.0;
+        let mut all = vec![[0.0; 2]; 48_000];
+        all[200..220].fill([1.0; 2]);
+        let mut working = Working::new(Kind::Stutter, RATE);
+        for (at, block) in all.chunks_mut(BLOCK).enumerate() {
+            working.pass(&values, block, 0.5, (at * BLOCK) as f64 / 24_000.0);
+        }
+        let heard = |at: usize| most(&all[at + 150..at + 300]) > 0.5;
+        assert_eq!([0, 6_000, 12_000, 18_000, 24_000].map(heard), [true, true, true, true, false]);
     }
 
     #[test]
