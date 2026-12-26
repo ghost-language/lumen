@@ -9,7 +9,7 @@
 # Running it again updates both. Another version can be asked for, another folder,
 # and the command without the app:
 #
-#   curl -fsSL … | LUMEN_VERSION=0.3.0-beta.2 LUMEN_HOME=/opt/lumen LUMEN_STUDIO=no sh
+#   curl -fsSL … | LUMEN_VERSION=1.0.0-beta.2 LUMEN_HOME=/opt/lumen LUMEN_STUDIO=no sh
 #
 # To uninstall, delete the folder, and the app.
 set -eu
