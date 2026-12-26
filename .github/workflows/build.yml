@@ -1,11 +1,11 @@
 name: Build
 
-# Builds and packs the `lumen` command and Lumen Studio, for now only for Macs, which is
-# where the beta is tried. Everything else is ready for the rest: a platform is built again once its
-# lines in the matrix are no longer comments. CI does it for each change of
-# `main`, so that a release does nothing for the first time, and so that the app can be
-# downloaded and tried from the page of a run, under *Artifacts*. It takes a while, as all of it is
-# optimized, so a pull request only has the tests. To pack a branch, run CI for it by hand.
+# Builds and packs the `lumen` command and Lumen Studio, for now only for Macs, which is where the
+# beta is tried. Everything else is ready for the rest: a platform is built again once its lines
+# in the matrix are no longer comments. CI does it for each change of `main`, so that a release
+# does nothing for the first time, and so that the app can be downloaded and tried from the page
+# of a run, under *Artifacts*. It takes a while, as all of it is optimized, so a pull request only
+# has the tests. To pack a branch, run CI for it by hand.
 on:
   workflow_call:
     inputs:
@@ -29,27 +29,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Both Macs on the same macOS, which only changes when this does.
+          # Both Macs on the same macOS, which only changes when this does. A Mac with an Intel
+          # processor builds for both: GitHub has too few of the others, and gives up on a job that
+          # waits for one. `apple.yml` tries what comes of it on one of those.
           - name: darwin_amd64
             os: macos-15-intel
+            target: x86_64-apple-darwin
           - name: darwin_arm64
-            os: macos-15
+            os: macos-15-intel
+            target: aarch64-apple-darwin
           # In a container with a C library from 2018, because a program runs with
           # the one it was built with or a newer one.
           # - name: linux_amd64
           #   os: ubuntu-latest
+          #   target: x86_64-unknown-linux-gnu
           #   container: quay.io/pypa/manylinux_2_28_x86_64
           # - name: linux_arm64
           #   os: ubuntu-24.04-arm
+          #   target: aarch64-unknown-linux-gnu
           #   container: quay.io/pypa/manylinux_2_28_aarch64
           # - name: windows_amd64
           #   os: windows-latest
+          #   target: x86_64-pc-windows-msvc
     defaults:
       run:
         shell: bash
     # Windows would otherwise ask players for the Visual C++ runtime.
     env:
       RUSTFLAGS: ${{ startsWith(matrix.name, 'windows') && '-C target-feature=+crt-static' || '' }}
+      CARGO_BUILD_TARGET: ${{ matrix.target }}
     steps:
 
     - name: Check out Lumen
@@ -60,7 +68,10 @@ jobs:
     - name: Set up Rust
       uses: ./.github/actions/setup-rust
       with:
-        cache: build
+        cache: build-${{ matrix.name }}
+
+    - name: Add what it is built for
+      run: rustup target add "$CARGO_BUILD_TARGET"
 
     # The engine is built on its own first, with the features that it is released with.
     - name: Build the engine
@@ -81,19 +92,21 @@ jobs:
         # The fonts and icons inside Lumen ask for theirs to be there too.
         cat crates/lumen/resources/*-LICENSE.txt crates/lumen/resources/icons/LICENSE.txt > stage/NOTICES.txt
         if [ "$RUNNER_OS" = Windows ]; then
-          cp target/release/lumen.exe stage
+          cp "target/$CARGO_BUILD_TARGET/release/lumen.exe" stage
           (cd stage && 7z a -tzip "../dist-archive/$archive.zip" ./* >/dev/null)
         else
-          cp target/release/lumen stage
+          cp "target/$CARGO_BUILD_TARGET/release/lumen" stage
           tar -czf "dist-archive/$archive.tar.gz" -C stage lumen LICENSE NOTICES.txt README.md
         fi
 
     - name: Pack the app
       env:
         NAME: ${{ matrix.name }}
+        CARGO_TARGET_DIR: target/${{ matrix.target }}
       run: ./package.sh "$NAME"
 
     - name: Try what was packed
+      if: matrix.name != 'darwin_arm64'
       run: ./package_test.sh
 
     - name: Upload the packages
