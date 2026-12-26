@@ -258,7 +258,7 @@ the app               windows, panels, the Kit, input           → Rune
   game would carry the editor. *Export the game* starts it. It is also what `lumen` on a terminal is: the installer puts it there.
 - **The engine, `studio-core` and the app are three crates of one workspace**: one version, one
   commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and
-  `package_test.sh` tries it. The beta is only packed for Intel Macs, until it is tried on more than
+  `package_test.sh` tries it. The beta is only packed for Macs, until it is tried on more than
   that; `build.yml` has the other systems as comments. Nothing is signed by a developer whom Apple or Microsoft know yet.
 
 - **`studio-core` has no interface**, so that all of it is tested without one: a list of

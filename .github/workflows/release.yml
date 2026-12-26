@@ -60,9 +60,21 @@ jobs:
     with:
       ref: ${{ inputs.tag || github.event.release.tag_name }}
 
+  apple:
+    name: Apple
+    needs: build
+    uses: ./.github/workflows/apple.yml
+    with:
+      ref: ${{ inputs.tag || github.event.release.tag_name }}
+
+  # GitHub cancels the job for Apple's processors when it has no such Mac to give. That holds nothing
+  # back, and what fails there does.
   publish:
     name: Publish
-    needs: [test, build]
+    needs: [test, build, apple]
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success' && needs.build.result == 'success'
+      && needs.apple.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

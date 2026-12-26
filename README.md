@@ -40,7 +40,7 @@ A game is a folder with a `main.gs` file. Lumen Studio doesn't add project files
 
 ## Installation
 
-The beta is only built for Macs with an Intel processor for now. On other systems,
+The beta is only built for Macs for now, with an Apple or an Intel processor. On other systems,
 [build it from source](#building-lumen).
 
 This installs Lumen Studio and the `lumen` command:
