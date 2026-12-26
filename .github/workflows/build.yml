@@ -1,8 +1,8 @@
 name: Build
 
-# Builds and packs the `lumen` command and Lumen Studio, for now only for Macs with an Intel
-# processor, which is where the beta is tried. Everything else is ready for the rest: a platform is
-# built again once its lines in the matrix are no longer comments. CI does it for each change of
+# Builds and packs the `lumen` command and Lumen Studio, for now only for Macs, which is
+# where the beta is tried. Everything else is ready for the rest: a platform is built again once its
+# lines in the matrix are no longer comments. CI does it for each change of
 # `main`, so that a release does nothing for the first time, and so that the app can be
 # downloaded and tried from the page of a run, under *Artifacts*. It takes a while, as all of it is
 # optimized, so a pull request only has the tests. To pack a branch, run CI for it by hand.
@@ -32,8 +32,8 @@ jobs:
           # Both Macs on the same macOS, which only changes when this does.
           - name: darwin_amd64
             os: macos-15-intel
-          # - name: darwin_arm64
-          #   os: macos-15
+          - name: darwin_arm64
+            os: macos-15
           # In a container with a C library from 2018, because a program runs with
           # the one it was built with or a newer one.
           # - name: linux_amd64

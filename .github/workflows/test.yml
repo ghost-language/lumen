@@ -10,6 +10,10 @@ on:
         description: The Lumen ref to test.
         type: string
         default: ""
+      systems:
+        description: Where to run them, as a list in JSON.
+        type: string
+        default: '["ubuntu-latest", "macos-15-intel", "macos-15"]'
 
 permissions:
   contents: read
@@ -23,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel]
+        os: ${{ fromJSON(inputs.systems) }}
         # The engine is tested on its own, with the features that it is released with. Its tests
         # package a game and build one, and run both.
         part: [engine, app]

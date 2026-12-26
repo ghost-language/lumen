@@ -33,9 +33,14 @@ jobs:
     - name: Run every example
       run: make examples
 
+  # One kind of Mac is enough for a pull request, which would have to wait for both.
   test:
     name: Test
     uses: ./.github/workflows/test.yml
+    with:
+      systems: >-
+        ${{ github.event_name == 'pull_request' && '["ubuntu-latest", "macos-15-intel"]'
+        || '["ubuntu-latest", "macos-15-intel", "macos-15"]' }}
 
   # The `lumen` command and the app, built and packed as for a release.
   build:
@@ -47,7 +52,7 @@ jobs:
     name: Installer
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-15-intel]
+        os: [ubuntu-latest, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
