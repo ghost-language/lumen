@@ -1,6 +1,7 @@
 //! What is wrong in every program of the game, also in those that aren't open.
 
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text};
+use rune_kit::ScrollBar;
 use studio_core::code::Problem;
 use studio_core::print::{Part, Place};
 
@@ -40,7 +41,8 @@ pub fn problems(app: &App, look: &Look) -> Inside {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().w_full().px(6.0).py(6.0).gap(4.0).children(all));
+        .child(col().w_full().px(6.0).py(6.0).gap(4.0).children(all))
+        .scroll_bar_styled(look.bar());
     Inside::new(body)
 }
 

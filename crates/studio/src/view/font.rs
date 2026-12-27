@@ -9,7 +9,7 @@ use rune::{
     Color, Cursor, Cx, Drag, El, GrowthSpec, ImageFilter, LineCap, Phase, PointerButton,
     PointerEvent, ScrollSpec, Shape, TextStyle, Tx, col, el, icon, row, text,
 };
-use rune_kit::{Menu, MenuItem, Placement, TextInput};
+use rune_kit::{Menu, MenuItem, Placement, ScrollBar, TextInput};
 use studio_core::sprite::Area;
 
 use super::field::field;
@@ -331,13 +331,10 @@ fn characters(
         .items_center()
         .child(row().grow(1.0).w(0.0).child(line("Characters", HEADING, look.soft)))
         .child(offered(app, editor, look, layer));
-    let inside = el().key("font-scroll").w_full().grow(1.0).min_h(0.0).px(PAD);
-    col()
-        .w_full()
-        .h(tall)
-        .border_sides([1.0, 0.0, 0.0, 0.0], rule)
-        .child(head)
-        .child(inside.scroll(ScrollSpec::default()).child(list.pb(8.0)))
+    let inside = col().key("font-scroll").w_full().grow(1.0).min_h(0.0).px(PAD);
+    col().w_full().h(tall).border_sides([1.0, 0.0, 0.0, 0.0], rule).child(head).child(
+        inside.scroll(ScrollSpec::default()).child(list.pb(8.0)).scroll_bar_styled(look.bar()),
+    )
 }
 
 /// The list of the parts of Unicode that can be shown.
@@ -512,13 +509,15 @@ fn side(app: &App, editor: &FontEditor, path: &str, look: &Look) -> El {
             app.copy_example(&code, tx);
         }))
         .child(export.on_press(|app: &mut App, tx: &mut Tx| FontAct::Export.run(app, tx)));
-    el().key("font-side")
+    col()
+        .key("font-side")
         .w(SIDE)
         .h_full()
         .fill(look.shell)
         .border_sides([0.0, 0.0, 0.0, 1.0], look.line)
         .scroll(ScrollSpec::default())
         .child(col().w_full().child(character).child(kerning).child(whole).child(ends))
+        .scroll_bar_styled(look.bar())
 }
 
 /// How much further apart two characters are than others.

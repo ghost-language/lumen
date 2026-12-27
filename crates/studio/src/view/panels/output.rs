@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use rune::{Cursor, El, GrowthSpec, Key, KeyEvent, ScrollSpec, Span, Tx, col, el, icon, row, text};
-use rune_kit::TextInput;
+use rune_kit::{ScrollBar, TextInput};
 use studio_core::End;
 use studio_core::print::{Item, Note, NoteKind, Said, place_in};
 
@@ -42,6 +42,7 @@ fn lines(app: &App, look: &Look) -> El {
         let words = text(words).font(BODY).color(look.faint);
         return row().w_full().grow(1.0).px(14.0).pt(10.0).child(words);
     }
+    let bar = look.bar();
     let look = Look::of(look.is_dark);
     let rows = col().key("printed").w_full().growth(GrowthSpec::default()).virtual_rows(
         app.printed.len(),
@@ -64,6 +65,7 @@ fn lines(app: &App, look: &Look) -> El {
         // A report is read from its start, so its end isn't followed.
         .scroll(ScrollSpec { stick_bottom: !app.printed.ends_with_report() })
         .child(col().w_full().py(8.0).child(rows))
+        .scroll_bar_styled(bar)
 }
 
 /// The key of what scrolls.

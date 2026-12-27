@@ -2,8 +2,8 @@
 
 use rune::{Color, Drag, El, Phase, PointerPress, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
-    Button, ButtonVariant, ColorPicker, Hsv, MenuItem, Placement, Popover, SegmentedControl,
-    TextInput, context_menu,
+    Button, ButtonVariant, ColorPicker, Hsv, MenuItem, Placement, Popover, ScrollBar,
+    SegmentedControl, TextInput, context_menu,
 };
 use studio_core::map::{
     Collision, Content, MOST_PARALLAX, MOST_TILES, MapLayer, MapObject, MapValue, NO_TINT,
@@ -53,7 +53,8 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(ScrollSpec::default())
-                .child(list),
+                .child(list)
+                .scroll_bar_styled(look.bar()),
         )
         .children(about)
 }
@@ -463,6 +464,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
         .scroll(ScrollSpec::default())
         .child(list)
         .children(hint)
+        .scroll_bar_styled(look.bar())
 }
 
 /// Changes the object that is chosen.
@@ -568,6 +570,7 @@ pub fn of_object(
         .child(is)
         .child(el().w(1.0).h_full().fill(look.line).a11y_hidden())
         .child(has)
+        .scroll_bar_styled(look.bar())
 }
 
 /// Changes the values that something has.

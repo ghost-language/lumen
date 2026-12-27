@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use rune::{Color, Cx, El, GrowthSpec, ImageFilter, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::TextInput;
+use rune_kit::{ScrollBar, TextInput};
 
 use super::sprite::divider;
 use crate::app::App;
@@ -42,7 +42,8 @@ pub fn page(app: &App, font: &FontView, path: &str, look: &Look, cx: &Cx<App>) -
         .w(0.0)
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(inside);
+        .child(inside)
+        .scroll_bar_styled(look.bar());
     let side = has_side.then(|| side(app, font, path, look));
     col()
         .key("font")
@@ -298,7 +299,7 @@ pub fn code_of(it: char) -> String {
 fn side(app: &App, font: &FontView, path: &str, look: &Look) -> El {
     let part = col().key("font-side").w(SIDE).h_full().px(16.0).py(16.0).gap(12.0);
     let part = part.border_sides([0.0, 0.0, 0.0, 1.0], look.line).scroll(ScrollSpec::default());
-    let Some(it) = font.chosen else { return part };
+    let Some(it) = font.chosen else { return part.scroll_bar_styled(look.bar()) };
     let size = font.size;
     let shape = font.shape(it, size);
     // As many times as large as fits, and no part of a pixel larger.
@@ -358,6 +359,7 @@ fn side(app: &App, font: &FontView, path: &str, look: &Look) -> El {
         .child(button("copy-character", "Copy Character", it.to_string()))
         .child(button("copy-font", "Copy as Code", font.code(path)).help(font.code(path)))
         .children(font.pixel.is_some().then(|| convert(look)))
+        .scroll_bar_styled(look.bar())
 }
 
 /// What makes a font that can be drawn on of one that is made of pixels.

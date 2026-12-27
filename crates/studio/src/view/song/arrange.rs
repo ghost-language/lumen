@@ -72,7 +72,7 @@ pub fn arrangement(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<
                 .min_h(0.0)
                 .scroll(rune::ScrollSpec::default())
                 .child(body)
-                .scroll_bar(&look.kit),
+                .scroll_bar_styled(look.bar()),
         )
 }
 

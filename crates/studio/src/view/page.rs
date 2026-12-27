@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use rune::{Cx, El, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant};
+use rune_kit::{Button, ButtonVariant, ScrollBar};
 
 use super::panels::files::{icon_of, name_of};
 use super::toolbar::TALL;
@@ -137,7 +137,8 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
             Some(page) => document::page(page, app, look)
                 .key(shown.key())
                 .on_scroll_offset(shown.hears_scroll())
-                .on_mount_any(shown.goes_back()),
+                .on_mount_any(shown.goes_back())
+                .scroll_bar_styled(look.bar()),
             None => el(),
         },
         Content::Text(editor) => {
@@ -188,7 +189,8 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
             .key(shown.key())
             .on_scroll_offset(shown.hears_scroll())
             .on_mount_any(shown.goes_back())
-            .on_mount_any(docs::goes_to(*reading)),
+            .on_mount_any(docs::goes_to(*reading))
+            .scroll_bar_styled(look.bar()),
         Content::New => new_tab::page(app, look),
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),

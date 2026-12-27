@@ -5,7 +5,7 @@ use std::f32::consts::{PI, TAU};
 use lumen::paint::Blend;
 use lumen::particles::{Range, SHAPES, Settings};
 use rune::{Cursor, Drag, El, Phase, ScrollSpec, Shape, Tx, col, el, row, text};
-use rune_kit::{Menu, MenuItem, NumberField, NumberFieldState, ScrubPhase};
+use rune_kit::{Menu, MenuItem, NumberField, NumberFieldState, ScrollBar, ScrubPhase};
 
 use crate::app::App;
 use crate::icons;
@@ -194,13 +194,15 @@ pub fn inspector(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Ve
         .child(motion(app, editor, look))
         .child(trail(app, editor, look))
         .child(rotation(app, editor, look));
-    el().key("particle-settings")
+    col()
+        .key("particle-settings")
         .w(WIDE)
         .h_full()
         .fill(look.shell)
         .border_sides([0.0, 0.0, 0.0, 1.0], look.line)
         .scroll(ScrollSpec::default())
         .child(inside)
+        .scroll_bar_styled(look.bar())
 }
 
 fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) -> El {

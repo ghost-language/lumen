@@ -6,7 +6,9 @@ use std::sync::Arc;
 use rune::{El, InlineBox, ScrollSpec, TextStyle, col, el, row};
 use rune_kit::markdown::CodeFrame;
 use rune_kit::syntax::{Highlight, Highlighter, Paint};
-use rune_kit::{InlineBoxItem, InlineDecorations, Markdown, MarkdownStyle, MissingImage};
+use rune_kit::{
+    InlineBoxItem, InlineDecorations, Markdown, MarkdownStyle, MissingImage, ScrollBar,
+};
 
 use studio_core::headings;
 
@@ -31,6 +33,7 @@ pub fn heading_key(at: usize) -> String {
     format!("heading {at}")
 }
 
+/// A page as large as its place. Its key and its bar are given to it where it is put.
 pub fn page(page: &Page, app: &App, look: &Look) -> El {
     let wide = (app.page_width() - 2.0 * SIDE).min(MEASURE);
     let sheet = col().w_full().max_w(MEASURE).child(words(page, wide, &style(look), app, look));
@@ -54,6 +57,7 @@ pub fn beside(page: &Page, wide: f32, app: &App, look: &Look) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .child(row().w_full().justify_center().px(SIDE).pt(16.0).pb(48.0).child(sheet))
+        .scroll_bar_styled(look.bar())
 }
 
 /// The same page in smaller letters.

@@ -7,7 +7,7 @@ use rune::{
     text,
 };
 use rune_kit::diff::FileDiff;
-use rune_kit::{Button, ButtonVariant, Menu, MenuItem, Placement, TextArea};
+use rune_kit::{Button, ButtonVariant, Menu, MenuItem, Placement, ScrollBar, TextArea};
 use studio_chat::Mode;
 
 use super::talk::{counts, uses_plan};
@@ -46,6 +46,7 @@ pub fn writing(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .placeholder(if is_busy { "Add to the task" } else { "Ask anything, # to add context" })
         .plain()
         .auto_grow(2, 12)
+        .scroll_bar_styled(look.bar())
         .width(None)
         .on_edit(|app: &mut App| &mut app.chatting.typed)
         .on_change(|app: &mut App, _: &mut Tx| app.chat_typed())
@@ -434,6 +435,7 @@ fn changed(
             .pb(4.0)
             .scroll(ScrollSpec::default())
             .children(rows)
+            .scroll_bar_styled(look.bar())
     });
     // It is behind the card that is written in, and looks out over it.
     col().key("changed").role("region").label("Changed files").w_full().px(8.0).child(

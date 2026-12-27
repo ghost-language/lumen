@@ -20,7 +20,14 @@ pub fn options(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> 
     let art = &app.art;
     let tools = &art.tools;
     let tool = tools.tool;
-    let mut left = row().key("options-left").gap(5.0).items_center().grow(1.0).w(0.0).scroll_x();
+    let mut left = row()
+        .key("options-left")
+        .gap(5.0)
+        .items_center()
+        .grow(1.0)
+        .w(0.0)
+        .scroll_x()
+        .scroll_fade(rune::ScrollFade::strength(20.0));
     if tool.has_brush() && tool != Tool::Contour && tool != Tool::Polygon {
         left = left.child(brush(app, look, layer));
     }

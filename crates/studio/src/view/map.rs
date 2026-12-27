@@ -82,7 +82,8 @@ fn strip(app: &App, look: &Look) -> El {
         .items_center()
         .fill(look.shell)
         .border_sides([0.0, 0.0, 0.0, 1.0], look.line)
-        .scroll(rune::ScrollSpec::default());
+        .scroll(rune::ScrollSpec::default())
+        .scroll_fade(rune::ScrollFade::strength(20.0));
     for (at, (tool, name, image, keys)) in TOOLS.iter().enumerate() {
         // Choosing, drawing and looking are apart.
         if matches!(at, 1 | 7 | 8) {

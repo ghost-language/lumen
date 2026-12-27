@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use rune::{Color, El, GrowthSpec, Icon, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Dialog, Kit, Palette, TextInput};
+use rune_kit::{Dialog, Kit, Palette, ScrollBar, TextInput};
 use studio_core::code::{Entry, fit};
 use studio_core::docs::Spot;
 use studio_core::{File, rank};
@@ -251,6 +251,7 @@ pub fn palette(app: &App, look: &Look, layer: &mut Vec<El>) {
         let nothing = text("No results").font(BODY).color(look.faint);
         row().w_full().grow(1.0).px(16.0).pt(14.0).child(nothing)
     } else {
+        let bar = look.bar();
         let (keys, rows, look) = (Rc::clone(&found), Rc::clone(&found), Look::of(look.is_dark));
         let rows = col()
             .key("found-rows")
@@ -284,6 +285,7 @@ pub fn palette(app: &App, look: &Look, layer: &mut Vec<El>) {
             .scroll(ScrollSpec::default())
             .scroll_margin(6.0)
             .child(rows)
+            .scroll_bar_styled(bar)
     };
     // What a theme does to the window is to be seen, so nothing makes that darker. With nothing at
     // all there, what is under the list would be drawn over it.

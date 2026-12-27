@@ -18,6 +18,7 @@ use studio_core::{Coding, Edit, Kind, pictures_in_tables};
 
 use crate::files::{self, Page};
 use crate::saving::{Upkeep, Work};
+use crate::view::across::Across;
 
 /// Text longer than this is shown without colours, which take too long to find.
 const MOST_COLORED: usize = 1_000_000;
@@ -97,6 +98,8 @@ pub struct TextEditor {
     is_indent_chosen: bool,
     /// How many rows are over the first one that is seen.
     pub top: Cell<usize>,
+    /// The bar under lines that are longer than there is room.
+    pub across: Across,
     /// What is to be seen, once.
     pub spot: Option<usize>,
     /// Which of the problems has its report open.
@@ -128,6 +131,7 @@ impl TextEditor {
             indent: Indent::of(&text).unwrap_or_default(),
             is_indent_chosen: false,
             top: Cell::new(0),
+            across: Across::default(),
             spot: None,
             open: None,
             grown_from: None,

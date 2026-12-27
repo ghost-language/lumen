@@ -2,7 +2,7 @@
 //! last. It is also there when no file is open.
 
 use rune::{El, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row, text};
-use rune_kit::TextInput;
+use rune_kit::{ScrollBar, TextInput};
 
 use super::palette::{Found, choose, entry, found};
 use super::panels::files::icon_of;
@@ -62,6 +62,7 @@ pub fn page(app: &App, look: &Look) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .child(col().w_full().items_center().child(inside))
+        .scroll_bar_styled(look.bar())
 }
 
 /// The keys that go through what was found.
