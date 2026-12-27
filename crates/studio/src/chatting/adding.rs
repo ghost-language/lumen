@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::thread;
 
 use rune::{TextEdit, Tx};
+use studio_chat::claude::{meet, program};
 use studio_chat::provider::models;
 use studio_chat::sign_in::{Known, Login, Visit};
 use studio_chat::{Added, Chosen, Kind, Maker, Model, Opened, Provider, Secret, Speaks, Trouble};
@@ -53,6 +54,11 @@ impl Adding {
         Adding { maker, name, url, key, speaks, of, why: None, busy: None, from_settings: false }
     }
 
+    /// Whether it is Claude Code, which is on this computer.
+    pub fn is_claude_code(&self) -> bool {
+        self.maker.id == studio_chat::claude::ID
+    }
+
     /// Whether it has to be said where it is.
     pub fn has_url(&self) -> bool {
         matches!(self.maker.id, "ollama" | "custom")
@@ -73,7 +79,9 @@ impl Adding {
     fn provider(&self, id: String) -> Provider {
         let name = self.name.text.trim();
         let mut it = Provider { id, speaks: self.speaks, ..Provider::of(self.maker) };
-        if self.has_url() {
+        if self.is_claude_code() {
+            self.url.text.trim().clone_into(&mut it.url);
+        } else if self.has_url() {
             self.url.text.trim().trim_end_matches('/').clone_into(&mut it.url);
             if !it.url.contains("://") {
                 it.url = format!("http://{}", it.url);
@@ -90,6 +98,10 @@ impl App {
     /// Opens the dialog in which a provider is added.
     pub fn begin_adding(&mut self, maker: &'static Maker, tx: &mut Tx) {
         self.open_adding(Adding::new(maker, None), tx);
+        // There is nothing to type, unless it can't be found.
+        if maker.id == studio_chat::claude::ID {
+            self.add_typed();
+        }
     }
 
     /// The same for one that is there already.
@@ -134,6 +146,9 @@ impl App {
             None => self.chatting.choices.free_id(adding.maker.id),
         };
         let provider = adding.provider(id);
+        if adding.is_claude_code() {
+            return self.add_claude_code(provider);
+        }
         self.add_with(false, move |safe, net, _| {
             let secret = match &old {
                 // Only something else of it was changed.
@@ -211,6 +226,26 @@ impl App {
         });
     }
 
+    /// Looks whether Claude Code is there and somebody is signed in, and which models it has.
+    fn add_claude_code(&mut self, provider: Provider) {
+        let (tell, heard) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (waker, stopped) = (self.waker(), Arc::clone(&stop));
+        let Some(adding) = self.chatting.adding.as_mut() else { return };
+        adding.why = None;
+        adding.busy = Some(Busy { is_signing_in: false, stop, heard });
+        thread::spawn(move || {
+            let met = program(&provider.url).and_then(|it| meet(&it, &stopped));
+            _ = tell.send(met.map(|it| {
+                let opened = Opened::Account(it.account);
+                (Added { provider, opened, models: it.models }, None)
+            }));
+            if let Some(waker) = waker {
+                waker();
+            }
+        });
+    }
+
     /// Takes what came of it.
     pub fn follow_adding(&mut self, tx: &mut Tx) -> bool {
         let Some(adding) = self.chatting.adding.as_mut() else { return false };
@@ -228,7 +263,8 @@ impl App {
                 let is_new = adding.of.is_none();
                 let chat = &mut self.chatting;
                 let id = added.provider.id.clone();
-                chat.has_plan = is_new && matches!(added.opened, Opened::Account(_));
+                let has_plan = matches!(added.opened, Opened::Account(_));
+                chat.has_plan = is_new && has_plan && !added.provider.is_claude_code();
                 let first = added.models.first().map(|it| it.id.clone());
                 chat.choices.add(added);
                 chat.choices.known = known.or(chat.choices.known.take());
@@ -252,6 +288,10 @@ impl App {
         let Some(added) = self.chatting.choices.added(id).cloned() else { return };
         self.chatting.choices.remove(id);
         self.keep_choices();
+        // Its login is its own, and stays.
+        if added.provider.is_claude_code() {
+            return;
+        }
         let (safe, net) = (self.chatting.safe.clone(), self.chatting.net());
         thread::spawn(move || {
             let keeper = safe.remove(&added);
@@ -273,13 +313,17 @@ impl App {
             return;
         }
         let (safe, net, waker) = (self.chatting.safe.clone(), self.chatting.net(), self.waker());
-        let Ok(net) = net else { return };
         let all = self.chatting.choices.added.clone();
         let (tell, heard): (Sender<(String, Vec<Model>)>, _) = channel();
         self.chatting.renewing = Some(heard);
         thread::spawn(move || {
             for added in all {
                 let ask = || {
+                    if added.provider.is_claude_code() {
+                        let program = program(&added.provider.url)?;
+                        return Ok(meet(&program, &AtomicBool::new(false))?.models);
+                    }
+                    let net = net.clone()?;
                     let secret = safe.keeper(&added)?.fresh(&net)?;
                     models(&net, &added.provider, &secret)
                 };
@@ -300,11 +344,15 @@ impl App {
         let mut is_new = false;
         loop {
             match heard.try_recv() {
-                Ok((id, models)) => {
+                Ok((id, mut models)) => {
                     let mut all = self.chatting.choices.added.iter_mut();
-                    if let Some(added) = all.find(|it| it.provider.id == id)
-                        && added.models != models
-                    {
+                    let Some(added) = all.find(|it| it.provider.id == id) else { continue };
+                    for model in models.iter_mut().filter(|it| it.room.is_none()) {
+                        // Some only say it once they have answered.
+                        let old = added.models.iter().find(|it| it.id == model.id);
+                        model.room = old.and_then(|it| it.room);
+                    }
+                    if added.models != models {
                         added.models = models;
                         is_new = true;
                     }

@@ -110,7 +110,7 @@ impl Page {
             }
             Page::Playing => "lumen play playing output prints choose engine",
             Page::Chat => {
-                "ai models providers api key sign in chatgpt openai claude anthropic google gemini openrouter ollama permissions agent"
+                "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent"
             }
             Page::Keyboard => "keys shortcuts commands",
             Page::About => "version source ghost problem report issue",
@@ -536,7 +536,7 @@ fn chat(app: &App, look: &Look) -> Vec<El> {
         parts.push(part("Providers", look, look.group(rows)));
     }
     let name = if choices.added.is_empty() { "Add a provider" } else { "Add another provider" };
-    let makers = look.group(MAKERS.iter().map(|it| maker(it, look)));
+    let makers = look.group(MAKERS.iter().map(|it| maker(it, app, look)));
     parts.push(part(name, look, makers));
     let one = |name: &'static str, more: &str, is_on: bool, of: fn(&mut Choices) -> &mut bool| {
         let act = move |app: &mut App| {

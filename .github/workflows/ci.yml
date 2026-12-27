@@ -44,11 +44,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/build.yml
 
-  apple:
-    name: Apple
-    needs: build
-    uses: ./.github/workflows/apple.yml
-
   installer:
     name: Installer
     runs-on: ubuntu-latest

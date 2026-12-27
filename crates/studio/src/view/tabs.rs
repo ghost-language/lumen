@@ -14,13 +14,12 @@ use crate::commands::Command;
 use crate::explorer::{FileAct, Spot};
 use crate::icons;
 use crate::new_tab;
-use crate::parts::{at_once, line};
+use crate::parts::{AFTER_CLOSE, CLOSE, at_once, line};
 use crate::playing::PLACE;
 use crate::tabs::{Shown, To};
 use crate::theme::*;
 
-/// How large the button is that closes one, and how far the name before it can go.
-const CLOSE: f32 = 18.0;
+/// How far the name of a file can go.
 const NAME: f32 = 170.0;
 /// How far the ends of the band fade where there are more.
 const FADE: f32 = 18.0;
@@ -189,20 +188,11 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
         name = name.child(col().max_w(NAME).child(line(file.folder(), SMALL, look.faint)));
     }
     let closed = file.path.clone();
-    let close = row()
-        .key("close")
-        .role("button")
-        .label(format!("Close {title}"))
-        .size(CLOSE, CLOSE)
-        .center()
-        .radius(5.0)
-        .hover(look.select)
-        .child(icon(&icons::CLOSE, 13.0).color(look.muted))
-        .on_press(move |app: &mut App| app.close_file(&closed));
-    // Elsewhere it is there only under the pointer, and its room is kept. A dot is there instead
-    // while something isn't saved.
+    // A dot is there instead while something isn't saved, until the pointer comes.
     let is_changed = shown.is_changed();
-    let close = if is_seen && !is_changed { close } else { close.group_opacity(0.0, 1.0) };
+    let close =
+        look.tab_close(title, is_seen && !is_changed, move |app, _| app.close_file(&closed));
+    let close = if is_seen { close.help_keys(Command::CloseFile.keys()) } else { close };
     let dot = is_changed.then(|| {
         let dot = el().size(8.0, 8.0).radius(4.0).fill(look.soft);
         let dot = row().absolute(0.0, 0.0).size(CLOSE, CLOSE).center().child(dot);
@@ -214,7 +204,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
         .key(key(&file.path))
         .label(path.to_owned())
         .help(format!("{path}{more}"))
-        .pr(6.0)
+        .pr(AFTER_CLOSE)
         .hover_group_pointer()
         .child(close);
     if is_seen {

@@ -51,7 +51,7 @@ fn talk(all: Vec<Message>) -> Talk {
     let mut talk = Conversation::default();
     talk.all = all;
     let listed = listed("dash", "Add a dash to the hero", 0);
-    Talk::new(Session { listed, game: PathBuf::new(), chosen: None, talk })
+    Talk::new(Session { listed, game: PathBuf::new(), chosen: None, talk, thread: None })
 }
 
 fn running(text: &str, doing: Option<&str>, leave: Option<Call>) -> Running {
@@ -69,6 +69,7 @@ fn running(text: &str, doing: Option<&str>, leave: Option<Call>) -> Running {
         leave: leave.map(|it| (it, channel().0)),
         waiting: Vec::new(),
         calls: Vec::new(),
+        is_claude: false,
     }
 }
 
@@ -196,6 +197,16 @@ impl App {
             running.waiting = vec![Message::user("Make the cooldown half as long")];
         }
         talk.running = Some(running);
+    }
+
+    /// The same while Claude Code wants to run a command.
+    pub fn sample_command(&mut self) {
+        self.sample_answering(true);
+        let given = r#"{"command": "git log --oneline -5 -- player.gs", "about": "Look at what was changed in the player"}"#;
+        let running = self.chatting.talk_mut().and_then(|it| it.running.as_mut());
+        if let Some(running) = running {
+            running.leave = Some((call("6", "run_command", given), channel().0));
+        }
     }
 
     /// The same after something went wrong.

@@ -23,9 +23,6 @@ const ROW: f32 = 25.0;
 const IN: f32 = 28.0;
 
 pub fn search(app: &App, look: &Look) -> Inside {
-    let close = look.icon_button("close-search", &icons::CLOSE, "Close", |app, tx| {
-        app.end_searching(tx);
-    });
     let body = col()
         .key("search")
         .role("search")
@@ -38,7 +35,7 @@ pub fn search(app: &App, look: &Look) -> Inside {
         .child(says(app, look))
         .children(done(app, look))
         .child(list(app, look));
-    Inside { buttons: vec![close], wide: 34.0, body }
+    Inside::new(body)
 }
 
 fn input(

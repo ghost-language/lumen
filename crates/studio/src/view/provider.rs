@@ -10,6 +10,9 @@ use crate::chatting::{Adding, FIRST};
 use crate::icons;
 use crate::theme::*;
 
+/// Where one gets Claude Code.
+const CLAUDE_CODE: &str = "https://claude.com/claude-code";
+
 pub fn provider(app: &App, look: &Look, layer: &mut Vec<El>) {
     let Some(adding) = &app.chatting.adding else { return };
     let maker = adding.maker;
@@ -147,6 +150,10 @@ fn fields(adding: &Adding, look: &Look) -> Option<El> {
             .build(&look.kit);
         all.push(entry("API Type", kinds, look));
     }
+    if adding.is_claude_code() {
+        let example = "Found automatically";
+        all.push(field("Program", key(), example, &adding.url, |it| &mut it.url, false, look));
+    }
     if adding.maker.keys.is_some() {
         let has_one = adding.of.as_ref().is_some_and(|it| it.opened == Opened::Key);
         let example = match (has_one, is_custom) {
@@ -160,7 +167,8 @@ fn fields(adding: &Adding, look: &Look) -> Option<El> {
 }
 
 fn foot(adding: &Adding, look: &Look) -> El {
-    let page = adding.maker.keys.filter(|it| !it.is_empty());
+    let page = adding.maker.keys.filter(|it| !it.is_empty()).map(|it| ("Get an API key", it));
+    let page = page.or(adding.is_claude_code().then_some(("Get Claude Code", CLAUDE_CODE)));
     let is_looking = adding.busy.as_ref().is_some_and(|it| !it.is_signing_in);
     let said = if let Some(why) = &adding.why {
         text(capital(why)).font(SMALL).color(look.red.ink).wrap().w_full().role("alert").key("why")
@@ -172,8 +180,8 @@ fn foot(adding: &Adding, look: &Look) -> El {
             .items_center()
             .child(Loader::new().size(13.0).color(look.muted).build(&look.kit))
             .child(text("Connecting").font(SMALL).color(look.muted))
-    } else if let Some(page) = page {
-        text("Get an API key")
+    } else if let Some((name, page)) = page {
+        text(name)
             .font(SMALL)
             .color(look.blue.ink)
             .key("get-key")

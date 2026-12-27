@@ -322,6 +322,29 @@ impl App {
         self.keep_settings();
     }
 
+    /// Closes a panel with the button on its tab. The last one of a side stays there and the side is
+    /// closed instead, or nothing could open that side again.
+    pub fn close_panel(&mut self, panel: Panel, tx: &mut Tx) {
+        if panel == Panel::Search {
+            return self.end_searching(tx);
+        }
+        let alone_on = self.panels().find(panel).map(|it| it.0).filter(|dock| {
+            let mut all = self.panels().groups(*dock).iter().flat_map(|it| &it.panels);
+            // The search is there only while somebody searches.
+            let is_other = |it: Panel| {
+                it != panel
+                    && self.home(it).is_none()
+                    && (it != Panel::Search || self.searching.is_open)
+            };
+            !all.any(|it| is_other(*it))
+        });
+        match alone_on {
+            Some(dock) if self.is_open(dock) => self.toggle(dock),
+            _ => self.settings.panels.hide(panel),
+        }
+        self.keep_settings();
+    }
+
     /// Puts a panel somewhere else, and shows it there.
     pub fn move_panel(&mut self, panel: Panel, spot: Spot) {
         self.settings.panels.put(panel, spot);

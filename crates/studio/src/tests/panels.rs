@@ -152,6 +152,45 @@ fn the_menu_of_a_tab_moves_hides_and_puts_back() {
 }
 
 #[test]
+fn a_panel_is_closed_with_the_button_on_its_tab() {
+    let (_game, mut window) = editing("panels-close");
+    let opacity = |window: &Runtime<App>, name: &str| {
+        window.find_by_role("button", &format!("Close {name}")).expect("it has a button").opacity
+    };
+    // The one that is seen always shows it, and another only under the pointer.
+    assert_eq!([opacity(&window, "Outline"), opacity(&window, "Details")], [1.0, 0.0]);
+    let (x, y) = window.find("Details").unwrap();
+    window.pointer_move(x, y);
+    settle(&mut window);
+    assert_eq!([opacity(&window, "Outline"), opacity(&window, "Details")], [1.0, 1.0]);
+    press(&mut window, "Details/close");
+    assert_eq!(seen(&window, Dock::Right), "[Outline]");
+    assert!(window.state.panels().find(Panel::Details).is_none());
+    window.update(|app, tx| Command::Panel(Panel::Details).run(app, tx));
+    settle(&mut window);
+    assert!(window.state.is_in_sight(Panel::Details));
+
+    // The last one of a side closes the side, whose key brings it back.
+    press(&mut window, "Files/close");
+    assert_eq!(seen(&window, Dock::Left), "closed");
+    assert!(Command::Left.can(&window.state));
+    window.update(|app, tx| Command::Left.run(app, tx));
+    settle(&mut window);
+    assert_eq!(seen(&window, Dock::Left), "[Files]");
+}
+
+#[test]
+fn a_narrow_group_keeps_its_tabs_and_what_closes_the_one_that_is_seen() {
+    let (_game, mut window) = editing("panels-close-narrow");
+    window.update(|app, _| app.panel.set_width(200.0));
+    settle(&mut window);
+    assert!(window.find("Details/close").is_none());
+    let close = window.find_by_role("button", "Close Outline").unwrap().rect;
+    let [x, _, wide, _] = group(&window, Dock::Right, 0);
+    assert!(close[0] + close[2] < x + wide);
+}
+
+#[test]
 fn a_panel_gets_a_window_and_goes_back() {
     let (game, mut window) = editing("panels-apart");
     let outline = Beside::Panel(Panel::Outline);

@@ -12,7 +12,8 @@ switch between their models at any time.
 
 | Provider | How to connect |
 |---|---|
-| Anthropic | API key. Claude subscriptions can't be used by other apps. |
+| Claude Code | Nothing, if Claude Code is on your computer and you are signed in there. See [Claude Code](#claude-code). |
+| Anthropic | API key. For a Claude subscription, use Claude Code. |
 | OpenAI | Your ChatGPT plan with *Continue with ChatGPT*, or an API key |
 | Google | API key. There is a free tier. |
 | OpenRouter | *Sign In with OpenRouter*, or an API key |
@@ -24,6 +25,34 @@ the provider, which bills you for them.
 
 Ollama gives models a short memory by default, which is too little for the chat. Set *Context length* in the
 settings of Ollama to at least 32K, and choose a model that supports tools.
+
+## Claude Code
+
+If you use [Claude Code](https://claude.com/claude-code), choose it in the list. Lumen Studio finds the program
+on your computer and starts it in the folder of your game. If it is somewhere unusual, enter its path under
+*Program*.
+
+It is your own Claude Code, with its models, settings, skills and MCP servers, and it also gets the
+[tools of Lumen](mcp.md) to check, play and draw your game. It uses the plan or key that you use in the terminal,
+and counts toward the same limits. Lumen Studio never sees your login. If you aren't signed in, run `claude` in a
+terminal first:
+
+```bash
+claude
+```
+
+A few things are different from the other providers:
+
+- **It can run commands.** It asks before each one, unless your settings of Claude Code allow it. Changes that a
+  command makes to files of your game are listed and can be undone. What it does elsewhere can't be.
+- **It asks before it changes anything else.** Changes to your game don't need permission, as you can undo them.
+  Hidden files and files outside of the game do.
+- **Its own commands work.** Type `/` and the name, such as `/cost` or the name of a skill.
+- **A game has to be trusted.** The hooks, MCP servers and other settings in the folder of a game are only used once
+  you have trusted that folder: run `claude` there and confirm. Until then, Claude Code is only told what is in
+  `CLAUDE.md` or `AGENTS.md`.
+
+*Plan* and *Ask* change no files here either. Commands that you have allowed in the settings of Claude Code still run.
 
 ## Ask something
 
@@ -69,9 +98,9 @@ computer.
 ## Instructions for your game
 
 Create a file named `AGENTS.md` in the folder of your game to tell every model how you work, such as how you
-name things or which files to leave alone.
+name things or which files to leave alone. Claude Code reads `CLAUDE.md` as well.
 
 ## Use another AI app
 
-Claude Code, Codex, VS Code and others can work on your game with the [MCP server](mcp.md), which has the same
-tools.
+Claude Code in a terminal, Codex, VS Code and others can work on your game with the [MCP server](mcp.md), which has
+the same tools.

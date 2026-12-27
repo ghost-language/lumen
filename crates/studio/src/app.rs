@@ -2265,6 +2265,7 @@ pub const SCENES: &[Scene] = &[
     }),
     ("chat-running", |app| app.sample_answering(false)),
     ("chat-asks", |app| app.sample_answering(true)),
+    ("chat-asks-command", App::sample_command),
     ("chat-trouble", App::sample_trouble),
     ("chat-list", |app| {
         app.sample_talk();
@@ -2289,6 +2290,7 @@ pub const SCENES: &[Scene] = &[
         }
     }),
     ("chat-add", |app| app.sample_adding("openai")),
+    ("chat-add-program", |app| app.sample_adding("claude-code")),
     ("chat-add-key", |app| app.sample_adding("anthropic")),
     ("chat-add-own", |app| app.sample_adding("custom")),
     ("settings-chat", |app| {

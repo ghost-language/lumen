@@ -4,6 +4,7 @@
 
 mod adding;
 pub mod blocks;
+mod claude;
 mod context;
 mod offers;
 mod safe;
@@ -15,11 +16,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rune::{TextEdit, Tx};
 use rune_kit::diff::{DiffState, FileDiff, FileStatus};
 use studio_chat::agent::{self, End, Event, Work};
+use studio_chat::claude::Errand;
 use studio_chat::hands::Edits;
 use studio_chat::speak::{Piece, Used};
 use studio_chat::{
@@ -31,6 +33,7 @@ use studio_core::print::Place;
 
 pub use adding::{Adding, FIRST};
 use blocks::{Block, Step};
+pub use claude::{TOOLS, offer_tools};
 pub use context::Attached;
 pub use offers::Offer;
 pub use safe::Safe;
@@ -48,6 +51,9 @@ pub const CHANGES: &str = "chat changes ";
 const WIDE: f32 = 340.0;
 /// The most that a picture can have.
 const MOST_PICTURE: u64 = 5_000_000;
+
+/// How long Claude Code may take to stop when nobody can wait for it.
+const FAREWELL: Duration = Duration::from_secs(1);
 
 /// A menu of the panel that is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +100,9 @@ pub struct Chatting {
     pub adding: Option<Adding>,
     /// Whether it is said that the plan of ChatGPT is used from now on.
     pub has_plan: bool,
+    /// Whether Claude Code is on this computer, once somebody has looked.
+    pub has_claude: Option<bool>,
+    finding: Option<Receiver<bool>>,
     renewing: Option<Receiver<(String, Vec<Model>)>>,
     is_renewed: bool,
     /// The changes of the conversation that is seen.
@@ -138,6 +147,8 @@ pub struct Running {
     /// What was said meanwhile, and the model hasn't read yet.
     pub waiting: Vec<Message>,
     calls: Vec<Call>,
+    /// Whether Claude Code writes it.
+    is_claude: bool,
 }
 
 impl Talk {
@@ -269,6 +280,8 @@ impl Chatting {
             refused: None,
             adding: None,
             has_plan: false,
+            has_claude: None,
+            finding: None,
             renewing: None,
             is_renewed: false,
             diff: DiffState::new(Vec::new()),
@@ -388,12 +401,28 @@ impl App {
     /// Ends what is answered, and keeps what was said. The window is closing, or the game.
     pub fn end_chats(&mut self) {
         for at in 0..self.chatting.talks.len() {
-            let talk = &mut self.chatting.talks[at];
-            if let Some(running) = talk.running.take() {
-                running.stop.store(true, Ordering::Relaxed);
+            if self.chatting.talks[at].running.is_some() {
+                self.end_running(at);
                 self.keep_chat(at);
             }
         }
+    }
+
+    /// Stops an answer, and hears no more of it. Claude Code is a program of its own, which would
+    /// go on without the app, so it gets a moment to end.
+    fn end_running(&mut self, at: usize) {
+        let until = Instant::now() + FAREWELL;
+        if let Some(running) = &mut self.chatting.talks[at].running {
+            running.stop.store(true, Ordering::Relaxed);
+            running.leave = None;
+            running.waiting.clear();
+        }
+        while let Some(running) = self.chatting.talks[at].running.as_ref().filter(|it| it.is_claude)
+            && let Ok(event) = running.events.recv_timeout(until - Instant::now().min(until))
+        {
+            self.hear(at, event);
+        }
+        self.chatting.talks[at].running = None;
     }
 
     /// Keeps what was chosen in the chat.
@@ -645,7 +674,7 @@ impl App {
             let title = if text.is_empty() { "New Chat".to_owned() } else { kept::title(&text) };
             let listed = Listed { id: id.clone(), title, changed: now() };
             let (chosen, talk) = (chat.choices.chosen.clone(), Conversation::default());
-            chat.talks.push(Talk::new(Session { listed, game, chosen, talk }));
+            chat.talks.push(Talk::new(Session { listed, game, chosen, talk, thread: None }));
             chat.shown = Some(id);
         }
         let Some(talk) = chat.talk_mut() else { return };
@@ -683,12 +712,16 @@ impl App {
         let Some((added, model)) = choice.map(|it| (it.0.clone(), it.1.clone())) else {
             return self.chatting.menu = Some(Menu::Models);
         };
-        let (player, waker, net) = (self.chat_player(), self.waker(), self.chatting.net());
+        let (player, waker) = (self.chat_player(), self.waker());
+        let is_claude = added.provider.is_claude_code();
+        // Whoever talks to a program on this computer needs no connections.
+        let net = (!is_claude).then(|| self.chatting.net());
         let (safe, mode) = (self.chatting.safe.clone(), self.chatting.choices.mode);
         let talk = &mut self.chatting.talks[at];
         talk.session.chosen.clone_from(&chosen);
         (talk.trouble, talk.is_cut) = (None, false);
         let messages = talk.session.talk.sent();
+        let (count, thread) = (talk.session.talk.all.len(), talk.session.thread.clone());
         talk.edits().begin(talk.session.talk.all.len().saturating_sub(1));
         let (tell_app, events) = channel();
         let (more, asked) = channel();
@@ -705,6 +738,7 @@ impl App {
             leave: None,
             waiting: Vec::new(),
             calls: Vec::new(),
+            is_claude,
         });
         self.keep_chat(at);
         thread::spawn(move || {
@@ -720,8 +754,33 @@ impl App {
                     }
                 }
             });
+            let why = |why: String| Trouble::new(Kind::Request, why);
+            let Some(net) = net else {
+                let errand = || -> Result<Errand, Trouble> {
+                    Ok(Errand {
+                        program: studio_chat::claude::program(&added.provider.url)?,
+                        tools: claude::tools(&folder, &player.map_err(why)?).map_err(why)?,
+                        folder,
+                        game: name,
+                        model: model.id,
+                        effort: chosen.and_then(|it| it.effort),
+                        messages,
+                        count,
+                        thread,
+                        mode,
+                        edits,
+                        only_shortens,
+                    })
+                };
+                match errand() {
+                    Ok(errand) => studio_chat::claude::run(errand, &asked, &stop, &tell),
+                    Err(why) => _ = tell.send(Event::Ended(Err(why))),
+                }
+                drop(tell);
+                _ = pass_on.join();
+                return;
+            };
             let prepare = || -> Result<Work, Trouble> {
-                let why = |why: String| Trouble::new(Kind::Request, why);
                 let own = std::fs::read_to_string(folder.join("AGENTS.md")).ok();
                 Ok(Work {
                     net: net?,
@@ -769,7 +828,9 @@ impl App {
             HowLong::Always => {
                 match &*call.name {
                     "play_game" => self.chatting.choices.plays = true,
-                    _ => self.chatting.choices.deletes = true,
+                    "delete_file" => self.chatting.choices.deletes = true,
+                    // Nobody can want everything else forever.
+                    _ => return,
                 }
                 self.keep_choices();
             }
@@ -778,7 +839,7 @@ impl App {
 
     /// Takes everything that happened since.
     pub fn follow_chat(&mut self, tx: &mut Tx) -> bool {
-        let mut is_new = self.follow_adding(tx) | self.follow_models();
+        let mut is_new = self.follow_adding(tx) | self.follow_models() | self.find_claude();
         for at in 0..self.chatting.talks.len() {
             while let Some(running) = &self.chatting.talks[at].running {
                 let event = match running.events.try_recv() {
@@ -870,6 +931,14 @@ impl App {
                 talk.blocks = blocks::blocks(&talk.session.talk);
             }
             Event::Used(used) => talk.used = Some(used),
+            Event::Heard { thread, at: message } => {
+                let count = talk.session.talk.all.len();
+                talk.session.thread.get_or_insert_default().mark(thread, count, message);
+            }
+            Event::Room(room) => {
+                let chosen = talk.session.chosen.clone();
+                self.learn_room(chosen.as_ref(), room);
+            }
             Event::Ended(end) => {
                 talk.is_new = !is_shown;
                 self.end_answer(at, end);
@@ -885,10 +954,7 @@ impl App {
         {
             running.steps.push(blocks::used(call, Some(done)));
         }
-        let only_reads = studio_chat::hands::tools()
-            .find(|it| it.name == done.name)
-            .is_none_or(|it| it.only_reads);
-        if !only_reads {
+        if !studio_chat::hands::only_reads(&done.name) {
             self.after_changes(at);
         }
     }
@@ -983,13 +1049,14 @@ impl App {
         let folder = self.project.as_ref().map(|it| it.folder.clone()).unwrap_or_default();
         let Some(id) = self.chatting.shown.clone() else { return };
         let Some(at) = self.chatting.talks.iter().position(|it| it.id() == id) else { return };
-        let talk = &mut self.chatting.talks[at];
         // What still runs would go on with what is gone.
-        if let Some(running) = talk.running.take() {
-            running.stop.store(true, Ordering::Relaxed);
-        }
+        self.end_running(at);
+        let talk = &mut self.chatting.talks[at];
         let restored = talk.edits().restore(&folder, message);
         talk.session.talk.go_back(message);
+        if let Some(thread) = &mut talk.session.thread {
+            thread.go_back(message);
+        }
         (talk.trouble, talk.is_cut, talk.used) = (None, false, None);
         talk.blocks = blocks::blocks(&talk.session.talk);
         self.after_changes(at);

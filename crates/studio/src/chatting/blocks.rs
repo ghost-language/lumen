@@ -138,6 +138,14 @@ fn words(tool: &str) -> [&'static str; 2] {
         "view_file" => ["Looking at", "Looked at"],
         "read_sprite" => ["Reading", "Read"],
         "write_sprite" => ["Drawing", "Drew"],
+        // What only Claude Code has.
+        "run_command" => ["Running", "Ran"],
+        "fetch_page" => ["Opening", "Opened"],
+        "search_web" => ["Searching the web for", "Searched the web for"],
+        "ask_agent" => ["Working on", "Worked on"],
+        "use_skill" => ["Using skill", "Used skill"],
+        "find_tools" => ["Looking for tools", "Looked for tools"],
+        "note_steps" => ["Planning", "Planned"],
         _ => ["Using a tool", "Used a tool"],
     }
 }
@@ -153,6 +161,10 @@ fn image_of(tool: &str) -> &'static Icon {
         "check_game" => &icons::PROBLEM,
         "play_game" => &icons::PLAY,
         "view_file" => &icons::EYE,
+        "run_command" => &icons::OUTPUT,
+        "fetch_page" | "search_web" => &icons::OPEN_OUTSIDE,
+        "ask_agent" => &icons::CHAT,
+        "note_steps" => &icons::THOUGHT,
         _ => &icons::PUZZLE,
     }
 }
@@ -176,7 +188,13 @@ fn object_of(call: &Call) -> (String, Option<String>) {
     if let Some(path) = text("path") {
         return (path.clone(), Some(path));
     }
-    let words = text("text").or_else(|| text("words")).or_else(|| text("query"));
+    // Of a command only what it begins with fits.
+    if let Some(command) = text("command") {
+        let first = command.lines().next().unwrap_or_default().to_owned();
+        return (text("about").unwrap_or(first), None);
+    }
+    let words =
+        text("text").or_else(|| text("url")).or_else(|| text("words")).or_else(|| text("query"));
     let words = words.or_else(|| text("page")).or_else(|| text("name")).unwrap_or_default();
     (words, None)
 }
@@ -194,10 +212,14 @@ pub fn used(call: &Call, done: Option<&Done>) -> Step {
         "write_file" => text("text").map(|it| (it.lines().count(), 0)),
         _ => None,
     };
-    let more: String = match done {
+    let mut more: String = match done {
         Some(done) => done.text.chars().take(MOST).collect(),
         None => "This was stopped.".to_owned(),
     };
+    if let Some(command) = text("command") {
+        let command: String = command.chars().take(MOST).collect();
+        more = format!("{command}\n\n{more}").trim_end().to_owned();
+    }
     Step {
         image: image_of(&call.name),
         done: words(&call.name)[1].to_owned(),

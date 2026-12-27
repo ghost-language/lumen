@@ -1,6 +1,7 @@
 //! What the chat remembers between two starts: who was added, what was chosen, and every
 //! conversation. It is all in one folder of the app, never in a game's, and has no secrets in it.
 
+use crate::claude::Thread;
 use crate::hands::Mode;
 use crate::provider::{Model, Provider, Speaks};
 use crate::sign_in::Known;
@@ -244,6 +245,8 @@ pub struct Session {
     pub chosen: Option<Chosen>,
     /// What was said.
     pub talk: Conversation,
+    /// The same conversation as Claude Code keeps it, if it was talked to.
+    pub thread: Option<Thread>,
 }
 
 /// What a conversation is called until somebody says otherwise: how it begins.
@@ -312,6 +315,7 @@ impl Shelf {
             game: PathBuf::from(text(&from, "game")?),
             chosen: from.get("chosen").and_then(of_chosen),
             talk: Conversation::of_json(from.get("talk")?),
+            thread: from.get("thread").and_then(Thread::of_json),
         })
     }
 
@@ -325,6 +329,7 @@ impl Shelf {
             ("game", game.into()),
             ("chosen", chosen_json(session.chosen.as_ref())),
             ("talk", session.talk.to_json()),
+            ("thread", session.thread.as_ref().map_or(Value::Null, Thread::to_json)),
         ]);
         write(&self.session_file(&session.listed.id), &json)
     }
@@ -429,6 +434,7 @@ mod tests {
             game: PathBuf::from(game),
             chosen: None,
             talk: talk.clone(),
+            thread: None,
         };
         for it in [session("a", "/games/one", 5), session("b", "/games/one", 9)] {
             shelf.keep(&it).unwrap();

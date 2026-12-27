@@ -75,8 +75,13 @@ fn main() {
     // To play a game, the editor starts itself once more, and is Lumen then. The game has a
     // process of its own, so one that crashes or never ends takes nothing of the editor with it.
     let mut arguments = std::env::args_os().skip(1);
-    if arguments.next().is_some_and(|it| it == app::PLAY) {
+    let what = arguments.next();
+    if what.as_ref().is_some_and(|it| it == app::PLAY) {
         std::process::exit(lumen::cli::run(arguments.collect()));
+    }
+    // Claude Code starts it to have the tools of Lumen.
+    if what.is_some_and(|it| it == chatting::TOOLS) {
+        std::process::exit(chatting::offer_tools(arguments));
     }
     let spec = AppSpec {
         min_size: Some((640.0, 420.0)),

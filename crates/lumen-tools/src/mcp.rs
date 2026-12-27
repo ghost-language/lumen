@@ -9,7 +9,7 @@ use rune_json::Value;
 use std::ffi::OsString;
 use std::io::{BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::list::ADVICE;
 use crate::values::{object, text};
@@ -41,7 +41,13 @@ pub fn run(arguments: &[OsString]) -> Result<i32, String> {
     };
     let program =
         std::env::current_exe().map_err(|why| format!("can't find Lumen itself: {why}"))?;
-    let mut server = Server::new(Tools::new(&folder, Player { program, flag: None })?);
+    serve(&folder, Player { program, flag: None })
+}
+
+/// Offers the tools for a folder to whoever has started this program, until they have no more to
+/// ask. The player is what runs a game.
+pub fn serve(folder: &Path, player: Player) -> Result<i32, String> {
+    let mut server = Server::new(Tools::new(folder, player)?);
     let mut out = std::io::stdout();
     for line in std::io::stdin().lock().split(b'\n') {
         let line = line.map_err(|why| format!("can't read a request: {why}"))?;

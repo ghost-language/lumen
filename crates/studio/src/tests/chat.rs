@@ -390,3 +390,82 @@ fn it_is_shown_with_its_keys() {
     settle(&mut window);
     assert!(shows(&window, "OpenRouter") && shows(&window, "Ollama"));
 }
+
+/// A Claude Code that isn't one, which plays what a test has written down.
+#[cfg(unix)]
+const CLAUDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../studio-chat/tests/claude.sh");
+
+#[cfg(unix)]
+#[test]
+fn claude_code_is_added_and_asks_before_it_runs_a_command() {
+    let game = Game::new("chat-claude");
+    let folder = game.0.canonicalize().unwrap();
+    let plays = std::path::PathBuf::from(format!("{}.play", folder.display()));
+    _ = fs::remove_dir_all(&plays);
+    fs::create_dir_all(&plays).unwrap();
+    let before = main_of(&game);
+    let command = r#"{"command":"make faster","description":"Make the hero faster"}"#;
+    let steps = [
+        "> Make it faster",
+        r#"< {"type":"system","subtype":"init","session_id":"s1","model":"claude-large"}"#,
+        r#"< {"type":"user","isReplay":true,"uuid":"u1","message":{"content":[]}}"#,
+        r#"< {"type":"assistant","uuid":"a1","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"Bash","input":COMMAND}]}}"#,
+        r#"< {"type":"stream_event","event":{"type":"message_stop"}}"#,
+        r#"< {"type":"control_request","request_id":"r1","request":{"subtype":"hook_callback","callback_id":"before","input":{"tool_name":"Bash","tool_input":COMMAND,"tool_use_id":"t1"}}}"#,
+        "> r1",
+        r#"< {"type":"control_request","request_id":"r2","request":{"subtype":"can_use_tool","tool_name":"Bash","input":COMMAND,"tool_use_id":"t1"}}"#,
+        "> r2",
+        "! echo 'let speed = 9;' > main.gs",
+        r#"< {"type":"user","uuid":"u2","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Done"}]}}"#,
+        r#"< {"type":"assistant","uuid":"a2","message":{"id":"m2","content":[{"type":"text","text":"It is faster."}]}}"#,
+        r#"< {"type":"result","is_error":false,"modelUsage":{"claude-large":{"contextWindow":200000}}}"#,
+    ];
+    let steps = steps.join("\n").replace("COMMAND", command) + "\n";
+    fs::write(plays.join("1"), steps).unwrap();
+
+    let mut window = window(Some(&game));
+    window.update(|app, tx| Command::Panel(Panel::Chat).run(app, tx));
+    settle(&mut window);
+    assert!(shows(&window, "Add Claude Code"));
+    // The one that may be on this computer is never asked for anything.
+    window.update(|app, _| {
+        app.sample_adding("claude-code");
+        app.chatting.adding.as_mut().unwrap().url = TextEdit::new(CLAUDE);
+    });
+    settle(&mut window);
+    assert!(shows(&window, "Program"));
+    choose_one(&mut window, "Add");
+    wait_until(&mut window, "it is added", |app| {
+        let why = app.chatting.adding.as_ref().and_then(|it| it.why.as_ref());
+        assert_eq!(why, None);
+        !app.chatting.choices.added.is_empty()
+    });
+    let added = &window.state.chatting.choices.added[0];
+    assert_eq!(added.opened, studio_chat::Opened::Account("ada@example.com".to_owned()));
+    assert_eq!(window.state.chatting.chosen().unwrap().model, "default");
+
+    send(&mut window, "Make it faster");
+    wait_until(&mut window, "it asks", |app| {
+        let running = app.chatting.talk().and_then(|it| it.running.as_ref());
+        running.is_some_and(|it| it.leave.is_some())
+    });
+    settle(&mut window);
+    assert!(shows(&window, "Run this command?") && shows(&window, "make faster"));
+    assert_eq!(main_of(&game), before);
+    choose_one(&mut window, "Allow");
+    wait_until(&mut window, "the answer is there", is_done);
+    settle(&mut window);
+    assert!(shows(&window, "It is faster.") && shows(&window, "Make the hero faster"));
+    assert_eq!(main_of(&game), "let speed = 9;\n");
+
+    // It is known how much it can read, and where the conversation goes on.
+    let chat = &window.state.chatting;
+    assert_eq!(chat.choices.added[0].models[0].room, Some(200_000));
+    assert_eq!(chat.talk().unwrap().session.thread.as_ref().unwrap().id, "s1");
+    // What the command changed is undone like any other change.
+    window.update(|app, _| app.undo_changes(None));
+    assert_eq!(main_of(&game), before);
+    let given = fs::read_to_string(plays.join("1.args")).unwrap();
+    assert!(given.contains(crate::chatting::TOOLS), "{given}");
+    fs::remove_dir_all(&plays).unwrap();
+}
