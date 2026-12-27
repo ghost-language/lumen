@@ -51,7 +51,7 @@ See [docs/mcp.md](docs/mcp.md) for other apps and what it can do.
 
 ## Installation
 
-The beta is only built for Macs for now, with an Apple or an Intel processor. On other systems,
+Lumen is only built for Macs for now, with an Apple or an Intel processor. On other systems,
 [build it from source](#building-lumen).
 
 This installs Lumen Studio and the `lumen` command:
@@ -66,7 +66,7 @@ folder to your `PATH`. Run it again to update.
 | | |
 |---|---|
 | `LUMEN_STUDIO=no` | Installs only the command |
-| `LUMEN_VERSION=1.0.0-beta.3` | Installs a specific version |
+| `LUMEN_VERSION=1.0.0` | Installs a specific version |
 | `LUMEN_HOME=/opt/lumen` | Installs to another folder |
 
 Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. To uninstall, delete the folder and the app.
