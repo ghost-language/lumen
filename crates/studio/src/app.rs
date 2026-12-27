@@ -26,7 +26,7 @@ use studio_core::{
 
 use crate::act;
 use crate::art::{self, Art, Asking, Editor, Popup};
-use crate::building::Building;
+use crate::building::{Building, Made};
 use crate::camera::Camera;
 use crate::chatting::{self, Chatting};
 use crate::checking::Checking;
@@ -70,6 +70,7 @@ use crate::view::palette;
 use crate::view::panels::output;
 use crate::view::settings::Page;
 use crate::view::{self, preview};
+use crate::windows::Beside;
 
 /// How wide the sides are to begin with, and how tall what is under the page is.
 const SIDEBAR: Side = Side { is_open: true, size: 232.0 };
@@ -232,6 +233,8 @@ pub struct App {
     kept: Settings,
     /// The build of the game that is asked for or runs, or how it went.
     pub building: Option<Building>,
+    /// The windows beside the main one.
+    pub beside: Vec<Beside>,
     /// The `.lumen` file that is being opened.
     pub package: Option<PathBuf>,
     /// Whether the window has been told if it is dark.
@@ -358,6 +361,7 @@ impl App {
             weights: [SelectState::new(); 2],
             settings_file,
             building: None,
+            beside: Vec::new(),
             package: None,
             is_dressed: false,
             was_moving: false,
@@ -448,6 +452,7 @@ impl App {
 
     /// Ends what runs, and keeps the settings. The window is closing.
     pub fn close(&mut self) {
+        self.leave_build();
         self.run = None;
         self.live = None;
         self.end_chats();
@@ -1260,7 +1265,7 @@ impl App {
     /// The keys that work everywhere.
     pub fn on_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() || self.building.is_some() || !self.explorer.throwing.is_empty() {
+        if self.closing.is_some() || !self.explorer.throwing.is_empty() {
             return false;
         }
         if self.over.is_some() {
@@ -1641,28 +1646,40 @@ pub const SCENES: &[Scene] = &[
         app.change_song(|it| it.choose_track(3));
     }),
     ("song-drums", |app| app.sample_song(song::demo::meadow(), 3.3)),
-    ("build", App::sample_build),
-    ("build-here", App::ask_for_build),
+    ("build", |app| {
+        app.sample_build(|it| it.offers[3].is_chosen = false);
+    }),
+    ("build-here", |app| {
+        app.offer_builds();
+        rune::scene_window(Beside::Build.spec(app));
+    }),
     ("open-package", |app| {
         app.over = Some(Over::Package);
         app.offer_package(Path::new("/home/ada/Downloads/Moss Garden.lumen"));
     }),
-    ("built-all", |app| {
-        let made = [".app", ".exe", ".x86_64", ".lumen"];
-        let made = made.map(|it| format!("Moss Garden{it}").into());
-        app.building = Some(Building::Done(made.into()));
+    ("build-packing", |app| {
+        app.sample_build(|it| it.sample_run(Some((0.42, "music/meadow.song".to_owned()))));
     }),
     ("building", |app| {
-        let (tell, answer) = std::sync::mpsc::channel();
-        // As long as somebody could answer, it runs.
-        std::mem::forget(tell);
-        app.building = Some(Building::Running { answer });
+        app.sample_build(|it| {
+            it.sample_run(None);
+            let file = "/home/ada/Games/Moss Garden.app".into();
+            it.offers[0].made = Made::Is { file, size: 61_200_000 };
+            it.offers[1].made = Made::Writes(0.64);
+        });
     }),
-    ("built", |app| app.building = Some(Building::Done(vec!["Moss Garden.app".into()]))),
-    ("build-failed", |app| {
-        app.building = Some(Building::Failed(
-            "Windows: can't write `/home/ada/Games/Moss Garden.exe`: Permission denied".to_owned(),
-        ));
+    ("built", |app| {
+        app.sample_build(|it| {
+            let sizes = [61_200_000, 47_900_000, 0, 33_100_000];
+            for (offer, size) in it.offers.iter_mut().zip(sizes) {
+                let file = format!("/home/ada/Games/Moss Garden{}", offer.shape.ending()).into();
+                offer.made = Made::Is { file, size };
+            }
+            it.offers[2].made = Made::Failed(
+                "can't write `/home/ada/Games/Moss Garden.x86_64`: Permission denied".to_owned(),
+            );
+            it.last = Some((3, Duration::from_millis(2400)));
+        });
     }),
     ("new-sound", |app| app.over = Some(Over::NewSound)),
     ("new-song", |app| app.over = Some(Over::NewSong)),

@@ -1,180 +1,244 @@
-//! What a game is built as, and how that goes.
-
-use std::path::Path;
+//! The window that builds a game: what it is made for, how far that is, and what came of it.
+//!
+//! Each platform has a row, which stays where it is from the first choice to the finished file.
 
 use lumen::players::System;
-use rune::{El, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Dialog};
-use studio_core::shown;
+use rune::{Cx, El, Tx, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, Progress};
+use studio_core::{shown, size_words};
 
 use crate::app::App;
-use crate::building::{Building, Offer, Shape};
+use crate::building::{Building, Made, Offer, Run, Shape};
 use crate::explorer::FileAct;
 use crate::icons;
 use crate::parts::{line, sentence};
 use crate::theme::*;
 
-/// How large the picture of a system is.
-const TILE: [f32; 2] = [96.0, 72.0];
+/// How tall the row of a platform is, unless it has more to say.
+const ROW: f32 = 56.0;
+/// How wide what stands at the end of one is.
+const END: f32 = 76.0;
+const BAR: f32 = 4.0;
 
-pub fn building(app: &App, look: &Look, layer: &mut Vec<El>) {
-    let Some(building) = &app.building else { return };
-    let button = |name: &'static str, variant, act: fn(&mut App, &mut Tx)| {
-        Button::new(name).variant(variant).on_press(act).build(&look.kit).key(name)
-    };
-    let foot = row().w_full().gap(8.0).items_center();
-    let (image, colors, title, about) = match building {
-        Building::Asked(offers) => return asking(app, offers, look, layer),
-        Building::Running { .. } => (&icons::PACKAGE, BLUE, "Building…".to_owned(), String::new()),
-        Building::Done(made) => (&icons::PACKAGE, GREEN, built(made), said_of(made)),
-        Building::Failed(why) => (
-            &icons::PROBLEM,
-            RED,
-            "Couldn't build the game".to_owned(),
-            format!("{}.", sentence(why)),
-        ),
-    };
-    let foot = match building {
-        Building::Asked(_) | Building::Running { .. } => None,
-        Building::Done(_) => {
-            let show = FileAct::Reveal.title();
-            Some(
-                foot.child(el().grow(1.0))
-                    .child(button(show, ButtonVariant::Neutral, App::reveal_build))
-                    .child(button("Done", ButtonVariant::Contrast, |app, _| app.end_build())),
-            )
-        }
-        Building::Failed(_) => Some(foot.child(el().grow(1.0)).child(button(
-            "OK",
-            ButtonVariant::Contrast,
-            |app, _| app.end_build(),
-        ))),
-    };
-    let inside = col()
-        .w_full()
-        .px(20.0)
-        .pt(26.0)
-        .pb(18.0)
-        .gap(22.0)
-        .child(look.hero(image, colors, &title, &about))
-        .children(foot);
-    Dialog::new("building", title)
-        .open(true)
-        .header(false)
-        .fit()
-        .width(400.0)
-        .on_close(|app: &mut App| app.end_build())
-        .child(inside)
-        .build(&look.kit, layer);
+pub fn window(app: &App, cx: &mut Cx<App>) -> El {
+    cx.keyboard_focus_only();
+    let look = super::look_of(app, cx);
+    // A Mac draws its buttons over the window, which has to say itself what it is.
+    let title = cfg!(target_os = "macos").then(|| {
+        let name = line("Build", TITLE, look.soft);
+        row().w_full().h(super::toolbar::TALL).center().window_drag().child(name)
+    });
+    let body = app.building.as_ref().map(|it| inside(app, it, &look));
+    let whole = col().w_full().fill(look.shell).children(title).children(body);
+    rune_kit::root(whole, Vec::new()).font(BODY).color(look.ink)
 }
 
-fn name(file: &Path) -> String {
-    file.file_name().unwrap_or_default().to_string_lossy().into_owned()
-}
-
-fn built(made: &[std::path::PathBuf]) -> String {
-    match made {
-        [one] => format!("Building {}", name(one)),
-        _ => format!("Building {} files", made.len()),
-    }
-}
-
-fn said_of(made: &[std::path::PathBuf]) -> String {
-    let is_package = |it: &Path| lumen::archive::is_archive(it);
-    match made {
-        [one] if is_package(one) => "Players need Lumen to run it.".to_owned(),
-        [_] => "Players don't need Lumen to run it.".to_owned(),
-        _ => made.iter().map(|it| name(it)).collect::<Vec<_>>().join("\n"),
-    }
-}
-
-/// Asks what the game is to be built as, and where to.
-fn asking(app: &App, offers: &[Offer], look: &Look, layer: &mut Vec<El>) {
-    let button = |name: &'static str, variant, act: fn(&mut App, &mut Tx)| {
-        Button::new(name).variant(variant).on_press(act).build(&look.kit).key(name)
-    };
-    let tiles = row()
-        .key("formats")
-        .role("group")
-        .label("Formats")
-        .w_full()
-        .justify_between()
-        .children(offers.iter().map(|it| tile(it, look)));
+fn inside(app: &App, building: &Building, look: &Look) -> El {
+    let is_running = building.run.is_some();
     let place = row()
         .w_full()
         .min_h(48.0)
         .px(14.0)
         .gap(12.0)
         .items_center()
-        .child(row().w(72.0).child(text("Location").font(BODY).color(look.ink)))
-        .child(row().grow(1.0).w(0.0).child(line(&shown(&app.builds_folder()), BODY, look.muted)))
-        .child(button("Choose…", ButtonVariant::Neutral, App::ask_for_builds_folder));
-    let why = app.why_no_build();
-    let words = match why {
-        Some(why) => why,
-        None if app.replaces_build() => "Replaces the previous build",
-        None => "",
-    };
-    let build = Button::new("Build")
-        .variant(ButtonVariant::Contrast)
-        .disabled(why.is_some())
-        .on_press(|app: &mut App, _: &mut Tx| app.build_game())
-        .build(&look.kit)
-        .key("Build");
-    let foot = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(row().grow(1.0).w(0.0).child(line(words, SMALL, look.muted).key("no-build")))
-        .child(button("Cancel", ButtonVariant::Neutral, |app, _| app.end_build()))
-        .child(build);
-    let missing = app.no_offer().map(|why| {
-        text(why.to_owned()).font(SMALL).color(look.muted).wrap().w_full().key("missing")
+        .child(text("Location").font(BODY).color(look.ink))
+        .child(row().grow(1.0).w(0.0).justify_end().child(line(
+            &shown(&app.builds_folder()),
+            BODY,
+            look.muted,
+        )))
+        .child(
+            Button::new("Choose…")
+                .variant(ButtonVariant::Neutral)
+                .disabled(is_running)
+                .on_press(App::ask_for_builds_folder)
+                .build(&look.kit)
+                .key("Choose…"),
+        );
+    let rows = building.offers.iter().map(|it| platform(it, is_running, look));
+    let platforms = look.group(rows).key("platforms").role("group").label("Platforms");
+    let problem = building.problem.as_ref().map(|why| {
+        let why = format!("{}.", sentence(why));
+        text(why).font(SMALL).color(look.red.ink).wrap().w_full().key("problem").role("alert")
     });
-    let hero = look.hero(
-        &icons::PACKAGE,
-        BLUE,
-        "Build Game",
-        "Players don't need Lumen, except to open a package.",
-    );
-    Dialog::new("building", "Build Game")
-        .open(true)
-        .header(false)
-        .fit()
-        .width(480.0)
-        .on_close(|app: &mut App| app.end_build())
+    col()
+        .w_full()
+        .px(20.0)
+        .pt(if cfg!(target_os = "macos") { 8.0 } else { 20.0 })
+        .pb(16.0)
+        .gap(16.0)
+        .child(head(building, look))
+        .child(platforms)
+        .child(look.group([place]))
+        .children(problem)
+        .child(foot(app, building, look))
+}
+
+/// The game, and how much of it is packed.
+fn head(building: &Building, look: &Look) -> El {
+    let (count, bytes) = building.size;
+    let files = if count == 1 { "file" } else { "files" };
+    let about = line(&format!("{count} {files}, {}", size_words(bytes)), BODY, look.muted);
+    let packing = building.run.as_ref().and_then(|it| it.packing.as_ref());
+    let about = match packing {
+        None => row().w_full().h(20.0).child(about),
+        Some((part, file)) => row()
+            .w_full()
+            .h(20.0)
+            .gap(12.0)
+            .items_center()
+            .child(el().grow(1.0).w(0.0).child(bar(Some(*part), "Compressing files", look)))
+            .child(row().w(150.0).child(line(
+                &format!("Compressing {}", file.rsplit('/').next().unwrap_or_default()),
+                SMALL,
+                look.muted,
+            ))),
+    };
+    row()
+        .key("game")
+        .w_full()
+        .gap(14.0)
+        .items_center()
+        .child(look.solid(&icons::PACKAGE, BLUE, 44.0))
         .child(
             col()
-                .w_full()
-                .px(24.0)
-                .pt(28.0)
-                .pb(20.0)
-                .gap(20.0)
-                .child(hero)
-                .child(tiles)
-                .children(missing)
-                .child(look.group([place]))
-                .child(foot),
+                .grow(1.0)
+                .w(0.0)
+                .gap(1.0)
+                .child(line(&building.name, PAGE, look.ink))
+                .child(about),
         )
-        .build(&look.kit, layer);
+}
+
+fn bar(part: Option<f32>, what: &str, look: &Look) -> El {
+    Progress::new(part)
+        .height(BAR)
+        .color(look.blue.ink)
+        .track_color(look.edge)
+        .build(&look.kit)
+        .label(what.to_owned())
 }
 
 /// Something that a game can be built as.
-fn tile(offer: &Offer, look: &Look) -> El {
-    let (shape, is_chosen, can) = (offer.shape, offer.is_chosen, offer.can());
-    let color = if is_chosen { look.ink } else { look.soft };
+fn platform(offer: &Offer, is_running: bool, look: &Look) -> El {
+    let shape = offer.shape;
+    let is_in = offer.is_chosen || !is_running;
+    let can_choose = offer.can() && !is_running;
     // A square fills its room, and looks larger than the others for that.
-    let size = if shape == Shape::Game(System::Windows) { 23.0 } else { 28.0 };
-    let [wide, tall] = TILE;
-    let picture = row()
-        .size(wide, tall)
-        .fill(look.hover)
-        .center()
-        .child(icon(shape.icon(), size).color(color));
-    look.choice(shape.name(), picture, is_chosen)
+    let size = if shape == Shape::Game(System::Windows) { 18.0 } else { 22.0 };
+    let image = icon(shape.icon(), size).color(look.ink).a11y_hidden();
+    let said = match &offer.made {
+        Made::Failed(why) => text(format!("{}.", sentence(why)))
+            .font(SMALL)
+            .color(look.red.ink)
+            .wrap()
+            .w_full()
+            .role("alert"),
+        Made::Writes(part) => row().w_full().h(16.0).items_center().child(bar(
+            Some(*part),
+            &format!("Building for {}", shape.name()),
+            look,
+        )),
+        Made::Signs => row().w_full().h(16.0).items_center().child(bar(None, "Signing", look)),
+        Made::Is { file, .. } => {
+            line(&file.file_name().unwrap_or_default().to_string_lossy(), SMALL, look.muted)
+        }
+        Made::Not | Made::Waits => line(offer.about, SMALL, look.muted),
+    };
+    let words = |it: &str| Some(line(it, SMALL, look.muted));
+    let end = match &offer.made {
+        Made::Not => None,
+        Made::Waits => words("Waiting"),
+        Made::Writes(part) => words(&format!("{:.0}%", part * 100.0)),
+        Made::Signs => words("Signing…"),
+        Made::Is { size, .. } => words(&size_words(*size)),
+        Made::Failed(_) => None,
+    };
+    let state = match &offer.made {
+        Made::Is { .. } => Some(
+            look.icon_button(
+                "reveal",
+                &icons::FOLDER_OPEN,
+                FileAct::Reveal.title(),
+                move |app: &mut App, tx: &mut Tx| app.reveal_build(shape, tx),
+            )
+            .key(format!("reveal {}", shape.name())),
+        ),
+        Made::Failed(_) => Some(icon(&icons::PROBLEM, 16.0).color(look.red.ink).label("Failed")),
+        _ => None,
+    };
+    let is_done = matches!(offer.made, Made::Is { .. });
+    let choice = row()
+        .key(shape.name())
         .role("checkbox")
-        .child(text(offer.about).font(SMALL).color(look.muted).mt(-4.0))
-        .opacity(if can { 1.0 } else { 0.4 })
-        .disabled(!can)
-        .on_press(move |app: &mut App| app.choose_build(shape))
+        .label(shape.name())
+        .checked(offer.is_chosen)
+        .focusable(can_choose)
+        .disabled(!can_choose)
+        .grow(1.0)
+        .w(0.0)
+        .min_h(ROW)
+        .py(8.0)
+        .pl(14.0)
+        .gap(12.0)
+        .items_center()
+        .child(mark(offer.is_chosen, is_done, look))
+        .child(row().size(28.0, 28.0).center().child(image))
+        .child(
+            col().grow(1.0).w(0.0).gap(1.0).child(line(shape.name(), TITLE, look.ink)).child(said),
+        )
+        .on_press(move |app: &mut App| app.choose_build(shape));
+    row()
+        .key(format!("row {}", shape.name()))
+        .w_full()
+        .pr(8.0)
+        .gap(6.0)
+        .items_center()
+        .opacity(if is_in && offer.can() { 1.0 } else { 0.45 })
+        .child(choice)
+        .children(end.map(|it| row().w(END).justify_end().child(it)))
+        // It has its place before it is there, so that the words before it stay where they are.
+        .child(row().w(26.0).center().children(state))
+}
+
+/// The box that says whether a platform is chosen, or that its file is there.
+fn mark(is_chosen: bool, is_done: bool, look: &Look) -> El {
+    let it = row().size(17.0, 17.0).center().radius(5.0).a11y_hidden();
+    if !is_chosen {
+        return it.fill(look.raised).border(1.0, look.edge);
+    }
+    let [top, bottom] = if is_done { GREEN } else { BLUE }.map(rune::Color::srgb);
+    it.gradient(top, bottom).child(icon(&icons::CHECK, 13.0).color(rune::Color::WHITE))
+}
+
+/// What there is to say of the whole, and the button that begins it or ends it.
+fn foot(app: &App, building: &Building, look: &Look) -> El {
+    let why = app.why_no_build();
+    let words = match (&building.run, why, building.last) {
+        (Some(_), ..) => String::new(),
+        (None, Some(why), _) => why.to_owned(),
+        (None, None, Some((made, time))) => {
+            let files = if made == 1 { "file" } else { "files" };
+            format!("Built {made} {files} in {:.1} seconds", time.as_secs_f32())
+        }
+        (None, None, None) if app.replaces_build() => "Replaces the previous build".to_owned(),
+        _ => String::new(),
+    };
+    let button = match &building.run {
+        Some(run) => Button::new("Stop")
+            .variant(ButtonVariant::Neutral)
+            .disabled(Run::is_ending(run))
+            .on_press(|app: &mut App, _: &mut Tx| app.stop_build()),
+        None => Button::new("Build")
+            .variant(ButtonVariant::Contrast)
+            .disabled(why.is_some())
+            .on_press(|app: &mut App, _: &mut Tx| app.build_game()),
+    };
+    let name = if building.run.is_some() { "Stop" } else { "Build" };
+    row()
+        .w_full()
+        .gap(12.0)
+        .items_center()
+        .child(row().grow(1.0).w(0.0).child(line(&words, SMALL, look.muted).key("said")))
+        .child(button.build(&look.kit).key(name))
 }

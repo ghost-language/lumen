@@ -282,6 +282,8 @@ the app               windows, panels, the Kit, input           → Rune
 - **A game is made for every system from one computer.** The app has the small `lumen` of Windows and
   Linux in it, in `players`, and the one for the Mac is for both processors. `build.yml` builds them, and plays on
   Windows and Linux what a Mac has made for those. A Mac app has to be signed, which only a Mac does.
+- **Building has a window of its own**, as the first of those in `windows.rs`. They all show the same `App`. The build
+  goes on without its window, and says of each file how much is written.
 - **A `.lumen` file can be opened again**, which extracts the game to a folder.
 - **The engine, `studio-core`, the tools for an AI, the `lumen` program and the app are crates of one workspace**: one version, one
   commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and

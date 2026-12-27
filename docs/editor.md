@@ -84,8 +84,10 @@ The field below the output runs Ghost code in the game. Press ↑ and ↓ for pr
 
 ## Building a game
 
-*Build Game…* creates a file for each platform that you choose. They include everything in the game's
-folder except hidden files.
+*Build Game…* opens a window with a row for each platform. Choose the ones you want and a location, and press
+**Build**. Each row shows how far it is, and then the size of the file and a button that shows it. The files include
+everything in the game's folder except hidden files. **Stop** ends a build, and closing the window doesn't. The
+previous build is kept until the new one is finished.
 
 | Platform | What players get |
 | --- | --- |

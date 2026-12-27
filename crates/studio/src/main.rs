@@ -57,6 +57,7 @@ mod theme;
 mod themes;
 mod tiles;
 mod view;
+mod windows;
 
 use app::App;
 use rune::{AppSpec, Chrome};
@@ -69,6 +70,16 @@ const ICON: &[u8] = if cfg!(target_os = "macos") {
 } else {
     include_bytes!("../../../resources/app/window.png")
 };
+
+/// How the frame of a window is drawn.
+fn chrome() -> Chrome {
+    Chrome {
+        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
+        full_size_content: cfg!(target_os = "macos"),
+        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
+        drag_regions: true,
+    }
+}
 
 fn main() {
     // To play a game, the editor starts itself once more, and is Lumen then. The game has a
@@ -87,22 +98,20 @@ fn main() {
         scenes: app::SCENES,
         ..AppSpec::new("Lumen Studio", (1200.0, 760.0), App::start, view::window)
     };
-    let chrome = Chrome {
-        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
-        full_size_content: cfg!(target_os = "macos"),
-        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
-        drag_regions: true,
-    };
     if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }
     let app = rune::App::new(spec)
-        .chrome(chrome)
+        .chrome(chrome())
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
         // What is opened with the app in the Finder.
         .on_open_files(App::open_dropped)
-        .on_close(|app, _| app.close());
+        .on_close(|app, tx| {
+            app.close();
+            // The windows beside this one are nothing without it.
+            tx.quit();
+        });
     // Elsewhere there is no place for one that isn't in the window.
     if cfg!(target_os = "macos") {
         menus::use_bar(app.handle());

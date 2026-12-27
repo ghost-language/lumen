@@ -43,6 +43,8 @@ mod tabs;
 mod tiles;
 mod toolbar;
 
+use std::rc::Rc;
+
 use rune::{Color, Cx, El, Key, KeyEvent, col, el, row};
 use rune_kit::shell::{PaneMotion, SplitView};
 use rune_kit::{Kit, Palette};
@@ -57,16 +59,23 @@ use crate::theme::Look;
 /// How far a page is from the window's edge and from a panel.
 pub const EDGE: f32 = 6.0;
 
+pub use building::window as build_window;
+
+/// The look that a window has now.
+fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {
+    let [code, output] = [Use::Code, Use::Output].map(|it| it.style(&app.settings));
+    let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
+    let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
+    Look::with(theme, code, output)
+}
+
 /// The whole window.
 pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     // A click doesn't leave the keys with what was clicked: space plays the sound that is open,
     // not the file that was pressed to open it.
     cx.keyboard_focus_only();
-    let [code, output] = [Use::Code, Use::Output].map(|it| it.style(&app.settings));
-    let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
-    let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    let look = Look::with(theme, code, output);
-    app.theme.set(theme);
+    let look = look_of(app, cx);
+    app.theme.set(look.theme);
     app.width.set(cx.window_width());
     app.height.set(cx.window_height());
     let mut layer = Vec::new();
@@ -146,7 +155,6 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     }
     new_sprite::closing(app, &look, &mut layer);
     new_sprite::throwing(app, &look, &mut layer);
-    building::building(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

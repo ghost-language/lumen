@@ -7,7 +7,6 @@ use studio_core::{Dock, Edge, Panel};
 
 use crate::act::{self, Act};
 use crate::app::{App, Over};
-use crate::building::Building;
 use crate::docks;
 use crate::explorer::FileAct;
 use crate::font_act::{self, FontAct};
@@ -517,9 +516,7 @@ impl Command {
     /// Whether it does anything now.
     pub fn can(self, app: &App) -> bool {
         match self {
-            Build => {
-                app.project.is_some() && !matches!(app.building, Some(Building::Running { .. }))
-            }
+            Build => app.project.is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
             | NewParticles | NewFont => app.project.is_some(),
             NewFile | NewFolder | NewTab | CloseFolders | Search | GoToFiles => {
@@ -620,7 +617,7 @@ impl Command {
             ManageModels => app.manage_models(tx),
             ResetPanels => app.reset_panels(),
             ReadAgain => app.read_again(),
-            Build => app.ask_for_build(),
+            Build => app.ask_for_build(tx),
             ShowFolder => {
                 let folder = app.project.as_ref().map(|it| it.folder.clone()).unwrap_or_default();
                 if let Err(why) = tx.reveal_path(&folder) {

@@ -154,12 +154,17 @@ impl File {
 
     /// How big it is, for somebody to read.
     pub fn size(&self) -> String {
-        match self.size {
-            1 => "1 byte".to_owned(),
-            bytes @ 0..1000 => format!("{bytes} bytes"),
-            bytes @ 1000..1_000_000 => format!("{:.1} kB", bytes as f64 / 1e3),
-            bytes => format!("{:.1} MB", bytes as f64 / 1e6),
-        }
+        size_words(self.size)
+    }
+}
+
+/// How big something is, for somebody to read.
+pub fn size_words(bytes: u64) -> String {
+    match bytes {
+        1 => "1 byte".to_owned(),
+        0..1000 => format!("{bytes} bytes"),
+        1000..1_000_000 => format!("{:.1} kB", bytes as f64 / 1e3),
+        _ => format!("{:.1} MB", bytes as f64 / 1e6),
     }
 }
 
