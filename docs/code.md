@@ -9,6 +9,7 @@ table below says otherwise.
 Ghost checks your code as you type, without saving or running it.
 
 - Problems are underlined, with the message at the end of the line.
+- Mistakes are red. Imports and variables that are never used are amber, as they do no harm.
 - Press F8 to go to the next problem and see the full report, with a suggested fix. Click a message to do
   the same. Press Esc to close it.
 - The status bar shows the number of problems, and the scroll bar marks where they are.

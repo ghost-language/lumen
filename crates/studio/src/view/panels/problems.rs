@@ -84,7 +84,12 @@ fn problem(path: &str, at: usize, it: &Problem, look: &Look) -> El {
         .items_start()
         .focusable(true)
         .hover(look.hover)
-        .child(row().h(20.0).items_center().child(icon(&icons::PROBLEM, 13.0).color(look.red.ink)))
+        .child(
+            row()
+                .h(20.0)
+                .items_center()
+                .child(icon(&icons::PROBLEM, 13.0).color(look.of_problem(it).ink)),
+        )
         .child(
             el().grow(1.0).w(0.0).child(text(it.said.clone()).font(BODY).color(look.prose).wrap()),
         )

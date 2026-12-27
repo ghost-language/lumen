@@ -3,7 +3,6 @@
 Contains the default font, and the class `Font` for loading others.
 
 ```ghost
-import "lumen:canvas";
 import font, { Font } from "lumen:font";
 
 let title = new Font("fonts/title.ttf", 48);

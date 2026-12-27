@@ -185,8 +185,9 @@ pub struct Docs {
 
 impl Docs {
     /// Takes pages apart. Each has its key, its shelf and its text.
-    pub fn new(pages: impl IntoIterator<Item = (String, Shelf, &'static str)>) -> Docs {
-        let read = |(key, shelf, text): (String, Shelf, &str)| {
+    pub fn new<T: AsRef<str>>(pages: impl IntoIterator<Item = (String, Shelf, T)>) -> Docs {
+        let read = |(key, shelf, text): (String, Shelf, T)| {
+            let text = text.as_ref();
             let page = Page::read(&key, text);
             Arc::new(Doc { key, shelf, page, text: text.into(), made: None })
         };

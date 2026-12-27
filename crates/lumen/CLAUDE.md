@@ -86,7 +86,8 @@ built-in font.
 
 `tests/everything/main.gs` in `crates/lumen-cli` calls every function and method there is: a new one goes in
 there. `tests/games.rs` there runs it and the reports, `package` and `build` through the real
-program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
+program. `tests/waiting.rs` has functions that wait, which go on in `Game::follow_waits` before each `update()`.
+`tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
 `Engine::reset`, too. `src/live.rs` changes a game while it runs and talks to the editor
 that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` beside it does both. What a
 game has loaded from a file has to be read again in `Game::reread`. `src/synth/` is the

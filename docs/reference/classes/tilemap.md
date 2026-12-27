@@ -150,7 +150,6 @@ tiles around it, like in the map editor. Use it for whatever changes while the g
 build. This only affects this `Tilemap`, not the file.
 
 ```ghost
-import "lumen:mouse";
 import { Tilemap } from "lumen:map";
 
 let village = new Tilemap("village.map");

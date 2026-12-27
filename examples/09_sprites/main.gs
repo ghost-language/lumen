@@ -3,7 +3,6 @@
 // runs, change it and save it, and the cat here changes too.
 import "lumen:canvas";
 import "lumen:color";
-import "lumen:keyboard";
 import "lumen:window";
 import { Sprite } from "lumen:image";
 
