@@ -176,7 +176,8 @@ impl App {
             return false;
         }
         if let Some(at) = here {
-            tx.scroll_key_to(heading_key(at), 12.0);
+            let home = self.home(Panel::Preview);
+            self.in_window(home, tx, move |tx| tx.scroll_key_to(heading_key(at), 12.0));
         }
         true
     }

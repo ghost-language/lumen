@@ -86,6 +86,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
         acts(&[Command::Panel(Panel::Chat), NewChat, AddToChat, ChatChanges, ManageModels]),
     ));
     view.push(More("Panels", Panel::ALL.map(panel).to_vec()));
+    view.push(More("Move into New Window", acts(&Panel::ALL.map(TakeOut))));
     view.extend([Gap, act(SplitRight), act(SplitDown), act(JoinPages), Gap]);
     view.extend([act(ResetPanels), Gap, act(Larger), act(Smaller), act(UsualSize), Gap]);
     view.extend([act(Source), text(TextAct::Wrap), act(Theme), act(Themes)]);
@@ -191,7 +192,7 @@ fn native(line: &Line, menu: &str, at: usize) -> MenuItem<App> {
         Line::Do(command, name, can, is_ticked) => {
             let command = *command;
             let mut item = MenuItem::with_action(*name, move |app: &mut App, tx: &mut Tx| {
-                command.run(app, tx);
+                app.command(command, tx);
             })
             .id(id(name))
             .enabled(*can)

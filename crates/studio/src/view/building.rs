@@ -23,13 +23,8 @@ const BAR: f32 = 4.0;
 pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     cx.keyboard_focus_only();
     let look = super::look_of(app, cx);
-    // A Mac draws its buttons over the window, which has to say itself what it is.
-    let title = cfg!(target_os = "macos").then(|| {
-        let name = line("Build", TITLE, look.soft);
-        row().w_full().h(super::toolbar::TALL).center().window_drag().child(name)
-    });
     let body = app.building.as_ref().map(|it| inside(app, it, &look));
-    let whole = col().w_full().fill(look.shell).children(title).children(body);
+    let whole = col().w_full().fill(look.shell).children(body);
     rune_kit::root(whole, Vec::new()).font(BODY).color(look.ink)
 }
 
@@ -64,7 +59,7 @@ fn inside(app: &App, building: &Building, look: &Look) -> El {
     col()
         .w_full()
         .px(20.0)
-        .pt(if cfg!(target_os = "macos") { 8.0 } else { 20.0 })
+        .pt(20.0)
         .pb(16.0)
         .gap(16.0)
         .child(head(building, look))

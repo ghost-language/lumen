@@ -42,7 +42,7 @@ impl Panel {
     ];
 
     /// What it is called in the settings.
-    fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         match self {
             Panel::Files => "files",
             Panel::Search => "search",
@@ -57,7 +57,8 @@ impl Panel {
         }
     }
 
-    fn of(word: &str) -> Option<Panel> {
+    /// The one with that word.
+    pub fn of(word: &str) -> Option<Panel> {
         Panel::ALL.into_iter().find(|it| it.word() == word)
     }
 }
@@ -117,6 +118,8 @@ const SHARES: [f32; 2] = [0.1, 10.0];
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panels {
     docks: [Vec<Group>; 3],
+    /// The ones that are in windows of their own. They keep their places here, for later.
+    apart: Vec<Panel>,
 }
 
 impl Default for Panels {
@@ -130,6 +133,7 @@ impl Default for Panels {
                 vec![group(&right, 1.4), group(&[Panel::Preview], 1.0)],
                 vec![group(&[Panel::Output, Panel::Problems], 1.0)],
             ],
+            apart: Vec::new(),
         }
     }
 }
@@ -159,8 +163,32 @@ impl Panels {
         }
     }
 
+    /// The panels that have windows of their own.
+    pub fn apart(&self) -> &[Panel] {
+        &self.apart
+    }
+
+    /// Whether a panel has a window of its own.
+    pub fn is_apart(&self, panel: Panel) -> bool {
+        self.apart.contains(&panel)
+    }
+
+    /// Gives a panel a window of its own.
+    pub fn part(&mut self, panel: Panel) {
+        self.show(panel);
+        if !self.is_apart(panel) {
+            self.apart.push(panel);
+        }
+    }
+
+    /// Puts a panel back to where it was before it had a window.
+    pub fn join(&mut self, panel: Panel) {
+        self.apart.retain(|it| *it != panel);
+    }
+
     /// Puts a panel somewhere else, where it is seen at once. What is left empty goes away.
     pub fn put(&mut self, panel: Panel, spot: Spot) {
+        self.join(panel);
         let mut was = self.find(panel);
         match spot {
             Spot::Tab { dock, group, at } => {
@@ -191,6 +219,9 @@ impl Panels {
 
     /// Whether a panel would be somewhere else than it is.
     pub fn moves(&self, panel: Panel, spot: Spot) -> bool {
+        if self.is_apart(panel) {
+            return true;
+        }
         let mut after = self.clone();
         after.put(panel, spot);
         let same = |(one, other): (&Vec<Group>, &Vec<Group>)| {
@@ -213,6 +244,7 @@ impl Panels {
 
     /// Hides a panel, wherever it is.
     pub fn hide(&mut self, panel: Panel) {
+        self.join(panel);
         if let Some(place) = self.find(panel) {
             self.take(place);
         }
@@ -265,7 +297,7 @@ impl Panels {
     /// Reads what was written for the sides. A panel that isn't there was hidden, or is one that
     /// the editor hadn't got yet, which comes to its own place.
     pub(crate) fn parse(texts: [&str; 3], hidden: &str) -> Panels {
-        let mut panels = Panels { docks: Default::default() };
+        let mut panels = Panels { docks: Default::default(), apart: Vec::new() };
         for (dock, text) in Dock::ALL.into_iter().zip(texts) {
             for text in text.split(',') {
                 let mut group = Group { panels: Vec::new(), shown: Panel::Files, share: 1.0 };
@@ -297,6 +329,11 @@ impl Panels {
             panels.show(panel);
         }
         panels
+    }
+
+    /// The panels that have windows, as they are written.
+    pub(crate) fn windows(&self) -> String {
+        self.apart.iter().map(|it| it.word()).collect::<Vec<_>>().join(" ")
     }
 
     /// The panels that are hidden, as they are written.
@@ -375,6 +412,32 @@ mod tests {
         panels.turn_to(Panel::Preview);
         assert!(sides(&panels).contains("chat preview* |"));
         assert_eq!(panels.hidden(), "");
+    }
+
+    #[test]
+    fn a_panel_with_a_window_keeps_its_place() {
+        let mut panels = Panels::default();
+        let first = panels.clone();
+        panels.part(Panel::Output);
+        panels.part(Panel::Output);
+        assert_eq!(panels.windows(), "output");
+        assert_eq!(panels.groups(Dock::Bottom), first.groups(Dock::Bottom));
+        // Its own place is another one while it has a window.
+        assert!(panels.moves(Panel::Output, Spot::Tab { dock: Dock::Bottom, group: 0, at: 0 }));
+        panels.join(Panel::Output);
+        assert_eq!(panels, first);
+        // One that is hidden, or moved, has no window any more.
+        for end in [
+            |it: &mut Panels| it.hide(Panel::Chat),
+            |it: &mut Panels| {
+                it.put(Panel::Chat, Spot::Own { dock: Dock::Left, at: 0 });
+            },
+        ] {
+            panels.part(Panel::Chat);
+            assert!(panels.is_apart(Panel::Chat) && panels.find(Panel::Chat).is_some());
+            end(&mut panels);
+            assert!(!panels.is_apart(Panel::Chat));
+        }
     }
 
     #[test]

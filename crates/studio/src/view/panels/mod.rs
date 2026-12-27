@@ -12,8 +12,8 @@ pub mod problems;
 mod search;
 
 use rune::{
-    Cursor, Cx, Drag, El, PayloadHover, PayloadHoverPhase, Phase, PointerPress, ScrollSpec, Tx,
-    col, el, icon, row, text,
+    Cursor, Cx, Drag, El, PayloadDragOutcome, PayloadHover, PayloadHoverPhase, Phase, PointerPress,
+    ScrollSpec, Tx, col, el, icon, row, text,
 };
 use rune_kit::{MenuItem, context_menu};
 use studio_core::{Dock, Panel, Spot};
@@ -114,6 +114,46 @@ fn taller() -> El {
             app.output = (drag.data - drag.dy).clamp(RANGE[0], RANGE[1].min(most).max(RANGE[0]));
         },
     )
+}
+
+/// The window that a panel has for itself.
+pub fn window(app: &App, cx: &mut Cx<App>) -> El {
+    cx.window_key().and_then(Panel::of).map_or_else(el, |panel| alone(app, panel, cx))
+}
+
+/// A panel with nothing beside it.
+pub fn alone(app: &App, panel: Panel, cx: &mut Cx<App>) -> El {
+    cx.keyboard_focus_only();
+    let look = super::look_of(app, cx);
+    let mut widths = app.apart_width.get();
+    widths[panel as usize] = cx.window_width();
+    app.apart_width.set(widths);
+    let mut layer = Vec::new();
+    let has_it = app.has(panel);
+    let own = if has_it {
+        inside(app, panel, &look, cx, &mut layer)
+    } else {
+        let empty = look.empty(icon_of(panel), nothing_in(panel), "");
+        Inside::new(col().w_full().h_full().center().pb(TALL).child(empty))
+    };
+    let buttons = row().h_full().items_center().children(own.buttons);
+    // The system says what it is. Only the buttons of the panel need a band.
+    let head = (own.wide > 0.0).then(|| look.head().pr(5.0).child(el().grow(1.0)).child(buttons));
+    let body = el().key("inside").w_full().grow(1.0).min_h(0.0).child(own.body);
+    let whole = col().w_full().h_full().fill(look.page).children(head).child(body);
+    rune_kit::root(whole, layer).font(BODY).color(look.ink)
+}
+
+/// What a window says of a panel that has nothing to show, which would be hidden elsewhere.
+fn nothing_in(panel: Panel) -> &'static str {
+    match panel {
+        Panel::Outline => "No outline for this file",
+        Panel::Details => "No file is open",
+        Panel::Colors => "No sprite is open",
+        Panel::Game => "The game isn't running",
+        Panel::Preview => "No preview for this file",
+        _ => "No game is open",
+    }
 }
 
 impl Side<'_> {
@@ -277,9 +317,13 @@ impl Side<'_> {
             .on_payload_drag_start(move |app: &mut App, _, _| {
                 app.moving.held = Some(panel);
             })
-            .on_payload_drag_end(|app: &mut App, _, _| {
+            .on_payload_drag_end(move |app: &mut App, end, _| {
                 app.moving.held = None;
                 app.moving.spot = None;
+                // Outside of every window it gets one of its own, right there.
+                if let PayloadDragOutcome::ReleasedOutside { screen } = end {
+                    app.take_out(panel, screen);
+                }
             });
         if help.is_empty() { it } else { it.help(help) }
     }
@@ -496,6 +540,12 @@ fn menu(
         .item(to("Move to Left Sidebar", Dock::Left, &icons::SIDE_LEFT))
         .item(to("Move to Right Sidebar", Dock::Right, &icons::SIDE_RIGHT))
         .item(to("Move to Bottom Panel", Dock::Bottom, &icons::SIDE_BOTTOM))
+        .item(MenuItem::new("Move into New Window").icon(&icons::APP).on_select(
+            move |app: &mut App| {
+                app.moving.menu = None;
+                app.take_out(panel, None);
+            },
+        ))
         .separator();
     for panel in Panel::ALL {
         let is_there = app.panels().find(panel).is_some();

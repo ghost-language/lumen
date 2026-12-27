@@ -79,12 +79,14 @@ impl App {
 
     /// Has the text of the page be written in.
     pub fn write_here(&self, tx: &mut Tx) {
-        tx.focus_in(self.tabs.scope(), CODE_FIELD, false);
+        let page = self.tabs.scope();
+        self.in_main(tx, move |tx| tx.focus_in(page, CODE_FIELD, false));
     }
 
     /// The same, as soon as it is there.
     pub fn write_when_shown(&self, tx: &mut Tx) {
-        tx.focus_when_shown_in(self.tabs.scope(), CODE_FIELD, false);
+        let page = self.tabs.scope();
+        self.in_main(tx, move |tx| tx.focus_when_shown_in(page, CODE_FIELD, false));
     }
 
     /// Makes a page beside this one, with a new tab that says what could be on it.

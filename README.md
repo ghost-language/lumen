@@ -66,7 +66,7 @@ folder to your `PATH`. Run it again to update.
 | | |
 |---|---|
 | `LUMEN_STUDIO=no` | Installs only the command |
-| `LUMEN_VERSION=1.0.0-beta.2` | Installs a specific version |
+| `LUMEN_VERSION=1.0.0-beta.3` | Installs a specific version |
 | `LUMEN_HOME=/opt/lumen` | Installs to another folder |
 
 Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. To uninstall, delete the folder and the app.

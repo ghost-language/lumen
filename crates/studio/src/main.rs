@@ -71,16 +71,6 @@ const ICON: &[u8] = if cfg!(target_os = "macos") {
     include_bytes!("../../../resources/app/window.png")
 };
 
-/// How the frame of a window is drawn.
-fn chrome() -> Chrome {
-    Chrome {
-        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
-        full_size_content: cfg!(target_os = "macos"),
-        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
-        drag_regions: true,
-    }
-}
-
 fn main() {
     // To play a game, the editor starts itself once more, and is Lumen then. The game has a
     // process of its own, so one that crashes or never ends takes nothing of the editor with it.
@@ -98,15 +88,26 @@ fn main() {
         scenes: app::SCENES,
         ..AppSpec::new("Lumen Studio", (1200.0, 760.0), App::start, view::window)
     };
+    let chrome = Chrome {
+        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
+        full_size_content: cfg!(target_os = "macos"),
+        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
+        drag_regions: true,
+    };
     if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }
     let app = rune::App::new(spec)
-        .chrome(chrome())
+        .chrome(chrome)
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
         // What is opened with the app in the Finder.
         .on_open_files(App::open_dropped)
+        .on_focus(|app, has_focus, _| {
+            if has_focus {
+                app.windows.front = None;
+            }
+        })
         .on_close(|app, tx| {
             app.close();
             // The windows beside this one are nothing without it.

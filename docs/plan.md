@@ -284,6 +284,10 @@ the app               windows, panels, the Kit, input           → Rune
   Windows and Linux what a Mac has made for those. A Mac app has to be signed, which only a Mac does.
 - **Building has a window of its own**, as the first of those in `windows.rs`. They all show the same `App`. The build
   goes on without its window, and says of each file how much is written.
+- **A panel, and the game that is played in a tab, can have a window too**, with the frame of the system. `Panels`
+  remembers where the panel was, so closing its window puts it back, as in Godot. `follow_windows` opens
+  and closes what the layout asks for. What scrolls or has the keys belongs to one window: `App::in_window` does it in the
+  right one, and a command that shows something brings the main window to the front.
 - **A `.lumen` file can be opened again**, which extracts the game to a folder.
 - **The engine, `studio-core`, the tools for an AI, the `lumen` program and the app are crates of one workspace**: one version, one
   commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and

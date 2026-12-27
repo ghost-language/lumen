@@ -60,7 +60,8 @@ to the line.
 
 To run the game inside the editor instead, turn on *Play in a tab* in *Settings → Run*. The game gets
 the keyboard while its tab has focus, except for shortcuts such as ⌘R. Drag the tab to a side to see the
-game next to its code. Click *Stop* or close the tab to stop the game.
+game next to its code, or out of the window to play in a window that belongs to the editor. Click *Stop* or
+close the tab or window to stop the game.
 
 ## Changing a running game
 

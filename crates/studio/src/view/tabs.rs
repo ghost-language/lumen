@@ -1,7 +1,9 @@
 //! The tabs of the files that are open, and what can be done with the one that is seen. They are
 //! at the top of the page and no wider than it: what has no room is scrolled to.
 
-use rune::{El, Icon, PointerPress, ScrollFade, TextStyle, Tx, col, el, icon, row};
+use rune::{
+    El, Icon, PayloadDragOutcome, PointerPress, ScrollFade, TextStyle, Tx, col, el, icon, row,
+};
 use rune_kit::{MenuItem, SegmentedControl, context_menu};
 use studio_core::Edge;
 
@@ -13,6 +15,7 @@ use crate::explorer::{FileAct, Spot};
 use crate::icons;
 use crate::new_tab;
 use crate::parts::{at_once, line};
+use crate::playing::PLACE;
 use crate::tabs::{Shown, To};
 use crate::theme::*;
 
@@ -136,6 +139,11 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .separator()
         .item(beside("Move Right", &icons::COLUMNS, Edge::Right))
         .item(beside("Move Down", &icons::ROWS, Edge::Bottom));
+    if path == PLACE {
+        menu = menu.item(
+            act("Move into New Window", |app, _, _| app.take_out_game(None)).icon(&icons::APP),
+        );
+    }
     if app.tabs.is_split() {
         menu = menu.item(Command::JoinPages.item(app));
     }
@@ -217,6 +225,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
             tx.scroll_into_view_in(page.clone(), name.clone());
         }));
     }
+    let is_game = file.path == PLACE;
     let [show, keep, shut, menu] = std::array::from_fn(|_| file.path.clone());
     let (image, title, ghost) = (icon_of(file), title.to_owned(), Look::of(look.is_dark));
     it.on_press(move |app: &mut App| app.go_to_tab(&show))
@@ -227,7 +236,12 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
         })
         .drag_payload(Held(file.path.clone()))
         .drag_preview(move |_: &App| held(image, &title, &ghost))
-        .on_payload_drag_end(|app: &mut App, _, _| app.moving.page = None)
+        .on_payload_drag_end(move |app: &mut App, end, _| {
+            app.moving.page = None;
+            if let (true, PayloadDragOutcome::ReleasedOutside { screen }) = (is_game, end) {
+                app.take_out_game(screen);
+            }
+        })
 }
 
 /// The tab that is held, as it follows the pointer.

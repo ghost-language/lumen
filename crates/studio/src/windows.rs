@@ -1,45 +1,111 @@
-//! The windows beside the main one. They show the same app, so what is changed in one is seen in
-//! all of them.
+//! The windows beside the main one: that of a build, the game that is played, and the panels that
+//! somebody has taken out. They show the same app, so what is changed in one is seen in all.
+//!
+//! What scrolls and which field has the keys belong to one window alone. So whoever asks for that
+//! says where, and it is done by that window as soon as it has its turn.
 
-use rune::{ColorScheme, Cx, El, Key, KeyEvent, SharedWindowSpec, Tx, WindowOptions};
+use rune::{
+    ColorScheme, Cx, El, Key, KeyEvent, SharedWindowSpec, Tx, WindowHandle, WindowOptions,
+    WindowPlacement,
+};
+use studio_core::{Frame, Panel};
 
 use crate::app::App;
 use crate::commands::Command;
+use crate::docks;
 use crate::view;
 
-/// Which of them.
+/// What Rune calls the main window.
+const MAIN: &str = "main";
+
+/// One of the windows beside the main one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Beside {
     Build,
+    /// The game that is played, in place of its tab.
+    Play,
+    Panel(Panel),
+}
+
+/// One that is open.
+pub struct Window {
+    pub which: Beside,
+    handle: WindowHandle,
+    /// Whether it was told to be dark, and nothing before it was.
+    scheme: Option<Option<bool>>,
+}
+
+/// Something that another window is to do.
+type Act = Box<dyn FnOnce(&mut App, &mut Tx)>;
+
+/// What there is to know of the windows.
+#[derive(Default)]
+pub struct Windows {
+    pub open: Vec<Window>,
+    /// What is to be done, each by one of them. Nothing is the main one.
+    told: std::cell::RefCell<Vec<(Option<Beside>, Act)>>,
+    /// The one that has the keys, if it isn't the main one.
+    pub front: Option<Beside>,
+    /// Whether the game that is played has a window instead of a tab.
+    pub plays: bool,
+    /// Where something was let go that now gets a window.
+    pub let_go: Option<(i32, i32)>,
+    /// Whether everything ends. The windows are there again the next time.
+    pub is_ending: bool,
 }
 
 impl Beside {
-    /// What Rune knows it by.
+    /// What Rune knows it by, which is also its name in the settings.
     pub fn key(self) -> &'static str {
         match self {
             Beside::Build => "build",
+            Beside::Play => "play",
+            Beside::Panel(panel) => panel.word(),
         }
+    }
+
+    /// The one with that key.
+    pub fn of(key: &str) -> Option<Beside> {
+        match key {
+            "build" => Some(Beside::Build),
+            "play" => Some(Beside::Play),
+            _ => Panel::of(key).map(Beside::Panel),
+        }
+    }
+
+    /// The one that a handler was called in, and nothing for the main one.
+    fn here(tx: &Tx) -> Option<Beside> {
+        Beside::of(tx.window_key()?)
     }
 
     fn title(self) -> &'static str {
         match self {
             Beside::Build => "Build",
+            Beside::Play => "Game",
+            Beside::Panel(panel) => docks::name(panel),
+        }
+    }
+
+    /// How large it is at first.
+    fn size(self) -> (f32, f32) {
+        match self {
+            Beside::Build => (480.0, 432.0),
+            Beside::Play => (960.0, 600.0),
+            Beside::Panel(panel) => match panel {
+                Panel::Output => (760.0, 420.0),
+                Panel::Problems => (680.0, 360.0),
+                Panel::Preview => (480.0, 420.0),
+                Panel::Chat => (440.0, 640.0),
+                _ => (320.0, 520.0),
+            },
         }
     }
 
     fn view(self) -> fn(&App, &mut Cx<App>) -> El {
         match self {
             Beside::Build => view::build_window,
-        }
-    }
-
-    /// What is done once it is closed.
-    fn closed(self) -> fn(&mut App, &mut Tx) {
-        match self {
-            Beside::Build => |app, _| {
-                app.beside.retain(|it| *it != Beside::Build);
-                app.end_build();
-            },
+            Beside::Play => view::play_window,
+            Beside::Panel(_) => view::panel_window,
         }
     }
 
@@ -50,41 +116,260 @@ impl Beside {
             Some(false) => ColorScheme::Light,
             None => ColorScheme::System,
         };
-        let spec = SharedWindowSpec::new(self.key(), self.title(), (480.0, 432.0), self.view())
-            .options(WindowOptions::default().resizable(false))
-            .chrome(crate::chrome())
-            .centered()
+        let spec = SharedWindowSpec::new(self.key(), self.title(), self.size(), self.view())
             .color_scheme(scheme)
-            .fit_content_height()
-            // The theme may be another by the time that somebody comes back to it.
-            .on_focus(|app, _, tx| app.dress(tx))
-            .on_close(self.closed());
-        match self {
-            Beside::Build => spec.on_key(on_key).poll(|app, _, tx| app.watch_build(tx)),
+            .on_key(on_key)
+            .poll(|app, _, tx| app.follow_beside(tx))
+            .on_focus(|app: &mut App, has_focus, tx| app.has_come_to_front(has_focus, tx))
+            .on_close(|app: &mut App, tx| app.has_closed(Beside::here(tx)));
+        if self == Beside::Build {
+            let options = WindowOptions::default().resizable(false);
+            return spec.options(options).centered().fit_content_height();
         }
+        let spec = spec.min_size((240.0, 160.0)).on_placement(|app: &mut App, it, tx| {
+            app.has_moved(Beside::here(tx), it);
+            false
+        });
+        let mut place = app.settings.windows.get(self.key()).map(placement);
+        if let Some(at) = app.windows.let_go {
+            // It is held at its tab, which isn't its corner.
+            let at = (at.0 - 60, at.1 - 16);
+            match &mut place {
+                Some(place) => place.position = at,
+                None => {
+                    return spec.options(WindowOptions::default().position(at));
+                }
+            }
+        }
+        match place {
+            Some(place) => spec.window_placement(place),
+            None => spec,
+        }
+    }
+}
+
+fn placement(it: &Frame) -> WindowPlacement {
+    WindowPlacement {
+        position: it.at,
+        content_position: it.at,
+        content_size: it.size,
+        scale: it.scale,
+        ..WindowPlacement::default()
     }
 }
 
 impl App {
     /// Opens a window, or comes back to it if it is open.
     pub fn open_window(&mut self, which: Beside, tx: &mut Tx) {
-        if self.beside.contains(&which) {
-            tx.focus_window(which.key());
+        if self.is_there(which) {
+            return tx.focus_window(which.key());
+        }
+        let handle = tx.open_shared_window(which.spec(self));
+        self.windows.open.push(Window { which, handle, scheme: None });
+        self.windows.let_go = None;
+    }
+
+    pub fn is_there(&self, which: Beside) -> bool {
+        self.windows.open.iter().any(|it| it.which == which)
+    }
+
+    /// The window that a panel is in, and nothing if that is the main one.
+    pub fn home(&self, panel: Panel) -> Option<Beside> {
+        self.panels().is_apart(panel).then_some(Beside::Panel(panel))
+    }
+
+    /// Has a window scroll, or give the keys to one of its fields.
+    pub fn in_window(&self, to: Option<Beside>, tx: &mut Tx, act: impl FnOnce(&mut Tx) + 'static) {
+        if Beside::here(tx) == to {
+            act(tx);
         } else {
-            self.beside.push(which);
-            tx.open_shared_window(which.spec(self));
+            self.tell(to, move |_, tx| act(tx));
+        }
+    }
+
+    /// The same, for the main window, which comes to the front for it.
+    pub fn in_main(&self, tx: &mut Tx, act: impl FnOnce(&mut Tx) + 'static) {
+        if Beside::here(tx).is_some() {
+            tx.focus_window(MAIN);
+        }
+        self.in_window(None, tx, act);
+    }
+
+    fn tell(&self, to: Option<Beside>, act: impl FnOnce(&mut App, &mut Tx) + 'static) {
+        self.windows.told.borrow_mut().push((to, Box::new(act)));
+        if let Some(waker) = self.waker() {
+            waker();
+        }
+    }
+
+    /// Leaves something to the main window if this is another one. Says whether it does.
+    pub fn leaves_to_main(
+        &self,
+        tx: &mut Tx,
+        act: impl FnOnce(&mut App, &mut Tx) + 'static,
+    ) -> bool {
+        let is_beside = Beside::here(tx).is_some();
+        if is_beside {
+            tx.focus_window(MAIN);
+            self.tell(None, act);
+        }
+        is_beside
+    }
+
+    /// Does what this window was told, and answers whether there was anything.
+    fn do_what_was_told(&mut self, tx: &mut Tx) -> bool {
+        let here = Beside::here(tx);
+        let told = self.windows.told.get_mut();
+        if told.is_empty() {
+            return false;
+        }
+        let (own, others) = std::mem::take(told).into_iter().partition(|it| it.0 == here);
+        // A window that is gone, or never came, does nothing any more.
+        let is_open = |to: Option<Beside>| to.is_none_or(|to| self.is_there(to));
+        let mut others: Vec<(Option<Beside>, Act)> = others;
+        others.retain(|it| is_open(it.0));
+        *self.windows.told.get_mut() = others;
+        let own: Vec<(Option<Beside>, Act)> = own;
+        let has_done = !own.is_empty();
+        own.into_iter().for_each(|(_, act)| act(self, tx));
+        has_done
+    }
+
+    /// Opens the windows that there are to be, and closes the others.
+    pub fn follow_windows(&mut self, tx: &mut Tx) -> bool {
+        let mut wanted: Vec<Beside> =
+            self.panels().apart().iter().map(|it| Beside::Panel(*it)).collect();
+        if self.windows.plays {
+            wanted.push(Beside::Play);
+        }
+        self.windows.open.retain(|it| {
+            let stays = it.which == Beside::Build || wanted.contains(&it.which);
+            if !stays {
+                it.handle.close();
+            }
+            stays
+        });
+        for which in wanted {
+            if !self.is_there(which) {
+                self.open_window(which, tx);
+            }
+        }
+        self.do_what_was_told(tx)
+    }
+
+    /// What each window beside the main one does on its turn.
+    fn follow_beside(&mut self, tx: &mut Tx) -> bool {
+        let here = Beside::here(tx);
+        // The theme can have changed in another one.
+        let is_dark = self.tried_theme().map(|it| it.is_dark).or(self.settings.is_dark);
+        let own = self.windows.open.iter_mut().find(|it| Some(it.which) == here);
+        let is_new = own.is_some_and(|it| it.scheme.replace(is_dark) != Some(is_dark));
+        if is_new {
+            self.dress(tx);
+        }
+        let has_heard = here == Some(Beside::Build) && self.watch_build(tx);
+        self.do_what_was_told(tx) | has_heard
+    }
+
+    fn has_come_to_front(&mut self, has_focus: bool, tx: &Tx) {
+        let here = Beside::here(tx);
+        if has_focus {
+            self.windows.front = here;
+            self.catch_up();
+        } else if self.windows.front == here {
+            self.windows.front = None;
+        }
+    }
+
+    /// Somebody has closed a window. A panel goes back to where it was, and the game ends.
+    pub fn has_closed(&mut self, which: Option<Beside>) {
+        let Some(at) = self.windows.open.iter().position(|it| Some(it.which) == which) else {
+            return;
+        };
+        let window = self.windows.open.remove(at);
+        if self.windows.front == which {
+            self.windows.front = None;
+        }
+        if self.windows.is_ending {
+            return;
+        }
+        match window.which {
+            Beside::Build => self.end_build(),
+            Beside::Play => {
+                self.windows.plays = false;
+                if self.screen.is_some() {
+                    self.stop();
+                }
+            }
+            Beside::Panel(panel) => {
+                self.settings.panels.join(panel);
+                self.keep_settings();
+            }
+        }
+    }
+
+    /// Remembers where a window is, for the next time.
+    fn has_moved(&mut self, which: Option<Beside>, to: WindowPlacement) {
+        let Some(which) = which else { return };
+        if to.minimized || to.maximized || to.full_screen {
+            return;
+        }
+        let frame = Frame { at: to.position, size: to.content_size, scale: to.scale };
+        self.settings.windows.insert(which.key().to_owned(), frame);
+    }
+
+    /// Gives a panel a window, or comes to it if it has one. It is where it was let go, if it was
+    /// pulled out.
+    pub fn take_out(&mut self, panel: Panel, at: Option<(i32, i32)>) {
+        self.settings.panels.part(panel);
+        self.windows.let_go = at;
+        self.keep_settings();
+    }
+
+    /// Has the game be played in a window that belongs to the editor instead of its tab.
+    pub fn take_out_game(&mut self, at: Option<(i32, i32)>) {
+        self.windows.plays = true;
+        self.windows.let_go = at;
+        self.close_file(crate::playing::PLACE);
+    }
+
+    /// Does a command, wherever it was asked for. What it shows is mostly in the main window.
+    pub fn command(&mut self, command: Command, tx: &mut Tx) {
+        let Some(here) = Beside::here(tx).or(self.windows.front) else {
+            return command.run(self, tx);
+        };
+        if command == Command::CloseFile {
+            if let Some(it) = self.windows.open.iter().find(|it| it.which == here) {
+                it.handle.close();
+            }
+            return;
+        }
+        if Beside::here(tx).is_none() {
+            // It came from the menu bar, and the main window does it.
+            if command.is_seen(self) {
+                tx.focus_window(MAIN);
+            }
+            command.run(self, tx);
+        } else if command.is_seen(self) {
+            self.leaves_to_main(tx, move |app, tx| command.run(app, tx));
+        } else {
+            self.tell(None, move |app, tx| command.run(app, tx));
         }
     }
 }
 
-/// The keys of a window that is there to do one thing.
+/// The keys of the windows beside the main one, once nothing in them has taken them.
 fn on_key(app: &mut App, key: &KeyEvent, tx: &mut Tx) -> bool {
-    let is_close = Command::of(key, app, tx) == Some(Command::CloseFile);
-    match key.key {
-        Key::Enter => app.build_game(),
-        Key::Escape => tx.close_window(),
-        _ if is_close => tx.close_window(),
-        _ => return false,
+    if Beside::here(tx) == Some(Beside::Build) {
+        match key.key {
+            Key::Enter => app.build_game(),
+            Key::Escape => tx.close_window(),
+            _ if Command::of(key, app, tx) == Some(Command::CloseFile) => tx.close_window(),
+            _ => return false,
+        }
+        return true;
     }
+    let Some(command) = Command::of(key, app, tx) else { return false };
+    app.command(command, tx);
     true
 }

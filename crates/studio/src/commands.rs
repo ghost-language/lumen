@@ -110,6 +110,8 @@ pub enum Command {
     ManageModels,
     /// Shows a panel, or hides it.
     Panel(Panel),
+    /// Gives a panel a window of its own.
+    TakeOut(Panel),
     /// Something that is done with the file that is seen, as a file.
     File(FileAct),
     /// Something that is done to the sprite that is seen.
@@ -213,6 +215,7 @@ impl Command {
         let of_fonts = font_act::ALL.iter().map(|it| Font(it.0));
         let of_sprites = act::ALL.iter().map(|it| Sprite(it.0));
         let panels = Panel::ALL.into_iter().map(Command::Panel);
+        let taken_out = Panel::ALL.into_iter().map(TakeOut);
         // These are among the app's own already.
         let is_own = |it: &FileAct| matches!(it, FileAct::Outside | FileAct::Beside);
         // These are about the list of files, where they have a menu and keys.
@@ -222,6 +225,7 @@ impl Command {
             .into_iter()
             .chain(of_files.map(Command::File))
             .chain(panels)
+            .chain(taken_out)
             .chain(of_sprites)
             .chain(of_maps)
             .chain(of_texts)
@@ -268,8 +272,9 @@ impl Command {
             Bottom => either(app.is_open(Dock::Bottom), "Hide Bottom Panel", "Show Bottom Panel"),
             Command::Panel(panel) => {
                 let [show, hide] = docks::said(panel);
-                either(app.is_in_sight(panel), hide, show)
+                either(app.is_in_sight(panel) && app.home(panel).is_none(), hide, show)
             }
+            TakeOut(_) => self.title(),
             ResetPanels | NewChat | ChatChanges => self.title(),
             AddToChat => {
                 either(app.selected_lines().is_some(), "Add Selection to Chat", "Add File to Chat")
@@ -301,6 +306,7 @@ impl Command {
             Right => "Toggle Right Sidebar",
             Bottom => "Toggle Bottom Panel",
             Command::Panel(panel) => docks::said(panel)[0],
+            TakeOut(panel) => docks::taken_out(panel),
             ResetPanels => "Reset Panel Layout",
             Theme => "Toggle Light or Dark Theme",
             Themes => "Color Theme",
@@ -402,6 +408,7 @@ impl Command {
             Right => &icons::SIDE_RIGHT,
             Bottom => &icons::SIDE_BOTTOM,
             Command::Panel(panel) => docks::icon_of(panel),
+            TakeOut(_) => &icons::APP,
             ResetPanels => &icons::COME_BACK,
             ReadAgain => &icons::AGAIN,
             Build => &icons::PACKAGE,
@@ -469,7 +476,13 @@ impl Command {
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             NewChat | AddToChat | ChatChanges | ManageModels => &[],
-            ResetPanels | Command::Panel(_) | ShowFolder | OpenOutside | Theme | Themes => &[],
+            ResetPanels
+            | Command::Panel(_)
+            | TakeOut(_)
+            | ShowFolder
+            | OpenOutside
+            | Theme
+            | Themes => &[],
             OpenPackage | CloseFolders | Command::File(_) => &[],
         }
     }
@@ -495,6 +508,33 @@ impl Command {
             _ => {}
         }
         Some(written(&Chord::parse(self.chords().first()?).ok()?))
+    }
+
+    /// Whether something comes to be seen in the main window that somebody would look at then.
+    pub fn is_seen(self, app: &App) -> bool {
+        let is_done_at_once = matches!(
+            self,
+            Play | Stop
+                | Save
+                | SaveAll
+                | Keep
+                | ReadAgain
+                | Larger
+                | Smaller
+                | UsualSize
+                | Theme
+                | Build
+                | ShowFolder
+                | ResetPanels
+                | Command::Panel(_)
+                | TakeOut(_)
+                | Sprite(_)
+                | Map(_)
+                | Song(_)
+                | Particles(_)
+                | Font(_)
+        );
+        !is_done_at_once || self.name(app).ends_with('…') && self != Build
     }
 
     /// The one that a key does. If there are two, it is the one that has something to do.
@@ -550,6 +590,7 @@ impl Command {
             ChatChanges => app.chatting.talk().is_some_and(|it| !it.changes.is_empty()),
             ManageModels => true,
             Command::Panel(panel) => app.has(panel),
+            TakeOut(panel) => app.has(panel) && app.home(panel).is_none(),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
             New | Open | OpenPackage | Find | Commands | Theme | Themes | Settings | Docs
             | SearchDocs | ResetPanels => true,
@@ -609,6 +650,8 @@ impl Command {
             Left => app.toggle(Dock::Left),
             Right => app.toggle(Dock::Right),
             Bottom => app.toggle(Dock::Bottom),
+            Command::Panel(panel) if let Some(home) = app.home(panel) => app.open_window(home, tx),
+            TakeOut(panel) => app.take_out(panel, None),
             Command::Panel(Panel::Chat) if !app.is_in_sight(Panel::Chat) => app.show_chat(tx),
             Command::Panel(panel) => app.show_or_hide(panel),
             NewChat => app.new_chat(tx),

@@ -70,6 +70,22 @@ pub fn said(panel: Panel) -> [&'static str; 2] {
     }
 }
 
+/// How it is said that a panel gets a window of its own.
+pub fn taken_out(panel: Panel) -> &'static str {
+    match panel {
+        Panel::Files => "Move Files into New Window",
+        Panel::Search => "Move Search into New Window",
+        Panel::Outline => "Move Outline into New Window",
+        Panel::Details => "Move Details into New Window",
+        Panel::Colors => "Move Colors into New Window",
+        Panel::Game => "Move Game Variables into New Window",
+        Panel::Preview => "Move Preview into New Window",
+        Panel::Output => "Move Output into New Window",
+        Panel::Problems => "Move Problems into New Window",
+        Panel::Chat => "Move Chat into New Window",
+    }
+}
+
 pub fn icon_of(panel: Panel) -> &'static Icon {
     match panel {
         Panel::Files => &icons::FOLDER,
@@ -91,7 +107,7 @@ impl App {
         let content = self.opened().map(|it| &it.content);
         match panel {
             Panel::Files => true,
-            Panel::Search => self.searching.is_open,
+            Panel::Search => self.searching.is_open || self.home(panel).is_some(),
             Panel::Outline => {
                 let is_told = |it: &TextEditor| it.is_ghost() || it.has_page();
                 self.reading().is_some()
@@ -126,7 +142,7 @@ impl App {
         let groups = self.panels().groups(dock).iter().enumerate();
         let seen = groups.filter_map(|(at, group)| {
             let panels = group.panels.iter().copied().enumerate();
-            let panels: Vec<_> = panels.filter(|it| self.has(it.1)).collect();
+            let panels: Vec<_> = panels.filter(|it| self.is_docked(it.1)).collect();
             let shown = panels.iter().map(|it| it.1).find(|it| *it == group.shown);
             let shown = shown.or(panels.first().map(|it| it.1))?;
             Some(Seen { at, share: group.share, panels, shown })
@@ -136,7 +152,12 @@ impl App {
 
     fn is_empty(&self, dock: Dock) -> bool {
         let mut panels = self.panels().groups(dock).iter().flat_map(|it| &it.panels);
-        !panels.any(|it| self.has(*it))
+        !panels.any(|it| self.is_docked(*it))
+    }
+
+    /// Whether a panel is among those beside the page, with something to show.
+    fn is_docked(&self, panel: Panel) -> bool {
+        self.has(panel) && self.home(panel).is_none()
     }
 
     /// The left side as it is seen, which is closed if it has nothing.
@@ -211,6 +232,7 @@ impl App {
     /// How wide a panel is.
     pub fn panel_width(&self, panel: Panel) -> f32 {
         match self.panels().find(panel) {
+            _ if self.home(panel).is_some() => self.apart_width.get()[panel as usize],
             Some((Dock::Left, ..)) => self.sidebar.width(),
             Some((Dock::Bottom, at, _)) => {
                 let side = self.side(Dock::Bottom);
@@ -224,6 +246,9 @@ impl App {
 
     /// Whether somebody sees a panel now.
     pub fn is_in_sight(&self, panel: Panel) -> bool {
+        if self.home(panel).is_some() {
+            return true;
+        }
         self.panels().find(panel).is_some_and(|(dock, at, _)| {
             self.is_open(dock) && self.side(dock).iter().any(|it| it.at == at && it.shown == panel)
         })
@@ -237,6 +262,9 @@ impl App {
     /// Shows a panel, wherever it is.
     pub fn reveal(&mut self, panel: Panel) {
         self.turn_panel_to(panel);
+        if self.home(panel).is_some() {
+            return;
+        }
         if let Some((dock, ..)) = self.panels().find(panel) {
             self.set_open(dock, true);
         }

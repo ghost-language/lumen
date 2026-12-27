@@ -34,5 +34,5 @@ pub use panels::{Dock, Group, Panel, Panels, Spot};
 pub use picture::{Picture, palette};
 pub use project::{File, Kind, Project, size_words};
 pub use run::{End, Player, Run, home, shown};
-pub use settings::{Coding, Letters, OpenTab, Settings, Side};
+pub use settings::{Coding, Frame, Letters, OpenTab, Settings, Side};
 pub use tree::{Row, folders_of};
