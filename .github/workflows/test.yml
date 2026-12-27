@@ -17,21 +17,29 @@ permissions:
 jobs:
 
   test:
-    name: ${{ matrix.part }} (${{ matrix.os }})
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel]
         # The engine is tested on its own, with the features that it is released with. Its tests
-        # package a game and build one, and run both.
-        part: [engine, app]
+        # package a game and build one, and run both. A Mac does all of it in one job, because
+        # GitHub gives us five of them at a time, for everything that runs.
         include:
-          - part: engine
-            crates: -p lumen
-          - part: app
-            crates: -p studio -p studio-core
+          - name: engine (ubuntu-latest)
+            os: ubuntu-latest
+            cache: test-engine
+            engine: true
+          - name: app (ubuntu-latest)
+            os: ubuntu-latest
+            cache: test-app
+            app: true
+          - name: macos-15-intel
+            os: macos-15-intel
+            cache: test
+            engine: true
+            app: true
     env:
       # Neither is of use to a computer that is thrown away, and both take time and room.
       CARGO_INCREMENTAL: 0
@@ -46,10 +54,25 @@ jobs:
     - name: Set up Rust
       uses: ./.github/actions/setup-rust
       with:
-        cache: test-${{ matrix.part }}
+        cache: ${{ matrix.cache }}
 
-    - name: Build the tests
-      run: cargo test --locked --no-run ${{ matrix.crates }}
+    - name: Test the installer
+      if: runner.os == 'macOS'
+      run: ./install_test.sh
 
-    - name: Test
-      run: cargo test --locked ${{ matrix.crates }}
+    - name: Build the engine's tests
+      if: matrix.engine
+      run: cargo test --locked --no-run -p lumen
+
+    - name: Test the engine
+      if: matrix.engine
+      run: cargo test --locked -p lumen
+
+    # Also when the engine's have failed, to know of everything at once.
+    - name: Build the app's tests
+      if: ${{ !cancelled() && matrix.app }}
+      run: cargo test --locked --no-run -p studio -p studio-core
+
+    - name: Test the app
+      if: ${{ !cancelled() && matrix.app }}
+      run: cargo test --locked -p studio -p studio-core
