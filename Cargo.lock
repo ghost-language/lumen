@@ -310,7 +310,7 @@ dependencies = [
 [[package]]
 name = "ghost-lang"
 version = "1.0.0"
-source = "git+https://github.com/ghost-language/ghost?rev=31c40ad58238850ecf7492dbc74ba8588f9e2042#31c40ad58238850ecf7492dbc74ba8588f9e2042"
+source = "git+https://github.com/ghost-language/ghost?rev=dd45029ae489c9ac96c4c35488fcb375608895b5#dd45029ae489c9ac96c4c35488fcb375608895b5"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -503,7 +503,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lumen"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "ghost-lang",
  "gilrs",
@@ -516,6 +516,7 @@ dependencies = [
  "rune-jpeg",
  "rune-json",
  "rune-media-av",
+ "rune-objc",
  "rune-sha",
  "rune-transfer",
  "rune-wgsl",
@@ -525,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-cli"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "lumen",
  "lumen-tools",
@@ -534,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-tools"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "ghost-lang",
  "lumen",
@@ -1657,7 +1658,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "studio"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "ghost-lang",
  "lumen",
@@ -1674,7 +1675,7 @@ dependencies = [
 
 [[package]]
 name = "studio-chat"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "lumen-tools",
  "rune-http",
@@ -1687,7 +1688,7 @@ dependencies = [
 
 [[package]]
 name = "studio-core"
-version = "1.0.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "ghost-lang",
  "regex",

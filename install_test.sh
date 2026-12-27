@@ -139,7 +139,7 @@ refuses "its checksum is wrong"
 sums
 grep -v linux_amd64 "$folder/files/checksums.txt" >"$folder/some"
 mv "$folder/some" "$folder/files/checksums.txt"
-refuses "no package of Lumen 1.2.3 for this system (linux_amd64)"
+refuses "no package of Lumen 1.2.3 for Linux on x86-64"
 sums
 rm "$folder/files/lumen_1.2.3_linux_amd64.tar.gz"
 refuses "could not download lumen_1.2.3_linux_amd64.tar.gz"
@@ -153,6 +153,55 @@ before=$home
 install MACHINE=aarch64 LUMEN_HOME="$before/.lumen"
 case "$said" in *"does not run on this computer"*) ;; *) wrong "a program that does not run" ;; esac
 [ "$("$before/.lumen/bin/lumen")" = linux_arm64 ] || wrong "keeping the one that runs"
+
+# In a terminal it draws, and gives the terminal back however it ends.
+cat >"$folder/terminal.py" <<'TERMINAL'
+import os, pty, sys
+program, screen = pty.fork()
+if program == 0:
+    os.execvp("sh", ["sh", "-c", 'exec "$SHELL_TO_TRY" <install.sh'])
+while True:
+    try:
+        said = os.read(screen, 4096)
+    except OSError:  # Linux says so when the program has gone.
+        break
+    if not said:
+        break
+    sys.stdout.buffer.write(said)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(program, 0)[1]))
+TERMINAL
+draws() {
+	what=$1
+	shift
+	number=$((number + 1))
+	home="$folder/home $number"
+	status=0
+	said=$(env -u CI -u NO_COLOR -u XDG_DATA_HOME FILES="$folder/files" PATH="$folder/fake:$PATH" HOME="$home" \
+		SYSTEM=Linux MACHINE=x86_64 LUMEN_APPS="$home/Apps" LUMEN_STUDIO=no TERM=xterm-256color \
+		LC_ALL=en_US.UTF-8 "$@" python3 "$folder/terminal.py" 2>&1) || status=$?
+	case "$said" in *"$what"*) ;; *) wrong "drawing $what" ;; esac
+	case "$said" in *"[?25l"*"[?25h"*) ;; *) wrong "giving back the cursor after $what" ;; esac
+	set -- "$home"/.lumen/.install.*
+	[ ! -e "$1" ] || wrong "drawing $what leaves something behind"
+}
+echo 'echo "linux_amd64"' >"$folder/made/lumen"
+tar -czf "$folder/files/lumen_1.2.3_linux_amd64.tar.gz" -C "$folder/made" lumen
+sums
+for shell in sh bash; do
+	draws "Installed in ~/.lumen/bin" SHELL_TO_TRY=$shell
+	[ "$status" = 0 ] || wrong "drawing with $shell"
+	[ "$("$home/.lumen/bin/lumen")" = linux_amd64 ] || wrong "installing while it draws with $shell"
+	case "$said" in *"▄▀   ▀▄"*"100%"*"▄█████▄"*"run a game"*) ;; *) wrong "all of the picture with $shell" ;; esac
+done
+draws "Installed in ~/.lumen/studio" SHELL_TO_TRY=sh LUMEN_STUDIO=yes
+[ "$status" = 0 ] && [ "$("$home/.lumen/bin/lumen-studio")" = linux_amd64 ] || wrong "the app while it draws"
+draws "Installed in ~/Apps" SHELL_TO_TRY=sh LUMEN_STUDIO=yes SYSTEM=Darwin
+[ "$status" = 0 ] && [ -x "$home/Apps/Lumen Studio.app/Contents/MacOS/lumen" ] || wrong "the app on a Mac while it draws"
+draws "could not download version 9.9.9" SHELL_TO_TRY=sh LUMEN_VERSION=9.9.9
+[ "$status" = 1 ] || wrong "drawing a failure"
+echo more >>"$folder/files/lumen_1.2.3_linux_amd64.tar.gz"
+draws "its checksum is wrong" SHELL_TO_TRY=sh
+[ "$status" = 1 ] || wrong "drawing a damaged archive"
 
 # Half of the script does nothing at all.
 lines=$(($(wc -l <install.sh) - 1))

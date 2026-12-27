@@ -1006,6 +1006,34 @@ fn files_have_tabs() {
     assert!(!window.state.right().is_open());
 }
 
+#[test]
+fn a_tab_shows_what_closes_it_under_the_pointer() {
+    let game = Game::new("tabs-close");
+    for name in ["a.gs", "b.gs"] {
+        fs::write(game.0.join(name), "let x = 1;\n").unwrap();
+    }
+    let mut window = window(Some(&game));
+    press_twice(&mut window, "a.gs");
+    press_twice(&mut window, "b.gs");
+    let opacity = |window: &Runtime<App>, name: &str| {
+        window.find_by_role("button", &format!("Close {name}")).unwrap().opacity
+    };
+    assert_eq!([opacity(&window, "a.gs"), opacity(&window, "b.gs")], [0.0, 1.0]);
+    let (x, y) = window.find("tab a.gs").unwrap();
+    window.pointer_move(x, y);
+    settle(&mut window);
+    assert_eq!([opacity(&window, "a.gs"), opacity(&window, "b.gs")], [1.0, 1.0]);
+
+    // One that isn't saved has a dot there, until the pointer comes.
+    window.update(|app, _| app.text_mut().unwrap().set_text("let x = 2;\n"));
+    settle(&mut window);
+    assert_eq!(opacity(&window, "b.gs"), 0.0);
+    let (x, y) = window.find("tab b.gs").unwrap();
+    window.pointer_move(x, y);
+    settle(&mut window);
+    assert_eq!([opacity(&window, "a.gs"), opacity(&window, "b.gs")], [0.0, 1.0]);
+}
+
 /// Every tab of every page. The page that has the keys has a star.
 fn panes(window: &Runtime<App>) -> String {
     let all = &window.state.tabs;
@@ -1181,7 +1209,7 @@ fn every_file_is_searched_and_replaced_in() {
     assert_eq!(read("b.gs"), "let other = 2;\r\nlet ghost = 3;\r\n");
     assert_eq!(window.state.text().unwrap().text(), "let slime = 1;\n");
     // The panel goes away, and is empty of nothing when it comes back.
-    press(&mut window, "close-search");
+    press(&mut window, "Search/close");
     assert!(window.find("search").is_none());
     window.key(KeyEvent { key: Key::Command('f'), mods });
     settle(&mut window);

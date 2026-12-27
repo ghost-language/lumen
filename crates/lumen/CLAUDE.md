@@ -114,11 +114,11 @@ look at them after changing it.
 ### Releases
 
 `.github/workflows/build.yml` builds and packs the `lumen` command and the app for every platform,
-for each change of `main` and for a release. `test.yml` runs the tests, for those and for pull
-requests, which start from what `main` has built and so take a few minutes. `apple.yml` tries what
-was packed on a Mac with an Apple processor. `package.sh` puts the app together, with `lumen` in it
+for a release and when CI is run by hand. `test.yml` runs the tests on Linux, for those, for `main`
+and for pull requests, which start from what `main` has built and so take a few minutes. Macs only
+try what was packed for them: `build.yml` on one with an Intel processor, `apple.yml` on one from Apple. `package.sh` puts the app together, with `lumen` in it
 as a second program, and `package_test.sh` tries what came of it. People install with `install.sh`,
-which `install_test.sh` tests, and which depends on the names of the archives:
+which `install_test.sh` tests, which draws in a terminal as the one of Ghost does, and which depends on the names of the archives:
 `lumen_<version>_<platform>` and `lumen-studio_<version>_<platform>`. It takes the latest release,
 or the newest beta while there has been nothing else. There is no Homebrew cask and no crate. Before
 tagging, change the version in the `Cargo.toml` at the top.

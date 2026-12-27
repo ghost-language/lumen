@@ -13,6 +13,8 @@ use crate::paint::software::Software;
 use crate::sound::Sound;
 use crate::steps;
 use crate::terminal::warn;
+#[cfg(target_os = "macos")]
+use rune_objc::app_kit::NSCursor;
 use rune_window::application::ApplicationHandler;
 use rune_window::cursor::CursorIcon;
 use rune_window::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
@@ -23,6 +25,7 @@ use rune_window::event::{
 use rune_window::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use rune_window::icon::Icon;
 use rune_window::keyboard::PhysicalKey;
+use rune_window::platform::macos::WindowAttributesExtMacOS;
 use rune_window::window::{CursorGrabMode, Fullscreen, Theme, Window, WindowAttributes, WindowId};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -176,7 +179,45 @@ impl Stage for Seen {
 }
 
 /// The window, as a game sees it.
-struct Frame(Arc<Window>);
+struct Frame(Arc<Window>, Rc<Hiding>);
+
+/// When to hide the cursor on a Mac. A window there only gives it a picture that can't be seen,
+/// and macOS brings its own back now and then, as when the menu bar comes out. So the cursor
+/// itself is hidden, but only while it is over the window and the window has the keys: anywhere
+/// else, somebody needs it.
+#[derive(Default)]
+struct Hiding {
+    is_wanted: Cell<bool>,
+    is_inside: Cell<bool>,
+    is_focused: Cell<bool>,
+    is_hidden: Cell<bool>,
+}
+
+impl Hiding {
+    /// Whether the cursor has to be hidden now, or shown, if that is not how it is already. macOS
+    /// counts how often it is hidden, so it may only hear of changes.
+    fn change(&self) -> Option<bool> {
+        let hides = self.is_wanted.get() && self.is_inside.get() && self.is_focused.get();
+        (self.is_hidden.replace(hides) != hides).then_some(hides)
+    }
+
+    /// Notes something that it depends on, and follows it.
+    fn note(&self, what: &Cell<bool>, is: bool) {
+        what.set(is);
+        if let Some(hides) = self.change() {
+            hide_cursor(hides);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn hide_cursor(hides: bool) {
+    if hides { NSCursor::hide() } else { NSCursor::unhide() }
+}
+
+/// The window does all of it elsewhere.
+#[cfg(not(target_os = "macos"))]
+fn hide_cursor(_: bool) {}
 
 impl Stage for Frame {
     fn set_title(&self, title: &str) {
@@ -244,6 +285,7 @@ impl Stage for Frame {
 
     fn show_cursor(&self, shown: bool) {
         self.0.set_cursor_visible(shown);
+        self.1.note(&self.1.is_wanted, !shown);
     }
 
     fn set_hand(&self, is_hand: bool) {
@@ -309,6 +351,7 @@ struct Open {
     /// How large the window was last, in the units that a game uses.
     size: [i32; 2],
     mouse: Option<[f64; 2]>,
+    hiding: Rc<Hiding>,
     /// The last click: with what, when, where, and how many there were.
     click: Option<(Button, Instant, [f64; 2], u32)>,
     next: Option<Instant>,
@@ -323,8 +366,13 @@ impl Open {
     ) -> Result<Open, String> {
         let size = LogicalSize::new(f64::from(SIZE[0]), f64::from(SIZE[1]));
         // As every window until a game asks for another kind.
-        let attributes =
-            WindowAttributes::new().with_title("Lumen").with_inner_size(size).with_resizable(false);
+        // On the full screen of a Mac, the menu bar and the Dock would come out over a game whenever the
+        // mouse is at an edge, where many games scroll.
+        let attributes = WindowAttributes::new()
+            .with_title("Lumen")
+            .with_inner_size(size)
+            .with_resizable(false)
+            .with_borderless_game(true);
         let window = events
             .create_window(attributes)
             .map_err(|why| format!("can't open a window: {why}"))?;
@@ -337,10 +385,11 @@ impl Open {
         if let Some(why) = trouble {
             warn(format!("gamepads can't be used: {why}"));
         }
+        let hiding = Rc::new(Hiding::default());
         let engine = Engine::new(
             folder,
             Box::new(painter),
-            Box::new(Frame(window.clone())),
+            Box::new(Frame(window.clone(), hiding.clone())),
             pads,
             Sound::new(false),
             SIZE,
@@ -350,7 +399,7 @@ impl Open {
             game.watch();
         }
         game.start(main);
-        Ok(Open { window, game, engine, size: SIZE, mouse: None, click: None, next: None })
+        Ok(Open { window, game, engine, size: SIZE, mouse: None, hiding, click: None, next: None })
     }
 
     /// Tells the game of a size that it did not ask for itself.
@@ -419,11 +468,21 @@ impl Open {
         match event {
             WindowEvent::CloseRequested => self.game.handle(Event::Close),
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.follow_size(),
-            WindowEvent::Focused(is_focused) => self.game.handle(Event::Focused(is_focused)),
+            WindowEvent::Focused(is_focused) => {
+                self.hiding.note(&self.hiding.is_focused, is_focused);
+                self.game.handle(Event::Focused(is_focused));
+            }
+            WindowEvent::CursorEntered { .. } => self.hiding.note(&self.hiding.is_inside, true),
+            WindowEvent::CursorLeft { .. } => self.hiding.note(&self.hiding.is_inside, false),
             // What was down before the window had the keyboard is not for the game.
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => self.handle_key(event),
             WindowEvent::Ime(Ime::Commit(text)) => self.type_text(&text),
             WindowEvent::CursorMoved { position, .. } => {
+                // It is also heard of outside, while a button is held.
+                let size = self.window.inner_size();
+                let is_inside = (0.0..f64::from(size.width)).contains(&position.x)
+                    && (0.0..f64::from(size.height)).contains(&position.y);
+                self.hiding.note(&self.hiding.is_inside, is_inside);
                 let position = position.to_logical::<f64>(scale);
                 let to = [position.x, position.y];
                 let from = self.mouse.replace(to).unwrap_or(to);
@@ -554,5 +613,38 @@ mod tests {
         let system = System { why: || ExternalError::Ignored, ..System::new(&[]) };
         assert!(system.hold(true, false).is_err());
         assert_eq!(system.now.get(), CursorGrabMode::None);
+    }
+
+    #[test]
+    fn the_cursor_is_hidden_only_over_a_window_with_the_keys() {
+        let hiding = Hiding::default();
+        hiding.is_wanted.set(true);
+        assert_eq!(hiding.change(), None);
+        hiding.is_focused.set(true);
+        assert_eq!(hiding.change(), None);
+        hiding.is_inside.set(true);
+        assert_eq!(hiding.change(), Some(true));
+
+        // Each of the three brings it back.
+        for what in [&hiding.is_wanted, &hiding.is_focused, &hiding.is_inside] {
+            what.set(false);
+            assert_eq!(hiding.change(), Some(false));
+            what.set(true);
+            assert_eq!(hiding.change(), Some(true));
+        }
+    }
+
+    #[test]
+    fn only_changes_are_told() {
+        let hiding = Hiding::default();
+        [&hiding.is_wanted, &hiding.is_focused, &hiding.is_inside]
+            .iter()
+            .for_each(|it| it.set(true));
+        assert_eq!(hiding.change(), Some(true));
+        assert_eq!(hiding.change(), None);
+        hiding.is_inside.set(false);
+        assert_eq!(hiding.change(), Some(false));
+        hiding.is_focused.set(false);
+        assert_eq!(hiding.change(), None);
     }
 }

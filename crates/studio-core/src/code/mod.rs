@@ -59,7 +59,7 @@ pub enum Part {
 
 /// Names that are words where another name, a class or `...` follows, as in `private size`.
 /// Ghost's own `highlight.rs` has the same list.
-const WORDS: [&str; 11] = [
+const WORDS: [&str; 12] = [
     "abstract",
     "enum",
     "get",
@@ -71,6 +71,7 @@ const WORDS: [&str; 11] = [
     "readonly",
     "set",
     "static",
+    "type",
 ];
 
 /// The parts of a program that are not plain names, in order. It is Ghost's own scanner that
@@ -250,6 +251,7 @@ mod tests {
             told(program).into_iter().filter(|it| it.1 == Part::Word).map(|it| it.0).collect()
         };
         assert_eq!(words("private size; get;"), ["private"]);
+        assert_eq!(words("type Id = number; type(id);"), ["type", "="]);
         assert_eq!(words("let set = set;"), ["let", "="]);
     }
 
