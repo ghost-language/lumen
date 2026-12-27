@@ -78,7 +78,7 @@ Returns whether the pointer is visible.
 
 ### `setGrabbed(enabled: boolean)`
 
-Keeps the pointer inside the window.
+Keeps the pointer inside the window. A Mac can't do that, so there it does nothing.
 
 ### `setRelativeMode(enabled: boolean)`
 

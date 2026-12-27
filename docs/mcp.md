@@ -70,4 +70,5 @@ when you play it yourself.
 ## Security
 
 The server has no network access and opens no port. Its tools only write files inside of its folder. `play_game` runs the game's
-code, which can do everything that a game can, so most apps ask you before they use it.
+code, and that isn't kept to the folder: like any program, a game can read other files and start other programs. So most
+apps ask you before they use it.

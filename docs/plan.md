@@ -48,8 +48,7 @@ runs. These follow from that, and every feature is measured against them:
 5. One page has the keys, and the panels are about it. One that has nothing to say about it isn't
    there. The other files that are open are tabs over the page, or on pages beside it. What is used rarely is in the command palette and not on the screen.
 
-**Not in it:** 3D, visual scripting, an asset store, accounts of our own, plug-ins, building for
-another platform than the one it runs on.
+**Not in it:** 3D, visual scripting, an asset store, accounts of our own and plug-ins.
 
 ## 2. What it is built with
 
@@ -154,11 +153,7 @@ already have a window with *Restart* (`R`), which reads every file again.
 buttons of the system, which is what Lumen makes for a game that asks for nothing. Its size,
 and whether it is borderless or fills the screen, is for the game's code to say
 (`window.setMode`, `setBorderless`, `setFullscreen`). The editor has no setting for these.
-Later there can also be **the game inside
-the editor**, for who asks for it: Lumen is a library, a `Game` takes any `Painter` and
-any `Stage`, and `Game::restart` starts it afresh. *Untried:* a second `Painter` on Rune's
-device, painting into an `El::effect` slot. A game there has to be stopped if it never
-returns, which Ghost's `Interpreter::stopper()` is for.
+**The game inside the editor** is for who asks for it, with *Play in a tab* in the settings.
 
 ### Sprites
 **Built.** It is a whole editor and not a small one: [Aseprite](https://www.aseprite.org) is what it
