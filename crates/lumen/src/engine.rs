@@ -62,8 +62,8 @@ pub trait Stage {
     }
     /// Moves the cursor.
     fn move_cursor(&self, _x: f64, _y: f64) {}
-    /// Keeps the cursor inside, or holds it where it is, so that only how far the
-    /// mouse moves counts.
+    /// Keeps the cursor inside, where the system can do that, or holds it where it is, so
+    /// that only how far the mouse moves counts.
     fn hold_cursor(&self, _inside: bool, _still: bool) {}
     /// Whether the player is about to type, which a screen keyboard has to know.
     fn set_typing(&self, _enabled: bool) {}

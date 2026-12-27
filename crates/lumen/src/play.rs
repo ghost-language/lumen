@@ -18,6 +18,7 @@ use rune_objc::app_kit::NSCursor;
 use rune_window::application::ApplicationHandler;
 use rune_window::cursor::CursorIcon;
 use rune_window::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
+use rune_window::error::ExternalError;
 use rune_window::event::{
     DeviceEvent, DeviceId, ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent,
 };
@@ -301,18 +302,7 @@ impl Stage for Frame {
     }
 
     fn hold_cursor(&self, inside: bool, still: bool) {
-        let done = if still {
-            self.0
-                .set_cursor_grab(CursorGrabMode::Locked)
-                .or_else(|_| self.0.set_cursor_grab(CursorGrabMode::Confined))
-        } else if inside {
-            self.0
-                .set_cursor_grab(CursorGrabMode::Confined)
-                .or_else(|_| self.0.set_cursor_grab(CursorGrabMode::Locked))
-        } else {
-            self.0.set_cursor_grab(CursorGrabMode::None)
-        };
-        if let Err(why) = done {
+        if let Err(why) = hold(inside, still, |mode| self.0.set_cursor_grab(mode)) {
             warn(format!("can't hold the cursor: {why}"));
         }
     }
@@ -320,6 +310,27 @@ impl Stage for Frame {
     fn set_typing(&self, enabled: bool) {
         self.0.set_ime_allowed(enabled);
     }
+}
+
+/// Holds the cursor with what `grab` can do.
+fn hold(
+    inside: bool,
+    still: bool,
+    grab: impl Fn(CursorGrabMode) -> Result<(), ExternalError>,
+) -> Result<(), ExternalError> {
+    if still {
+        return grab(CursorGrabMode::Locked).or_else(|_| grab(CursorGrabMode::Confined));
+    }
+    if !inside {
+        return grab(CursorGrabMode::None);
+    }
+    grab(CursorGrabMode::Confined).or_else(|why| {
+        // It may have been held still until now. A cursor that gets out is better than one that
+        // doesn't move, with which nothing can be pointed at.
+        grab(CursorGrabMode::None)?;
+        // Not every system can do that, and a Mac is one that can't.
+        if matches!(why, ExternalError::NotSupported(_)) { Ok(()) } else { Err(why) }
+    })
 }
 
 /// What Rune tells of everything that happens.
@@ -554,6 +565,55 @@ impl ApplicationHandler for Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rune_window::error::NotSupportedError;
+
+    /// A system that can only do some of it, and how it holds the cursor.
+    struct System {
+        can: &'static [CursorGrabMode],
+        now: Cell<CursorGrabMode>,
+        why: fn() -> ExternalError,
+    }
+
+    impl System {
+        fn new(can: &'static [CursorGrabMode]) -> System {
+            let why = || ExternalError::NotSupported(NotSupportedError::new());
+            System { can, now: Cell::new(CursorGrabMode::None), why }
+        }
+
+        fn hold(&self, inside: bool, still: bool) -> Result<CursorGrabMode, ExternalError> {
+            hold(inside, still, |mode| {
+                if mode != CursorGrabMode::None && !self.can.contains(&mode) {
+                    return Err((self.why)());
+                }
+                self.now.set(mode);
+                Ok(())
+            })?;
+            Ok(self.now.get())
+        }
+    }
+
+    #[test]
+    fn a_cursor_that_cant_be_kept_inside_still_moves() {
+        let mac = System::new(&[CursorGrabMode::Locked]);
+        assert_eq!(mac.hold(true, false).unwrap(), CursorGrabMode::None);
+        assert_eq!(mac.hold(true, true).unwrap(), CursorGrabMode::Locked);
+        assert_eq!(mac.hold(true, false).unwrap(), CursorGrabMode::None);
+    }
+
+    #[test]
+    fn a_cursor_is_held_as_the_game_asks() {
+        let system = System::new(&[CursorGrabMode::Confined, CursorGrabMode::Locked]);
+        assert_eq!(system.hold(true, false).unwrap(), CursorGrabMode::Confined);
+        assert_eq!(system.hold(false, true).unwrap(), CursorGrabMode::Locked);
+        assert_eq!(system.hold(false, false).unwrap(), CursorGrabMode::None);
+    }
+
+    #[test]
+    fn a_failure_to_keep_the_cursor_inside_is_told() {
+        let system = System { why: || ExternalError::Ignored, ..System::new(&[]) };
+        assert!(system.hold(true, false).is_err());
+        assert_eq!(system.now.get(), CursorGrabMode::None);
+    }
 
     #[test]
     fn the_cursor_is_hidden_only_over_a_window_with_the_keys() {
