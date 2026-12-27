@@ -39,9 +39,9 @@ impl Shape {
 
     pub fn icon(self) -> &'static Icon {
         match self {
-            Shape::Game(System::Mac) => &icons::COMMAND,
-            Shape::Game(System::Windows) => &icons::TILES,
-            Shape::Game(System::Linux) => &icons::OUTPUT,
+            Shape::Game(System::Mac) => &icons::APPLE,
+            Shape::Game(System::Windows) => &icons::WINDOWS,
+            Shape::Game(System::Linux) => &icons::LINUX,
             Shape::Package => &icons::PACKAGE,
         }
     }

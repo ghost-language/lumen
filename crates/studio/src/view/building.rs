@@ -2,12 +2,13 @@
 
 use std::path::Path;
 
+use lumen::players::System;
 use rune::{El, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog};
 use studio_core::shown;
 
 use crate::app::App;
-use crate::building::{Building, Offer};
+use crate::building::{Building, Offer, Shape};
 use crate::explorer::FileAct;
 use crate::icons;
 use crate::parts::{line, sentence};
@@ -161,13 +162,15 @@ fn asking(app: &App, offers: &[Offer], look: &Look, layer: &mut Vec<El>) {
 /// Something that a game can be built as.
 fn tile(offer: &Offer, look: &Look) -> El {
     let (shape, is_chosen, can) = (offer.shape, offer.is_chosen, offer.can());
-    let color = if is_chosen { look.blue.ink } else { look.soft };
+    let color = if is_chosen { look.ink } else { look.soft };
+    // A square fills its room, and looks larger than the others for that.
+    let size = if shape == Shape::Game(System::Windows) { 23.0 } else { 28.0 };
     let [wide, tall] = TILE;
     let picture = row()
         .size(wide, tall)
         .fill(look.hover)
         .center()
-        .child(icon(shape.icon(), 26.0).color(color));
+        .child(icon(shape.icon(), size).color(color));
     look.choice(shape.name(), picture, is_chosen)
         .role("checkbox")
         .child(text(offer.about).font(SMALL).color(look.muted).mt(-4.0))

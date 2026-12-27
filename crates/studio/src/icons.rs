@@ -1,4 +1,5 @@
-//! The icons, which are Lucide's. `sun` is the logo, and is used for nothing else.
+//! The icons, which are Lucide's. The logos of systems are from Simple Icons. `sun` is the logo of
+//! Lumen, and is used for nothing else.
 
 use rune::Icon;
 
@@ -15,6 +16,7 @@ icons! {
     ALL_LAYERS = "layers";
     ANIMATION = "film";
     APP = "app-window";
+    APPLE = "brand-apple";
     ASTERISK = "asterisk";
     BACK = "rotate-ccw";
     BLUR = "droplet";
@@ -98,6 +100,7 @@ icons! {
     LAST = "skip-forward";
     LEFT = "arrow-left";
     LINE = "slash";
+    LINUX = "brand-linux";
     LIST = "list-filter";
     LIST_TREE = "list-tree";
     LOCK = "lock";
@@ -186,6 +189,7 @@ icons! {
     VARIABLE = "variable";
     WAND = "wand-sparkles";
     WHOLE_WORD = "whole-word";
+    WINDOWS = "brand-windows";
     WITHIN = "text-select";
     WRAP = "text-wrap";
     ZOOM = "zoom-in";
