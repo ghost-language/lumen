@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use rune::text::measure;
-use rune::{Color, Pixels, Shadow, TextStyle};
+use rune::{Color, Pixels, Shadow, Spring, TextStyle};
 use rune_kit::syntax::{Syntax, SyntaxTheme};
 use rune_kit::{
     ButtonMetrics, BySize, DialogMetrics, FieldMetrics, FocusRingMetrics, IconButtonMetrics, Kit,
@@ -48,6 +48,10 @@ pub const CODE: TextStyle = TextStyle::new(12.0, 400.0).mono().lh(20.0);
 pub const HEAD: f32 = 35.0;
 /// How round the corners of the tab are that is seen.
 pub const ROUND: f32 = 6.0;
+
+/// How a side of the window opens and closes: quickly enough that nobody waits for it, and slowly
+/// enough that one sees where it goes. Nothing in the app moves for longer.
+pub const SLIDE: Spring = Spring::new(0.2, 0.0);
 
 /// How round things are, by what they are.
 pub const CARD: f32 = 10.0;

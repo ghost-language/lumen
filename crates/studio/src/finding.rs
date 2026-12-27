@@ -57,6 +57,8 @@ impl App {
     /// Opens the bar that finds, with what is selected in it.
     pub fn begin_finding(&mut self, is_replacing: bool, tx: &mut Tx) {
         let Some(editor) = self.text() else { return };
+        // The text goes down at once, as somebody reads it.
+        tx.instant();
         let (from, to) = editor.edit.range();
         let chosen = editor.text()[from..to].to_owned();
         let finding = &mut self.finding;
@@ -79,6 +81,7 @@ impl App {
     }
 
     pub fn end_finding(&mut self, tx: &mut Tx) {
+        tx.instant();
         self.finding.is_open = false;
         self.finding.within = None;
         self.write_here(tx);

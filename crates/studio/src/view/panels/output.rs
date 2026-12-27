@@ -44,19 +44,20 @@ fn lines(app: &App, look: &Look) -> El {
     }
     let bar = look.bar();
     let look = Look::of(look.is_dark);
-    let rows = col().key("printed").w_full().growth(GrowthSpec::default()).virtual_rows(
-        app.printed.len(),
-        look.output.line_height,
-        |app: &App, at| Cow::Owned(name(app.printed.get(at).map_or(0, |it| it.0))),
-        move |app: &App, at| match app.printed.get(at) {
-            Some((_, Item::Line(said))) => line(said, &look),
-            Some((at, Item::Report { report, .. })) => {
-                report::report(at, report, app.chatting.is_there(), &look)
-            }
-            Some((_, Item::Note(note))) => self::note(note, &look),
-            None => el(),
-        },
-    );
+    let rows =
+        col().key("printed").w_full().growth(GrowthSpec::default()).instant_changes().virtual_rows(
+            app.printed.len(),
+            look.output.line_height,
+            |app: &App, at| Cow::Owned(name(app.printed.get(at).map_or(0, |it| it.0))),
+            move |app: &App, at| match app.printed.get(at) {
+                Some((_, Item::Line(said))) => line(said, &look),
+                Some((at, Item::Report { report, .. })) => {
+                    report::report(at, report, app.chatting.is_there(), &look)
+                }
+                Some((_, Item::Note(note))) => self::note(note, &look),
+                None => el(),
+            },
+        );
     col()
         .key(LINES)
         .w_full()

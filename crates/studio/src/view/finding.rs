@@ -1,7 +1,7 @@
 //! What is over the text while something is looked for: the words, what is written instead of
 //! them, and how many there are. Going to a line has a small card on it.
 
-use rune::{El, Key, KeyEvent, TextEdit, Tx, col, el, row, text};
+use rune::{El, Key, KeyEvent, TextEdit, Transition, Tx, col, el, row, text};
 use rune_kit::TextInput;
 
 use super::sprite::toggle;
@@ -197,6 +197,7 @@ pub fn line(app: &App, count: usize, look: &Look) -> Option<El> {
         .build(&look.kit);
     let it = row()
         .key("to-line")
+        .transition(Transition::none())
         .role("dialog")
         .label("Go to Line")
         .pin(None, Some(8.0), Some(110.0), None)

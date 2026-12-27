@@ -218,7 +218,7 @@ impl Side<'_> {
         let size = cx.layout_size(&key).unwrap_or_default();
         let mut inside = inside(app, seen.shown, look, cx, layer);
         if self.is_across() && is_last {
-            let close = |app: &mut App, _: &mut Tx| app.toggle(Dock::Bottom);
+            let close = |app: &mut App, tx: &mut Tx| app.toggle(Dock::Bottom, tx);
             let close = look.icon_button("close-output", &icons::CLOSE, "Hide Bottom Panel", close);
             inside.buttons.push(close);
             inside.wide += 28.0;
@@ -235,6 +235,8 @@ impl Side<'_> {
             | Panel::Problems
             | Panel::Game
             | Panel::Chat => "",
+            // The arrows go past many, and each is there at once.
+            Panel::Preview if let Some(it) = &app.previewing.listed => &it.file.path,
             _ => app.shown_path(),
         };
         let body = col().key(format!("inside {} {of}", name(seen.shown))).w_full().h_full();
@@ -242,6 +244,13 @@ impl Side<'_> {
         let card = card
             .child(el().key("inside").w_full().grow(1.0).min_h(0.0).child(body))
             .children(self.mark(seen, &key, size, cx));
+        let card = if seen.shown == Panel::Preview {
+            card.on_hover_change(|app: &mut App, is_over, _: &mut Tx| {
+                app.previewing.is_pointed = is_over;
+            })
+        } else {
+            card
+        };
         self.takes(card, seen, &key, size, cx)
     }
 

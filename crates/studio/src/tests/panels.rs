@@ -5,7 +5,9 @@ use studio_core::{Dock, Panels};
 
 use super::texts::{editing, put_caret};
 use super::*;
+use crate::choosing::How;
 use crate::docks::name;
+use crate::explorer::Spot;
 use crate::windows::Beside;
 
 /// The panels of a side as they are seen, with `|` between groups and `[]` around the one that is
@@ -325,4 +327,60 @@ fn details_say_which_files_name_one() {
     settle(&mut window);
     press(&mut window, "used player.gs");
     assert_eq!(window.state.shown_path(), "player.gs");
+}
+
+#[test]
+fn the_preview_follows_the_arrows_in_the_list_of_files() {
+    let game = Game::new("preview-arrows");
+    fs::create_dir_all(game.0.join("art")).unwrap();
+    fs::copy(game.0.join("resources/hero.png"), game.0.join("art/a.png")).unwrap();
+    fs::copy(game.0.join("resources/hero.png"), game.0.join("art/b.png")).unwrap();
+    fs::write(game.0.join("art/c.gs"), "let speed = 4;\n".repeat(9000)).unwrap();
+    fs::write(game.0.join("art/d.md"), "# Notes\n\nSome words.\n").unwrap();
+    fs::write(game.0.join("art/e.wav"), "no sound").unwrap();
+    let mut window = window(Some(&game));
+    press(&mut window, "main.gs");
+    assert!(!window.state.has(Panel::Preview));
+    window.update(|app, tx| {
+        app.folders.insert("art".to_owned());
+        app.choose_file(&Spot::folder("art"), How::Alone);
+        app.go_to_files(tx);
+    });
+    settle(&mut window);
+    let listed = |window: &Runtime<App>| {
+        window.state.previewing.listed.as_ref().map(|it| it.file.path.clone())
+    };
+    // A folder has nothing to show.
+    assert_eq!(listed(&window), None);
+    // The next frame shows it, and nothing was opened.
+    for path in ["art/a.png", "art/b.png"] {
+        window.key(KeyEvent { key: Key::Down, mods: Mods::default() });
+        window.frame(1.0 / 60.0);
+        window.frame(1.0 / 60.0);
+        assert_eq!(listed(&window).as_deref(), Some(path));
+        assert!(window.state.is_in_sight(Panel::Preview));
+    }
+    settle(&mut window);
+    assert!(window.find("preview-shown").is_some());
+    assert_eq!(window.state.shown_path(), "main.gs");
+    // Looking closer at it leaves it there.
+    press(&mut window, "preview-closer");
+    assert_eq!(listed(&window).as_deref(), Some("art/b.png"));
+    // A long text is only read in part, up to the end of a line.
+    window.update(|app, tx| app.go_to_files(tx));
+    settle(&mut window);
+    type_key(&mut window, Key::Down);
+    let Some(Content::Text(editor)) = window.state.previewing.listed.as_ref().map(|it| &it.content)
+    else {
+        panic!("`art/c.gs` isn't shown as a text")
+    };
+    assert!(editor.text().len() < 64_000 && editor.text().ends_with("= 4;"));
+    type_key(&mut window, Key::Down);
+    assert!(window.find("page-beside").is_some());
+    type_key(&mut window, Key::Down);
+    assert!(window.find("no-preview").is_some());
+    // Opening one shows what is always seen of it.
+    type_key(&mut window, Key::Up);
+    press(&mut window, "preview-open");
+    assert_eq!((window.state.shown_path(), listed(&window)), ("art/d.md", None));
 }

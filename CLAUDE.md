@@ -73,8 +73,9 @@ what it has to look like.
   `docks.rs` says which have something to show now, and opens the sides; ask it (`is_in_sight`, `reveal`) and never
   a side. `view/panels/mod.rs` draws the groups, their tabs, and where one that is dragged would go; what is in a
   panel is in a file of its own there. A new one needs an entry in each of the three, and in `docs/panels.md`.
-- `previewing.rs` is what the preview has beside what is open: its camera, its ground, and the file
-  that a program names. `view/panels/preview.rs` draws it.
+- `previewing.rs` is what the preview has beside what is open: its camera, its ground, the file
+  that a program names, and the one that the arrows are at in the list of files, which `files::glance` reads
+  without opening it. `view/panels/preview.rs` draws it.
 - `commands.rs` has everything that can be done from anywhere, once. The keys, menus, tooltips,
   the palette and the settings' page of keys are made from it.
 - Lumen is a crate that the app is built with. `studio_core::run` runs a game as a process of its own: the
@@ -124,7 +125,10 @@ what it has to look like.
   `pictures.rs` has the pictures in it.
 - `theme.rs` has every colour, letter size and radius, taken from Lumen's error window. It
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
-  but for the picture of a new game.
+  but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.
+  What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
+  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
+  films the window and holds it to that.
 - `fonts.rs` has the three fonts that can be chosen. The one of the interface and the one of code are
   the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's is named. Code is
   drawn with `look.code` and what is printed with `look.output`, never with `CODE`.

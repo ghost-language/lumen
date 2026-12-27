@@ -1,6 +1,6 @@
 //! What the app remembers while it is open, and what can be done to it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,7 +32,7 @@ use crate::chatting::{self, Chatting};
 use crate::checking::Checking;
 use crate::commands::Command;
 use crate::comparing::Comparing;
-use crate::docks::Moving;
+use crate::docks::{Moving, Sides};
 use crate::docs;
 use crate::explorer::{self, Explorer, Naming};
 use crate::files::{self, Content, Opened};
@@ -149,6 +149,10 @@ pub struct App {
     pub width: Cell<f32>,
     pub height: Cell<f32>,
     pub theme: Cell<&'static Theme>,
+    /// How its sides were then.
+    pub sides: RefCell<Sides>,
+    /// When it was looked last whether something has changed, in seconds.
+    pub time: f64,
     /// Whether that was dark before the list of themes was opened.
     pub was_dark: bool,
     /// The example of a page that was copied last, and for how long that is said.
@@ -309,6 +313,8 @@ impl App {
             width: Cell::new(f32::INFINITY),
             height: Cell::new(f32::INFINITY),
             theme: Cell::new(Theme::named(None, false)),
+            sides: RefCell::default(),
+            time: 0.0,
             was_dark: false,
             moving: Moving::default(),
             previewing: Previewing::default(),
@@ -384,6 +390,7 @@ impl App {
 
     /// Looks at what changes by itself: a game that runs, and a sound that plays.
     pub fn poll(&mut self, time: f64, tx: &mut Tx) -> bool {
+        self.time = time;
         if !self.is_dressed {
             self.is_dressed = true;
             if self.settings.is_dark.is_some() {
@@ -1116,6 +1123,12 @@ impl App {
 
     /// Goes where a link of the open page leads.
     pub fn follow(&mut self, link: &str, tx: &mut Tx) {
+        let from = self.opened().map(|it| it.file.clone());
+        self.follow_from(from.as_ref(), link, tx);
+    }
+
+    /// Goes where a link of a page leads that is in a file.
+    pub fn follow_from(&mut self, file: Option<&File>, link: &str, tx: &mut Tx) {
         if link.contains("://") || link.starts_with("mailto:") {
             if let Err(why) = tx.open_url(link) {
                 self.problem = Some(format!("can't open `{link}`: {why}"));
@@ -1125,8 +1138,8 @@ impl App {
         if self.follow_doc(link, tx) {
             return;
         }
-        let from = self.project.as_ref().zip(self.opened());
-        match from.and_then(|(project, opened)| project.linked(&opened.file, link)).cloned() {
+        let from = self.project.as_ref().zip(file);
+        match from.and_then(|(project, file)| project.linked(file, link)).cloned() {
             Some(file) => self.open_file(&file),
             None => self.problem = Some(format!("can't find `{link}`")),
         }
@@ -1811,6 +1824,16 @@ pub const SCENES: &[Scene] = &[
     ("files-chosen", |app| {
         app.sample_text(|_| {});
         app.sample_chosen();
+    }),
+    ("files-arrows", |app| {
+        app.sample_text(|_| {});
+        app.folders.insert("resources".to_owned());
+        let picture = app.listed().into_iter().find(|it| it.path.ends_with(".png"));
+        if let Some(it) = picture {
+            app.explorer.choice.at = Some(it.clone());
+            app.explorer.choice.all = [it].into();
+            app.explorer.choice.has_keys = true;
+        }
     }),
     ("files-throwing", |app| {
         app.sample_text(|_| {});

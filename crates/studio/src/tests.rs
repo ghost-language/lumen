@@ -40,6 +40,7 @@ mod chat;
 mod docs;
 mod explorer;
 mod maps;
+mod motion;
 mod panels;
 mod particles;
 mod pixel_fonts;

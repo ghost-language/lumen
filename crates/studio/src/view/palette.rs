@@ -260,6 +260,7 @@ pub fn palette(app: &App, look: &Look, layer: &mut Vec<El>) {
             .w_full()
             .padding(6.0)
             .growth(GrowthSpec::default())
+            .instant_changes()
             .virtual_rows(
                 found.len(),
                 ROW,

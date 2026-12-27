@@ -449,6 +449,9 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .scroll_fade(ScrollFade::strength(24.0))
+        // Rows arrive like the lines of a chat if nothing says otherwise: a folder that was closed
+        // stayed as it was for a moment, and then took half a second.
+        .instant_changes()
         .child(col().w_full().min_h_frac(1.0).child(rows).child(takes(rest, "")))
         .scroll_bar_styled(look.bar());
     let place = el().w_full().grow(1.0).min_h(0.0);

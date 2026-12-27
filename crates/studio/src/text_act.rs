@@ -257,6 +257,7 @@ pub fn on_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
 /// Goes back by one: an open report closes, then the bar that finds, and then there is one caret.
 fn escape(app: &mut App, tx: &mut Tx) -> bool {
     if app.finding.line.take().is_some() || std::mem::take(&mut app.finding.is_open) {
+        tx.instant();
         app.write_here(tx);
         return true;
     }

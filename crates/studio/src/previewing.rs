@@ -3,7 +3,7 @@
 
 use std::cell::{Ref, RefCell};
 use std::collections::BTreeSet;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rune::Tx;
 use rune_kit::syntax::Syntax;
@@ -48,6 +48,11 @@ pub type Named = (usize, String);
 /// names.
 type Read = (String, u64, usize, Vec<Named>);
 
+/// A file that takes longer than this to read is one that somebody would notice going past.
+const SLOW: Duration = Duration::from_millis(12);
+/// After one of those the next is read once the arrows have been still for so long.
+const REST: Duration = Duration::from_millis(120);
+
 #[derive(Default)]
 pub struct Previewing {
     pub ground: Ground,
@@ -56,6 +61,13 @@ pub struct Previewing {
     named: RefCell<Option<Read>>,
     /// The file that is seen for a program.
     pub beside: Option<Opened>,
+    /// The file that the arrows are at in the list of files, instead of the one that is open.
+    pub listed: Option<Opened>,
+    /// Whether the pointer is over the panel.
+    pub is_pointed: bool,
+    /// How long the last of them took to read, and which one is waited with, and since when.
+    took: Duration,
+    waits: Option<(String, Instant)>,
     /// The one that somebody chose, for as long as the caret stays in its line.
     chosen: Option<Named>,
     /// The heading that the page is at, for the source of one.
@@ -146,12 +158,88 @@ impl App {
     /// Goes on with what the preview shows. Says whether it is to be drawn again.
     pub fn go_on_with_preview(&mut self, tx: &mut Tx) -> bool {
         self.follow_uses();
+        let is_other = self.follow_listed(tx);
         self.art.is_previewed = self.is_in_sight(Panel::Preview);
         if !self.art.is_previewed {
             self.previewing.beside = None;
+            return is_other;
+        }
+        if self.previewing.listed.is_some() {
+            return is_other | self.play_listed(tx);
+        }
+        is_other | self.follow_headings(tx) | self.follow_named(tx)
+    }
+
+    /// The file that the arrows are at in the list, if that isn't the one that is open.
+    pub fn listed_file(&self) -> Option<&File> {
+        let choice = &self.explorer.choice;
+        let at = choice.at.as_ref().filter(|it| choice.has_keys && !it.is_folder)?;
+        let is_open = self.opened().is_some_and(|it| it.file.path == at.path);
+        self.project.as_ref()?.files.iter().find(|it| !is_open && it.path == at.path)
+    }
+
+    /// Has the preview show the file that the arrows are at. A folder leaves what was there, and so
+    /// does whoever looks closer at it with the pointer, which takes the keys from the list.
+    fn follow_listed(&mut self, tx: &mut Tx) -> bool {
+        let choice = &self.explorer.choice;
+        let stays = match (&choice.at, &self.previewing.listed) {
+            (Some(at), _) if at.is_folder && choice.has_keys => true,
+            (Some(at), Some(listed)) if !choice.has_keys && self.previewing.is_pointed => {
+                at.path == listed.file.path && Some(at) != self.seen_file().as_ref()
+            }
+            _ => false,
+        };
+        let file = self.listed_file().filter(|_| self.is_in_sight(Panel::Preview)).cloned();
+        let Some(file) = file else {
+            self.previewing.waits = None;
+            let is_left = !(stays && self.is_in_sight(Panel::Preview));
+            return is_left && self.previewing.listed.take().is_some();
+        };
+        if self.previewing.listed.as_ref().is_some_and(|it| it.file == file) {
+            self.previewing.waits = None;
             return false;
         }
-        self.follow_headings(tx) | self.follow_named(tx)
+        if self.previewing.took > SLOW {
+            let since = match &self.previewing.waits {
+                Some((path, since)) if *path == file.path => since.elapsed(),
+                _ => {
+                    self.previewing.waits = Some((file.path.clone(), Instant::now()));
+                    Duration::ZERO
+                }
+            };
+            if since < REST {
+                tx.wake_after(REST - since);
+                return false;
+            }
+        }
+        let Some(project) = &self.project else { return false };
+        let begun = Instant::now();
+        let mut opened = files::glance(project, &file);
+        self.show_whole(&mut opened);
+        self.previewing.took = begun.elapsed();
+        self.previewing.waits = None;
+        self.previewing.listed = Some(opened);
+        true
+    }
+
+    /// All of a sprite is seen, and not the tile that is drawn in.
+    fn show_whole(&self, opened: &mut Opened) {
+        if let Content::Sprite(editor) = &mut opened.content {
+            editor.sheet = None;
+            editor.refresh(&self.art);
+        }
+    }
+
+    fn play_listed(&mut self, tx: &mut Tx) -> bool {
+        let Some(Content::Sprite(editor)) =
+            self.previewing.listed.as_mut().map(|it| &mut it.content)
+        else {
+            return false;
+        };
+        let was = editor.preview.as_ref().map(|it| it.0.frame);
+        let soon: Option<Duration> = editor.go_on(&self.art);
+        soon.into_iter().for_each(|it| tx.wake_after(it));
+        was != editor.preview.as_ref().map(|it| it.0.frame)
     }
 
     /// Looks for the files that name the one that is seen, once for each.
@@ -189,15 +277,9 @@ impl App {
             .and_then(|path| project?.files.iter().find(|it| it.path == path).cloned());
         let is_new = self.previewing.beside.as_ref().map(|it| &it.file) != file.as_ref();
         if is_new {
-            let opened = file.zip(project).map(|(file, project)| files::open(project, &file));
+            let mut opened = file.zip(project).map(|(file, project)| files::open(project, &file));
+            opened.iter_mut().for_each(|it| self.show_whole(it));
             self.previewing.beside = opened;
-            if let Some(Content::Sprite(editor)) =
-                self.previewing.beside.as_mut().map(|it| &mut it.content)
-            {
-                // All of it is seen, and not the tile that is drawn in.
-                editor.sheet = None;
-                editor.refresh(&self.art);
-            }
         }
         let Some(Content::Sprite(editor)) =
             self.previewing.beside.as_mut().map(|it| &mut it.content)

@@ -299,6 +299,7 @@ fn characters(
         .label("Characters")
         .w_full()
         .growth(GrowthSpec::default())
+        .instant_changes()
         .virtual_rows(
             rows.len(),
             CELL,

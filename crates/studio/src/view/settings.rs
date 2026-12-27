@@ -24,7 +24,7 @@ use crate::files;
 use crate::fonts::{self, LINES, SIZES, Use};
 use crate::icons;
 use crate::particle_act;
-use crate::parts::line;
+use crate::parts::{at_once, line};
 use crate::song_act;
 use crate::text_act;
 use crate::theme::*;
@@ -176,7 +176,7 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
         .w(0.0)
         .h_full()
         .child(header(app, look))
-        .child(el().key(page.name()).w_full().grow(1.0).min_h(0.0).child(inside));
+        .child(at_once(el().key(page.name()).w_full().grow(1.0).min_h(0.0).child(inside)));
     Dialog::new("settings-page", "Settings")
         .open(true)
         .header(false)
@@ -202,6 +202,7 @@ fn header(app: &App, look: &Look) -> El {
     });
     row()
         .key("settings-header")
+        .instant_changes()
         .w_full()
         .h(HEADER)
         .pl(MARGIN - 6.0)
@@ -773,12 +774,18 @@ fn fonts_of(it: Use, app: &App, look: &Look) -> El {
     let look = Look::of(look.is_dark);
     let names: Rc<[Option<&'static str>]> = names.into();
     let keys = Rc::clone(&names);
-    let rows = col().key("fonts").w_full().pb(MARGIN).growth(GrowthSpec::default()).virtual_rows(
-        names.len(),
-        ROW,
-        move |_: &App, at| Cow::Owned(format!("font {}", keys[at].unwrap_or("standard"))),
-        move |app: &App, at| family(it, names[at], at, app, &look).h(ROW),
-    );
+    let rows = col()
+        .key("fonts")
+        .w_full()
+        .pb(MARGIN)
+        .growth(GrowthSpec::default())
+        .instant_changes()
+        .virtual_rows(
+            names.len(),
+            ROW,
+            move |_: &App, at| Cow::Owned(format!("font {}", keys[at].unwrap_or("standard"))),
+            move |app: &App, at| family(it, names[at], at, app, &look).h(ROW),
+        );
     page.child(
         col()
             .w_full()

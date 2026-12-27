@@ -1,11 +1,13 @@
 //! The preview: what somebody works on as it is seen in the game, beside where they work. A
 //! sprite plays, a tile is beside itself, a map is seen whole, a page is set, and for a program
-//! it is what the program names.
+//! it is what the program names. While the arrows go through the list of files it is the file they
+//! are at.
 
 use rune::{
-    Align, Color, Cursor, Cx, Drag, El, ImageFilter, MagnifyEvent, Phase, Tx, WheelEvent, col, el,
-    row, text,
+    Align, Color, Cursor, Cx, Drag, El, ImageFilter, MagnifyEvent, Phase, Pixels, ScrollSpec, Span,
+    TextStyle, Tx, WheelEvent, col, el, row, text,
 };
+use rune_kit::ScrollBar;
 use studio_core::Panel;
 use studio_core::sprite::Area;
 
@@ -14,11 +16,12 @@ use crate::act::Act;
 use crate::app::App;
 use crate::art::Editor;
 use crate::camera::Camera;
-use crate::files::Content;
+use crate::files::{Content, Opened};
 use crate::icons;
 use crate::maps::MapEditor;
 use crate::parts::line;
 use crate::previewing::Ground;
+use crate::text::TextEditor;
 use crate::theme::*;
 use crate::tiles::{Mark, TilesEditor};
 use crate::view::sprite::act_button;
@@ -31,6 +34,10 @@ const PAD: f32 = 12.0;
 const BUTTON: f32 = 28.0;
 
 pub fn preview(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
+    if let Some(listed) = &app.previewing.listed {
+        let inside = glanced(app, listed, look, cx);
+        return Inside { body: el().w_full().h_full().child(inside.body), ..inside };
+    }
     let Some(opened) = app.opened() else { return Inside::new(el()) };
     let path = opened.file.path.clone();
     match &opened.content {
@@ -41,7 +48,8 @@ pub fn preview(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
         Content::Text(editor) if editor.has_page() => {
             let known = editor.known();
             let wide = app.panel_width(Panel::Preview);
-            let page = known.page.as_ref().map(|it| document::beside(it, wide, app, look));
+            let page =
+                known.page.as_ref().map(|it| document::beside(it, &opened.file, wide, app, look));
             Inside::new(el().w_full().h_full().children(page))
         }
         Content::Text(_) => named(app, look, cx),
@@ -304,28 +312,91 @@ fn of_sheet(app: &App, editor: &TilesEditor, key: &str, look: &Look, cx: &Cx<App
     Inside { wide: BUTTON, buttons: vec![ground(app, look)], body: whole(stage, foot) }
 }
 
-/// What a program names: the picture or the map of the line that the caret is in, and the others
-/// under it.
-fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
-    let Some(beside) = &app.previewing.beside else { return Inside::new(el()) };
+/// A file that isn't the one that is open, with a button that opens it.
+fn glanced(app: &App, beside: &Opened, look: &Look, cx: &Cx<App>) -> Inside {
     let path = beside.file.path.as_str();
     let name = beside.file.name();
     let mut inside = match &beside.content {
         Content::Sprite(editor) => sprite(app, editor, path, Some(name), look, cx),
         Content::Map(editor) => map(app, editor, path, false, look, cx),
+        Content::Tiles(editor) => match &editor.picture {
+            Ok((size, pixels)) => {
+                still(app, path, *size, pixels, ImageFilter::Nearest, name, look, cx)
+            }
+            Err(why) => nothing(why, look),
+        },
         Content::Picture { pixels, width, height, .. } => {
             let size = [*width as i32, *height as i32];
-            let stage = stage(app, path, size, look, cx, |zoom| {
-                let [across, down] = size.map(|it| it as f32 * zoom);
-                vec![el().absolute(0.0, 0.0).size(across, down).pixels(pixels)]
-            });
-            let foot = foot(app, path, size, line(name, SMALL, look.soft), look);
-            let buttons = vec![ground(app, look)];
-            Inside { wide: BUTTON, buttons, body: whole(stage, foot) }
+            still(app, path, size, pixels, ImageFilter::Linear, name, look, cx)
         }
+        Content::Text(editor) => written(app, beside, editor, look),
         Content::Nothing(why) => nothing(why, look),
         _ => Inside::new(el()),
     };
+    let to = beside.file.clone();
+    let open = look.icon_button("preview-open", &icons::OPEN_OUTSIDE, "Open", move |app, _| {
+        app.open_file(&to);
+    });
+    inside.buttons.insert(0, open);
+    inside.wide += BUTTON;
+    inside
+}
+
+/// A picture that doesn't move.
+#[expect(clippy::too_many_arguments)]
+fn still(
+    app: &App,
+    key: &str,
+    size: [i32; 2],
+    pixels: &Pixels,
+    filter: ImageFilter,
+    name: &str,
+    look: &Look,
+    cx: &Cx<App>,
+) -> Inside {
+    let stage = stage(app, key, size, look, cx, |zoom| {
+        let [across, down] = size.map(|it| it as f32 * zoom);
+        vec![el().absolute(0.0, 0.0).size(across, down).pixels(pixels).image_filter(filter)]
+    });
+    let foot = foot(app, key, size, line(name, SMALL, look.soft), look);
+    Inside { wide: BUTTON, buttons: vec![ground(app, look)], body: whole(stage, foot) }
+}
+
+/// How a text begins, or a page as it is set.
+fn written(app: &App, beside: &Opened, editor: &TextEditor, look: &Look) -> Inside {
+    let known = editor.known();
+    if let Some(page) = &known.page {
+        let wide = app.panel_width(Panel::Preview);
+        let page = document::beside(page, &beside.file, wide, app, look);
+        return Inside::new(el().w_full().h_full().child(page));
+    }
+    if editor.text().trim().is_empty() {
+        return nothing("This file is empty.", look);
+    }
+    let theme = look.syntax;
+    let span = |(range, kind): &(std::ops::Range<usize>, rune_kit::syntax::Syntax)| {
+        Span::new(range.start, range.end).color(theme.color(*kind))
+    };
+    let words = text(editor.text().to_owned())
+        .font(TextStyle { size: 11.5, line_height: 17.0, ..look.code })
+        .color(look.soft)
+        .spans(known.colors.iter().map(span).collect::<Vec<Span>>());
+    let page = col()
+        .key(format!("glance {}", beside.file.path))
+        .w_full()
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(el().px(PAD).py(10.0).child(words))
+        .scroll_bar_styled(look.bar());
+    Inside::new(page)
+}
+
+/// What a program names: the picture or the map of the line that the caret is in, and the others
+/// under it.
+fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
+    let Some(beside) = &app.previewing.beside else { return Inside::new(el()) };
+    let path = beside.file.path.as_str();
+    let mut inside = glanced(app, beside, look, cx);
     let mut others: Vec<String> = Vec::new();
     for (_, it) in &*app.named() {
         if !others.contains(it) {
@@ -359,11 +430,5 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
             .child(el().w_full().grow(1.0).min_h(0.0).child(inside.body))
             .child(chips);
     }
-    let to = beside.file.clone();
-    let open = look.icon_button("preview-open", &icons::OPEN_OUTSIDE, "Open", move |app, _| {
-        app.open_file(&to);
-    });
-    inside.buttons.insert(0, open);
-    inside.wide += BUTTON;
     inside
 }

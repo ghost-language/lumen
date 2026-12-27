@@ -55,7 +55,7 @@ use studio_core::Dock;
 use crate::app::{App, Over};
 use crate::fonts::Use;
 use crate::menus;
-use crate::theme::Look;
+use crate::theme::{Look, SLIDE};
 
 /// How far a page is from the window's edge and from a panel.
 pub const EDGE: f32 = 6.0;
@@ -95,13 +95,20 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
             .titlebar(false)
             .hide_sidebar_toggle()
             .flat_main(true)
-            .pane_motion(PaneMotion::new())
+            .pane_motion(PaneMotion::new().spring(SLIDE))
             .reduced_motion(is_still)
             .region_labels("Left sidebar", "Right sidebar")
     };
     // What is under the page is only under that, so the right side stays as tall as it is.
     let is_under = app.is_open(Dock::Bottom);
     let under = is_under.then(|| panels::bottom(app, &look, cx, &mut layer));
+    // It comes up from the edge as the page makes room for it, and is never seen over that.
+    let under = el()
+        .key("under")
+        .w_full()
+        .h(if is_under { app.output } else { 0.0 })
+        .clip_rounded(0.0)
+        .children(under);
     let left = if app.is_open(Dock::Left) { 0.0 } else { EDGE };
     let right = if app.is_open(Dock::Right) { 0.0 } else { EDGE };
     let room = pages::pages(app, &look, cx, &mut layer);
@@ -110,7 +117,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .w_full()
         .h_full()
         .child(el().w_full().grow(1.0).min_h(0.0).child(room))
-        .children(under)
+        .child(under)
         .children(panels::edges(app, &look, true));
     // The toolbar goes over the panel too, so what is in it stays where it is when that opens.
     let desk = SplitView::new(page)
@@ -135,10 +142,12 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         |app: &mut App| &mut app.sidebar,
         panels::left(app, &look, cx, &mut layer),
     );
+    let whole = el().w_full().h_full().child(motion(whole).build(&split));
+    let whole = if app.sides_change_by_themselves() { whole.instant_changes() } else { whole };
     let body = el()
         .w_full()
         .h_full()
-        .child(motion(whole).build(&split))
+        .child(whole)
         .children(toolbar::name(app, &look))
         .child(toolbar::sidebar_button(app, &look, cx))
         .children(menus::drawn(app, &look, &mut layer))
