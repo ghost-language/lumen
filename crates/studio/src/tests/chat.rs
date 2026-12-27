@@ -383,7 +383,9 @@ fn it_is_shown_with_its_keys() {
     let game = Game::new("chat-keys");
     let mut window = window(Some(&game));
     assert!(!shows(&window, "OpenRouter"));
-    let mods = Mods { cmd: true, alt: true, ..Mods::default() };
+    // Control and Command on a Mac, Ctrl and Alt elsewhere.
+    let is_mac = cfg!(target_os = "macos");
+    let mods = Mods { cmd: true, ctrl: true, alt: !is_mac, logo: is_mac, shift: false };
     window.key(KeyEvent { key: Key::Command('i'), mods });
     settle(&mut window);
     assert!(shows(&window, "OpenRouter") && shows(&window, "Ollama"));
