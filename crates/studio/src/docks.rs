@@ -1,7 +1,7 @@
 //! The sides of the window, and which panels are seen there. Where each one is belongs to the
 //! settings, and is the same for every game.
 
-use rune::{Icon, PointerPress};
+use rune::{Icon, PointerPress, Tx};
 use rune_kit::shell::PaneState;
 use studio_core::{Dock, Panel, Panels, Spot};
 
@@ -283,6 +283,29 @@ impl App {
             self.settings.panels.hide(panel);
         } else if !is_in_sight {
             self.reveal(panel);
+        }
+        self.keep_settings();
+    }
+
+    /// Closes a panel with the button on its tab. The last one of a side stays there and the side is
+    /// closed instead, or nothing could open that side again.
+    pub fn close_panel(&mut self, panel: Panel, tx: &mut Tx) {
+        if panel == Panel::Search {
+            return self.end_searching(tx);
+        }
+        let alone_on = self.panels().find(panel).map(|it| it.0).filter(|dock| {
+            let mut all = self.panels().groups(*dock).iter().flat_map(|it| &it.panels);
+            // The search is there only while somebody searches.
+            let is_other = |it: Panel| {
+                it != panel
+                    && self.home(it).is_none()
+                    && (it != Panel::Search || self.searching.is_open)
+            };
+            !all.any(|it| is_other(*it))
+        });
+        match alone_on {
+            Some(dock) if self.is_open(dock) => self.toggle(dock),
+            _ => self.settings.panels.hide(panel),
         }
         self.keep_settings();
     }

@@ -24,7 +24,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::docks::{Seen, icon_of, name};
 use crate::icons;
-use crate::parts::at_once;
+use crate::parts::{AFTER_CLOSE, CLOSE, at_once};
 use crate::theme::*;
 
 /// The least that a group has, in points, down a side and along the bottom.
@@ -246,7 +246,7 @@ impl Side<'_> {
     }
 
     /// The band with the tabs. If there is no room for the names of all, only the tab that is
-    /// seen has one.
+    /// seen has one, and the button that closes it if that has room too.
     #[allow(clippy::too_many_arguments)]
     fn head(
         &self,
@@ -259,15 +259,23 @@ impl Side<'_> {
         layer: &mut Vec<El>,
     ) -> El {
         let look = self.look;
-        let named = |it: &(usize, Panel)| {
-            45.0 + rune::text::measure(name(it.1), &[], BODY, None).0
-                + if badge(self.app, it.1).is_some() { 24.0 } else { 0.0 }
+        // Before the name are an icon and what is around it, and after it the button.
+        let count = |it: Panel| if badge(self.app, it).is_some() { 24.0 } else { 0.0 };
+        let named = |it: Panel| {
+            39.0 + rune::text::measure(name(it), &[], BODY, None).0
+                + count(it)
+                + CLOSE
+                + AFTER_CLOSE
         };
-        let all: f32 = seen.panels.iter().map(named).sum();
-        let is_tight = size[0] > 0.0 && all + wide + 10.0 > size[0];
+        let is_wider = |tabs: f32| size[0] > 0.0 && tabs + wide + 10.0 > size[0];
+        let is_tight = is_wider(seen.panels.iter().map(|it| named(it.1)).sum());
+        let others = seen.panels.iter().map(|it| it.1).filter(|it| *it != seen.shown);
+        let least = named(seen.shown) + others.map(|it| 38.0 + count(it)).sum::<f32>();
+        let is_closable = !is_tight || !is_wider(least);
         let tabs = seen.panels.iter().enumerate().map(|(at, (_, panel))| {
             let is_seen = *panel == seen.shown;
-            self.tab(*panel, is_seen, at == 0, is_seen || !is_tight)
+            let is_named = is_seen || !is_tight;
+            self.tab(*panel, is_seen, at == 0, is_named, is_named && is_closable)
         });
         let tabs = row().key("panel-tabs").role("tablist").h_full().children(tabs);
         let tabs = tabs.children(self.gap(seen, key, cx));
@@ -280,7 +288,14 @@ impl Side<'_> {
         look.head().pr(5.0).child(tabs).child(el().grow(1.0).min_w(4.0)).children(buttons)
     }
 
-    fn tab(&self, panel: Panel, is_seen: bool, is_first: bool, is_named: bool) -> El {
+    fn tab(
+        &self,
+        panel: Panel,
+        is_seen: bool,
+        is_first: bool,
+        is_named: bool,
+        is_closable: bool,
+    ) -> El {
         let (look, label, image) = (self.look, name(panel), icon_of(panel));
         let color = if is_seen { look.ink } else { look.muted };
         let count = badge(self.app, panel);
@@ -309,6 +324,7 @@ impl Side<'_> {
                 app.turn_panel_to(panel);
                 app.keep_settings();
             })
+            .on_middle_press(move |app: &mut App, tx: &mut Tx| app.close_panel(panel, tx))
             .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
                 app.moving.menu = Some((panel, point));
             })
@@ -325,7 +341,12 @@ impl Side<'_> {
                     app.take_out(panel, screen);
                 }
             });
-        if help.is_empty() { it } else { it.help(help) }
+        let it = if help.is_empty() { it } else { it.help(help) };
+        if !is_closable {
+            return it;
+        }
+        let close = look.tab_close(label, is_seen, move |app, tx| app.close_panel(panel, tx));
+        it.pr(AFTER_CLOSE).hover_group_pointer().child(close)
     }
 
     /// Where the tabs of a group end, from its left side.
