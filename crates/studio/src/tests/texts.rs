@@ -540,7 +540,7 @@ fn an_import_is_added_while_somebody_types() {
 fn a_problem_is_fixed_at_once() {
     let (_game, mut window) = editing("fixed");
     put_caret(&mut window, "setColor(1, 1, 1);");
-    type_words(&mut window, "\nlet place = mouse;\nthis.sped = 3;");
+    type_words(&mut window, "\nlet place = mouse;\nconsole.log(place);\nthis.sped = 3;");
     let problems = |app: &App| app.text().unwrap().known().problems.len();
     wait_until(&mut window, "both are found", |app| problems(app) == 2);
     put_caret(&mut window, "let place = mo");

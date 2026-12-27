@@ -20,6 +20,8 @@ pub struct Problem {
     pub range: Range<usize>,
     /// What is wrong, in a sentence.
     pub said: String,
+    /// Whether it does no harm, as something that is never used.
+    pub is_idle: bool,
     /// The report that Ghost makes of it, as when a game stops.
     pub report: Report,
     /// The same as text, to be copied.
@@ -58,7 +60,8 @@ pub fn check(
         let (Some(place), Some(position)) = (place, fault.position) else { continue };
         let range = position.span.start as usize..position.span.end as usize;
         let said = report.message.words.clone();
-        found.entry(place.path).or_default().push(Problem { range, said, report, text });
+        let is_idle = fault.kind == ghost_lang::fault::Kind::Unused;
+        found.entry(place.path).or_default().push(Problem { range, said, is_idle, report, text });
     }
     found
 }
@@ -88,5 +91,14 @@ mod tests {
         let found = check(&folder, &files[..1], &texts, |_| {});
         assert_eq!(found["main.gs"].len(), 1, "{found:?}");
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_never_used_does_no_harm() {
+        let text = "function f() {\n  let a = 1;\n}\n".to_owned();
+        let texts = BTreeMap::from([("main.gs".to_owned(), text)]);
+        let found = check(&std::env::temp_dir(), &[], &texts, |_| {});
+        let [problem] = &found["main.gs"][..] else { panic!("{found:?}") };
+        assert_eq!((problem.range.clone(), problem.is_idle), (21..22, true));
     }
 }

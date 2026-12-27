@@ -97,3 +97,47 @@ Called when the window gains or loses focus. Use it to pause the game.
 ### `reloaded(files: list)`
 
 Called after files were reloaded while the game runs. `files` is a list of their paths. See *Hot reload*.
+
+## Waiting
+
+An `async` function can wait with `await` while the game goes on, such as for a cutscene or for a server.
+
+```ghost
+import { wait } from "ghost:timer";
+import "lumen:canvas";
+
+let line = "";
+
+async function scene() {
+    line = "Who is there?";
+    await wait(1500);
+    line = "Nobody.";
+}
+
+function load() {
+    scene();
+}
+
+function draw() {
+    canvas.print(line, 20, 20);
+}
+```
+
+`wait()` follows the time of the game, so it also stops while the game does. `fetch()` gets data from the internet, such as a list of high scores.
+
+```ghost
+import { fetch } from "ghost:http";
+
+let best = [];
+
+async function getScores() {
+    try {
+        const answer = await fetch("https://example.com/scores.json");
+        best = answer.json();
+    } catch (problem) {
+        console.log("No scores:", problem.message);
+    }
+}
+```
+
+Never use `await` in `update()` or `draw()`. They are called again in the next frame, whether the last call is done or not.

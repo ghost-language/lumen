@@ -88,12 +88,15 @@ pub fn parts(program: &str) -> Vec<(Range<usize>, Part)> {
     // The name that was read last, until it is clear what it is.
     let mut name: Option<Range<usize>> = None;
     let (mut before, mut end) = (EndOfFile, 0);
+    // Whether the name of a tag comes next, or a dot in it.
+    let mut in_tag = false;
     loop {
         let token = scanner.token();
         let here = token.span.start as usize..token.span.end as usize;
         if let Some(it) = name.take() {
             let word = &text[it.clone()];
-            let is_word = WORDS.contains(&word) && matches!(token.kind, Name | Class | Ellipsis);
+            let is_word = WORDS.contains(&word) && matches!(token.kind, Name | Class | Ellipsis)
+                || word == "from" && token.kind == String;
             // Classes are the only names that people start with a capital.
             let is_class =
                 word.starts_with(char::is_uppercase) && word.contains(char::is_lowercase);
@@ -114,6 +117,7 @@ pub fn parts(program: &str) -> Vec<(Range<usize>, Part)> {
         end = here.end.max(end);
         let part = match token.kind {
             EndOfFile => break,
+            Name if in_tag && before != Name => Some(Part::Class),
             Name => {
                 name = Some(here);
                 // What came before the name decides, so it is kept until the next token.
@@ -121,12 +125,14 @@ pub fn parts(program: &str) -> Vec<(Range<usize>, Part)> {
             }
             String | TemplateText | TemplateEnd => Some(Part::Text),
             Number | True | False | Null => Some(Part::Value),
-            Semicolon | Comma | Colon => Some(Part::Mark),
+            Semicolon | Comma | Colon | TagStart | TagEnd | TagDone | TagClose => Some(Part::Mark),
             Dot | QuestionDot | LeftBrace | RightBrace | LeftBracket | RightBracket | LeftParen
-            | RightParen => None,
+            | RightParen | TagText => None,
             _ => Some(Part::Word),
         };
         parts.extend(part.map(|part| (here, part)));
+        in_tag = matches!(token.kind, TagStart | TagClose)
+            || in_tag && (token.kind == Dot || token.kind == Name && before != Name);
         before = token.kind;
     }
     for (range, _) in &mut parts {
@@ -245,6 +251,15 @@ mod tests {
         };
         assert_eq!(words("private size; get;"), ["private"]);
         assert_eq!(words("let set = set;"), ["let", "="]);
+    }
+
+    #[test]
+    fn the_names_of_tags_are_told_from_what_they_are_given() {
+        let program = "let a = <ui.Box wide={2}>from here</ui.Box>;\nimport { b } from \"c\";";
+        let of = |part| told(program).into_iter().filter(move |it| it.1 == part).map(|it| it.0);
+        assert_eq!(of(Part::Class).collect::<Vec<_>>(), ["ui", "Box", "ui", "Box"]);
+        assert_eq!(of(Part::Word).collect::<Vec<_>>(), ["let", "=", "=", "import", "from"]);
+        assert_eq!(of(Part::Text).collect::<Vec<_>>(), ["\"c\""]);
     }
 
     #[test]

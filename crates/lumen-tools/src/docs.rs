@@ -2,6 +2,7 @@
 //! in them.
 
 use rune_json::Value;
+use std::borrow::Cow;
 use std::fmt::Write;
 use std::sync::{Arc, OnceLock};
 use studio_core::docs::{Docs, Shelf, Spot};
@@ -10,6 +11,23 @@ use crate::values::text;
 
 /// How many places a search answers with.
 const FOUND: usize = 12;
+
+/// Pages of Ghost that don't come with it. They are read on the web.
+const ELSEWHERE: [&str; 3] = ["tags.md", "embedding.md", "upgrading.md"];
+/// Where those are.
+const GHOST: &str = "https://github.com/ghost-language/ghost/blob/1.0/docs";
+
+/// A page of Ghost, whose links lead somewhere from here too.
+fn of_ghost(text: &'static str) -> Cow<'static, str> {
+    let mut text = Cow::Borrowed(text);
+    for page in ELSEWHERE {
+        let link = format!("]({page}");
+        if text.contains(&link) {
+            text = text.replace(&link, &format!("]({GHOST}/{page}")).into();
+        }
+    }
+    text
+}
 
 /// Every page that comes with Lumen.
 pub fn all() -> &'static Arc<Docs> {
@@ -22,7 +40,7 @@ pub fn all() -> &'static Arc<Docs> {
                 _ if *path == "tour.md" => Shelf::Start,
                 _ => Shelf::Ghost,
             };
-            (format!("ghost/{path}"), shelf, *text)
+            (format!("ghost/{path}"), shelf, of_ghost(text))
         });
         let of_lumen = lumen::modules::PAGES.iter().map(|(path, text)| {
             let shelf = match path.split('/').nth(1) {
@@ -30,7 +48,7 @@ pub fn all() -> &'static Arc<Docs> {
                 Some("classes") => Shelf::LumenClasses,
                 _ => Shelf::Start,
             };
-            (format!("lumen/{path}"), shelf, *text)
+            (format!("lumen/{path}"), shelf, Cow::Borrowed(*text))
         });
         let own = [
             ("files", include_str!("../../../docs/files.md")),
@@ -44,7 +62,7 @@ pub fn all() -> &'static Arc<Docs> {
             ("panels", include_str!("../../../docs/panels.md")),
             ("mcp", include_str!("../../../docs/mcp.md")),
         ];
-        let own = own.map(|(name, text)| (format!("editor/{name}.md"), Shelf::Editor, text));
+        let own = own.map(|(name, text)| (format!("editor/{name}.md"), Shelf::Editor, text.into()));
         Arc::new(Docs::new(of_lumen.chain(of_ghost).chain(own)))
     })
 }

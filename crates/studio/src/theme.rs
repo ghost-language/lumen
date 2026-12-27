@@ -15,6 +15,8 @@ use rune_kit::{
     MenuMetrics, Palette, PopoverMetrics, PopupRowMetrics, Radius, StateColors, Type,
 };
 
+use studio_core::code::Problem;
+
 use crate::themes::{Theme, enough, mix, readable};
 
 /// The fonts, which are in the program.
@@ -125,6 +127,11 @@ thread_local! {
 }
 
 impl Look {
+    /// How a problem looks: red if something is wrong, and amber if it does no harm.
+    pub fn of_problem(&self, problem: &Problem) -> Tint {
+        if problem.is_idle { self.amber } else { self.red }
+    }
+
     /// The look in the dark or in the light, with the theme and the letters that it had last.
     pub fn of(is_dark: bool) -> Rc<Look> {
         LOOKS.with_borrow(|looks| Rc::clone(&looks[usize::from(is_dark)]))

@@ -1,7 +1,6 @@
 import "ghost:math";
 import "lumen:canvas";
 import "lumen:color";
-import "lumen:font";
 import "lumen:window";
 
 // A dialogue box that reveals its text a character at a time, wraps to the width

@@ -3,7 +3,7 @@
 A particle system: many small shapes or images that move and fade, for effects such as fire, smoke, rain, sparks and explosions.
 
 ```ghost
-import canvas, { Particles } from "lumen:canvas";
+import { Particles } from "lumen:canvas";
 import "lumen:color";
 
 let fire = new Particles({

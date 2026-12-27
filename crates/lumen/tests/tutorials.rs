@@ -226,6 +226,7 @@ fn the_strategy_game_can_be_made() {
     });
 
     let chapters = follow(&text.replace('\r', ""));
+    let count = chapters.len();
     std::thread::scope(|threads| {
         for (number, (title, files)) in chapters.iter().enumerate() {
             let folder = folder.join((number + 1).to_string());
@@ -235,7 +236,11 @@ fn the_strategy_game_can_be_made() {
                 checker.set_directory(&folder);
                 lumen::modules::describe(&mut checker);
                 checker.add_file("main.gs").unwrap();
-                let faults = checker.finish();
+                let mut faults = checker.finish();
+                // What is imported in one chapter may only be used in a later one.
+                if number + 1 < count {
+                    faults.retain(|it| it.kind != ghost_lang::fault::Kind::Unused);
+                }
                 let report = checker.render_all(&faults, ghost_lang::color::Profile::Plain);
                 assert!(faults.is_empty(), "after \"{title}\":\n{report}");
                 common::play(&folder.join("main.gs"), 1, 1200);

@@ -82,6 +82,8 @@ pub struct Game {
     main: PathBuf,
     /// Whether it began again since somebody asked.
     has_restarted: bool,
+    /// Whether the file waits for something before it gets to `load()`.
+    is_loading: bool,
     /// What changes it while it runs, if anything does.
     pub(crate) live: Option<Live>,
 }
@@ -102,6 +104,7 @@ impl Game {
             status: None,
             main: PathBuf::new(),
             has_restarted: false,
+            is_loading: false,
             live: None,
         }
     }
@@ -116,7 +119,7 @@ impl Game {
         main.clone_into(&mut self.main);
         let name = main.file_name().unwrap_or_default().to_string_lossy();
         let done = match std::fs::read_to_string(main) {
-            Ok(text) => self.ghost.run(&name, &text),
+            Ok(text) => self.ghost.begin(&name, &text),
             Err(why) => Err(vec![Fault::new(
                 Kind::System,
                 format!("can't read `{}`: {why}", main.display()),
@@ -126,8 +129,27 @@ impl Game {
             self.raise(&faults, "", false);
         }
         self.follow_exit();
-        self.callback("load", &[]);
+        self.is_loading = !self.ghost.declares("load");
+        if !self.is_loading {
+            self.callback("load", &[]);
+        }
         self.last = Instant::now();
+    }
+
+    /// Lets everything go on that waits for a time or an answer, such as `fetch()`.
+    fn follow_waits(&mut self, delta: f64) {
+        match self.ghost.turn(Duration::from_secs_f64(delta.max(0.0))) {
+            Ok(has_more) => {
+                if self.is_loading && self.ghost.declares("load") {
+                    self.is_loading = false;
+                    self.callback("load", &[]);
+                }
+                // Then there is none, and one that is written while the game runs is for next time.
+                self.is_loading &= has_more;
+            }
+            Err(faults) => self.raise(&faults, "", true),
+        }
+        self.follow_exit();
     }
 
     /// Reads the game again and starts it from the beginning, in the same window.
@@ -371,6 +393,7 @@ impl Game {
             clock.delta.set(delta);
             clock.average.set(clock.average.get() * 0.9 + delta * 0.1);
             clock.elapsed.set(clock.elapsed.get() + delta);
+            self.follow_waits(delta);
             self.callback("update", &[delta.into()]);
         }
         if self.reports.shown.is_none() && !self.is_over() {

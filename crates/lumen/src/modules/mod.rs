@@ -136,7 +136,7 @@ mod tests {
         let mut checker = Checker::new();
         describe(&mut checker);
         let text = "import \"lumen:canvas\";\nimport \"lumen:image\" as pictures;\n\
-                    canvas.setColor(1, 1, 1);\ncanvas.setColour(1);";
+                    new pictures.Image(\"a.png\");\ncanvas.setColor(1, 1, 1);\ncanvas.setColour(1);";
         checker.add_text("main.gs", text);
         let faults = checker.finish();
         let [fault] = &faults[..] else { panic!("{faults:?}") };

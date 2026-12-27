@@ -3,7 +3,7 @@
 Contains the classes for images and sprites.
 
 ```ghost
-import { Image, Sprite, Spritesheet, Animation } from "lumen:image";
+import { Image, Sprite } from "lumen:image";
 
 let logo = new Image("logo.png");
 let hero = new Sprite("hero.sprite");

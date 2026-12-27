@@ -194,9 +194,9 @@ fn field(
     let mut key = DefaultHasher::new();
     look.theme.name.hash(&mut key);
     let theme = look.syntax;
-    let red = look.red.ink;
     let wrong = known.problems.iter().map(|it| {
-        TextDecoration::underline(seen(it, editor.text())).wavy().color(red).thickness(1.0)
+        let color = look.of_problem(it).ink;
+        TextDecoration::underline(seen(it, editor.text())).wavy().color(color).thickness(1.0)
     });
     // A name looks like a link while it is one.
     let leading = app.leading();
@@ -300,7 +300,10 @@ fn gutter(
     look: &Look,
 ) -> El {
     let number = |at: usize, color: Color| GutterLineFill::line(at).number_color(color);
-    let wrong = known.problems.iter().map(|it| number(known.line_of(it.range.start), look.red.ink));
+    let wrong = known
+        .problems
+        .iter()
+        .map(|it| number(known.line_of(it.range.start), look.of_problem(it).ink));
     let failed = shown.line.map(|it| number(it, look.red.ink).bg(look.red.back));
     // Where a selection ends at the start of a line, that isn't one of those selected.
     let [from, to] = editor.caret();
@@ -510,6 +513,7 @@ fn said(app: &App, editor: &TextEditor, known: &Known, layout: &Layout, look: &L
         let more = more + if colors > 0 { colors as f32 * SWATCH + 6.0 } else { 0.0 };
         let is_open = editor.open == Some(at);
         let words = problem.said.lines().next().unwrap_or_default();
+        let tint = look.of_problem(problem);
         all.push(
             row()
                 .key(format!("said {at}"))
@@ -522,10 +526,10 @@ fn said(app: &App, editor: &TextEditor, known: &Known, layout: &Layout, look: &L
                 .items_center()
                 .radius(5.0)
                 .fill(if is_open { look.red.back } else { Color::TRANSPARENT })
-                .hover(look.red.back)
+                .hover(tint.back)
                 .cursor(Cursor::Pointer)
-                .child(icon(&icons::PROBLEM, 12.0).color(look.red.ink).a11y_hidden())
-                .child(text(words).font(SMALL).color(look.red.ink.alpha(0.85)).nowrap())
+                .child(icon(&icons::PROBLEM, 12.0).color(tint.ink).a11y_hidden())
+                .child(text(words).font(SMALL).color(tint.ink.alpha(0.85)).nowrap())
                 .on_press(move |app: &mut App, tx: &mut Tx| {
                     if let Some(editor) = app.text_mut() {
                         if editor.open == Some(at) {
@@ -683,7 +687,7 @@ fn marks(
         mark(range.start, look.amber.ink, false);
     }
     for problem in &known.problems {
-        mark(problem.range.start.min(editor.text().len()), look.red.ink, true);
+        mark(problem.range.start.min(editor.text().len()), look.of_problem(problem).ink, true);
     }
     if let Some(at) = shown.line.and_then(|it| known.starts.get(it)) {
         mark(*at, look.red.ink, true);
@@ -739,6 +743,9 @@ fn status(app: &App, editor: &TextEditor, known: &Known, look: &Look, layer: &mu
         let count = known.problems.len();
         let words = if count == 1 { "1 problem".to_owned() } else { format!("{count} problems") };
         let act = TextAct::NextProblem;
+        // Those that do harm say how bad it is.
+        let worst = known.problems.iter().find(|it| !it.is_idle).unwrap_or(&known.problems[0]);
+        let tint = look.of_problem(worst);
         left = left.child(
             row()
                 .key("problems")
@@ -751,9 +758,9 @@ fn status(app: &App, editor: &TextEditor, known: &Known, look: &Look, layer: &mu
                 .gap(5.0)
                 .items_center()
                 .radius(5.0)
-                .hover(look.red.back)
-                .child(icon(&icons::PROBLEM, 12.0).color(look.red.ink).a11y_hidden())
-                .child(text(words).font(SMALL).color(look.red.ink))
+                .hover(tint.back)
+                .child(icon(&icons::PROBLEM, 12.0).color(tint.ink).a11y_hidden())
+                .child(text(words).font(SMALL).color(tint.ink))
                 .on_press(move |app: &mut App, tx: &mut Tx| act.run(app, tx)),
         );
     }

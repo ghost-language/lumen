@@ -126,7 +126,11 @@ fn drawing(
     let caret = editor.edit.focus.min(text.len());
     mark(&mut shape, caret, look.ink.alpha(0.12));
     for problem in &known.problems {
-        mark(&mut shape, problem.range.start.min(text.len()), look.red.ink.alpha(0.45));
+        mark(
+            &mut shape,
+            problem.range.start.min(text.len()),
+            look.of_problem(problem).ink.alpha(0.45),
+        );
     }
     for at in first..count {
         let Some(row) = layout.visual_row_at_y((at as f32 + 0.5) * tall) else { break };
