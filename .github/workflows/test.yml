@@ -2,7 +2,8 @@ name: Test
 
 # Runs every test, for CI and for a release. They are built as they are while somebody works on
 # Lumen: optimizing them as for a release took ten times as long as running them. What is released
-# is tried by `package_test.sh`.
+# is tried by `package_test.sh`. They only run on Linux, because the Macs of GitHub take several
+# times as long. What a release has for Macs is tried on them in `build.yml` and `apple.yml`.
 on:
   workflow_call:
     inputs:
@@ -17,13 +18,12 @@ permissions:
 jobs:
 
   test:
-    name: ${{ matrix.part }} (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel]
         # The engine is tested on its own, with the features that it is released with. Its tests
         # package a game and build one, and run both.
         part: [engine, app]
@@ -47,12 +47,6 @@ jobs:
       uses: ./.github/actions/setup-rust
       with:
         cache: test-${{ matrix.part }}
-
-    # Here and not in a job of its own, because GitHub gives us five Macs at a time, for everything
-    # that runs. All tests in one job took half as long again as these two beside each other.
-    - name: Test the installer
-      if: runner.os == 'macOS' && matrix.part == 'engine'
-      run: ./install_test.sh
 
     - name: Build the tests
       run: cargo test --locked --no-run ${{ matrix.crates }}

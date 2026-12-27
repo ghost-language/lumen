@@ -1,8 +1,8 @@
 name: Apple
 
-# Tries what was packed for Macs with an Apple processor on one of them, and runs every test there.
-# It is all in one job, because GitHub has few of these Macs. When it has none for long enough it
-# cancels the job, which a release goes on without: the tests have passed on an Intel Mac then.
+# Tries what was packed for Macs with an Apple processor on one of them. GitHub has few of these
+# Macs. When it has none for long enough it cancels the job, which a release goes on without: what
+# was packed for Intel has been tried then.
 on:
   workflow_call:
     inputs:
@@ -19,11 +19,7 @@ jobs:
   test:
     name: darwin_arm64
     runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      # As in `test.yml`.
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_DEV_DEBUG: 0
+    timeout-minutes: 15
     steps:
 
     - name: Check out Lumen
@@ -42,14 +38,3 @@ jobs:
 
     - name: Test the installer
       run: ./install_test.sh
-
-    - name: Set up Rust
-      uses: ./.github/actions/setup-rust
-      with:
-        cache: test
-
-    - name: Test the engine
-      run: cargo test --locked -p lumen -p lumen-cli -p lumen-tools
-
-    - name: Test the app
-      run: cargo test --locked -p studio -p studio-core
