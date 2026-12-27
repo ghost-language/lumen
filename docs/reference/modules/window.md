@@ -74,7 +74,8 @@ Whether the window is fullscreen.
 
 ### `setFullscreen(enabled: boolean)`
 
-Turns fullscreen on or off.
+Turns fullscreen on or off. On a Mac, the menu bar and the Dock don't come out while it is on, so a game can scroll at
+the edges of the screen.
 
 ### `toggleFullscreen(): boolean`
 

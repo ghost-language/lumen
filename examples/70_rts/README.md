@@ -7,7 +7,7 @@ step.
 lumen examples/70_rts
 ```
 
-It needs Lumen 1.0.0-beta.2 or newer. With an older one, it stops with *A tilemap has no method `setAutoTile`*.
+It needs Lumen 1.0.0 or newer. With an older one, it stops with *A tilemap has no method `setAutoTile`*.
 To run it with the Lumen in this repository, use `make run EXAMPLE=70_rts`.
 
 ![The game](../../docs/tutorials/rts/finished.png)
