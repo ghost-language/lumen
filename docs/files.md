@@ -81,8 +81,9 @@ file you open replaces it. Double-click the file to keep it open and start typin
 | ⇧⌘P | Command Palette |
 | ⌘S, and ⌥⌘S | Save, and Save All |
 
-Drag a tab to move it, middle-click it to close it, and right-click it for more. Your tabs are restored the next
-time you open the game.
+Drag a tab to move it, and right-click it for more. To close one, point at it and click its **×**, or middle-click
+it. A dot in place of the × means that the file has unsaved changes. Your tabs are restored the next time you open
+the game.
 
 ## Splits
 

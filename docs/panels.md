@@ -29,6 +29,11 @@ Drag a panel by its tab. The blue area shows where it will go:
 Drag the space between two groups to resize them. Right-click a tab to move or hide a panel, or to show a
 hidden one. *Reset Panel Layout* restores the default layout.
 
+## Close a panel
+
+Point at a tab and click its **×**, or middle-click the tab. To open the panel again, use *View → Panels*, the
+command palette or the right-click menu of another tab. Closing the last panel on a side closes that side.
+
 ## Use a separate window
 
 Drag a panel's tab out of the window to open the panel in a window of its own, for example on a second

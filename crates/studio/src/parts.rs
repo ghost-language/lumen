@@ -7,7 +7,12 @@ use rune_kit::{IconButton, IconButtonVariant, Switch};
 
 use crate::app::App;
 use crate::commands::Command;
+use crate::icons;
 use crate::theme::*;
+
+/// How large the button is that closes a tab, and what is free after it.
+pub const CLOSE: f32 = 18.0;
+pub const AFTER_CLOSE: f32 = 6.0;
 
 /// Something that is there at once and gone at once. Whoever goes to another tab wants to see that
 /// one: two pages that are seen through each other for a moment look like a mistake. It needs a key
@@ -69,6 +74,28 @@ impl Look {
             it.hover(self.hover)
         };
         it.child(icon(image, 14.0).color(color).a11y_hidden().key("icon")).child(name.key("name"))
+    }
+
+    /// The button that closes a tab, at its end. It is always there on the tab that is seen, and on
+    /// the others only under the pointer. Its room is kept, so that no tab moves.
+    pub fn tab_close(
+        &self,
+        name: &str,
+        is_seen: bool,
+        act: impl Fn(&mut App, &mut Tx) + 'static,
+    ) -> El {
+        let close = row()
+            .key("close")
+            .role("button")
+            .label(format!("Close {name}"))
+            .help("Close")
+            .size(CLOSE, CLOSE)
+            .center()
+            .radius(5.0)
+            .hover(self.select)
+            .child(icon(&icons::CLOSE, 13.0).color(self.muted))
+            .on_press(act);
+        if is_seen { close } else { close.group_opacity(0.0, 1.0) }
     }
 
     /// A side of the tab that is seen. It bends outwards into the line under the band, and
