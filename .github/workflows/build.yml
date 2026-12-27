@@ -70,8 +70,12 @@ jobs:
     - name: Add what it is built for
       run: rustup target add "$CARGO_BUILD_TARGET"
 
-    # The engine is built on its own first, with the features that it is released with.
+    # The engine is built on its own first, with the features that it is released with. Every game that
+    # is made has it in it, so all of it is optimized as one: that makes it a fifth smaller, and leaves
+    # a large game more of each frame. The app would take a quarter of an hour that way.
     - name: Build the engine
+      env:
+        CARGO_PROFILE_RELEASE_LTO: fat
       run: cargo build --release --locked -p lumen-cli
 
     - name: Build the app
