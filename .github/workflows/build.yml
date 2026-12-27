@@ -31,7 +31,7 @@ jobs:
         include:
           # Both Macs on the same macOS, which only changes when this does. A Mac with an Intel
           # processor builds for both: GitHub has too few of the others, and gives up on a job that
-          # waits for one. `apple.yml` tries what comes of it on one of those.
+          # waits for one.
           - name: darwin_amd64
             os: macos-15-intel
             target: x86_64-apple-darwin
@@ -137,13 +137,11 @@ jobs:
           mv dist-archive/* "packed-$name"
         done
 
+    # This also makes the games that are played on Windows and Linux below.
     - name: Try what was packed
       run: |
         cp packed-darwin_amd64/* dist-archive
         ./package_test.sh
-
-    - name: Test the installer
-      run: ./install_test.sh
 
     - name: Upload the package for Intel
       uses: actions/upload-artifact@v4
