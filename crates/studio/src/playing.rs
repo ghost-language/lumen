@@ -16,6 +16,7 @@ use studio_core::docs::Docs;
 use crate::app::App;
 use crate::live::Live;
 use crate::new_tab;
+use crate::windows::Beside;
 
 /// What stands for a path in its tab.
 pub const PLACE: &str = "game ";
@@ -57,7 +58,7 @@ impl App {
         if let Some(screen) = &mut self.screen {
             (screen.pixels, screen.size) = (pixels, size);
             // Whoever closes its tab doesn't want it any more, and couldn't end it otherwise.
-            if !self.tabs.every().any(|it| it.path() == PLACE) {
+            if !self.windows.plays && !self.tabs.every().any(|it| it.path() == PLACE) {
                 self.stop();
             }
             return false;
@@ -72,10 +73,25 @@ impl App {
             has_focus: false,
             before: before.filter(|it| it != PLACE),
         });
-        if let Some(shown) = new_tab::open_own(&Docs::default(), PLACE) {
+        let has_window = self.windows.plays;
+        if let Some(shown) = new_tab::open_own(&Docs::default(), PLACE).filter(|_| !has_window) {
             self.show_tab(shown);
         }
         true
+    }
+
+    /// Where the game is seen.
+    fn stage_window(&self) -> Option<Beside> {
+        self.windows.plays.then_some(Beside::Play)
+    }
+
+    /// Gives the keys to the game.
+    pub fn show_stage(&self, tx: &mut Tx) {
+        let to = self.stage_window();
+        if to.is_some() {
+            return self.in_window(to, tx, |tx| tx.focus_when_shown(STAGE, false));
+        }
+        tx.focus_when_shown_in(self.tabs.scope(), STAGE, false);
     }
 
     /// Plays the game for a moment, for a picture of the window.
@@ -96,7 +112,7 @@ impl App {
     /// The game has ended. Whoever watched it goes back to what they had open.
     pub fn leave_game(&mut self, tx: &mut Tx) {
         let Some(screen) = self.screen.take() else { return };
-        tx.set_pointer_mode(PointerMode::FREE);
+        self.in_window(self.stage_window(), tx, |tx| tx.set_pointer_mode(PointerMode::FREE));
         let is_seen = self.tabs.shown().is_some_and(|it| it.path() == PLACE);
         if let Some(before) = screen.before.filter(|_| is_seen) {
             self.go_to_tab(&before);
@@ -106,14 +122,15 @@ impl App {
     pub fn follow_pointer(&mut self, pointer: Pointer, tx: &mut Tx) {
         if let Some(screen) = &mut self.screen {
             screen.pointer = pointer;
-            screen.show_pointer(tx);
+            let mode = screen.pointer_mode();
+            self.in_window(self.stage_window(), tx, move |tx| tx.set_pointer_mode(mode));
         }
     }
 
     pub fn is_over_game(&mut self, is_over: bool, tx: &mut Tx) {
         if let Some(screen) = &mut self.screen {
             screen.is_over = is_over;
-            screen.show_pointer(tx);
+            tx.set_pointer_mode(screen.pointer_mode());
         }
     }
 
@@ -205,8 +222,8 @@ impl Screen {
         (self.pointer, self.has_focus) = (Pointer::default(), false);
     }
 
-    fn show_pointer(&self, tx: &mut Tx) {
+    fn pointer_mode(&self) -> PointerMode {
         let is_hidden = self.is_over && self.pointer == Pointer::Hidden;
-        tx.set_pointer_mode(if is_hidden { PointerMode::hidden() } else { PointerMode::FREE });
+        if is_hidden { PointerMode::hidden() } else { PointerMode::FREE }
     }
 }

@@ -337,12 +337,19 @@ impl App {
 
     /// Has the field of the chat be typed in.
     pub fn write_to_chat(&self, tx: &mut Tx) {
-        tx.focus_when_shown(FIELD, false);
+        let home = self.home(Panel::Chat);
+        if let Some(home) = home {
+            tx.focus_window(home.key());
+        }
+        self.in_window(home, tx, |tx| tx.focus_when_shown(FIELD, false));
     }
 
     /// Widens the side of the chat, if nothing could be read there.
     pub fn make_room_for_chat(&mut self) {
         self.chatting.is_open = true;
+        if self.home(Panel::Chat).is_some() {
+            return;
+        }
         let side = match self.panels().find(Panel::Chat) {
             Some((studio_core::Dock::Left, ..)) => &mut self.sidebar,
             Some((studio_core::Dock::Bottom, ..)) => return,
@@ -784,7 +791,8 @@ impl App {
             }
         }
         if std::mem::take(&mut self.chatting.to_end) {
-            tx.scroll_to_instant(TALK, 0.0, f32::MAX);
+            let home = self.home(Panel::Chat);
+            self.in_window(home, tx, |tx| tx.scroll_to_instant(TALK, 0.0, f32::MAX));
             tx.wake_after(std::time::Duration::ZERO);
             is_new = true;
         }

@@ -173,7 +173,7 @@ fn headed(it: &Heading, is_page: bool, is_here: bool, look: &Look) -> El {
         .child(line(&it.words, font, color))
         .on_press(move |app: &mut App, tx: &mut Tx| {
             if is_page {
-                return tx.scroll_key_to(heading_key(at), 24.0);
+                return app.in_main(tx, move |tx| tx.scroll_key_to(heading_key(at), 24.0));
             }
             let path = app.text().map(|it: &TextEditor| it.path.clone());
             if let Some(path) = path {

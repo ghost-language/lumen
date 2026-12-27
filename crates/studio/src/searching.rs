@@ -108,7 +108,11 @@ impl App {
         words.set_selection(0, words.text.len());
         self.reveal(Panel::Search);
         self.keep_settings();
-        tx.focus_when_shown(WORDS, false);
+        let home = self.home(Panel::Search);
+        if let Some(home) = home {
+            tx.focus_window(home.key());
+        }
+        self.in_window(home, tx, |tx| tx.focus_when_shown(WORDS, false));
     }
 
     /// Closes the panel. What was typed is there again the next time.

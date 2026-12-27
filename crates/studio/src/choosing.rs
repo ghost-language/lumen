@@ -152,8 +152,14 @@ impl App {
         }
         if let Some(at) = &self.explorer.choice.at {
             let key = at.key();
-            tx.scroll_into_view_in("list", key.clone());
-            tx.focus_when_shown_in(ROWS, key, false);
+            let home = self.home(Panel::Files);
+            if let Some(home) = home {
+                tx.focus_window(home.key());
+            }
+            self.in_window(home, tx, |tx| {
+                tx.scroll_into_view_in("list", key.clone());
+                tx.focus_when_shown_in(ROWS, key, false);
+            });
         }
     }
 

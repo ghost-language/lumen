@@ -6,6 +6,7 @@ use studio_core::{Dock, Panels};
 use super::texts::{editing, put_caret};
 use super::*;
 use crate::docks::name;
+use crate::windows::Beside;
 
 /// The panels of a side as they are seen, with `|` between groups and `[]` around the one that is
 /// shown.
@@ -146,6 +147,71 @@ fn the_menu_of_a_tab_moves_hides_and_puts_back() {
     settle(&mut window);
     assert_eq!(window.state.settings.panels, Panels::default());
     assert_eq!(seen(&window, Dock::Right), "[Outline] Details");
+}
+
+#[test]
+fn a_panel_gets_a_window_and_goes_back() {
+    let (game, mut window) = editing("panels-apart");
+    let outline = Beside::Panel(Panel::Outline);
+    // Let go outside of the window it has one of its own, and the others stay.
+    pull(&mut window, "Outline", (1500.0, 300.0));
+    drop_at(&mut window, (1500.0, 300.0));
+    assert!(window.state.is_there(outline));
+    assert_eq!(seen(&window, Dock::Right), "[Details]");
+    assert!(window.state.is_in_sight(Panel::Outline));
+    assert_eq!(Command::Panel(Panel::Outline).name(&window.state), "Show Outline");
+    assert!(!Command::TakeOut(Panel::Outline).can(&window.state));
+
+    // The settings remember it, and closing the window puts it back where it was.
+    let kept = window.state.settings.clone();
+    let again = window_with(kept, None, Some(&game));
+    assert!(again.state.is_there(outline));
+    window.update(|app, _| app.has_closed(Some(outline)));
+    settle(&mut window);
+    assert!(!window.state.is_there(outline));
+    assert_eq!(window.state.settings.panels, Panels::default());
+    assert_eq!(seen(&window, Dock::Right), "[Outline] Details");
+
+    // The menu does it too, and all are back with the usual layout.
+    let (x, y) = window.find("Details").unwrap();
+    window.secondary_down(x, y);
+    window.secondary_up(x, y);
+    settle(&mut window);
+    choose(&mut window, "Move into New Window");
+    window.update(|app, tx| Command::TakeOut(Panel::Files).run(app, tx));
+    settle(&mut window);
+    assert!(window.state.is_there(Beside::Panel(Panel::Details)));
+    assert_eq!(seen(&window, Dock::Left), "closed");
+    window.update(|app, tx| Command::ResetPanels.run(app, tx));
+    settle(&mut window);
+    assert!(window.state.windows.open.is_empty());
+    assert_eq!(seen(&window, Dock::Left), "[Files]");
+
+    // What everything ends with isn't somebody who closes a window.
+    window.update(|app, tx| Command::TakeOut(Panel::Files).run(app, tx));
+    settle(&mut window);
+    window.update(|app, _| {
+        app.close();
+        app.has_closed(Some(Beside::Panel(Panel::Files)));
+    });
+    assert!(window.state.panels().is_apart(Panel::Files));
+}
+
+#[test]
+fn a_panel_in_a_window_shows_what_it_has_or_that_it_has_nothing() {
+    let game = Game::new("panels-alone");
+    fs::write(game.0.join("main.gs"), "let speed = 4;\n").unwrap();
+    let shown = |view: fn(&App, &mut rune::Cx<App>) -> rune::El| {
+        let mut app = App::new(Settings::default(), None);
+        app.open_project(&game.0);
+        let mut window = Runtime::new(app, view, (320.0, 400.0), Env::new(true, 1.0));
+        settle(&mut window);
+        window
+    };
+    let files = shown(|app, cx| view::panel_alone(app, Panel::Files, cx));
+    assert!(files.find("main.gs").is_some());
+    let colors = shown(|app, cx| view::panel_alone(app, Panel::Colors, cx));
+    assert!(colors.find("empty").is_some());
 }
 
 #[test]

@@ -60,6 +60,10 @@ use crate::theme::Look;
 pub const EDGE: f32 = 6.0;
 
 pub use building::window as build_window;
+#[cfg(test)]
+pub use panels::alone as panel_alone;
+pub use panels::window as panel_window;
+pub use playing::window as play_window;
 
 /// The look that a window has now.
 fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {

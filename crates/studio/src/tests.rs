@@ -34,6 +34,7 @@ use crate::view;
 #[cfg(unix)]
 use crate::view::panels::output;
 use crate::view::settings::Page;
+use crate::windows::Beside;
 
 mod chat;
 mod docs;
@@ -584,6 +585,30 @@ fn a_game_is_played_in_a_tab() {
     window.update(|app, _| app.close_shown());
     wait_until(&mut window, "the game ends with its tab", |app| !app.is_running());
     assert_eq!(opened(&window), "main.gs");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_game_that_runs_gets_a_window_and_ends_with_it() {
+    let game = Game::new("own-window");
+    fs::write(game.0.join("main.gs"), HEARD).unwrap();
+    let settings = Settings { plays_in_tab: true, ..real_lumen(&game) };
+    let mut window = window_with(settings, None, Some(&game));
+    press_twice(&mut window, "main.gs");
+    press(&mut window, "play");
+    wait_until(&mut window, "the game is seen", |app| app.screen.is_some());
+    window.update(|app, _| app.take_out_game(None));
+    settle(&mut window);
+    // Its tab is gone, and it goes on.
+    assert!(window.state.is_there(Beside::Play) && window.state.is_running());
+    assert_eq!(tabs(&window), "[main.gs]");
+    // Played again it is in its window at once.
+    window.update(|app, tx| Command::Play.run(app, tx));
+    wait_until(&mut window, "the game is seen again", |app| app.screen.is_some());
+    assert_eq!(tabs(&window), "[main.gs]");
+    window.update(|app, _| app.has_closed(Some(Beside::Play)));
+    wait_until(&mut window, "the game ends with its window", |app| !app.is_running());
+    assert!(!window.state.windows.plays);
 }
 
 #[cfg(unix)]
@@ -2077,8 +2102,8 @@ fn a_build_is_stopped_and_goes_on_without_its_window() {
     assert_eq!(fs::read_dir(&builds).unwrap().count(), before);
     // Another game has builds of its own.
     let other = Game::new("build-other");
-    window.update(|app, _| {
-        app.beside.push(crate::windows::Beside::Build);
+    window.update(|app, tx| {
+        app.open_window(Beside::Build, tx);
         app.open_project(&other.0);
     });
     settle(&mut window);

@@ -59,7 +59,9 @@ impl App {
     pub fn follow_spot(&mut self, tx: &mut Tx) {
         let Some(key) = self.tabs.shown().map(|it| it.key()) else { return };
         if self.text().is_some_and(|it| it.spot.is_some()) {
-            tx.scroll_center_unless_visible_in_instant(key, crate::view::code::SPOT);
+            self.in_main(tx, move |tx| {
+                tx.scroll_center_unless_visible_in_instant(key, crate::view::code::SPOT);
+            });
         }
     }
 

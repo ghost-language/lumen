@@ -305,7 +305,11 @@ impl App {
         self.explorer.naming = Some(naming);
         self.explorer.typed = typed;
         self.explorer.why = None;
-        tx.focus_when_shown(NAMING, false);
+        let home = self.home(studio_core::Panel::Files);
+        if let Some(home) = home {
+            tx.focus_window(home.key());
+        }
+        self.in_window(home, tx, |tx| tx.focus_when_shown(NAMING, false));
     }
 
     /// Asks for the name of a new file or folder, in the folder that is said or beside what is
@@ -657,7 +661,7 @@ impl App {
             return self.throw_away(spots, tx);
         }
         self.explorer.throwing = spots.to_vec();
-        tx.focus_when_shown(THROW, false);
+        self.in_main(tx, |tx| tx.focus_when_shown(THROW, false));
     }
 
     /// Says whether they are.

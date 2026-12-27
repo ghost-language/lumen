@@ -29,6 +29,15 @@ Drag a panel by its tab. The blue area shows where it will go:
 Drag the space between two groups to resize them. Right-click a tab to move or hide a panel, or to show a
 hidden one. *Reset Panel Layout* restores the default layout.
 
+## Use a separate window
+
+Drag a panel's tab out of the window to open the panel in a window of its own, for example on a second
+display. You can also right-click the tab and choose *Move into New Window*, or use *View → Move into New
+Window*.
+
+Close the window to put the panel back where it was. Panels that have a window open in it again the next
+time you start Lumen Studio.
+
 | Shortcut | |
 |---|---|
 | ⌘B | Toggle Left Sidebar |

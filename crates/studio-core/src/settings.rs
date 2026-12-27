@@ -1,13 +1,14 @@
 //! What the editor remembers between two starts. It is a small file in the system's folder for
 //! settings, never in a game's: a name and a value on each line.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::code::Indent;
 use crate::pages::Pages;
-use crate::panels::{Dock, Panels};
+use crate::panels::{Dock, Panel, Panels};
 
 /// How many games are remembered.
 const MOST_GAMES: usize = 12;
@@ -176,6 +177,8 @@ pub struct Settings {
     pub output: Option<Side>,
     /// Which panels are where.
     pub panels: Panels,
+    /// Where the windows beside the main one were, by their names.
+    pub windows: BTreeMap<String, Frame>,
     /// Another Lumen than the one that is a part of the editor, for whoever works on it.
     pub lumen: Option<PathBuf>,
     /// The folder that new games are made in.
@@ -232,6 +235,7 @@ impl Settings {
         let mut settings = Settings::default();
         // Where the panels are is only known once every side has been read.
         let (mut docks, mut hidden, mut has_docks) = ([""; 3], "", false);
+        let mut windows = "";
         let mut page = 0;
         for line in text.lines() {
             // A name that isn't known was written by a newer version.
@@ -264,6 +268,14 @@ impl Settings {
                 "page" => page = value.parse().unwrap_or(0),
                 "pages" => settings.pages = Pages::parse(value).unwrap_or_default(),
                 "hidden-panels" => (hidden, has_docks) = (value, true),
+                "panel-windows" => windows = value,
+                "window" => {
+                    if let Some((name, frame)) = value.split_once(' ')
+                        && let Some(frame) = Frame::parse(frame)
+                    {
+                        settings.windows.insert(name.to_owned(), frame);
+                    }
+                }
                 _ if let Some(at) = DOCKS.iter().position(|it| it.1 == name) => {
                     (docks[at], has_docks) = (value, true);
                 }
@@ -278,6 +290,7 @@ impl Settings {
         if has_docks {
             settings.panels = Panels::parse(docks, hidden);
         }
+        windows.split(' ').filter_map(Panel::of).for_each(|it| settings.panels.part(it));
         settings
     }
 
@@ -368,6 +381,12 @@ impl Settings {
                 add(name, &self.panels.text(dock));
             }
             add("hidden-panels", &self.panels.hidden());
+            if !self.panels.apart().is_empty() {
+                add("panel-windows", &self.panels.windows());
+            }
+        }
+        for (name, frame) in &self.windows {
+            add("window", &format!("{name} {}", frame.text()));
         }
         if let Some(builds) = &self.builds {
             add("builds", builds);
@@ -397,6 +416,32 @@ impl Settings {
     }
 }
 
+/// Where a window is on the desktop, in pixels, and how many of those a point has there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    /// The corner at the top left.
+    pub at: (i32, i32),
+    /// How large what is in it is.
+    pub size: (u32, u32),
+    /// How many pixels a point has.
+    pub scale: f64,
+}
+
+impl Frame {
+    fn text(self) -> String {
+        let ((x, y), (wide, tall), scale) = (self.at, self.size, self.scale);
+        format!("{x} {y} {wide} {tall} {scale}")
+    }
+
+    fn parse(text: &str) -> Option<Frame> {
+        let mut words = text.split(' ');
+        let at = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+        let size = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+        let scale = words.next()?.parse().ok().filter(|it| (0.25..=16.0).contains(it))?;
+        Some(Frame { at, size, scale })
+    }
+}
+
 fn side(value: &str) -> Option<Side> {
     let (is_open, size) = value.split_once(' ')?;
     let size = size.parse().ok().filter(|size: &f32| size.is_finite())?;
@@ -406,17 +451,23 @@ fn side(value: &str) -> Option<Side> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::panels::{Panel, Spot};
+    use crate::panels::Spot;
 
     #[test]
     fn are_read_as_they_were_written() {
         let mut panels = Panels::default();
         panels.put(Panel::Files, Spot::Own { dock: Dock::Right, at: 1 });
         panels.hide(Panel::Problems);
+        panels.part(Panel::Output);
         let mut settings = Settings {
             builds: Some("mac windows".to_owned()),
             builds_folder: Some("/tmp/My Builds".into()),
             panels,
+            windows: [(
+                "output".to_owned(),
+                Frame { at: (-1200, 40), size: (900, 500), scale: 1.5 },
+            )]
+            .into(),
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),
             is_by_type: true,

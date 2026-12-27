@@ -12,6 +12,14 @@ use crate::icons;
 use crate::playing::STAGE;
 use crate::theme::*;
 
+/// The window that a game has instead of a tab.
+pub fn window(app: &App, cx: &mut Cx<App>) -> El {
+    let look = super::look_of(app, cx);
+    let stage = el().w_full().grow(1.0).min_h(0.0).child(page(app, &look, cx));
+    let whole = col().w_full().h_full().fill(look.shell);
+    rune_kit::root(whole.child(stage), Vec::new()).font(BODY).color(look.ink)
+}
+
 pub fn page(app: &App, look: &Look, cx: &Cx<App>) -> El {
     let Some(screen) = &app.screen else {
         let (title, more) = if app.is_running() {
@@ -23,7 +31,11 @@ pub fn page(app: &App, look: &Look, cx: &Cx<App>) -> El {
         let empty = look.empty(&icons::PLAY, title, &more);
         return col().w_full().h_full().center().pb(TALL).child(empty);
     };
-    let room = cx.layout_size_in(&app.tabs.scope(), STAGE).unwrap_or(screen.size);
+    let room = match app.windows.plays {
+        true => cx.layout_size(STAGE),
+        false => cx.layout_size_in(&app.tabs.scope(), STAGE),
+    };
+    let room = room.unwrap_or(screen.size);
     let ([x, y], scale) = screen.fit(room);
     // Pixels that are so many points stay sharp.
     let is_whole = scale >= 1.0 && scale.fract() < 0.001;

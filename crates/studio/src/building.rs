@@ -337,7 +337,7 @@ impl App {
                 return false;
             }
             self.building = None;
-            if self.beside.contains(&Beside::Build) {
+            if self.is_there(Beside::Build) {
                 self.offer_builds();
             }
             return true;

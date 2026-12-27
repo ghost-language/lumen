@@ -70,7 +70,7 @@ use crate::view::palette;
 use crate::view::panels::output;
 use crate::view::settings::Page;
 use crate::view::{self, preview};
-use crate::windows::Beside;
+use crate::windows::{Beside, Windows};
 
 /// How wide the sides are to begin with, and how tall what is under the page is.
 const SIDEBAR: Side = Side { is_open: true, size: 232.0 };
@@ -234,7 +234,9 @@ pub struct App {
     /// The build of the game that is asked for or runs, or how it went.
     pub building: Option<Building>,
     /// The windows beside the main one.
-    pub beside: Vec<Beside>,
+    pub windows: Windows,
+    /// How wide each panel is that has one.
+    pub apart_width: Cell<[f32; Panel::ALL.len()]>,
     /// The `.lumen` file that is being opened.
     pub package: Option<PathBuf>,
     /// Whether the window has been told if it is dark.
@@ -361,7 +363,8 @@ impl App {
             weights: [SelectState::new(); 2],
             settings_file,
             building: None,
-            beside: Vec::new(),
+            windows: Windows::default(),
+            apart_width: Cell::default(),
             package: None,
             is_dressed: false,
             was_moving: false,
@@ -394,14 +397,17 @@ impl App {
             }
         }
         self.follow_menus();
+        let was_told = self.follow_windows(tx);
         if let Some(path) = self.reveal.take() {
-            tx.scroll_into_view_in("list", path);
+            let home = self.home(Panel::Files);
+            self.in_window(home, tx, |tx| tx.scroll_into_view_in("list", path));
         }
         // The output has been drawn with the report in it by now. It is read from its start,
         // however long it is.
         let led = self.led_to.take();
         if let Some((at, times)) = led {
-            tx.scroll_key_to(output::name(at), 4.0);
+            let home = self.home(Panel::Output);
+            self.in_window(home, tx, move |tx| tx.scroll_key_to(output::name(at), 4.0));
             // How tall it is isn't known before it has been drawn, and there may not have been
             // room for its start at the top until then.
             if times > 0 {
@@ -443,6 +449,7 @@ impl App {
         let is_drawn = self.go_on(tx) | self.example.1.poll(tx.clock());
         led.is_some()
             | is_drawn
+            | was_told
             | has_lent
             | has_heard
             | has_particles
@@ -452,6 +459,7 @@ impl App {
 
     /// Ends what runs, and keeps the settings. The window is closing.
     pub fn close(&mut self) {
+        self.windows.is_ending = true;
         self.leave_build();
         self.run = None;
         self.live = None;
@@ -588,7 +596,7 @@ impl App {
         let picture = self.live.as_ref().and_then(Live::picture);
         let is_drawn = picture.is_some();
         if picture.is_some_and(|it| self.show_picture(it)) {
-            tx.focus_when_shown_in(self.tabs.scope(), playing::STAGE, false);
+            self.show_stage(tx);
         }
         let Some(live) = &mut self.live else { return is_drawn };
         let heard = live.listen();
@@ -634,7 +642,8 @@ impl App {
         }
         // What somebody asked for is seen, also when they were at an older report.
         if self.printed.len() > printed && !self.printed.ends_with_report() {
-            tx.scroll_to_bottom_instant(output::LINES);
+            let home = self.home(Panel::Output);
+            self.in_window(home, tx, |tx| tx.scroll_to_bottom_instant(output::LINES));
         }
         true
     }
@@ -819,6 +828,9 @@ impl App {
 
     /// Shows something over the window, or nothing any more.
     pub fn show_over(&mut self, over: Option<Over>, tx: &mut Tx) {
+        if self.leaves_to_main(tx, move |app, tx| app.show_over(over, tx)) {
+            return;
+        }
         let had_themes = self.over == Some(Over::Themes);
         self.over = over;
         self.typed = TextEdit::new("");
@@ -1284,7 +1296,7 @@ impl App {
             if command == Command::CloseFile && !command.can(self) {
                 return false;
             }
-            command.run(self, tx);
+            self.command(command, tx);
             return true;
         }
         // The tabs by their numbers, and the last one with a 9, as in a browser.
@@ -1646,6 +1658,20 @@ pub const SCENES: &[Scene] = &[
         app.change_song(|it| it.choose_track(3));
     }),
     ("song-drums", |app| app.sample_song(song::demo::meadow(), 3.3)),
+    ("panels-apart", |app| {
+        app.sample_talk();
+        app.sample_game();
+        app.print(&["Loaded 6 sounds", "Loaded the world"], include_str!("report.txt"));
+        for panel in [Panel::Output, Panel::Outline, Panel::Preview, Panel::Chat] {
+            app.settings.panels.part(panel);
+            rune::scene_window(Beside::Panel(panel).spec(app));
+        }
+    }),
+    ("game-apart", |app| {
+        app.windows.plays = true;
+        app.sample_playing();
+        rune::scene_window(Beside::Play.spec(app));
+    }),
     ("build", |app| {
         app.sample_build(|it| it.offers[3].is_chosen = false);
     }),
