@@ -14,7 +14,7 @@ use studio_core::code::{self, Meaning, Sort};
 use crate::app::App;
 use crate::files;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{at_once, line};
 use crate::suggesting::Names;
 use crate::text::{Known, TextEditor};
 use crate::text_act::TextAct;
@@ -107,13 +107,11 @@ impl Spot {
     fn hold(&self, key: &str, wide: f32, it: El) -> El {
         let edge = if self.is_over { self.line[0] - GAP } else { self.line[1] + GAP };
         let (top, bottom) = if self.is_over { (None, Some(0.0)) } else { (Some(0.0), None) };
+        // It comes and goes while somebody types, so it never lags behind the letters.
+        let it = at_once(it).instant_changes().pin(Some(0.0), top, None, bottom);
         // Nothing is as tall as this, and what is in it goes up or down from here.
-        el().key(key).pin(Some(self.x), Some(edge), None, None).size(wide, 0.0).child(it.pin(
-            Some(0.0),
-            top,
-            None,
-            bottom,
-        ))
+        let room = el().key(key).pin(Some(self.x), Some(edge), None, None).size(wide, 0.0);
+        at_once(room).instant_changes().child(it)
     }
 }
 
@@ -389,6 +387,7 @@ fn list(
         .w_full()
         .padding(INSET)
         .growth(GrowthSpec::default())
+        .instant_changes()
         .virtual_rows(
             count,
             ROW,

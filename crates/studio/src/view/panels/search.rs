@@ -138,6 +138,8 @@ fn says(app: &App, look: &Look) -> El {
     };
     let words = el()
         .key("search-count")
+        // It counts while it looks, and each number is another one.
+        .instant_changes()
         .role("status")
         .grow(1.0)
         .w(0.0)
@@ -226,6 +228,7 @@ fn list(app: &App, look: &Look) -> El {
         .px(6.0)
         .py(6.0)
         .growth(GrowthSpec::default())
+        .instant_changes()
         .virtual_rows(
             count,
             ROW,

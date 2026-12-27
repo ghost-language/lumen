@@ -2,7 +2,7 @@
 //! last. It is also there when no file is open.
 
 use rune::{El, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row, text};
-use rune_kit::{ScrollBar, TextInput};
+use rune_kit::{FieldMetrics, Kit, Palette, ScrollBar, TextInput};
 
 use super::palette::{Found, choose, entry, found};
 use super::panels::files::icon_of;
@@ -14,7 +14,12 @@ use crate::parts::line;
 use crate::theme::*;
 
 /// How wide it is at most.
-const WIDE: f32 = 520.0;
+const WIDE: f32 = 600.0;
+/// A page that is less wide than this has two things to make beside each other, and not four.
+const NARROW: f32 = 520.0;
+/// How tall the field is, and each of what can be made.
+const FIELD: f32 = 42.0;
+const TILE: f32 = 52.0;
 /// How many are listed of what is found.
 const MOST: usize = 12;
 
@@ -34,28 +39,10 @@ pub fn page(app: &App, look: &Look) -> El {
     // Another page can have one too, and only one of them is typed in.
     let nothing = TextEdit::new("");
     let typed = if app.tabs.is_here() { &app.new_tab.typed } else { &nothing };
-    let input = TextInput::new(typed)
-        .label("Search files, commands and documentation")
-        .placeholder("Search files, commands and documentation")
-        .leading_icon(&icons::SEARCH)
-        .leading_icon_size(16.0)
-        .width(None)
-        .height(40.0)
-        .on_edit(|app: &mut App| &mut app.new_tab.typed)
-        .on_change(|app: &mut App, _| app.new_tab.chosen = 0)
-        .on_key_preview(on_key)
-        .build(&look.kit)
-        .key(FIND);
+    let input = field(typed, look);
     let below = if typed.text.trim().is_empty() { offered(app, look) } else { listed(app, look) };
-    let inside = col()
-        .w_full()
-        .max_w(WIDE)
-        .px(24.0)
-        .pt(56.0)
-        .pb(40.0)
-        .gap(26.0)
-        .child(row().w_full().child(el().grow(1.0).child(input)))
-        .child(below);
+    let inside =
+        col().w_full().max_w(WIDE).px(24.0).pt(56.0).pb(40.0).gap(28.0).child(input).child(below);
     col()
         .key("new-tab-page")
         .w_full()
@@ -63,6 +50,41 @@ pub fn page(app: &App, look: &Look) -> El {
         .scroll(ScrollSpec::default())
         .child(col().w_full().items_center().child(inside))
         .scroll_bar_styled(look.bar())
+}
+
+/// The field that finds everything. It stands out from the page, as the one over the files does.
+fn field(typed: &TextEdit, look: &Look) -> El {
+    let mut metrics = look.kit.metrics;
+    let of_kit = metrics.field.unwrap_or_else(|| FieldMetrics::kit(&look.kit));
+    metrics.field = Some(FieldMetrics { padding_x: 12.0, radius: BLOCK, ..of_kit });
+    let kit = Kit {
+        c: Palette { bg_base: look.raised, ..look.kit.c },
+        metrics,
+        elevation: look.kit.elevation.clone().with_input(look.lift()),
+        ..look.kit.clone()
+    };
+    let words = "Search files, commands and documentation";
+    let input = TextInput::new(typed)
+        .label(words)
+        .placeholder(words)
+        .leading_icon(&icons::SEARCH)
+        .leading_icon_size(16.0)
+        .width(None)
+        .height(FIELD)
+        .on_edit(|app: &mut App| &mut app.new_tab.typed)
+        .on_change(|app: &mut App, _| app.new_tab.chosen = 0)
+        .on_key_preview(on_key);
+    // The key finds the same from anywhere, until there is something to take away.
+    let input = if typed.text.is_empty() {
+        match Command::Find.keys() {
+            Some(keys) => input.trailing(look.key_in(&keys, look.muted)),
+            None => input,
+        }
+    } else {
+        let clear = |app: &mut App, tx: &mut Tx| app.begin_new_tab(tx);
+        input.trailing(look.icon_button("clear-found", &icons::CLOSE, "Clear", clear).mr(-6.0))
+    };
+    input.build(&kit).key(FIND)
 }
 
 /// The keys that go through what was found.
@@ -109,8 +131,9 @@ fn listed(app: &App, look: &Look) -> El {
 
 fn offered(app: &App, look: &Look) -> El {
     let heading = |words: &str| text(words).font(HEADING).color(look.muted).px(4.0);
-    let tile = |(command, name, image, colors): (Command, &str, &'static Icon, Solid)| {
-        col()
+    // Its name is as large as those in the lists under it, and has room beside its picture.
+    let tile = |&(command, name, image, colors): &(Command, &str, &'static Icon, Solid)| {
+        row()
             .key(name.to_owned())
             .role("button")
             .label(command.title())
@@ -119,21 +142,25 @@ fn offered(app: &App, look: &Look) -> El {
             .focusable(true)
             .grow(1.0)
             .w(0.0)
-            .h(84.0)
-            .center()
-            .gap(9.0)
+            .h(TILE)
+            .px(12.0)
+            .gap(11.0)
+            .items_center()
             .radius(BLOCK)
+            .fill(look.hover)
             .border(1.0, look.line)
-            .hover(look.hover)
+            .hover(look.select)
             .child(look.solid(image, colors, 28.0))
-            .child(text(name).font(SMALL).color(look.soft))
+            .child(line(name, BODY, look.ink))
             .on_press(move |app: &mut App, tx: &mut Tx| command.run(app, tx))
     };
-    let made = row().w_full().gap(8.0).children(MADE.map(tile));
+    let beside = if app.page_width() < NARROW { 2 } else { 4 };
+    let some = |some: &[_]| row().w_full().gap(8.0).children(some.iter().map(tile));
+    let made = col().w_full().gap(8.0).children(MADE.chunks(beside).map(some));
     let mut page = col()
         .key("offered")
         .w_full()
-        .gap(26.0)
+        .gap(28.0)
         .child(col().w_full().gap(9.0).child(heading("New")).child(made));
     let files = app.lately();
     if !files.is_empty() {

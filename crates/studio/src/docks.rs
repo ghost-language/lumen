@@ -10,10 +10,20 @@ use crate::files::Content;
 use crate::icons;
 use crate::tabs::To;
 use crate::text::TextEditor;
+use crate::theme::SLIDE;
 use crate::view::EDGE;
 
 /// The least room a page needs. The right side makes way for it when a window is narrow.
 const LEAST_PAGE: f32 = 320.0;
+
+/// Which sides are to be open, the groups in those that are, and since when it is others by
+/// themselves.
+#[derive(Default)]
+pub struct Sides {
+    wanted: [bool; 3],
+    seen: [Option<Vec<usize>>; 3],
+    since: Option<f64>,
+}
 
 /// Somebody who is moving a panel, or has its menu open.
 #[derive(Default)]
@@ -204,13 +214,34 @@ impl App {
         }
     }
 
-    pub fn toggle(&mut self, dock: Dock) {
+    pub fn toggle(&mut self, dock: Dock, tx: &mut Tx) {
+        tx.motion(SLIDE);
         self.set_open(dock, !self.is_open(dock));
         // Whoever closes the output doesn't want it to open by itself.
         if dock == Dock::Bottom && self.panels().find(Panel::Output).is_some_and(|it| it.0 == dock)
         {
             self.wants_output = self.is_output_open;
         }
+    }
+
+    /// Whether the sides are others than they were when the window was drawn last, without
+    /// anybody having opened or closed one: a file came to be seen that has other panels. That is
+    /// no movement to follow, so it is done at once.
+    pub fn sides_change_by_themselves(&self) -> bool {
+        let wanted = [self.sidebar.is_open(), self.panel.is_open(), self.is_output_open];
+        let seen = [Dock::Left, Dock::Right, Dock::Bottom].map(|dock| {
+            let groups = self.side(dock).iter().map(|it| it.at).collect();
+            self.is_open(dock).then_some(groups)
+        });
+        let mut sides = self.sides.borrow_mut();
+        if sides.wanted != wanted {
+            sides.since = None;
+        } else if sides.seen != seen {
+            sides.since = Some(self.time);
+        }
+        (sides.wanted, sides.seen) = (wanted, seen);
+        // One change can be drawn more than once, until everything knows how large it is.
+        sides.since.is_some_and(|it| self.time - it < 0.1)
     }
 
     /// How wide the page is.
@@ -304,7 +335,7 @@ impl App {
             !all.any(|it| is_other(*it))
         });
         match alone_on {
-            Some(dock) if self.is_open(dock) => self.toggle(dock),
+            Some(dock) if self.is_open(dock) => self.toggle(dock, tx),
             _ => self.settings.panels.hide(panel),
         }
         self.keep_settings();

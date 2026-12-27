@@ -218,7 +218,7 @@ impl Side<'_> {
         let size = cx.layout_size(&key).unwrap_or_default();
         let mut inside = inside(app, seen.shown, look, cx, layer);
         if self.is_across() && is_last {
-            let close = |app: &mut App, _: &mut Tx| app.toggle(Dock::Bottom);
+            let close = |app: &mut App, tx: &mut Tx| app.toggle(Dock::Bottom, tx);
             let close = look.icon_button("close-output", &icons::CLOSE, "Hide Bottom Panel", close);
             inside.buttons.push(close);
             inside.wide += 28.0;

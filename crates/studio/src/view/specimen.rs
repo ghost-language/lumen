@@ -234,6 +234,7 @@ fn characters(font: &FontView, room: f32, look: &Look) -> El {
         .label("Characters")
         .w_full()
         .growth(GrowthSpec::default())
+        .instant_changes()
         .virtual_rows(
             rows.len(),
             CELL,

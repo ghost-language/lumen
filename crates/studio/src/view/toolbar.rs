@@ -48,7 +48,8 @@ pub fn name(app: &App, look: &Look) -> Option<El> {
     };
     let name = line(&name, SMALL, look.muted).key("window-name");
     let name = el().max_w(app.width.get() * NAME).child(name);
-    Some(row().pin(Some(0.0), Some(0.0), Some(0.0), None).h(TALL).center().child(name))
+    let name = row().pin(Some(0.0), Some(0.0), Some(0.0), None).h(TALL).center().child(name);
+    Some(name.instant_changes())
 }
 
 pub fn toolbar(app: &App, look: &Look) -> El {

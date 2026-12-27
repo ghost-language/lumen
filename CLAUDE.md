@@ -125,7 +125,10 @@ what it has to look like.
   `pictures.rs` has the pictures in it.
 - `theme.rs` has every colour, letter size and radius, taken from Lumen's error window. It
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
-  but for the picture of a new game.
+  but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.
+  What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
+  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
+  films the window and holds it to that.
 - `fonts.rs` has the three fonts that can be chosen. The one of the interface and the one of code are
   the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's is named. Code is
   drawn with `look.code` and what is printed with `look.output`, never with `CODE`.

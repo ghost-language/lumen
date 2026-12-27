@@ -1,19 +1,28 @@
 //! What is chosen in the list of files, with the pointer or with the keys. It works as in VS Code:
-//! the arrows go through the list without opening anything, and Shift and ⌘ choose several.
+//! Shift and ⌘ choose several. The arrows show each file that they come to in the tab that makes way
+//! for the next one, as a press does.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use rune::{ClipboardContent, Key, KeyEvent, Tx};
 use studio_core::{Move, Panel, Row, folders_of};
 
 use crate::app::App;
 use crate::explorer::{FileAct, Spot};
+use crate::tabs::Shown;
 
 /// The part of the list that has the rows in it.
 pub const ROWS: &str = "files";
 
 /// How far Page Up and Page Down go.
 const PAGE: usize = 10;
+
+/// Arrows that are held come to the next file in about this time, in seconds. One that takes longer
+/// to open would hold them up.
+const SLOW: f64 = 0.025;
+/// After one of those the next is opened once the arrows have been still for so long.
+const REST: f64 = 0.12;
 
 /// What is chosen in the list of files.
 #[derive(Default)]
@@ -30,6 +39,13 @@ pub struct Choice {
     pub keeps_keys: bool,
     /// The file that was seen when it was last looked, so that another one is chosen by itself.
     seen: Option<String>,
+    /// Whether the arrows came to the file that is seen. They go on through the list then, also where
+    /// a sound that was pressed would hear them.
+    is_passed: bool,
+    /// The file that the arrows have come to and that isn't open yet, and since when.
+    comes: Option<(String, f64)>,
+    /// How long the last of them took to open.
+    pub took: f64,
     /// What is to be moved when it is pasted.
     pub cut: Vec<Spot>,
 }
@@ -166,10 +182,44 @@ impl App {
     /// Shows a file that was pressed in the list, or goes there with Space, and stays in the list.
     pub fn look_at(&mut self, path: &str) {
         self.explorer.choice.keeps_keys = true;
+        self.explorer.choice.is_passed = false;
         let files = self.project.iter().flat_map(|it| &it.files);
         if let Some(file) = files.into_iter().find(|it| it.path == path).cloned() {
             self.open_file(&file);
         }
+    }
+
+    /// Shows the file that the arrows have come to.
+    pub fn come_to(&mut self, spot: &Spot, tx: &mut Tx) {
+        let choice = &mut self.explorer.choice;
+        choice.comes = (!spot.is_folder).then(|| (spot.path.clone(), tx.clock()));
+        self.follow_arrows(tx);
+    }
+
+    /// Opens what the arrows have come to, unless that would hold them up. Answers whether it did.
+    pub fn follow_arrows(&mut self, tx: &mut Tx) -> bool {
+        let choice = &mut self.explorer.choice;
+        let Some((path, since)) = choice.comes.take() else { return false };
+        if choice.at.as_ref().is_none_or(|it| it.path != path) {
+            return false;
+        }
+        let rest = since + REST - tx.clock();
+        if choice.took > SLOW && rest > 0.0 {
+            choice.comes = Some((path, since));
+            tx.wake_after(Duration::from_secs_f64(rest));
+            return false;
+        }
+        let begun = Instant::now();
+        let was_new = self.tabs.shown().is_some_and(Shown::is_new);
+        self.look_at(&path);
+        // A press opens a file in the page of a new tab to stay. These only go past.
+        if was_new && self.tabs.shown().is_some_and(|it| it.path() == path && !it.is_changed()) {
+            self.tabs.pass(&path);
+        }
+        let choice = &mut self.explorer.choice;
+        choice.is_passed = true;
+        choice.took = begun.elapsed().as_secs_f64();
+        true
     }
 
     /// Opens files from the list to work on them.
@@ -202,6 +252,9 @@ impl App {
 
     fn go_to_row(&mut self, spot: &Spot, extends: bool, tx: &mut Tx) {
         self.choose_file(spot, if extends { How::Through } else { How::Alone });
+        if !extends {
+            self.come_to(spot, tx);
+        }
         tx.scroll_into_view_in("list", spot.key());
         tx.focus_when_shown_in(ROWS, spot.key(), false);
     }
@@ -230,6 +283,7 @@ impl App {
         let (shift, held) = (key.mods.shift, key.mods.primary());
         // What was pressed to see it goes on hearing its own keys: Space plays the sound.
         let is_seen = self.seen_file().as_ref() == Some(spot) && self.text().is_none();
+        let hears = is_seen && !self.explorer.choice.is_passed;
         let act = match &key.key {
             Key::Down if held && is_mac => {
                 self.open_row(spot, tx);
@@ -241,7 +295,7 @@ impl App {
             Key::PageDown => return self.step_in_files(PAGE as isize, shift, tx),
             Key::Home => return self.step_in_files(isize::MIN, shift, tx),
             Key::End => return self.step_in_files(isize::MAX, shift, tx),
-            Key::Left | Key::Right if is_seen && self.sound().is_some() => {
+            Key::Left | Key::Right if hears && self.sound().is_some() => {
                 return self.on_key(key, tx);
             }
             Key::Left | Key::Right if !held && !key.mods.alt => {
@@ -256,6 +310,7 @@ impl App {
             }
             Key::Text(it) if it == " " => {
                 if is_seen {
+                    self.explorer.choice.is_passed = false;
                     return self.on_key(key, tx);
                 }
                 if spot.is_folder {
@@ -268,7 +323,7 @@ impl App {
             Key::Text(_) => {
                 // A letter that takes a tool goes on to the page with every key after it. Any other
                 // goes to the name that begins with it.
-                let is_heard = is_seen && self.on_key(key, tx);
+                let is_heard = hears && self.on_key(key, tx);
                 if is_heard {
                     tx.blur();
                 }

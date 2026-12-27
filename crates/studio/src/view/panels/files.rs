@@ -382,11 +382,12 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         // Tab goes to where the arrows were.
         .focus_group_active(app.explorer.choice.at.as_ref().map(Spot::key).unwrap_or_default())
         // Typing the start of a name goes to it.
-        .on_focus_group_move(|app: &mut App, to: FocusGroupMove, _: &mut Tx| {
+        .on_focus_group_move(|app: &mut App, to: FocusGroupMove, tx: &mut Tx| {
             let key = to.key.unwrap_or_default();
             let spot = app.listed().into_iter().find(|it| it.key() == key);
             if let Some(spot) = spot {
                 app.choose_file(&spot, How::Alone);
+                app.come_to(&spot, tx);
             }
         })
         .on_focus_within_change(|app: &mut App, is_in, _: &mut Tx| {
@@ -449,6 +450,9 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .scroll_fade(ScrollFade::strength(24.0))
+        // Rows arrive like the lines of a chat if nothing says otherwise: a folder that was closed
+        // stayed as it was for a moment, and then took half a second.
+        .instant_changes()
         .child(col().w_full().min_h_frac(1.0).child(rows).child(takes(rest, "")))
         .scroll_bar_styled(look.bar());
     let place = el().w_full().grow(1.0).min_h(0.0);

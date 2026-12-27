@@ -1,6 +1,6 @@
 //! What the app remembers while it is open, and what can be done to it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,7 +32,7 @@ use crate::chatting::{self, Chatting};
 use crate::checking::Checking;
 use crate::commands::Command;
 use crate::comparing::Comparing;
-use crate::docks::Moving;
+use crate::docks::{Moving, Sides};
 use crate::docs;
 use crate::explorer::{self, Explorer, Naming};
 use crate::files::{self, Content, Opened};
@@ -149,6 +149,10 @@ pub struct App {
     pub width: Cell<f32>,
     pub height: Cell<f32>,
     pub theme: Cell<&'static Theme>,
+    /// How its sides were then.
+    pub sides: RefCell<Sides>,
+    /// When it was looked last whether something has changed, in seconds.
+    pub time: f64,
     /// Whether that was dark before the list of themes was opened.
     pub was_dark: bool,
     /// The example of a page that was copied last, and for how long that is said.
@@ -309,6 +313,8 @@ impl App {
             width: Cell::new(f32::INFINITY),
             height: Cell::new(f32::INFINITY),
             theme: Cell::new(Theme::named(None, false)),
+            sides: RefCell::default(),
+            time: 0.0,
             was_dark: false,
             moving: Moving::default(),
             previewing: Previewing::default(),
@@ -384,6 +390,7 @@ impl App {
 
     /// Looks at what changes by itself: a game that runs, and a sound that plays.
     pub fn poll(&mut self, time: f64, tx: &mut Tx) -> bool {
+        self.time = time;
         if !self.is_dressed {
             self.is_dressed = true;
             if self.settings.is_dark.is_some() {
@@ -425,6 +432,7 @@ impl App {
             | self.follow_searching(tx)
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
+            | self.follow_arrows(tx)
             | self.follow_suggesting(tx);
         self.save_alone(tx);
         self.follow_page(tx);
