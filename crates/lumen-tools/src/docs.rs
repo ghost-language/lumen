@@ -60,6 +60,7 @@ pub fn all() -> &'static Arc<Docs> {
             ("fonts", include_str!("../../../docs/fonts.md")),
             ("pixel-fonts", include_str!("../../../docs/pixel-fonts.md")),
             ("panels", include_str!("../../../docs/panels.md")),
+            ("chat", include_str!("../../../docs/chat.md")),
             ("mcp", include_str!("../../../docs/mcp.md")),
         ];
         let own = own.map(|(name, text)| (format!("editor/{name}.md"), Shelf::Editor, text.into()));

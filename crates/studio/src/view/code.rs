@@ -572,6 +572,7 @@ fn open_report(
         &problem.report.under_its_line(),
         look,
         move |_| Some(words.clone()),
+        app.chatting.is_there(),
         Some(close),
     );
     let fixes = fixing::lines(app, problem.range.start, look)

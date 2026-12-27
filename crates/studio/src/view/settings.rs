@@ -12,6 +12,7 @@ use rune::{
 };
 use rune_kit::syntax::Syntax;
 use rune_kit::{Button, ButtonVariant, Dialog, SegmentedControl, Select, SelectOption, TextInput};
+use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
 use studio_core::{Coding, Letters, shown};
 
@@ -26,6 +27,7 @@ use crate::song_act;
 use crate::text_act;
 use crate::theme::*;
 use crate::themes::Theme;
+use crate::view::panels::chat::maker;
 
 /// What it is made of, and where somebody can say what is wrong with it.
 const SOURCE: &str = "https://github.com/ghost-language/studio";
@@ -53,6 +55,8 @@ pub enum Page {
     /// How code is written in.
     Code,
     Playing,
+    /// Who can be talked to in the chat.
+    Chat,
     Keyboard,
     About,
 }
@@ -61,7 +65,7 @@ impl Page {
     /// Those in the list, by what belongs together.
     pub const GROUPS: [&[Page]; 3] = [
         &[Page::General, Page::Appearance, Page::Fonts, Page::Code],
-        &[Page::Playing, Page::Keyboard],
+        &[Page::Playing, Page::Chat, Page::Keyboard],
         &[Page::About],
     ];
 
@@ -75,6 +79,7 @@ impl Page {
             Page::Font(Use::Code) => "Code font",
             Page::Font(Use::Output) => "Output font",
             Page::Playing => "Run",
+            Page::Chat => "Chat",
             Page::Keyboard => "Keyboard",
             Page::About => "About",
         }
@@ -102,6 +107,9 @@ impl Page {
                 "editor write text wrap long lines format save brackets quotes pairs guides indent headings sticky minimap problems errors"
             }
             Page::Playing => "lumen play playing output prints choose engine",
+            Page::Chat => {
+                "ai models providers api key sign in chatgpt openai claude anthropic google gemini openrouter ollama permissions agent"
+            }
             Page::Keyboard => "keys shortcuts commands",
             Page::About => "version source ghost problem report issue",
         }
@@ -114,7 +122,8 @@ impl Page {
             Page::Fonts | Page::Font(_) => (&icons::FONT, RED),
             Page::Code => (&icons::SOURCE, TEAL),
             Page::Playing => (&icons::PLAY, GREEN),
-            Page::Keyboard => (&icons::KEYBOARD, PURPLE),
+            Page::Chat => (&icons::CHAT, PURPLE),
+            Page::Keyboard => (&icons::KEYBOARD, GREY),
             Page::About => (&icons::LOGO, ORANGE),
         }
     }
@@ -147,6 +156,7 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
                 Page::Fonts | Page::Font(_) => letters(app, look, &mut over),
                 Page::Code => writing(app, look),
                 Page::Playing => playing(app, look),
+                Page::Chat => chat(app, look),
                 Page::Keyboard => keyboard(look),
                 Page::About => about(look),
             };
@@ -507,6 +517,65 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
             ]),
         ),
     ]
+}
+
+/// Who can be talked to, and what they may do.
+fn chat(app: &App, look: &Look) -> Vec<El> {
+    let choices = &app.chatting.choices;
+    let mut parts = Vec::new();
+    if !choices.added.is_empty() {
+        let rows = choices.added.iter().map(|it| added(it, look));
+        parts.push(part("Providers", look, look.group(rows)));
+    }
+    let name = if choices.added.is_empty() { "Add a provider" } else { "Add another provider" };
+    let makers = look.group(MAKERS.iter().map(|it| maker(it, look)));
+    parts.push(part(name, look, makers));
+    let one = |name: &'static str, more: &str, is_on: bool, of: fn(&mut Choices) -> &mut bool| {
+        let act = move |app: &mut App| {
+            let it = of(&mut app.chatting.choices);
+            *it = !*it;
+            app.keep_choices();
+        };
+        setting(name, more, look, switch(name, is_on, look, act))
+    };
+    parts.push(part(
+        "Permissions",
+        look,
+        look.group([
+            one("Play the game without asking", "", choices.plays, |it| &mut it.plays),
+            one(
+                "Delete files without asking",
+                "You can still undo it in the chat.",
+                choices.deletes,
+                |it| &mut it.deletes,
+            ),
+        ]),
+    ));
+    parts
+}
+
+/// Somebody that was added.
+fn added(it: &Added, look: &Look) -> El {
+    let models = match it.models.len() {
+        1 => "1 model".to_owned(),
+        count => format!("{count} models"),
+    };
+    let opened = match &it.opened {
+        Opened::Free => it.provider.url.clone(),
+        Opened::Key => "API key".to_owned(),
+        Opened::Account(name) if name.is_empty() => "Signed in".to_owned(),
+        Opened::Account(name) => name.clone(),
+    };
+    let (change, remove) = (it.provider.id.clone(), it.provider.id.clone());
+    let buttons = row()
+        .child(look.icon_button("edit-provider", &icons::PENCIL, "Edit", move |app, tx| {
+            app.change_provider(&change, tx);
+        }))
+        .child(look.icon_button("remove-provider", &icons::DELETE, "Remove", move |app, _| {
+            app.remove_provider(&remove);
+        }));
+    setting(&it.provider.name, &format!("{opened}, {models}"), look, buttons)
+        .key(it.provider.id.clone())
 }
 
 /// How letters are: those of the interface, of code and of what a game prints.

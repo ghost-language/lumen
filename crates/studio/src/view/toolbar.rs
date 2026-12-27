@@ -6,6 +6,7 @@
 
 use rune::{Cx, El, Tx, el, row};
 use rune_kit::{IconButton, IconButtonVariant};
+use studio_core::Panel;
 
 use super::EDGE;
 use crate::app::App;
@@ -73,6 +74,7 @@ pub fn toolbar(app: &App, look: &Look) -> El {
         .child(play(app, look))
         .child(el().w(6.0))
         .child(look.command_button("open-outside", Command::OpenOutside, app))
+        .child(look.command_button("toggle-chat", Command::Panel(Panel::Chat), app))
         .child(look.command_button("toggle-output", Command::Bottom, app))
         .child(look.command_button("toggle-panel", Command::Right, app))
 }

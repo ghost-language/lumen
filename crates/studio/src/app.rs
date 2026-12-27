@@ -27,6 +27,7 @@ use studio_core::{
 use crate::act;
 use crate::art::{self, Art, Asking, Editor, Popup};
 use crate::camera::Camera;
+use crate::chatting::{self, Chatting};
 use crate::checking::Checking;
 use crate::commands::Command;
 use crate::comparing::Comparing;
@@ -94,6 +95,8 @@ pub enum Over {
     NewSong,
     NewParticles,
     NewFont,
+    /// Somebody who can be talked to is added to the chat.
+    Provider,
     Settings,
 }
 
@@ -177,6 +180,8 @@ pub struct App {
     pub checking: Checking,
     /// Which files were changed since the last commit.
     pub comparing: Comparing,
+    /// The chat with a language model.
+    pub chatting: Chatting,
     /// What is wrong in every program of the game, by their paths.
     pub problems: BTreeMap<String, Vec<Problem>>,
     pub suggesting: Suggesting,
@@ -281,8 +286,8 @@ impl App {
             reveal: None,
             folders: HashSet::new(),
             is_menu_open: false,
-            sidebar: pane(settings.sidebar, SIDEBAR, 180.0, 420.0),
-            panel: pane(settings.panel, PANEL, 200.0, 480.0),
+            sidebar: pane(settings.sidebar, SIDEBAR, 180.0, 560.0),
+            panel: pane(settings.panel, PANEL, 200.0, 640.0),
             is_output_open: false,
             output: output.size,
             width: Cell::new(f32::INFINITY),
@@ -316,6 +321,7 @@ impl App {
             has_indents: false,
             checking: Checking::default(),
             comparing: Comparing::default(),
+            chatting: Chatting::new(settings_file.as_deref()),
             problems: BTreeMap::new(),
             lent: Vec::new(),
             clip: None,
@@ -396,6 +402,7 @@ impl App {
             | self.follow_export()
             | self.follow_searching(tx)
             | self.follow_renaming(tx)
+            | self.follow_chat(tx)
             | self.follow_suggesting(tx);
         self.save_alone(tx);
         self.follow_page(tx);
@@ -431,6 +438,7 @@ impl App {
     pub fn close(&mut self) {
         self.run = None;
         self.live = None;
+        self.end_chats();
         self.put_all_aside();
         self.keep_settings();
     }
@@ -464,6 +472,7 @@ impl App {
     pub fn open_project(&mut self, folder: &Path) {
         match Project::open(folder) {
             Ok(project) => {
+                self.end_chats();
                 self.put_all_aside();
                 self.run = None;
                 self.live = None;
@@ -481,6 +490,7 @@ impl App {
                 self.project = Some(project);
                 self.read_game_docs();
                 self.compare_anew();
+                self.read_chats();
                 for tab in was.iter().filter(|_| is_last) {
                     let file = || files.iter().find(|file| file.path == tab.path);
                     let read = || {
@@ -679,6 +689,12 @@ impl App {
         Ok(Player { program, flag: Some(PLAY) })
     }
 
+    /// The same for a model that plays the game.
+    pub fn chat_player(&self) -> Result<lumen_tools::Player, String> {
+        let it = self.player()?;
+        Ok(lumen_tools::Player { program: it.program, flag: it.flag.map(Into::into) })
+    }
+
     pub fn stop(&mut self) {
         if let Some(run) = &mut self.run {
             run.stop();
@@ -805,7 +821,8 @@ impl App {
                 | Over::NewSound
                 | Over::NewSong
                 | Over::NewParticles
-                | Over::NewFont,
+                | Over::NewFont
+                | Over::Provider,
             ) => tx.focus_when_shown("typed", false),
             Some(Over::Settings) => {
                 tx.focus_when_shown(self.page.key(), false);
@@ -1336,7 +1353,7 @@ impl App {
         }
     }
 
-    fn show(&mut self, end: &str) {
+    pub fn show(&mut self, end: &str) {
         let files = self.project.iter().flat_map(|project| &project.files);
         if let Some(file) = files.into_iter().find(|file| file.path.ends_with(end)).cloned() {
             self.open_file(&file);
@@ -2146,6 +2163,50 @@ pub const SCENES: &[Scene] = &[
     ("new", |app| {
         app.over = Some(Over::NewGame);
         app.typed = TextEdit::new("Lamp and Moth");
+    }),
+    ("chat-start", |app| {
+        app.show("player.gs");
+        app.make_room_for_chat();
+        app.reveal(Panel::Chat);
+    }),
+    ("chat-new", App::sample_chat),
+    ("chat", App::sample_talk),
+    ("chat-files", |app| {
+        app.sample_talk();
+        app.chatting.unfolded = [(usize::MAX, None), (1, None), (3, None)].into();
+    }),
+    ("chat-running", |app| app.sample_answering(false)),
+    ("chat-asks", |app| app.sample_answering(true)),
+    ("chat-trouble", App::sample_trouble),
+    ("chat-list", |app| {
+        app.sample_talk();
+        app.chatting.has_list = true;
+    }),
+    ("chat-models", |app| {
+        app.sample_chat();
+        app.sample_writing("", Some(chatting::Menu::Models));
+    }),
+    ("chat-modes", |app| {
+        app.sample_talk();
+        app.sample_writing("", Some(chatting::Menu::Mode));
+    }),
+    ("chat-words", |app| {
+        app.sample_chat();
+        app.sample_writing("Use the timers in #s", None);
+    }),
+    ("chat-changes", |app| {
+        app.sample_talk();
+        if let Some(shown) = new_tab::open_own(&app.docs, chatting::CHANGES) {
+            app.show_tab(shown);
+        }
+    }),
+    ("chat-add", |app| app.sample_adding("openai")),
+    ("chat-add-key", |app| app.sample_adding("anthropic")),
+    ("chat-add-own", |app| app.sample_adding("custom")),
+    ("settings-chat", |app| {
+        app.sample_chat();
+        app.over = Some(Over::Settings);
+        app.turn_to(Page::Chat);
     }),
     ("settings", |app| {
         app.over = Some(Over::Settings);

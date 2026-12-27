@@ -7,6 +7,7 @@ mod act;
 mod app;
 mod art;
 mod camera;
+mod chatting;
 mod checking;
 mod choosing;
 mod commands;

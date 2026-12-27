@@ -35,6 +35,7 @@ use crate::view;
 use crate::view::panels::output;
 use crate::view::settings::Page;
 
+mod chat;
 mod docs;
 mod explorer;
 mod maps;
@@ -739,8 +740,7 @@ fn the_settings_are_found_and_changed() {
         assert_eq!(window.state.page, page);
     }
     // It goes back the way it came, and forward again.
-    for (key, page) in
-        [("back", Page::Keyboard), ("back", Page::Playing), ("forward", Page::Keyboard)]
+    for (key, page) in [("back", Page::Keyboard), ("back", Page::Chat), ("forward", Page::Keyboard)]
     {
         press(&mut window, key);
         assert_eq!(window.state.page, page);

@@ -5,7 +5,7 @@ use studio_core::code::Problem;
 use studio_core::print::{Part, Place};
 
 use super::Inside;
-use super::files::icon_of;
+use super::files::icon_at;
 use crate::app::App;
 use crate::icons;
 use crate::parts::line;
@@ -46,8 +46,7 @@ pub fn problems(app: &App, look: &Look) -> Inside {
 
 /// The file that those under it are in.
 fn file(app: &App, path: &str, count: usize, look: &Look) -> El {
-    let file = app.project.iter().flat_map(|it| &it.files).find(|it| it.path == path);
-    let image = file.map_or(&icons::CODE, icon_of);
+    let image = icon_at(app, path);
     row()
         .w_full()
         .h(26.0)

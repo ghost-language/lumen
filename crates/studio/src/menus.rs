@@ -81,6 +81,10 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
         text(TextAct::Format),
     ]);
     let mut view = acts(&[Left, Right, Bottom]);
+    view.push(More(
+        "Chat",
+        acts(&[Command::Panel(Panel::Chat), NewChat, AddToChat, ChatChanges, ManageModels]),
+    ));
     view.push(More("Panels", Panel::ALL.map(panel).to_vec()));
     view.extend([Gap, act(SplitRight), act(SplitDown), act(JoinPages), Gap]);
     view.extend([act(ResetPanels), Gap, act(Larger), act(Smaller), act(UsualSize), Gap]);
@@ -240,6 +244,9 @@ const BEFORE: [TextAct; 5] =
 const AFTER: [TextAct; 4] =
     [TextAct::Find, TextAct::Line(LineAct::Comment), TextAct::Format, TextAct::Suggest];
 
+/// What is known as the line that adds it to the chat.
+const TO_CHAT: &str = "Add to Chat";
+
 fn popup(app: &App, act: TextAct) -> PopupItem {
     let item = PopupItem::new(act.title(), act.title()).enabled(act.can(app));
     match Text(act).shortcut() {
@@ -270,13 +277,21 @@ pub fn with_own(app: &App, own: &PopupMenu) -> PopupMenu {
         };
     }
     let after = AFTER.into_iter().filter(|it| it.can(app)).map(|it| popup(app, it));
-    menu.separator().items(after)
+    menu = menu.separator().items(after);
+    if app.chatting.is_there() {
+        let name = Command::AddToChat.name(app);
+        let add = PopupItem::new(TO_CHAT, name).enabled(Command::AddToChat.can(app));
+        menu = menu.separator().item(add);
+    }
+    menu
 }
 
 /// Does what was chosen from it.
 pub fn picked(app: &mut App, name: &str, _: &FieldMenuContext, tx: &mut Tx) {
     if let Some(act) = BEFORE.into_iter().chain(AFTER).find(|it| it.title() == name) {
         act.run(app, tx);
+    } else if name == TO_CHAT {
+        Command::AddToChat.run(app, tx);
     }
 }
 

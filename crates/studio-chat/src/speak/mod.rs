@@ -190,14 +190,7 @@ fn stream(
 ) -> Result<(), Failed> {
     let request = net::post(&asking.provider.at(path), body).header("Accept", "text/event-stream");
     let request = headers.iter().fold(request, |it, (name, value)| it.header(*name, *value));
-    let answer = asking.net.send(&opened(request, asking.provider, secret))?;
-    let status = answer.status();
-    if !(200..300).contains(&status) {
-        let wait = answer.header("retry-after").and_then(|it| it.trim().parse().ok());
-        let body = answer.read_to_end_limited(1 << 20).unwrap_or_default();
-        return Err((Trouble::of(status, &String::from_utf8_lossy(&body)), wait));
-    }
-    Ok(net::events(answer, asking.stop, each)?)
+    asking.net.events(opened(request, asking.provider, secret), asking.stop, each)
 }
 
 /// An answer that stopped before its end.

@@ -1325,8 +1325,10 @@ dependencies = [
  "rune",
  "rune-codecs",
  "rune-jpeg",
+ "rune-json",
  "rune-kit",
  "rune-media-av",
+ "studio-chat",
  "studio-core",
 ]
 

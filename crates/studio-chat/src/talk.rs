@@ -193,6 +193,11 @@ pub struct Conversation {
 }
 
 impl Conversation {
+    /// How many messages a model is told only the summary of.
+    pub fn shortened(&self) -> Option<usize> {
+        self.summary.as_ref().map(|it| it.0)
+    }
+
     /// What the model is told.
     pub fn sent(&self) -> Vec<Message> {
         let (from, first) = match &self.summary {

@@ -7,9 +7,13 @@ use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::{ClientConnection, RootCertStore, StreamOwned};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, OnceLock};
+use std::thread;
 use std::time::Duration;
 
+/// How often it is looked whether somebody wants an answer to stop.
+const OFTEN: Duration = Duration::from_millis(50);
 /// How long a connection may take, how long the first word of an answer, and a whole answer. A
 /// model on this computer may have to be read from the disk before it says something.
 const TO_CONNECT: Duration = Duration::from_secs(20);
@@ -156,45 +160,93 @@ pub fn is_near(url: &str) -> bool {
     })
 }
 
-/// Reads what a server sends bit by bit, and gives each bit away with its name. It ends when the
-/// server does, or when somebody wants it to.
-pub fn events(
-    answer: Response,
-    stop: &AtomicBool,
-    mut each: impl FnMut(&str, &Value) -> Result<(), Trouble>,
-) -> Result<(), Trouble> {
-    let mut lines = BufReader::new(answer.into_body());
-    let (mut name, mut data, mut line) = (String::new(), String::new(), Vec::new());
-    loop {
-        line.clear();
-        let count = lines.read_until(b'\n', &mut line).map_err(|why| broken(&why))?;
-        if stop.load(Ordering::Relaxed) {
-            return Err(Trouble::new(Kind::Stopped, "stopped"));
-        }
-        let text = String::from_utf8_lossy(&line);
-        let text = text.trim_end_matches(['\r', '\n']);
-        if let Some(rest) = text.strip_prefix("event:") {
-            rest.trim().clone_into(&mut name);
-        } else if let Some(rest) = text.strip_prefix("data:") {
-            if !data.is_empty() {
-                data.push('\n');
+/// What comes from a server, one after the other.
+enum Said {
+    /// It doesn't answer, or not with what was asked for. It may say after how many seconds it
+    /// wants to be asked again.
+    No(Trouble, Option<u64>),
+    Line(Vec<u8>),
+    End,
+}
+
+impl Net {
+    /// Asks a server that answers bit by bit, and gives each bit away with its name. It ends when
+    /// the server does, or when somebody wants it to, also while the server says nothing.
+    pub fn events(
+        &self,
+        request: Request,
+        stop: &AtomicBool,
+        mut each: impl FnMut(&str, &Value) -> Result<(), Trouble>,
+    ) -> Result<(), (Trouble, Option<u64>)> {
+        let (tell, heard) = channel();
+        let net = self.clone();
+        // Nothing can be read and be stopped at the same time, so another thread reads. It closes
+        // the connection as soon as nobody listens any more.
+        thread::spawn(move || {
+            let last = read(&net, &request, &tell);
+            tell.send(last)
+        });
+        let (mut name, mut data) = (String::new(), String::new());
+        loop {
+            if stop.load(Ordering::Relaxed) {
+                return Err((Trouble::new(Kind::Stopped, "stopped"), None));
             }
-            data += rest.strip_prefix(' ').unwrap_or(rest);
-        }
-        // An empty line ends an event, and so does the end.
-        if text.is_empty() && !data.is_empty() {
-            if data.trim() == "[DONE]" {
+            let (line, is_end) = match heard.recv_timeout(OFTEN) {
+                Ok(Said::Line(line)) => (line, false),
+                Ok(Said::No(why, wait)) => return Err((why, wait)),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Ok(Said::End) | Err(RecvTimeoutError::Disconnected) => (Vec::new(), true),
+            };
+            let text = String::from_utf8_lossy(&line);
+            let text = text.trim_end_matches(['\r', '\n']);
+            if let Some(rest) = text.strip_prefix("event:") {
+                rest.trim().clone_into(&mut name);
+            } else if let Some(rest) = text.strip_prefix("data:") {
+                if !data.is_empty() {
+                    data.push('\n');
+                }
+                data += rest.strip_prefix(' ').unwrap_or(rest);
+            }
+            // An empty line ends an event, and so does the end.
+            if text.is_empty() && !data.is_empty() {
+                if data.trim() == "[DONE]" {
+                    return Ok(());
+                }
+                // What isn't JSON is nothing that is known here.
+                if let Ok(value) = rune_json::parse_owned(&data) {
+                    each(&name, &value).map_err(|why| (why, None))?;
+                }
+                data.clear();
+                name.clear();
+            }
+            if is_end {
                 return Ok(());
             }
-            // What isn't JSON is nothing that is known here.
-            if let Ok(value) = rune_json::parse_owned(&data) {
-                each(&name, &value)?;
-            }
-            data.clear();
-            name.clear();
         }
-        if count == 0 {
-            return Ok(());
+    }
+}
+
+/// Asks a server, and tells each line of what it answers. What is left to say at the end is
+/// answered.
+fn read(net: &Net, request: &Request, tell: &Sender<Said>) -> Said {
+    let answer = match net.send(request) {
+        Ok(answer) => answer,
+        Err(why) => return Said::No(why, None),
+    };
+    let status = answer.status();
+    if !(200..300).contains(&status) {
+        let wait = answer.header("retry-after").and_then(|it| it.trim().parse().ok());
+        let body = answer.read_to_end_limited(1 << 20).unwrap_or_default();
+        return Said::No(Trouble::of(status, &String::from_utf8_lossy(&body)), wait);
+    }
+    let mut lines = BufReader::new(answer.into_body());
+    loop {
+        let mut line = Vec::new();
+        match lines.read_until(b'\n', &mut line) {
+            Ok(0) => return Said::End,
+            Ok(_) if tell.send(Said::Line(line)).is_ok() => {}
+            Ok(_) => return Said::End,
+            Err(why) => return Said::No(broken(&why), None),
         }
     }
 }

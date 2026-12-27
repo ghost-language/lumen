@@ -10,6 +10,7 @@
 
 pub mod agent;
 pub mod hands;
+pub mod kept;
 pub mod net;
 pub mod provider;
 pub mod sign_in;
@@ -17,6 +18,7 @@ pub mod speak;
 pub mod talk;
 
 pub use hands::{Hands, Mode};
-pub use net::{Net, Trouble};
+pub use kept::{Added, Choices, Chosen, Listed, Opened, Session, Shelf};
+pub use net::{Kind, Net, Trouble};
 pub use provider::{MAKERS, Maker, Model, Provider, Secret, Speaks};
 pub use talk::{Call, Conversation, Done, Message, Picture};

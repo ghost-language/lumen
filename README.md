@@ -96,6 +96,7 @@ make check                  # formatting, lints, tests and every example
 | `crates/lumen` | the engine |
 | `crates/lumen-cli` | the `lumen` command |
 | `crates/lumen-tools` | what an AI can do with a game, and the MCP server |
+| `crates/studio-chat` | what the chat in Lumen Studio says to language models |
 | `crates/studio` | Lumen Studio |
 | `crates/studio-core` | the parts of Lumen Studio that work without an interface |
 | `docs`, `examples` | documentation and example games |

@@ -22,11 +22,13 @@ pub enum Panel {
     Output,
     /// What is wrong in the programs.
     Problems,
+    /// The chat with a language model.
+    Chat,
 }
 
 impl Panel {
     /// Every one, in the order they are listed.
-    pub const ALL: [Panel; 9] = [
+    pub const ALL: [Panel; 10] = [
         Panel::Files,
         Panel::Search,
         Panel::Outline,
@@ -36,6 +38,7 @@ impl Panel {
         Panel::Preview,
         Panel::Output,
         Panel::Problems,
+        Panel::Chat,
     ];
 
     /// What it is called in the settings.
@@ -50,6 +53,7 @@ impl Panel {
             Panel::Preview => "preview",
             Panel::Output => "output",
             Panel::Problems => "problems",
+            Panel::Chat => "chat",
         }
     }
 
@@ -119,7 +123,7 @@ impl Default for Panels {
     fn default() -> Panels {
         let group =
             |panels: &[Panel], share| Group { panels: panels.to_vec(), shown: panels[0], share };
-        let right = [Panel::Outline, Panel::Details, Panel::Colors, Panel::Game];
+        let right = [Panel::Outline, Panel::Details, Panel::Colors, Panel::Game, Panel::Chat];
         Panels {
             docks: [
                 vec![group(&[Panel::Files, Panel::Search], 1.0)],
@@ -316,18 +320,18 @@ mod tests {
     #[test]
     fn a_panel_goes_into_another_group_or_gets_one_of_its_own() {
         let mut panels = Panels::default();
-        let first = "files* search | outline* details colors game preview* | output* problems";
+        let first = "files* search | outline* details colors game chat preview* | output* problems";
         assert_eq!(sides(&panels), first);
         panels.put(Panel::Files, Spot::Tab { dock: Dock::Right, group: 0, at: 1 });
         assert_eq!(
             sides(&panels),
-            "search* | outline files* details colors game preview* | output* problems"
+            "search* | outline files* details colors game chat preview* | output* problems"
         );
         panels.put(Panel::Files, Spot::Own { dock: Dock::Left, at: 0 });
         panels.put(Panel::Preview, Spot::Own { dock: Dock::Left, at: 9 });
         assert_eq!(
             sides(&panels),
-            "files* search* preview* | outline details* colors game | output* problems"
+            "files* search* preview* | outline details* colors game chat | output* problems"
         );
         // Beside the output, which is then seen with it.
         panels.put(Panel::Problems, Spot::Own { dock: Dock::Bottom, at: 0 });
@@ -356,7 +360,7 @@ mod tests {
         panels.put(Panel::Preview, Spot::Own { dock: Dock::Right, at: 0 });
         assert!(sides(&panels).contains("| preview* game* details outline colors"));
         panels.put(Panel::Preview, Spot::Own { dock: Dock::Right, at: 2 });
-        assert!(sides(&panels).contains("| game* details outline colors preview*"));
+        assert!(sides(&panels).contains("| game* details outline colors chat preview*"));
     }
 
     #[test]
@@ -364,12 +368,12 @@ mod tests {
         let mut panels = Panels::default();
         panels.hide(Panel::Colors);
         panels.hide(Panel::Preview);
-        assert_eq!(sides(&panels), "files* search | outline* details game | output* problems");
+        assert_eq!(sides(&panels), "files* search | outline* details game chat | output* problems");
         assert_eq!(panels.hidden(), "colors preview");
         panels.show(Panel::Colors);
-        assert!(sides(&panels).contains("| outline* colors details game |"));
+        assert!(sides(&panels).contains("| outline* colors details game chat |"));
         panels.turn_to(Panel::Preview);
-        assert!(sides(&panels).contains("game preview* |"));
+        assert!(sides(&panels).contains("chat preview* |"));
         assert_eq!(panels.hidden(), "");
     }
 
@@ -389,7 +393,7 @@ mod tests {
         let read = Panels::parse(["game moon* game NaN", "preview*,, game", ""], "colors");
         assert_eq!(
             sides(&read),
-            "files* search game* outline details | preview* | output* problems"
+            "files* search game* outline chat details | preview* | output* problems"
         );
     }
 }
