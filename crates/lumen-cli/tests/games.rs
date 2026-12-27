@@ -296,7 +296,7 @@ fn a_game_is_one_file_if_it_should_be() {
 fn the_command_says_what_it_needs() {
     let folder = Folder::new("command");
     folder.file("pong/main.gs", "").file("empty/readme.txt", "");
-    let cases: [(&[&str], &str); 8] = [
+    let cases: [(&[&str], &str); 10] = [
         (
             &[],
             "error: there is no `main.gs` here; run `lumen <file|directory|archive>`, or `lumen -h` for more",
@@ -304,8 +304,25 @@ fn the_command_says_what_it_needs() {
         (&["pnog"], "error: can't find `pnog`; did you mean `pong`?"),
         (&["empty"], "error: there is no `main.gs` in `empty`, which is where a game starts"),
         (&["--fast"], "error: there is no flag `--fast`; `lumen -h` lists them"),
-        (&["build"], "error: usage: lumen build <directory> [-o output]"),
-        (&["build", "pong", "-o"], "error: usage: lumen build <directory> [-o output]"),
+        (
+            &["build"],
+            "error: usage: lumen build <directory> [--target mac|windows|linux] [-o output]",
+        ),
+        (&["package", "pong", "-o"], "error: usage: lumen package <directory> [-o output]"),
+        (
+            &["build", "pong", "--target", "amiga"],
+            "error: can't build for `amiga`; a target is `mac`, `windows` or `linux`",
+        ),
+        (
+            &["build", "pong", "--target", if cfg!(windows) { "linux" } else { "windows" }],
+            if cfg!(windows) {
+                "error: can't build for Linux, because this Lumen was installed without the other \
+                 systems; the one that comes with Lumen Studio has them"
+            } else {
+                "error: can't build for Windows, because this Lumen was installed without the \
+                 other systems; the one that comes with Lumen Studio has them"
+            },
+        ),
         (
             &["package", "empty"],
             "error: there is no `main.gs` in `empty`, which is where a game starts",

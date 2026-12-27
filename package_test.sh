@@ -53,6 +53,18 @@ if [ "$(uname)" = Darwin ]; then
 	codesign --verify --deep --strict "$folder/My Game.app"
 	plutil -lint "$folder/My Game.app/Contents/Info.plist"
 	LUMEN_HEADLESS=1 "$folder/My Game.app/Contents/MacOS/My Game" | grep "it plays"
+	# One app for both kinds of Macs, which has the game in it once.
+	if [ -f players/lumen-mac ]; then
+		lipo "$folder/My Game.app/Contents/MacOS/My Game" -verify_arch x86_64 arm64
+	fi
+fi
+
+# What games for other systems are made of. `games` is where those systems try them.
+if [ -d players ] && [ "$(uname)" = Darwin ]; then
+	mkdir -p games
+	for it in windows linux; do
+		"$app/lumen" build "$folder/game" --target "$it" -o "games/game-$it.exe"
+	done
 fi
 
 # The window of the app, drawn into a picture instead of on a screen. The container that a release

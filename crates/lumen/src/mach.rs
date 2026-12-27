@@ -35,6 +35,43 @@ pub fn is(program: &[u8]) -> bool {
     number(program, 0) == Some(MAGIC)
 }
 
+/// How a file begins that has a program for each kind of Mac in it. Its numbers are written the
+/// other way around.
+const UNIVERSAL: [u8; 4] = [0xca, 0xfe, 0xba, 0xbe];
+const PART: usize = 20;
+
+/// The processor of a Mac: Apple's own, or one from Intel.
+const OWN: u32 = if cfg!(target_arch = "aarch64") { 0x0100_000c } else { 0x0100_0007 };
+
+/// Whether this is a program for every Mac.
+pub fn is_universal(program: &[u8]) -> bool {
+    // A program of Java begins the same, with its version where the count of parts is here.
+    program.starts_with(&UNIVERSAL)
+        && other(program, 4).is_some_and(|parts| (1..16).contains(&parts))
+}
+
+fn other(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+
+/// Leaves of a program for every Mac the one for this kind.
+pub fn keep_own(program: &mut Vec<u8>) {
+    if !is_universal(program) {
+        return;
+    }
+    let parts = other(program, 4).unwrap_or(0) as usize;
+    let own = (0..parts).map(|part| 8 + part * PART).find(|at| other(program, *at) == Some(OWN));
+    let place = own.and_then(|at| {
+        let start = other(program, at + 8)? as usize;
+        let end = start.checked_add(other(program, at + 12)? as usize)?;
+        (end <= program.len()).then_some((start, end))
+    });
+    if let Some((start, end)) = place {
+        program.truncate(end);
+        program.drain(..start);
+    }
+}
+
 /// How much of a program has to be read for what is asked here, given how it begins.
 pub fn head(start: &[u8]) -> usize {
     let size = number(start, 20).filter(|_| is(start));
@@ -152,6 +189,28 @@ pub mod tests {
         put(program, 16, &count.to_le_bytes());
         put(program, 20, &((end + SIGNATURE_SIZE - HEADER) as u32).to_le_bytes());
         program.resize(program.len() + 100, 9);
+    }
+
+    #[test]
+    fn one_for_every_mac_is_taken_apart() {
+        let own = program(true);
+        let mut both = UNIVERSAL.to_vec();
+        let other = OWN ^ 0xb;
+        for number in [2, other, 0, 64, 9, 0, OWN, 3, 128, own.len() as u32, 0] {
+            both.extend(number.to_be_bytes());
+        }
+        both.resize(128, 5);
+        both.extend(&own);
+        both.push(1);
+        assert!(is_universal(&both) && !is_universal(&own) && !is(&both));
+        // One that is cut off stays as it is.
+        let mut cut = both[..300].to_vec();
+        keep_own(&mut cut);
+        assert_eq!(cut, both[..300]);
+        keep_own(&mut both);
+        assert_eq!(both, own);
+        keep_own(&mut both);
+        assert_eq!(both, own);
     }
 
     #[test]

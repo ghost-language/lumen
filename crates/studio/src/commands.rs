@@ -9,7 +9,6 @@ use crate::act::{self, Act};
 use crate::app::{App, Over};
 use crate::docks;
 use crate::explorer::FileAct;
-use crate::exporting::Exported;
 use crate::font_act::{self, FontAct};
 use crate::icons;
 use crate::live::Live;
@@ -43,6 +42,7 @@ pub enum Command {
     /// Makes a picture for tiles, and what is known of them.
     NewTiles,
     Open,
+    OpenPackage,
     Find,
     /// The same, with only what can be done.
     Commands,
@@ -71,7 +71,7 @@ pub enum Command {
     ResetPanels,
     ReadAgain,
     /// Makes a file of the game that others can play.
-    Export,
+    Build,
     /// Closes every folder in the list of files.
     CloseFolders,
     /// How large the letters of code are.
@@ -146,7 +146,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 54] = [
+    const OWN: [Command; 55] = [
         Play,
         Stop,
         Save,
@@ -166,6 +166,7 @@ impl Command {
         FromTiled,
         MarkTiles,
         Open,
+        OpenPackage,
         Find,
         Commands,
         Search,
@@ -185,7 +186,7 @@ impl Command {
         Bottom,
         ResetPanels,
         ReadAgain,
-        Export,
+        Build,
         CloseFolders,
         Larger,
         Smaller,
@@ -259,6 +260,7 @@ impl Command {
             Font(act) => act.title(),
             New => "New Game…",
             Open => "Open Game…",
+            OpenPackage => "Open Package…",
             Find => "Go to File",
             Source => either(app.is_source(), "Show Preview", "Show Source"),
             Left => either(app.is_open(Dock::Left), "Hide Left Sidebar", "Show Left Sidebar"),
@@ -274,7 +276,7 @@ impl Command {
             }
             ManageModels => "Manage Models…",
             ReadAgain => "Refresh Files",
-            Export => "Export Game…",
+            Build => "Build Game…",
             ShowFolder => REVEAL_GAME,
             OpenOutside => "Open in Default App",
             Theme => either(app.theme.get().is_dark, "Use Light Theme", "Use Dark Theme"),
@@ -293,6 +295,7 @@ impl Command {
             Play => "Play or Restart",
             New => "New Game",
             Open => "Open Game",
+            OpenPackage => "Open Package",
             Source => "Toggle Preview",
             Left => "Toggle Left Sidebar",
             Right => "Toggle Right Sidebar",
@@ -342,7 +345,7 @@ impl Command {
             Font(act) => act.title(),
             Find => "Go to File",
             ReadAgain => "Refresh Files",
-            Export => "Export Game…",
+            Build => "Build Game…",
             ShowFolder => REVEAL_GAME,
             OpenOutside => "Open in Default App",
             Docs => "Documentation",
@@ -392,6 +395,7 @@ impl Command {
             Font(act) => act.icon(),
             New => &icons::NEW,
             Open => &icons::FOLDER_OPEN,
+            OpenPackage => &icons::PACKAGE,
             Find => &icons::SEARCH,
             Source => &icons::SOURCE,
             Left => &icons::SIDE_LEFT,
@@ -400,7 +404,7 @@ impl Command {
             Command::Panel(panel) => docks::icon_of(panel),
             ResetPanels => &icons::COME_BACK,
             ReadAgain => &icons::AGAIN,
-            Export => &icons::PACKAGE,
+            Build => &icons::PACKAGE,
             ShowFolder => &icons::FOLDER,
             OpenOutside => &icons::OPEN_OUTSIDE,
             Theme => &icons::CONTRAST,
@@ -437,7 +441,7 @@ impl Command {
             Right => &["mod+i"],
             Bottom => &["mod+j"],
             ReadAgain => &["mod+shift+r"],
-            Export => &["mod+shift+b"],
+            Build => &["mod+shift+b"],
             GoToFiles => &["mod+shift+e"],
             Settings => &["mod+,"],
             Docs => &["f1"],
@@ -466,7 +470,7 @@ impl Command {
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             NewChat | AddToChat | ChatChanges | ManageModels => &[],
             ResetPanels | Command::Panel(_) | ShowFolder | OpenOutside | Theme | Themes => &[],
-            CloseFolders | Command::File(_) => &[],
+            OpenPackage | CloseFolders | Command::File(_) => &[],
         }
     }
 
@@ -512,9 +516,7 @@ impl Command {
     /// Whether it does anything now.
     pub fn can(self, app: &App) -> bool {
         match self {
-            Export => {
-                app.project.is_some() && !matches!(app.export, Some(Exported::Running { .. }))
-            }
+            Build => app.project.is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
             | NewParticles | NewFont => app.project.is_some(),
             NewFile | NewFolder | NewTab | CloseFolders | Search | GoToFiles => {
@@ -549,8 +551,8 @@ impl Command {
             ManageModels => true,
             Command::Panel(panel) => app.has(panel),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
-            New | Open | Find | Commands | Theme | Themes | Settings | Docs | SearchDocs
-            | ResetPanels => true,
+            New | Open | OpenPackage | Find | Commands | Theme | Themes | Settings | Docs
+            | SearchDocs | ResetPanels => true,
         }
     }
 
@@ -597,6 +599,7 @@ impl Command {
             Font(act) => act.run(app, tx),
             New => app.show_over(Some(Over::NewGame), tx),
             Open => app.ask_for_project(tx),
+            OpenPackage => app.ask_for_package(tx),
             Find => app.show_over(Some(Over::Palette), tx),
             Source => app.show_source(!app.is_source()),
             CloseFile => app.close_shown(),
@@ -614,7 +617,7 @@ impl Command {
             ManageModels => app.manage_models(tx),
             ResetPanels => app.reset_panels(),
             ReadAgain => app.read_again(),
-            Export => app.ask_for_export(tx),
+            Build => app.ask_for_build(tx),
             ShowFolder => {
                 let folder = app.project.as_ref().map(|it| it.folder.clone()).unwrap_or_default();
                 if let Err(why) = tx.reveal_path(&folder) {

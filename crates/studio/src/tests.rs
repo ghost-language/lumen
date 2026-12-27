@@ -1986,39 +1986,139 @@ fn what_is_new_goes_where_the_pictures_are_and_not_deeper() {
     assert_eq!([app.sprites_folder(), app.songs_folder()], ["resources/blue", "resources"]);
 }
 
-/// Instead of `lumen`, a program that says how it was called, or that it can't.
-#[cfg(unix)]
+/// The window that builds a game, for one with this Lumen. It isn't made of a real one.
+#[cfg(target_os = "linux")]
+fn build_window(game: &Game) -> (Runtime<App>, PathBuf) {
+    let builds = game.0.with_extension("builds");
+    _ = fs::remove_dir_all(&builds);
+    fs::create_dir_all(&builds).unwrap();
+    let lumen = builds.join("lumen");
+    fs::write(&lumen, b"\x7fELF and more of it").unwrap();
+    let settings =
+        Settings { lumen: Some(lumen), builds_folder: Some(builds.clone()), ..Settings::default() };
+    let mut app = App::new(settings, None);
+    app.open_project(&game.0);
+    app.offer_builds();
+    let mut window = Runtime::new(app, view::build_window, (480.0, 460.0), Env::new(true, 1.0));
+    window.poll = Some(|app, _, tx| app.watch_build(tx));
+    settle(&mut window);
+    (window, builds)
+}
+
+#[cfg(target_os = "linux")]
+fn is_built(app: &App) -> bool {
+    app.building.as_ref().is_some_and(|it| it.run.is_none())
+}
+
+#[cfg(target_os = "linux")]
 #[test]
-fn a_game_is_exported_with_the_small_lumen() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_game_is_built_as_what_was_chosen() {
+    use crate::building::Made;
+    use lumen::archive;
 
-    use crate::exporting::Exported;
+    let game = Game::new("build");
+    let (mut window, builds) = build_window(&game);
+    // In its own folder it would be a part of the game.
+    window.update(|app, _| {
+        app.settings.builds_folder = Some(app.project.as_ref().unwrap().folder.join("made"))
+    });
+    settle(&mut window);
+    assert!(window.state.why_no_build().unwrap().contains("outside"));
+    press(&mut window, "Build");
+    assert!(is_built(&window.state));
+    window.update(|app, _| app.settings.builds_folder = Some(builds.clone()));
+    settle(&mut window);
+    // This system is chosen at first, and a Mac makes the ones for Macs.
+    press(&mut window, "macOS");
+    press(&mut window, "Package");
+    press(&mut window, "Build");
+    wait_until(&mut window, "the build ends", is_built);
+    let name = game.0.file_name().unwrap().to_str().unwrap();
+    let made = [".x86_64", ".lumen"].map(|it| builds.join(format!("{name}{it}")));
+    assert!(made.iter().all(|it| archive::is_game(it)));
+    let building = window.state.building.as_ref().unwrap();
+    assert_eq!(building.last.unwrap().0, 2);
+    let size = fs::metadata(&made[1]).unwrap().len();
+    assert_eq!(building.offers[3].made, Made::Is { file: made[1].clone(), size });
+    assert!(window.find("reveal Package").is_some() && window.find("reveal macOS").is_none());
+    assert_eq!(window.state.settings.builds.as_deref(), Some("linux package"));
 
-    let game = Game::new("export");
-    let lumen = game.0.join("lumen");
-    let program = "#!/bin/sh\n[ -e \"$2/wrong\" ] && echo 'error: `main.gs` is wrong' >&2 && exit 1\n\
-                   echo \"$1 $3\" >\"$4\"\n";
-    fs::write(&lumen, program).unwrap();
-    fs::set_permissions(&lumen, fs::Permissions::from_mode(0o755)).unwrap();
-    let settings = Settings { lumen: Some(lumen), ..Settings::default() };
-    let mut window = window_with(settings, None, Some(&game));
-    let to = game.0.join("My Game");
-    let end = |window: &mut Runtime<App>| {
-        window.state.export_to(to.clone());
-        assert!(!Command::Export.can(&window.state));
-        wait_until(window, "the export ends", |app| {
-            !matches!(app.export, Some(Exported::Running { .. }))
-        });
-    };
-    end(&mut window);
-    assert_eq!(fs::read_to_string(&to).unwrap(), "build -o\n");
-    assert!(matches!(&window.state.export, Some(Exported::Done(it)) if *it == to));
-    press(&mut window, "Done");
-    assert!(window.state.export.is_none());
+    // What isn't a build is never written over, and doesn't keep the others from being made.
+    fs::write(&made[0], "a diary").unwrap();
+    fs::remove_file(&made[1]).unwrap();
+    press(&mut window, "Build");
+    wait_until(&mut window, "the build ends", is_built);
+    let building = window.state.building.as_ref().unwrap();
+    let Made::Failed(why) = &building.offers[2].made else { panic!("it was built") };
+    assert!(why.ends_with("already exists, and isn't a built game"), "{why}");
+    assert_eq!(fs::read(&made[0]).unwrap(), b"a diary");
+    assert!(archive::is_game(&made[1]));
+    assert_eq!(building.last.unwrap().0, 1);
+    fs::remove_dir_all(builds).unwrap();
+}
 
-    fs::write(game.0.join("wrong"), "").unwrap();
-    end(&mut window);
-    let said =
-        matches!(&window.state.export, Some(Exported::Failed(why)) if why == "`main.gs` is wrong");
-    assert!(said);
+#[cfg(target_os = "linux")]
+#[test]
+fn a_build_is_stopped_and_goes_on_without_its_window() {
+    let game = Game::new("build-stopped");
+    let (mut window, builds) = build_window(&game);
+    let before = fs::read_dir(&builds).unwrap().count();
+    window.update(|app, _| {
+        app.build_game();
+        // It is told before it can have come far.
+        app.stop_build();
+        // Closing the window forgets nothing that still runs.
+        app.end_build();
+        assert!(app.building.is_some());
+    });
+    wait_until(&mut window, "the build stops", is_built);
+    let building = window.state.building.as_ref().unwrap();
+    assert!(building.last.is_none() && building.problem.is_none());
+    assert_eq!(fs::read_dir(&builds).unwrap().count(), before);
+    // Another game has builds of its own.
+    let other = Game::new("build-other");
+    window.update(|app, _| {
+        app.beside.push(crate::windows::Beside::Build);
+        app.open_project(&other.0);
+    });
+    settle(&mut window);
+    let name = other.0.file_name().unwrap().to_str().unwrap();
+    assert_eq!(window.state.building.as_ref().unwrap().name, name);
+    window.update(|app, _| app.end_build());
+    assert!(window.state.building.is_none());
+    fs::remove_dir_all(builds).unwrap();
+}
+
+#[test]
+fn a_package_is_opened_as_a_game() {
+    let game = Game::new("package");
+    let folder = game.0.with_extension("games");
+    _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(folder.join("Moss")).unwrap();
+    // On a Mac the folder for what is temporary is reached through a link.
+    let folder = folder.canonicalize().unwrap();
+    let file = folder.join("Moss.lumen");
+    lumen::archive::package(&game.0, &file).unwrap();
+    let settings = Settings { games_folder: Some(folder.clone()), ..Settings::default() };
+    let mut window = window_with(settings, None, None);
+    let dropped = [file];
+    window.update(move |app, tx| app.open_dropped(&dropped, tx));
+    settle(&mut window);
+    // There is another with that name.
+    assert_eq!(window.state.typed.text, "Moss 2");
+    press(&mut window, "Open");
+    assert!(window.state.over.is_none());
+    let project = window.state.project.as_ref().unwrap();
+    assert_eq!(project.folder, folder.join("Moss 2"));
+    assert!(project.folder.join("resources/hero.png").is_file());
+
+    // Something else says why, and stays where it is.
+    let other = folder.join("other.lumen");
+    fs::write(&other, "not a game").unwrap();
+    window.update(move |app, tx| app.open_package(&other, tx));
+    settle(&mut window);
+    press(&mut window, "Open");
+    assert_eq!(window.state.no_game.as_deref(), Some("it is damaged, or not a game"));
+    assert!(!folder.join("other").exists());
+    fs::remove_dir_all(folder).unwrap();
 }

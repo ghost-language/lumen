@@ -180,6 +180,10 @@ pub struct Settings {
     pub lumen: Option<PathBuf>,
     /// The folder that new games are made in.
     pub games_folder: Option<PathBuf>,
+    /// What a game was built as the last time, as words.
+    pub builds: Option<String>,
+    /// The folder that builds go into.
+    pub builds_folder: Option<PathBuf>,
     /// The games that were open, the last one first.
     pub games: Vec<PathBuf>,
     /// The files of the last game that were open, in order.
@@ -250,6 +254,8 @@ impl Settings {
                 "bottom-side" => settings.output = side(value),
                 "lumen" => settings.lumen = Some(value.into()),
                 "games-folder" => settings.games_folder = Some(value.into()),
+                "builds" => settings.builds = Some(value.to_owned()),
+                "builds-folder" => settings.builds_folder = Some(value.into()),
                 "game" if settings.games.len() < MOST_GAMES => settings.games.push(value.into()),
                 "tab" | "shown-tab" => {
                     let is_shown = name == "shown-tab";
@@ -363,7 +369,14 @@ impl Settings {
             }
             add("hidden-panels", &self.panels.hidden());
         }
-        let paths = [("lumen", &self.lumen), ("games-folder", &self.games_folder)];
+        if let Some(builds) = &self.builds {
+            add("builds", builds);
+        }
+        let paths = [
+            ("lumen", &self.lumen),
+            ("games-folder", &self.games_folder),
+            ("builds-folder", &self.builds_folder),
+        ];
         let paths = paths.into_iter().filter_map(|(name, path)| Some((name, path.as_ref()?)));
         for (name, path) in paths.chain(self.games.iter().map(|game| ("game", game))) {
             if let Some(path) = path.to_str() {
@@ -401,6 +414,8 @@ mod tests {
         panels.put(Panel::Files, Spot::Own { dock: Dock::Right, at: 1 });
         panels.hide(Panel::Problems);
         let mut settings = Settings {
+            builds: Some("mac windows".to_owned()),
+            builds_folder: Some("/tmp/My Builds".into()),
             panels,
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),

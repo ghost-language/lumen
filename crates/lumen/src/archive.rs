@@ -1,6 +1,7 @@
 //! Games as one file: a `.lumen` archive, which is a zip, or a program that has one at
 //! its end.
 
+use crate::players::System;
 use crate::{assets, mach};
 use rune_deflate::{compress_raw, crc32, decompress_raw_limit};
 use std::io::{self, Write};
@@ -28,6 +29,38 @@ const DATE: u16 = 0x21;
 /// Version 2.0 of the format, for deflate.
 const VERSION: u16 = 20;
 
+/// Why a game for the Mac isn't made elsewhere.
+pub const ONLY_ON_A_MAC: &str = "a game for macOS can only be built on a Mac, which has to sign it";
+
+/// What is said of something that was told not to go on.
+pub const STOPPED: &str = "it was stopped";
+
+/// How far something has come that takes a moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// The files of the game are packed. This many bytes are done, and this one is next.
+    Pack {
+        /// The bytes that are packed.
+        done: u64,
+        /// The bytes of the whole game.
+        all: u64,
+        /// The file, as it is named in the game.
+        file: String,
+    },
+    /// What was made is written.
+    Write {
+        /// The bytes that are written.
+        done: u64,
+        /// The bytes that there are.
+        all: u64,
+    },
+    /// A Mac signs it, and doesn't say how far it is.
+    Sign,
+}
+
+/// Is told how far it has come, and answers whether it is to go on.
+pub type Hear<'a> = &'a mut dyn FnMut(Step) -> bool;
+
 const DAMAGED: &str = "it is damaged, or not a game";
 
 /// Whether a path names an archive.
@@ -37,34 +70,125 @@ pub fn is_archive(path: &Path) -> bool {
 
 /// Writes the game in a folder to an archive.
 pub fn package(folder: &Path, target: &Path) -> Result<(), String> {
-    let archive = pack(folder, target)?;
-    std::fs::write(target, archive)
-        .map_err(|why| format!("can't write `{}`: {why}", target.display()))
+    let hear: Hear = &mut |_| true;
+    let archive = pack(folder, target, hear)?;
+    write(&archive, target, hear)
 }
 
-/// Writes a program that is Lumen with the game of a folder in it. On a Mac, a name that ends with
-/// `.app` makes an app of it, which opens without a terminal beside it.
-pub fn build(folder: &Path, target: &Path) -> Result<(), String> {
-    let archive = pack(folder, target)?;
-    let program =
-        std::env::current_exe().map_err(|why| format!("can't find Lumen itself: {why}"))?;
-    if let (Ok(program), Ok(target)) = (program.canonicalize(), target.canonicalize())
+/// Writes a game that runs without Lumen, as `write_game` does with the game of a folder.
+pub fn build(folder: &Path, target: &Path, player: &Path) -> Result<(), String> {
+    let hear: Hear = &mut |_| true;
+    let archive = pack(folder, target, hear)?;
+    write_game(&archive, target, player, hear)
+}
+
+/// Writes what was packed to an archive.
+pub fn write(archive: &[u8], target: &Path, hear: Hear) -> Result<(), String> {
+    place(target, |part| {
+        let mut writing = Writing { done: 0, all: archive.len() as u64, hear };
+        writing.write(part, archive, false)
+    })
+}
+
+/// Writes a game that runs without Lumen: a copy of `player`, which is the Lumen for the system
+/// that the game is for, with a packed game in it. For a Mac, a name that ends with `.app` makes
+/// an app of it, which opens without a terminal beside it.
+pub fn write_game(archive: &[u8], target: &Path, player: &Path, hear: Hear) -> Result<(), String> {
+    if let (Ok(program), Ok(target)) = (player.canonicalize(), target.canonicalize())
         && program == target
     {
         return Err("can't build a game over Lumen itself; name another file with `-o`".to_owned());
     }
-    let mut bytes =
-        std::fs::read(program).map_err(|why| format!("can't read Lumen itself: {why}"))?;
-    fuse(&mut bytes, &archive)?;
-    no_terminal(&mut bytes);
-    let is_app = target.extension().is_some_and(|it| it.eq_ignore_ascii_case("app"));
-    let written = if is_app && cfg!(target_os = "macos") {
-        write_app(target, &bytes)
-    } else {
-        write_program(target, &bytes)
+    let mut bytes = std::fs::read(player)
+        .map_err(|why| format!("can't read Lumen itself, `{}`: {why}", player.display()))?;
+    let system = System::of(&bytes)
+        .ok_or_else(|| format!("`{}` isn't Lumen for any system", player.display()))?;
+    if system == System::Mac && !cfg!(target_os = "macos") {
+        return Err(ONLY_ON_A_MAC.to_owned());
+    }
+    let is_app = system == System::Mac
+        && target.extension().is_some_and(|it| it.eq_ignore_ascii_case("app"));
+    if is_app && !can_be_app(target) {
+        return Err(cant_write(target, "there is something else with that name"));
+    }
+    if !is_app {
+        mach::keep_own(&mut bytes);
+        fuse(&mut bytes, archive)?;
+        no_terminal(&mut bytes);
+    }
+    place(target, |part| {
+        let all = bytes.len() + if is_app { archive.len() } else { 0 };
+        let mut writing = Writing { done: 0, all: all as u64, hear };
+        if is_app {
+            write_app(part, &bytes, archive, &mut writing)?;
+        } else {
+            writing.write(part, &bytes, true)?;
+        }
+        if system != System::Mac {
+            return Ok(());
+        }
+        if !(writing.hear)(Step::Sign) {
+            return Err(STOPPED.to_owned());
+        }
+        sign(part)
+    })
+}
+
+fn cant_write(target: &Path, why: impl std::fmt::Display) -> String {
+    format!("can't write `{}`: {why}", target.display())
+}
+
+/// Has something made beside where it goes, and puts it there once it is whole. So what was there
+/// before is only gone when there is something in its place.
+fn place(target: &Path, make: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    let name = target.file_name().ok_or_else(|| cant_write(target, "it has no name"))?;
+    let hidden = format!(".{}.{}", name.to_string_lossy(), std::process::id());
+    let folder = target.with_file_name(hidden);
+    // The signature of a program has its name in it, so it is made with the one it will have.
+    let part = folder.join(name);
+    let put = || {
+        if part.is_dir() && target.is_dir() {
+            std::fs::remove_dir_all(target)?;
+        }
+        std::fs::rename(&part, target)
     };
-    written.map_err(|why| format!("can't write `{}`: {why}", target.display()))?;
-    sign(target)
+    let done = std::fs::create_dir_all(&folder)
+        .map_err(|why| cant_write(target, why))
+        .and_then(|()| make(&part))
+        .and_then(|()| put().map_err(|why| cant_write(target, why)));
+    _ = std::fs::remove_dir_all(&folder);
+    done
+}
+
+/// Writes files one after the other, and says how much of them all is written.
+struct Writing<'a> {
+    done: u64,
+    all: u64,
+    hear: Hear<'a>,
+}
+
+impl Writing<'_> {
+    fn write(&mut self, target: &Path, bytes: &[u8], is_program: bool) -> Result<(), String> {
+        const PIECE: usize = 1 << 18;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if is_program {
+            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o755);
+        }
+        #[cfg(not(unix))]
+        let _ = is_program;
+        let failed = |why: io::Error| cant_write(target, why);
+        let mut file = options.open(target).map_err(failed)?;
+        for piece in bytes.chunks(PIECE) {
+            if !(self.hear)(Step::Write { done: self.done, all: self.all }) {
+                return Err(STOPPED.to_owned());
+            }
+            file.write_all(piece).map_err(failed)?;
+            self.done += piece.len() as u64;
+        }
+        Ok(())
+    }
 }
 
 /// Has Windows open no terminal beside the game. A program says that it wants one where it says
@@ -85,20 +209,38 @@ fn no_terminal(program: &mut [u8]) {
     }
 }
 
-/// Writes what a Mac takes for an app: a folder with the program and a page about it.
-fn write_app(target: &Path, program: &[u8]) -> io::Result<()> {
+/// Where the game is in an app for a Mac, seen from its program. It isn't a part of the program,
+/// because one for every Mac is two programs, which would each have the game in it.
+const IN_APP: &str = "../Resources/game.lumen";
+
+/// What the name that a Mac keeps a game under begins with.
+const GAMES: &str = "game.lumen.";
+
+/// Whether an app can have this place. Only a game is replaced by one.
+fn can_be_app(target: &Path) -> bool {
+    let about = target.join("Contents/Info.plist");
+    let about = std::fs::read_to_string(about).unwrap_or_default();
+    !target.exists() || about.contains(&format!("<string>{GAMES}"))
+}
+
+/// Writes what a Mac takes for an app: a folder with the program, the game and a page about it.
+fn write_app(
+    target: &Path,
+    program: &[u8],
+    archive: &[u8],
+    writing: &mut Writing,
+) -> Result<(), String> {
     let inside = target.join("Contents");
-    if target.exists() {
-        // Only what is an app already is replaced by one.
-        if !inside.join("Info.plist").is_file() {
-            return Err(io::Error::other("there is something else with that name"));
-        }
-        std::fs::remove_dir_all(target)?;
-    }
     let name = target.file_stem().unwrap_or_default().to_string_lossy();
-    std::fs::create_dir_all(inside.join("MacOS"))?;
-    std::fs::write(inside.join("Info.plist"), about_app(&name))?;
-    write_program(&inside.join("MacOS").join(&*name), program)
+    let programs = inside.join("MacOS");
+    let make = || {
+        std::fs::create_dir_all(&programs)?;
+        std::fs::create_dir_all(inside.join("Resources"))?;
+        std::fs::write(inside.join("Info.plist"), about_app(&name))
+    };
+    make().map_err(|why| cant_write(target, why))?;
+    writing.write(&programs.join(IN_APP), archive, false)?;
+    writing.write(&programs.join(&*name), program, true)
 }
 
 /// What a Mac wants to know of an app.
@@ -117,7 +259,7 @@ fn about_app(name: &str) -> String {
   <key>CFBundleExecutable</key>
   <string>{written}</string>
   <key>CFBundleIdentifier</key>
-  <string>game.lumen.{plain}</string>
+  <string>{GAMES}{plain}</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -157,23 +299,8 @@ fn fuse(bytes: &mut Vec<u8>, archive: &[u8]) -> Result<(), String> {
     mach::cover(bytes)
 }
 
-fn write_program(target: &Path, bytes: &[u8]) -> io::Result<()> {
-    // A program that is running can't be written to, but it can be replaced.
-    if target.is_file() {
-        std::fs::remove_file(target)?;
-    }
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o755);
-    options.open(target)?.write_all(bytes)
-}
-
 /// A Mac only runs what is signed, and Lumen's own signature isn't one for the game too.
 fn sign(target: &Path) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
-        return Ok(());
-    }
     let done = std::process::Command::new("codesign")
         .args(["--force", "--sign", "-"])
         .arg(target)
@@ -183,7 +310,8 @@ fn sign(target: &Path) -> Result<(), String> {
         Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         Err(why) => format!("{why}; `codesign` comes with the command line tools of Xcode"),
     };
-    Err(format!("built `{}`, but it can't run until it is signed: {why}", target.display()))
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    Err(format!("can't sign `{name}`, and a Mac doesn't run it without that: {why}"))
 }
 
 /// Where a program ends, but for its signature.
@@ -208,8 +336,22 @@ fn fused_at(program: &[u8]) -> Result<Option<usize>, String> {
     }
 }
 
-/// Unpacks the game that this program has in it, and says where to.
+/// Whether a file is a game that was made here: an archive, or a program with one in it.
+pub fn is_game(path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else { return false };
+    let is_main = |name: &str| name == ENTRY;
+    let is_archive = is_zip(&bytes) && read_zip(&bytes, is_main).is_ok_and(|it| !it.is_empty());
+    is_archive || matches!(fused_at(&bytes), Ok(Some(_)))
+}
+
+/// Unpacks the game that this program has in it or beside it, and says where to.
 pub fn unpack_own() -> Result<Option<PathBuf>, String> {
+    if cfg!(target_os = "macos")
+        && let Ok(program) = std::env::current_exe()
+        && let Some(game) = program.parent().map(|it| it.join(IN_APP)).filter(|it| it.is_file())
+    {
+        return unpack_file(&game).map(Some);
+    }
     let read = || {
         let mut file = std::fs::File::open(std::env::current_exe()?)?;
         // Most programs have none, and Lumen need not be read for that.
@@ -241,6 +383,28 @@ pub fn unpack_own() -> Result<Option<PathBuf>, String> {
 /// Unpacks an archive, and says where to.
 pub fn unpack_file(path: &Path) -> Result<PathBuf, String> {
     unpack(&std::fs::read(path).map_err(|why| assets::reason(&why))?)
+}
+
+/// Unpacks an archive into a new folder, for whoever wants to change the game in it.
+pub fn extract(path: &Path, folder: &Path) -> Result<(), String> {
+    let archive = std::fs::read(path).map_err(|why| assets::reason(&why))?;
+    if read_zip(&archive, |name| name == ENTRY)?.is_empty() {
+        return Err(format!("there is no `{ENTRY}` in it, which is where a game starts"));
+    }
+    if folder.exists() {
+        return Err(format!("`{}` already exists", folder.display()));
+    }
+    // It only gets its name once it is whole.
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    let part = folder.with_file_name(format!(".{name}.{}", std::process::id()));
+    let done = write_all(&archive, &part).and_then(|()| {
+        std::fs::rename(&part, folder)
+            .map_err(|why| format!("can't create `{}`: {why}", folder.display()))
+    });
+    if done.is_err() {
+        _ = std::fs::remove_dir_all(&part);
+    }
+    done
 }
 
 /// Unpacks a game into a folder named for what is in it, so that this is done once.
@@ -283,9 +447,10 @@ fn write_all(archive: &[u8], folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Every file in a folder and the ones inside it, except the one that is being made and what is
+/// Every file in a folder and the ones inside it, except what is being made of them and what is
 /// hidden: a game that is given to others shouldn't have the whole history in `.git` in it.
-fn files(folder: &Path, target: &Path) -> Result<Vec<PathBuf>, String> {
+fn files(folder: &Path, target: Option<&Path>) -> Result<Vec<PathBuf>, String> {
+    let target = target.and_then(|it| std::path::absolute(it).ok());
     let mut files = Vec::new();
     let mut folders = vec![folder.to_owned()];
     while let Some(folder) = folders.pop() {
@@ -295,7 +460,7 @@ fn files(folder: &Path, target: &Path) -> Result<Vec<PathBuf>, String> {
             let entry = entry.map_err(failed)?;
             let path = entry.path();
             let is_hidden = entry.file_name().as_encoded_bytes().starts_with(b".");
-            if is_hidden || std::path::absolute(&path).ok() == std::path::absolute(target).ok() {
+            if is_hidden || target.is_some() && std::path::absolute(&path).ok() == target {
                 continue;
             }
             if entry.file_type().map_err(failed)?.is_dir() {
@@ -309,35 +474,68 @@ fn files(folder: &Path, target: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-fn pack(folder: &Path, target: &Path) -> Result<Vec<u8>, String> {
+/// How many files the game in a folder has, and how many bytes.
+pub fn measure(folder: &Path) -> Result<(usize, u64), String> {
+    let files = files(folder, None)?;
+    Ok((files.len(), files.iter().map(|it| size_of(it)).sum()))
+}
+
+fn size_of(file: &Path) -> u64 {
+    file.metadata().map_or(0, |it| it.len())
+}
+
+/// Packs the game in a folder. What is to be made of it isn't a part of it, if it goes there.
+pub fn pack(folder: &Path, target: &Path, hear: Hear) -> Result<Vec<u8>, String> {
     if !folder.join(ENTRY).is_file() {
         return Err(format!(
             "there is no `{ENTRY}` in `{}`, which is where a game starts",
             folder.display()
         ));
     }
-    let mut packed = Vec::new();
-    for path in files(folder, target)? {
-        let bytes = std::fs::read(&path);
-        let bytes = bytes
-            .map_err(|why| format!("can't read `{}`: {}", path.display(), assets::reason(&why)))?;
+    let files = files(folder, Some(target))?;
+    let all = files.iter().map(|it| size_of(it)).sum();
+    let (mut zip, mut done) = (Zipping::default(), 0);
+    let too_large = || "a game can't have more than 4 GB or 65,535 files".to_owned();
+    for path in files {
         let parts = path.strip_prefix(folder).expect("it is in there").iter();
         let name: Vec<_> = parts.map(|part| part.to_string_lossy()).collect();
-        packed.push((name.join("/"), bytes));
+        let name = name.join("/");
+        if !hear(Step::Pack { done, all, file: name.clone() }) {
+            return Err(STOPPED.to_owned());
+        }
+        let bytes = std::fs::read(&path)
+            .map_err(|why| format!("can't read `{}`: {}", path.display(), assets::reason(&why)))?;
+        zip.add(&name, &bytes).ok_or_else(too_large)?;
+        done += bytes.len() as u64;
     }
-    write_zip(&packed).ok_or_else(|| "a game can't have more than 4 GB or 65,535 files".to_owned())
+    zip.end().ok_or_else(too_large)
 }
 
 /// Writes a zip, or `None` if it would need the larger kind.
 pub fn write_zip(files: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut central = Vec::new();
+    let mut zip = Zipping::default();
     for (name, bytes) in files {
+        zip.add(name, bytes)?;
+    }
+    zip.end()
+}
+
+/// A zip that files are added to.
+#[derive(Default)]
+struct Zipping {
+    out: Vec<u8>,
+    central: Vec<u8>,
+    count: usize,
+}
+
+impl Zipping {
+    fn add(&mut self, name: &str, bytes: &[u8]) -> Option<()> {
+        let Zipping { out, central, count } = self;
         let offset = u32::try_from(out.len()).ok()?;
         let packed = compress_raw(bytes, 6);
         // Pictures and music are as small as they get already.
         let (method, packed) =
-            if packed.len() < bytes.len() { (8_u16, &packed) } else { (0, bytes) };
+            if packed.len() < bytes.len() { (8_u16, &packed[..]) } else { (0, bytes) };
         let mut about = Vec::new();
         for number in [VERSION, 1 << 11, method, 0, DATE] {
             about.extend(number.to_le_bytes());
@@ -360,19 +558,25 @@ pub fn write_zip(files: &[(String, Vec<u8>)]) -> Option<Vec<u8>> {
         central.extend([0; 10]);
         central.extend(offset.to_le_bytes());
         central.extend(name.as_bytes());
+        *count += 1;
+        Some(())
     }
-    let start = u32::try_from(out.len()).ok()?;
-    let size = u32::try_from(central.len()).ok()?;
-    let count = u16::try_from(files.len()).ok()?.to_le_bytes();
-    out.extend(central);
-    out.extend(END.to_le_bytes());
-    out.extend([0; 4]);
-    out.extend(count);
-    out.extend(count);
-    out.extend(size.to_le_bytes());
-    out.extend(start.to_le_bytes());
-    out.extend([0; 2]);
-    Some(out)
+
+    fn end(self) -> Option<Vec<u8>> {
+        let Zipping { mut out, central, count } = self;
+        let start = u32::try_from(out.len()).ok()?;
+        let size = u32::try_from(central.len()).ok()?;
+        let count = u16::try_from(count).ok()?.to_le_bytes();
+        out.extend(central);
+        out.extend(END.to_le_bytes());
+        out.extend([0; 4]);
+        out.extend(count);
+        out.extend(count);
+        out.extend(size.to_le_bytes());
+        out.extend(start.to_le_bytes());
+        out.extend([0; 2]);
+        Some(out)
+    }
 }
 
 /// Reads numbers from a zip, which may be damaged anywhere.
@@ -527,7 +731,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
-        let found = files(&folder, &folder.join("My.app")).unwrap();
+        let found = files(&folder, Some(&folder.join("My.app"))).unwrap();
         assert_eq!(found, [folder.join("images/a.png"), folder.join("main.gs")]);
         std::fs::remove_dir_all(folder).unwrap();
     }
@@ -554,17 +758,95 @@ mod tests {
     #[test]
     fn an_app_replaces_only_an_app() {
         let folder = std::env::temp_dir().join(format!("lumen-app-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let write = |to: &Path, program: &[u8], game: &[u8]| {
+            let all = (program.len() + game.len()) as u64;
+            place(to, |part| {
+                let mut writing = Writing { done: 0, all, hear: &mut |_| true };
+                write_app(part, program, game, &mut writing)
+            })
+        };
         let app = folder.join("Ben & Co.app");
-        write_app(&app, b"one").unwrap();
-        write_app(&app, b"two").unwrap();
-        assert_eq!(std::fs::read(app.join("Contents/MacOS/Ben & Co")).unwrap(), b"two");
+        write(&app, b"one", b"a game").unwrap();
+        assert!(can_be_app(&app));
+        write(&app, b"two", b"another").unwrap();
+        let program = app.join("Contents/MacOS/Ben & Co");
+        assert_eq!(std::fs::read(&program).unwrap(), b"two");
+        assert_eq!(std::fs::read(program.with_file_name(IN_APP)).unwrap(), b"another");
         let about = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
         assert!(about.contains("<string>Ben &amp; Co</string>"), "{about}");
         assert!(about.contains("<string>game.lumen.Ben---Co</string>"), "{about}");
         let other = folder.join("other.app");
         std::fs::create_dir_all(other.join("kept")).unwrap();
-        assert!(write_app(&other, b"one").is_err());
-        assert!(other.join("kept").is_dir());
+        std::fs::create_dir_all(other.join("Contents")).unwrap();
+        std::fs::write(other.join("Contents/Info.plist"), "<string>com.other</string>").unwrap();
+        assert!(!can_be_app(&other) && can_be_app(&folder.join("new.app")));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_is_made_for_another_system_and_can_be_opened_again() {
+        let folder = std::env::temp_dir().join(format!("lumen-built-{}", std::process::id()));
+        let source = folder.join("source");
+        std::fs::create_dir_all(source.join("images")).unwrap();
+        std::fs::write(source.join("main.gs"), "// A game.").unwrap();
+        std::fs::write(source.join("images/a.png"), "a picture").unwrap();
+        let player = folder.join("player");
+        let made = folder.join("made");
+        for start in [&b"MZ"[..], b"\x7fELF"] {
+            std::fs::write(&player, [start, &[7; 400]].concat()).unwrap();
+            build(&source, &made, &player).unwrap();
+            assert!(std::fs::read(&made).unwrap().starts_with(start));
+            assert!(is_game(&made) && !is_game(&player));
+        }
+        std::fs::write(&player, "something else").unwrap();
+        let why = build(&source, &made, &player).unwrap_err();
+        assert!(why.ends_with("isn't Lumen for any system"), "{why}");
+
+        let packed = folder.join("game.lumen");
+        package(&source, &packed).unwrap();
+        assert!(is_game(&packed));
+        let opened = folder.join("opened");
+        extract(&packed, &opened).unwrap();
+        assert_eq!(std::fs::read(opened.join("images/a.png")).unwrap(), b"a picture");
+        assert!(extract(&packed, &opened).unwrap_err().ends_with("already exists"));
+
+        // What isn't a game leaves nothing behind.
+        let there = std::fs::read_dir(&folder).unwrap().count();
+        let bad = [("readme.txt", "there is no `main.gs`"), ("main.gs", "outside")];
+        for (name, why) in bad {
+            let files = [(name.to_owned(), Vec::new()), ("../out.gs".to_owned(), Vec::new())];
+            std::fs::write(&packed, write_zip(&files).unwrap()).unwrap();
+            let said = extract(&packed, &folder.join("bad")).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), there);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_stopped_leaves_what_was_there() {
+        let folder = std::env::temp_dir().join(format!("lumen-stopped-{}", std::process::id()));
+        let source = folder.join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.txt"), "abc").unwrap();
+        std::fs::write(source.join("main.gs"), "// A game.").unwrap();
+        assert_eq!(measure(&source).unwrap(), (2, 13));
+        let made = folder.join("game.lumen");
+        let mut heard = Vec::new();
+        let archive = pack(&source, &made, &mut |step| {
+            heard.push(step);
+            true
+        });
+        let pack_step = |done, file: &str| Step::Pack { done, all: 13, file: file.to_owned() };
+        assert_eq!(heard, [pack_step(0, "a.txt"), pack_step(3, "main.gs")]);
+        let archive = archive.unwrap();
+        write(&archive, &made, &mut |_| true).unwrap();
+
+        assert_eq!(pack(&source, &made, &mut |_| false).unwrap_err(), STOPPED);
+        let why = write(b"something else", &made, &mut |_| false).unwrap_err();
+        assert_eq!((why.as_str(), std::fs::read(&made).unwrap()), (STOPPED, archive));
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
         std::fs::remove_dir_all(folder).unwrap();
     }
 

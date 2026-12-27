@@ -1,11 +1,11 @@
 //! What is in the window.
 
 mod auto;
+mod building;
 mod changes;
 pub mod code;
 pub mod docs;
 pub mod document;
-mod exporting;
 mod field;
 mod finding;
 mod fixing;
@@ -21,6 +21,7 @@ mod new_particles;
 mod new_song;
 mod new_sprite;
 mod new_tab;
+mod open_package;
 mod page;
 mod pages;
 pub mod palette;
@@ -42,6 +43,8 @@ mod tabs;
 mod tiles;
 mod toolbar;
 
+use std::rc::Rc;
+
 use rune::{Color, Cx, El, Key, KeyEvent, col, el, row};
 use rune_kit::shell::{PaneMotion, SplitView};
 use rune_kit::{Kit, Palette};
@@ -56,16 +59,23 @@ use crate::theme::Look;
 /// How far a page is from the window's edge and from a panel.
 pub const EDGE: f32 = 6.0;
 
+pub use building::window as build_window;
+
+/// The look that a window has now.
+fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {
+    let [code, output] = [Use::Code, Use::Output].map(|it| it.style(&app.settings));
+    let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
+    let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
+    Look::with(theme, code, output)
+}
+
 /// The whole window.
 pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     // A click doesn't leave the keys with what was clicked: space plays the sound that is open,
     // not the file that was pressed to open it.
     cx.keyboard_focus_only();
-    let [code, output] = [Use::Code, Use::Output].map(|it| it.style(&app.settings));
-    let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
-    let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    let look = Look::with(theme, code, output);
-    app.theme.set(theme);
+    let look = look_of(app, cx);
+    app.theme.set(look.theme);
     app.width.set(cx.window_width());
     app.height.set(cx.window_height());
     let mut layer = Vec::new();
@@ -127,10 +137,11 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .children(toolbar::name(app, &look))
         .child(toolbar::sidebar_button(app, &look, cx))
         .children(menus::drawn(app, &look, &mut layer))
-        .on_drop_files(|app: &mut App, paths, _| app.open_dropped(paths));
+        .on_drop_files(|app: &mut App, paths, tx| app.open_dropped(paths, tx));
     match app.over {
         Some(Over::Palette | Over::Themes) => palette::palette(app, &look, &mut layer),
         Some(Over::NewGame) => new_game::new_game(app, &look, &mut layer),
+        Some(Over::Package) => open_package::open_package(app, &look, &mut layer),
         Some(Over::NewMap) => new_map::new_map(app, &look, &mut layer),
         Some(Over::NewSound) => new_song::new_song(app, &look, &mut layer, true),
         Some(Over::NewSong) => new_song::new_song(app, &look, &mut layer, false),
@@ -144,7 +155,6 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     }
     new_sprite::closing(app, &look, &mut layer);
     new_sprite::throwing(app, &look, &mut layer);
-    exporting::exporting(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

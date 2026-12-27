@@ -1,11 +1,12 @@
 name: Build
 
-# Builds and packs the `lumen` command and Lumen Studio, for now only for Macs, which is where the
-# beta is tried. Everything else is ready for the rest: a platform is built again once its lines
-# in the matrix are no longer comments. CI does it for each change of `main`, so that a release
-# does nothing for the first time, and so that the app can be downloaded and tried from the page
-# of a run, under *Artifacts*. It takes a while, as all of it is optimized, so a pull request only
-# has the tests. To pack a branch, run CI for it by hand.
+# Builds and packs the `lumen` command and Lumen Studio. The app is for now only for Macs, which is
+# where the beta is tried. The engine is also built for Windows and Linux, because Lumen Studio
+# has every one of them in it: a game for a system is made of the engine for that.
+# CI does it for each change of `main`, so that a release does nothing for the first time, and so
+# that the app can be downloaded and tried from the page of a run, under *Artifacts*. It takes a
+# while, as all of it is optimized, so a pull request only has the tests. To pack a branch, run CI
+# for it by hand.
 on:
   workflow_call:
     inputs:
@@ -40,17 +41,13 @@ jobs:
             target: aarch64-apple-darwin
           # In a container with a C library from 2018, because a program runs with
           # the one it was built with or a newer one.
-          # - name: linux_amd64
-          #   os: ubuntu-latest
-          #   target: x86_64-unknown-linux-gnu
-          #   container: quay.io/pypa/manylinux_2_28_x86_64
-          # - name: linux_arm64
-          #   os: ubuntu-24.04-arm
-          #   target: aarch64-unknown-linux-gnu
-          #   container: quay.io/pypa/manylinux_2_28_aarch64
-          # - name: windows_amd64
-          #   os: windows-latest
-          #   target: x86_64-pc-windows-msvc
+          - name: linux_amd64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            container: quay.io/pypa/manylinux_2_28_x86_64
+          - name: windows_amd64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
     defaults:
       run:
         shell: bash
@@ -78,41 +75,118 @@ jobs:
       run: cargo build --release --locked -p lumen-cli
 
     - name: Build the app
+      if: startsWith(matrix.name, 'darwin')
       run: cargo build --release --locked -p studio
 
-    # install.sh takes `lumen` from the top of lumen_<version>_<platform>.tar.gz.
-    - name: Archive
-      env:
-        NAME: ${{ matrix.name }}
-      run: |
-        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-        archive="lumen_${version}_$NAME"
-        mkdir -p stage dist-archive
-        cp LICENSE README.md stage
-        # The fonts and icons inside Lumen ask for theirs to be there too.
-        cat crates/lumen/resources/*-LICENSE.txt crates/lumen/resources/icons/LICENSE.txt > stage/NOTICES.txt
-        if [ "$RUNNER_OS" = Windows ]; then
-          cp "target/$CARGO_BUILD_TARGET/release/lumen.exe" stage
-          (cd stage && 7z a -tzip "../dist-archive/$archive.zip" ./* >/dev/null)
-        else
-          cp "target/$CARGO_BUILD_TARGET/release/lumen" stage
-          tar -czf "dist-archive/$archive.tar.gz" -C stage lumen LICENSE NOTICES.txt README.md
-        fi
-
-    - name: Pack the app
-      env:
-        NAME: ${{ matrix.name }}
-        CARGO_TARGET_DIR: target/${{ matrix.target }}
-      run: ./package.sh "$NAME"
-
-    - name: Try what was packed
-      if: matrix.name != 'darwin_arm64'
-      run: ./package_test.sh
-
-    - name: Upload the packages
+    - name: Upload what was built
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ matrix.name }}
-        path: dist-archive/*
+        name: built-${{ matrix.name }}
+        path: |
+          target/${{ matrix.target }}/release/lumen
+          target/${{ matrix.target }}/release/lumen.exe
+          target/${{ matrix.target }}/release/Lumen-Studio
+        if-no-files-found: error
+        retention-days: 1
+
+  # Puts the apps for both kinds of Macs together. It is a job of its own, because they have what
+  # the others have built in them.
+  pack:
+    name: Pack
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+
+    - name: Check out Lumen
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref }}
+
+    - name: Download what was built
+      uses: actions/download-artifact@v4
+      with:
+        pattern: built-*
+        path: built
+
+    # A game for Macs runs on both kinds of them, so the `lumen` it is made of does too.
+    - name: Collect the engines
+      run: |
+        chmod +x built/*/*
+        mkdir players
+        cp built/built-windows_amd64/lumen.exe players/lumen-windows.exe
+        cp built/built-linux_amd64/lumen players/lumen-linux
+        lipo -create built/built-darwin_*/lumen -output players/lumen-mac
+
+    # install.sh takes `lumen` from the top of lumen_<version>_<platform>.tar.gz.
+    - name: Pack
+      run: |
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+        for name in darwin_amd64 darwin_arm64; do
+          mkdir -p "$name/release" stage
+          cp "built/built-$name"/* "$name/release"
+          CARGO_TARGET_DIR="$name" ./package.sh "$name"
+          cp LICENSE README.md "$name/release/lumen" stage
+          # The fonts and icons inside Lumen ask for theirs to be there too.
+          cat crates/lumen/resources/*-LICENSE.txt crates/lumen/resources/icons/LICENSE.txt > stage/NOTICES.txt
+          tar -czf "dist-archive/lumen_${version}_$name.tar.gz" -C stage lumen LICENSE NOTICES.txt README.md
+          mkdir "packed-$name"
+          mv dist-archive/* "packed-$name"
+        done
+
+    - name: Try what was packed
+      run: |
+        cp packed-darwin_amd64/* dist-archive
+        ./package_test.sh
+
+    - name: Upload the package for Intel
+      uses: actions/upload-artifact@v4
+      with:
+        name: darwin_amd64
+        path: packed-darwin_amd64/*
         if-no-files-found: error
         retention-days: 7
+
+    - name: Upload the package for Apple silicon
+      uses: actions/upload-artifact@v4
+      with:
+        name: darwin_arm64
+        path: packed-darwin_arm64/*
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload games that were made for other systems
+      uses: actions/upload-artifact@v4
+      with:
+        name: made-games
+        path: games/*
+        if-no-files-found: error
+        retention-days: 1
+
+  # Plays the games that the Mac has made for these systems on them.
+  play:
+    name: Play on ${{ matrix.system }}
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows
+            os: windows-latest
+          - system: linux
+            os: ubuntu-latest
+    steps:
+
+    - name: Download the games
+      uses: actions/download-artifact@v4
+      with:
+        name: made-games
+
+    - name: Play the one for this system
+      shell: bash
+      run: |
+        chmod +x "game-${{ matrix.system }}.exe"
+        LUMEN_HEADLESS=1 "./game-${{ matrix.system }}.exe" | tee said.txt
+        grep "it plays" said.txt

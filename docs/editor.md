@@ -31,7 +31,7 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⇧⌘N | New sprite |
 | ⇧⌘M | New map |
 | ⌘O | Open a game |
-| ⇧⌘B | Export the game |
+| ⇧⌘B | Build the game |
 | ⇧⌘E | Move the focus to the files |
 | ⇧⌘R | Refresh files |
 | ⌘, | Settings |
@@ -82,11 +82,31 @@ editor.panel("Player", (panel) => {
 
 The field below the output runs Ghost code in the game. Press ↑ and ↓ for previous entries.
 
-## Exporting
+## Building a game
 
-*Export Game…* creates a single file that runs without Lumen: an app on a Mac, an `.exe` on Windows and a
-program on Linux. It runs on the system it was exported on. It includes everything in the game's folder
-except hidden files.
+*Build Game…* opens a window with a row for each platform. Choose the ones you want and a location, and press
+**Build**. Each row shows how far it is, and then the size of the file and a button that shows it. The files include
+everything in the game's folder except hidden files. **Stop** ends a build, and closing the window doesn't. The
+previous build is kept until the new one is finished.
+
+| Platform | What players get |
+| --- | --- |
+| macOS | An app that runs on Macs with Apple silicon and with Intel processors |
+| Windows | An `.exe` for 64-bit Windows |
+| Linux | A program for 64-bit Linux |
+| Package | A `.lumen` file, for players who have Lumen. It is much smaller, and the same file works on every system |
+
+Players don't need Lumen for the first three. The downloaded Lumen Studio can build for every platform,
+except that apps for macOS can only be built on a Mac. On Linux, players may have to allow the file to run,
+with `chmod +x`.
+
+## Opening a package
+
+*File → Open Package…* extracts the game in a `.lumen` file to a new folder and opens it, so that you can play
+and edit it. You can also double-click the file on a Mac, or drag it onto the window. A package contains
+the game's code and assets as they are, and so does every other build.
+
+## Sharing a game
 
 Mac and Windows warn about apps from unknown developers. On a Mac, whoever downloads the game has to allow
 it once, in System Settings under *Privacy & Security*.

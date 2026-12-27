@@ -8,7 +8,9 @@
 # What it makes goes in `dist-archive`: a file to open for whoever downloads it with a browser, and
 # where there is an installer, an archive for `install.sh`.
 # The app has the small `lumen` beside it, which is what a game that is given to others is made
-# of. So no game carries the editor.
+# of. So no game carries the editor. The ones for other systems come from the folder `players`, if
+# there is one: `lumen-windows.exe` and `lumen-linux`, and for a Mac `lumen-mac`, which has the
+# programs for both kinds of Macs in it and takes the place of the `lumen` built here.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -45,14 +47,70 @@ information() {
 		LSApplicationCategoryType public.app-category.developer-tools
 		LSMinimumSystemVersion 13.0
 	END
+	documents
 	printf '  <key>NSHighResolutionCapable</key>\n  <true/>\n'
 	printf '  <key>NSSupportsAutomaticGraphicsSwitching</key>\n  <true/>\n</dict>\n</plist>\n'
+}
+
+# The Lumens for Windows and Linux, which games for those are made of.
+other_players() {
+	local it
+	for it in lumen-windows.exe lumen-linux; do
+		[ -f "players/$it" ] || continue
+		mkdir -p "$1"
+		cp "players/$it" "$1"
+		chmod +x "$1/$it"
+	done
+}
+
+# What a double-click on a `.lumen` file opens, and what such a file is.
+documents() {
+	cat <<-END
+		  <key>CFBundleDocumentTypes</key>
+		  <array>
+		    <dict>
+		      <key>CFBundleTypeName</key>
+		      <string>Lumen Package</string>
+		      <key>CFBundleTypeRole</key>
+		      <string>Editor</string>
+		      <key>LSHandlerRank</key>
+		      <string>Owner</string>
+		      <key>LSItemContentTypes</key>
+		      <array>
+		        <string>org.ghostlang.lumen-package</string>
+		      </array>
+		    </dict>
+		  </array>
+		  <key>UTExportedTypeDeclarations</key>
+		  <array>
+		    <dict>
+		      <key>UTTypeIdentifier</key>
+		      <string>org.ghostlang.lumen-package</string>
+		      <key>UTTypeDescription</key>
+		      <string>Lumen Package</string>
+		      <key>UTTypeConformsTo</key>
+		      <array>
+		        <string>public.data</string>
+		        <string>public.archive</string>
+		      </array>
+		      <key>UTTypeTagSpecification</key>
+		      <dict>
+		        <key>public.filename-extension</key>
+		        <array>
+		          <string>lumen</string>
+		        </array>
+		      </dict>
+		    </dict>
+		  </array>
+	END
 }
 
 mac_app() {
 	local inside="$1/Contents"
 	mkdir -p "$inside/MacOS" "$inside/Resources"
 	cp "$built/Lumen-Studio" "$built/lumen" "$inside/MacOS"
+	[ ! -f players/lumen-mac ] || cp players/lumen-mac "$inside/MacOS/lumen"
+	other_players "$inside/Resources/players"
 	cp resources/app/lumen.icns LICENSE "$inside/Resources"
 	notices >"$inside/Resources/NOTICES.txt"
 	information >"$inside/Info.plist"
