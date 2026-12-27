@@ -86,15 +86,10 @@ make check                  # formatting, lints, tests and every example
 | `crates/studio` | Lumen Studio |
 | `crates/studio-core` | the parts of Lumen Studio that work without an interface |
 | `docs`, `examples` | documentation and example games |
-| `go` | the old Go version of Lumen |
 
 On Linux the build needs `libudev-dev` and `pkg-config`, for gamepads. To run, Lumen uses what a
 desktop already has: Vulkan, Wayland or X11, and PulseAudio or ALSA. On X11 it also
 needs `libxkbcommon-x11`, which Debian and Ubuntu call `libxkbcommon-x11-0`.
-
-The Go version of Lumen, in `go/`, is still here to compare with, and reads only
-programs from before Ghost 1.0. `make go` builds it, which needs Ghost beside this
-repository, in `../ghost`, and SDL2, SDL2_image, SDL2_ttf and SDL2_mixer.
 
 ## Running a game
 

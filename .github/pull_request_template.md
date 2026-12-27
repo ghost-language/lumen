@@ -7,7 +7,7 @@ detail a reviewer needs to judge it.
 When the change affects behavior a game can observe, show it - a short Ghost
 snippet and what it produces, before and after, says more than a paragraph of
 description. When the change is internal (engine architecture, performance,
-tooling), a short Go snippet or a pasted terminal/error output works the same
+tooling), a short Rust snippet or a pasted terminal/error output works the same
 way.
 
 A bug fix, shown rather than described:

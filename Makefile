@@ -1,4 +1,4 @@
-.PHONY: build run editor examples fmt lint test check go clean
+.PHONY: build run editor examples fmt lint test check clean
 
 # What runs games: target/release/lumen.
 build:
@@ -33,10 +33,6 @@ test:
 	cargo test -p studio -p studio-core
 
 check: fmt lint test examples
-
-# The Go version, which needs SDL2, and Ghost in ../ghost.
-go:
-	cd go && go build -o ../dist/lumen ./cmd
 
 clean:
 	rm -rf target dist
