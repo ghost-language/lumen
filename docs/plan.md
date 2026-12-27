@@ -292,7 +292,7 @@ the app               windows, panels, the Kit, input           → Rune
   right one, and a command that shows something brings the main window to the front.
 - **A `.lumen` file can be opened again**, which extracts the game to a folder.
 - **The engine, `studio-core`, the tools for an AI, the `lumen` program and the app are crates of one workspace**: one version, one
-  commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and
+  commit of Rune, one release. `package.sh` makes what is downloaded, for each release, and
   `package_test.sh` tries it. The beta is only packed for Macs, until it is tried on more than
   that. Nothing is signed by a developer whom Apple or Microsoft know yet.
 
