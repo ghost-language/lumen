@@ -91,7 +91,7 @@ pub struct Game {
 impl Game {
     /// Gives an engine a program, which [`Game::start`] runs.
     pub fn new(engine: Rc<Engine>, has_window: bool) -> Game {
-        let ghost = interpreter(&engine);
+        let ghost = interpreter(&engine, has_window);
         let now = Instant::now();
         Game {
             ghost,
@@ -161,7 +161,7 @@ impl Game {
         // What the old program held goes first, while everything it uses is still there.
         self.ghost = Interpreter::new(stdout());
         engine.reset();
-        self.ghost = interpreter(&engine);
+        self.ghost = interpreter(&engine, self.has_window);
         self.status = None;
         self.has_restarted = true;
         let main = self.main.clone();
@@ -457,14 +457,17 @@ impl Game {
     }
 }
 
-/// What runs the program of a game.
-fn interpreter(engine: &Rc<Engine>) -> Interpreter {
+/// What runs the program of a game. Chance is another one each time that somebody plays, and always
+/// the same without a window, where a test or an AI expects the same steps to end the same.
+fn interpreter(engine: &Rc<Engine>, has_window: bool) -> Interpreter {
     let mut ghost = Interpreter::new(stdout());
     ghost.set_profile(Profile::detect(&stdout()));
     ghost.set_reports(stderr(), Look::detect(&stderr()));
     ghost.set_terminal(stdout().is_terminal());
     ghost.set_directory(&engine.folder);
-    ghost.seed_random(1);
+    if !has_window {
+        ghost.seed_random(1);
+    }
     modules::register(engine, &mut ghost);
     ghost
 }
