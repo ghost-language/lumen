@@ -40,5 +40,10 @@ rune-window = { workspace = true, features = ["windows"] }
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 rune-window = { workspace = true, features = ["wayland", "wayland-dlopen", "x11"] }
 
+# `cargo bench -p lumen` says how long games take for a frame.
+[[bench]]
+name = "frames"
+harness = false
+
 [lints]
 workspace = true

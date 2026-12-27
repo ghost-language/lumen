@@ -36,7 +36,7 @@ fn rectangle(is_filled: bool) -> impl Fn(&Rc<Engine>, &mut Call) -> Answer<()> {
 fn circle(is_filled: bool) -> impl Fn(&Rc<Engine>, &mut Call) -> Answer<()> {
     move |engine, call| {
         let ([x, y, radius], corners) = (call.numbers()?, corners(call, 3)?);
-        let points = engine.canvas.borrow().ellipse(x, y, radius, radius, corners);
+        let points = engine.canvas.borrow_mut().ellipse(x, y, radius, radius, corners);
         draw(engine, &points, is_filled)
     }
 }
@@ -44,7 +44,7 @@ fn circle(is_filled: bool) -> impl Fn(&Rc<Engine>, &mut Call) -> Answer<()> {
 fn ellipse(is_filled: bool) -> impl Fn(&Rc<Engine>, &mut Call) -> Answer<()> {
     move |engine, call| {
         let ([x, y, across, down], corners) = (call.numbers()?, corners(call, 4)?);
-        let points = engine.canvas.borrow().ellipse(x, y, across, down, corners);
+        let points = engine.canvas.borrow_mut().ellipse(x, y, across, down, corners);
         draw(engine, &points, is_filled)
     }
 }

@@ -6,10 +6,10 @@ use crate::canvas::{Bin, Canvas, Place, Stamp};
 use crate::engine::Engine;
 use crate::glyphs::{Face, Glyph};
 use crate::paint::{Area, TextureId};
+use crate::quick::QuickMap;
 use ghost_lang::host::{Answer, Call, Class, Value};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -40,8 +40,8 @@ pub struct Letters {
     /// Whether the game said that. The size of a font of pixels can change with its file.
     is_sized: bool,
     face: Face,
-    glyphs: RefCell<HashMap<(char, bool), Rc<Glyph>>>,
-    kerning: RefCell<HashMap<(char, char), i32>>,
+    glyphs: RefCell<QuickMap<(char, bool), Rc<Glyph>>>,
+    kerning: RefCell<QuickMap<(char, char), i32>>,
     atlas: RefCell<Atlas>,
 }
 
@@ -49,7 +49,7 @@ pub struct Letters {
 pub struct Atlas {
     side: u32,
     pages: Vec<(TextureId, Shelves)>,
-    places: HashMap<(char, u8), Option<(TextureId, Area)>>,
+    places: QuickMap<(char, u8), Option<(TextureId, Area)>>,
     bin: Bin,
 }
 
@@ -165,6 +165,7 @@ impl Font {
         let mut line = Line::default();
         let (mut x, mut left, mut right, mut top) = (0, 0, 0, 0);
         let mut last = None;
+        line.glyphs.reserve(text.len());
         for character in text.chars().filter(|character| *character != '\r') {
             let glyph = letters.glyph(character, is_smooth);
             if let Some(last) = last {
@@ -247,7 +248,9 @@ impl Font {
         let letters = self.letters.borrow();
         let mut atlas = letters.atlas.borrow_mut();
         let mut stamps = Vec::new();
-        for (character, glyph, at) in self.line(text).glyphs {
+        let line = self.line(text);
+        stamps.reserve(line.glyphs.len());
+        for (character, glyph, at) in line.glyphs {
             let key = (character, self.is_smooth.get().into());
             if let Some((texture, part)) = atlas.find(canvas, key, &glyph) {
                 stamps.push(Stamp { texture, part, at });
@@ -265,7 +268,7 @@ impl Atlas {
         Atlas {
             side: (size * 8).next_power_of_two().clamp(256, 2048),
             pages: Vec::new(),
-            places: HashMap::new(),
+            places: QuickMap::default(),
             bin: bin.clone(),
         }
     }

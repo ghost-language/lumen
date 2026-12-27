@@ -11,8 +11,12 @@ make build              # target/release/lumen
 make run EXAMPLE=60_rpg # build and run an example
 cargo test -p lumen -p lumen-cli   # unit tests, small games, and every example played at random
 make examples           # run every example for a few seconds, without a window
+cargo bench -p lumen    # how long a frame of some games takes, without painting it
 make check              # fmt, clippy, test, examples: what CI runs, for the editor too
 ```
+
+Time what is on the way of a game's drawing before and after changing it: `benches/frames.rs` plays the games in
+`benchmarks/` and some examples. Only trust what a computer says that has nothing else to do, and compare several runs.
 
 `LUMEN_HEADLESS=1` runs a game without a window, sound or GPU, and
 `LUMEN_HEADLESS=gpu` without a window.
@@ -43,7 +47,9 @@ a `main.gs` in it defining callbacks; Lumen drives them.
 - `image.rs`, `text.rs`, `color.rs`, `shader.rs`, `sound.rs`: the objects a game holds.
 - `canvas.rs`: turns what a game draws into a `Frame` of vertices and steps. Draws in
   a row with the same texture, blend mode, shader and scissor are one step. Small
-  images share one texture (`atlas.rs`), and what is off screen is left out.
+  images share one texture (`atlas.rs`), and what is off screen is left out. This runs thousands of times
+  in a frame, so it asks for no memory: corners are written straight into the frame.
+- `quick.rs`: the maps to use for what is looked up for each tile or letter that is drawn.
 - `paint/`: a `Painter` turns a `Frame` into pixels. `gpu.rs` is the one for a window,
   and `software.rs` the one for tests and servers, which has no shaders.
 - `gamepad.rs`, `clipboard.rs`, `picture.rs`, `glyphs.rs`: each wraps one library.

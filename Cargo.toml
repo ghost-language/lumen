@@ -16,7 +16,7 @@ lumen = { path = "crates/lumen" }
 lumen-tools = { path = "crates/lumen-tools" }
 studio-chat = { path = "crates/studio-chat" }
 # Without its default features it is only what reads a program, with no server and no time zones.
-ghost-lang = { git = "https://github.com/ghost-language/ghost", rev = "5e10629303096c42cffaf7b69c163f6413e261c6", default-features = false }
+ghost-lang = { git = "https://github.com/ghost-language/ghost", rev = "563dc57832bcce41484d59e8152658cc9715dd4b", default-features = false }
 # Safe connections for the chat, exactly as Ghost has them for `fetch()`.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1.0"
@@ -47,8 +47,11 @@ rune-window = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a3
 unsafe_code = "forbid"
 missing_docs = "warn"
 
+# Building all of it as one takes twice as long, but a game has more of a frame for itself, and the
+# program is a fifth smaller.
 [profile.release]
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 strip = "symbols"
 
 # Decoding and drawing are too slow to work with otherwise. Some of Rune's checks of itself are
