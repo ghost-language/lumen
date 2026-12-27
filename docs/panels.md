@@ -10,6 +10,7 @@ for every game. On Windows and Linux, use Ctrl instead of ⌘.
 | Outline | The symbols of a program, the headings of a page or the objects of a map. Click one to go to it. |
 | Details | Information about the open file, and which files use it |
 | Colors | The colors of an image. Click one to copy it. |
+| Chat | A [chat](chat.md) with a language model that knows your game |
 | Game | The variables of the running game, which you can change |
 | Preview | A live preview of what you are working on |
 | Output | What the game prints, and its errors |
@@ -33,6 +34,7 @@ hidden one. *Reset Panel Layout* restores the default layout.
 | ⌘B | Toggle Left Sidebar |
 | ⌘I | Toggle Right Sidebar |
 | ⌘J | Toggle Bottom Panel |
+| ⌃⌘I | Chat (Ctrl+Alt+I on Windows and Linux) |
 
 ## The Preview panel
 

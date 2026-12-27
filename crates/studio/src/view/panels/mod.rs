@@ -1,13 +1,14 @@
 //! The panels beside the page: on the left, on the right and under it. A side has groups, and a
 //! group has tabs, of which one is seen. Each tab can be pulled to another place.
 
+pub mod chat;
 pub mod details;
 pub mod files;
 mod game;
 mod outline;
 pub mod output;
 mod preview;
-mod problems;
+pub mod problems;
 mod search;
 
 use rune::{
@@ -188,7 +189,12 @@ impl Side<'_> {
         let card = card.child(self.head(seen, &key, size, inside.buttons, inside.wide, cx, layer));
         // What is about the open file is another one's with the next.
         let of = match seen.shown {
-            Panel::Files | Panel::Search | Panel::Output | Panel::Problems | Panel::Game => "",
+            Panel::Files
+            | Panel::Search
+            | Panel::Output
+            | Panel::Problems
+            | Panel::Game
+            | Panel::Chat => "",
             _ => app.shown_path(),
         };
         let body = col().key(format!("inside {} {of}", name(seen.shown))).w_full().h_full();
@@ -531,6 +537,7 @@ fn inside(app: &App, panel: Panel, look: &Look, cx: &Cx<App>, layer: &mut Vec<El
             Inside::new(all)
         }
         Panel::Preview => preview::preview(app, look, cx),
+        Panel::Chat => chat::chat(app, look, layer),
     }
 }
 

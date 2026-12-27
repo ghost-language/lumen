@@ -98,18 +98,19 @@ fn whole(place: &Place) -> String {
 }
 
 /// A report that a game has printed, whose number is `at`.
-pub fn report(at: usize, report: &Report, look: &Look) -> El {
+pub fn report(at: usize, report: &Report, has_chat: bool, look: &Look) -> El {
     let copy = move |app: &App| app.report_text(at);
-    let card = card(report, look, copy, None);
+    let card = card(report, look, copy, has_chat, None);
     col().w_full().px(10.0).py(5.0).child(look.raise(card, BLOCK))
 }
 
 /// What is on the card of a report. `words` answers it as text, to be copied, and `close` is
-/// what closes it, if anything does.
+/// what closes it, if anything does. A model can be asked to fix it if there is one.
 pub fn card(
     report: &Report,
     look: &Look,
-    words: impl Fn(&App) -> Option<String> + 'static,
+    words: impl Fn(&App) -> Option<String> + Clone + 'static,
+    has_chat: bool,
     close: Option<El>,
 ) -> El {
     let badge = row()
@@ -120,6 +121,14 @@ pub fn card(
         .fill(look.red.ink)
         .child(text(report.badge.clone()).font(BADGE).color(look.page));
     let title = TextStyle { size: 14.0, ..TITLE };
+    let asked = words.clone();
+    let fix = has_chat.then(|| {
+        look.icon_button("fix-in-chat", &icons::CHAT, "Fix in Chat", move |app, tx| {
+            if let Some(words) = asked(app) {
+                app.fix_in_chat(words, tx);
+            }
+        })
+    });
     let copy = look.icon_button("copy-report", &icons::COPY, "Copy Error", move |app, tx| {
         if let Some(words) = words(app) {
             tx.copy(words);
@@ -132,7 +141,7 @@ pub fn card(
         .items_start()
         .child(badge)
         .child(col().grow(1.0).w(0.0).child(message))
-        .child(row().h(20.0).items_center().child(copy).children(close));
+        .child(row().h(20.0).items_center().children(fix).child(copy).children(close));
     let parts = report.parts.iter().enumerate().map(|(at, it)| part(it, look).key(at.to_string()));
     col()
         .role("alert")

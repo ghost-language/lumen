@@ -245,13 +245,17 @@ documentation, check a game, play it step by step and see pictures of it, and dr
 standard input and output, for the version of July 2026 and those before it: the official crate would bring tokio and
 opens nothing that we need. It has no tool for what every such app does itself, such as changing a text.
 
-**A chat in Lumen Studio**, in the manner of Copilot in VS Code: a panel that is out of the way until it is used, which knows
+**A chat in Lumen Studio. Built** ([chat.md](chat.md)), in the manner of Copilot in VS Code: a panel that is out of the way until it is used, which knows
 the open file, what is selected and the current errors, and shows each change to keep or to undo.
 
 - Any number of providers: OpenAI, Anthropic, Google, Ollama, and any address that speaks the same as one of them.
 - With an API key, which is kept in the Keychain and never in a game's folder. With a login where the provider allows one to
   an app like ours: ChatGPT, OpenRouter. **There is no login with a Claude account**, which Anthropic doesn't allow to other apps,
   and none with Google's: those two take a key.
+- What talks to the providers, keeps the chats and changes files is `crates/studio-chat`, which knows nothing of the window.
+  `chatting.rs` in the app is its door. The official crate of Anthropic needs tokio, so the requests are written by hand on
+  Rune's HTTP client. An answer is read in a thread of its own, so that it can be stopped while the server says nothing.
+- Hugging Face and GitHub Copilot would allow a login too, once an app is registered with them.
 - Not in 1.0: images and music that are generated, and completions while somebody types.
 
 ## 5. How it is put together
@@ -260,6 +264,7 @@ the open file, what is selected and the current errors, and shows each change to
 the app               windows, panels, the Kit, input           → Rune
   └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, and four of Rune's
                                                                    small crates: PNG, JPEG, ZIP and JSON
+  └ studio-chat       providers, keys, conversations and what they change → lumen-tools, and Rune's HTTP and JSON
   └ lumen-tools       what an AI can do with a game           → lumen, studio-core
   └ lumen             runs and draws the game, in a process of its own
 ```

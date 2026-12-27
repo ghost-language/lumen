@@ -143,6 +143,11 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         let spot = [Spot::file(&path)];
         menu = menu
             .separator()
+            .item(MenuItem::new("Add to Chat").on_select_tx({
+                let path = path.clone();
+                move |app: &mut App, tx: &mut Tx| app.add_to_chat(std::slice::from_ref(&path), tx)
+            }))
+            .separator()
             .item(FileAct::CopyPath.item(&spot))
             .item(FileAct::CopyWholePath.item(&spot))
             .separator()

@@ -177,6 +177,15 @@ fn with_menu(app: &App, list: El, look: &Look, layer: &mut Vec<El>) -> El {
     if !spot.is_folder {
         menu = menu.item(item(FileAct::Beside));
     }
+    let files: Vec<String> =
+        all.iter().filter(|it| !it.is_folder).map(|it| it.path.clone()).collect();
+    if !files.is_empty() {
+        let add = MenuItem::new("Add to Chat").icon(&icons::CHAT);
+        menu = menu.item(add.on_select_tx(move |app: &mut App, tx: &mut Tx| {
+            app.explorer.menu = None;
+            app.add_to_chat(&files, tx);
+        }));
+    }
     let new = made(app, Some(spot.inside())).into_iter();
     let new = new.map(|it| it.map_or(MenuEntry::Separator, MenuEntry::item)).collect();
     let new = MenuItem::new("New")
@@ -227,12 +236,19 @@ fn order(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .build(&look.kit, layer)
 }
 
+/// The icon of a file of the game by its path.
+pub fn icon_at(app: &App, path: &str) -> &'static Icon {
+    let file = app.project.iter().flat_map(|it| &it.files).find(|it| it.path == path);
+    file.map_or(&icons::CODE, icon_of)
+}
+
 /// The icon of a file.
 pub fn icon_of(file: &File) -> &'static Icon {
     match file.kind {
         _ if docs::is_doc(&file.path) => &icons::PAGE,
         _ if file.path == new_tab::PLACE => &icons::PLUS,
         _ if file.path == playing::PLACE => &icons::PLAY,
+        _ if file.path == crate::chatting::CHANGES => &icons::CHANGES,
         Kind::Code => &icons::CODE,
         Kind::Picture => &icons::PICTURE,
         Kind::Sound => &icons::SOUND,

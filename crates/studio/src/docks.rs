@@ -50,6 +50,7 @@ pub fn name(panel: Panel) -> &'static str {
         Panel::Preview => "Preview",
         Panel::Output => "Output",
         Panel::Problems => "Problems",
+        Panel::Chat => "Chat",
     }
 }
 
@@ -65,6 +66,7 @@ pub fn said(panel: Panel) -> [&'static str; 2] {
         Panel::Preview => ["Show Preview", "Hide Preview"],
         Panel::Output => ["Show Output", "Hide Output"],
         Panel::Problems => ["Show Problems", "Hide Problems"],
+        Panel::Chat => ["Show Chat", "Hide Chat"],
     }
 }
 
@@ -79,6 +81,7 @@ pub fn icon_of(panel: Panel) -> &'static Icon {
         Panel::Preview => &icons::EYE,
         Panel::Output => &icons::OUTPUT,
         Panel::Problems => &icons::PROBLEM,
+        Panel::Chat => &icons::CHAT,
     }
 }
 
@@ -96,8 +99,9 @@ impl App {
                     // Its other layers are beside it already.
                     || self.map().is_some_and(|it| it.map().layers.iter().any(|it| !it.objects().is_empty()))
             }
-            Panel::Details => content
-                .is_some_and(|it| !matches!(it, Content::Doc(_) | Content::New | Content::Game)),
+            Panel::Details => content.is_some_and(|it| {
+                !matches!(it, Content::Doc(_) | Content::New | Content::Game | Content::Changes)
+            }),
             Panel::Colors => matches!(content, Some(Content::Picture { .. })),
             Panel::Game => self.live.is_some(),
             Panel::Preview => match content {
@@ -109,6 +113,7 @@ impl App {
                 _ => false,
             },
             Panel::Output | Panel::Problems => self.project.is_some(),
+            Panel::Chat => self.project.is_some() && self.chatting.is_there(),
         }
     }
 
@@ -242,6 +247,9 @@ impl App {
         let is_in_sight = self.is_in_sight(panel);
         if panel == Panel::Search {
             self.searching.is_open = !is_in_sight;
+        }
+        if panel == Panel::Chat && !is_in_sight {
+            self.make_room_for_chat();
         }
         if is_in_sight && panel != Panel::Search {
             self.settings.panels.hide(panel);

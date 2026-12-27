@@ -8,8 +8,8 @@ use rune_kit::{Button, ButtonVariant};
 use super::panels::files::{icon_of, name_of};
 use super::toolbar::TALL;
 use super::{
-    code, docs, document, font, map, new_tab, particles, playing, preview, song, sound, specimen,
-    sprite, tabs, tiles,
+    changes, code, docs, document, font, map, new_tab, particles, playing, preview, song, sound,
+    specimen, sprite, tabs, tiles,
 };
 use crate::app::App;
 use crate::commands::Command;
@@ -191,6 +191,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
             .on_mount_any(docs::goes_to(*reading)),
         Content::New => new_tab::page(app, look),
         Content::Game => playing::page(app, look, cx),
+        Content::Changes => changes::page(app, look),
         Content::Nothing(why) => {
             let empty = look.empty(icon_of(&opened.file), "Nothing to show", why);
             col().key("nothing").w_full().h_full().center().pb(TALL).child(empty)

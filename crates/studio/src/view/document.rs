@@ -57,7 +57,7 @@ pub fn beside(page: &Page, wide: f32, app: &App, look: &Look) -> El {
 }
 
 /// The same page in smaller letters.
-fn small(style: MarkdownStyle) -> MarkdownStyle {
+pub fn small(style: MarkdownStyle) -> MarkdownStyle {
     let heading = |size: f32, tall| TextStyle::new(size, 650.0).lh(tall);
     style
         .body_font(TextStyle::new(13.0, 400.0).lh(21.0))

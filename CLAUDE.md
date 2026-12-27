@@ -52,6 +52,10 @@ what it has to look like.
 
 ## Where things are in Lumen Studio
 
+- `crates/studio-chat` talks to language models, and has no interface: `provider.rs` has who can be added, `speak/` the three
+  ways they are spoken to, `agent.rs` the turns of a conversation, `hands.rs` what a model can do to a game and how it is
+  undone. `chatting.rs` in the app is what the window knows of it. Tests talk to a server on this computer: none may
+  ever ask a provider.
 - `crates/studio-core` knows of games and their files and has no interface. Documents,
   tools, undo and file formats go here, with tests.
 - `crates/studio` is the app. `app.rs` is its state and what can be done to it,

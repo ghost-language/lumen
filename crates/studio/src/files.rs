@@ -77,6 +77,8 @@ pub enum Content {
     New,
     /// The game that runs.
     Game,
+    /// The changes that were made in the chat.
+    Changes,
     /// Nothing, and why.
     Nothing(String),
 }
@@ -88,6 +90,7 @@ impl Opened {
             Content::Doc(reading) => reading.name(&self.file.path),
             Content::New => "New Tab",
             Content::Game => "Game",
+            Content::Changes => "Changes",
             _ => self.file.name(),
         }
     }

@@ -106,6 +106,8 @@ it once, in System Settings under *Privacy & Security*.
   it with `new Font("hero.font")`.
 - **[Code](code.md)**: completions, inline errors, go to definition, rename, multiple cursors and the
   shortcuts of VS Code.
+- **[Chat](chat.md)**: a language model that knows your game, writes code and plays it. Use Claude, ChatGPT, Gemini, a
+  model on your own computer, or any other.
 
 [Files and tabs](files.md) and [Panels](panels.md) describe the rest of the window.
 

@@ -100,6 +100,14 @@ pub enum Command {
     FromTiled,
     /// Says of the tiles in the picture that is seen which are in the way, and more.
     MarkTiles,
+    /// Begins to talk about something else.
+    NewChat,
+    /// Adds what is selected to the next message, or the file.
+    AddToChat,
+    /// Shows the changes that were made in the chat.
+    ChatChanges,
+    /// Shows who can be talked to.
+    ManageModels,
     /// Shows a panel, or hides it.
     Panel(Panel),
     /// Something that is done with the file that is seen, as a file.
@@ -138,7 +146,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 50] = [
+    const OWN: [Command; 54] = [
         Play,
         Stop,
         Save,
@@ -189,6 +197,10 @@ impl Command {
         Settings,
         Docs,
         SearchDocs,
+        NewChat,
+        AddToChat,
+        ChatChanges,
+        ManageModels,
     ];
 
     /// Every one, in the order they are listed.
@@ -256,7 +268,11 @@ impl Command {
                 let [show, hide] = docks::said(panel);
                 either(app.is_in_sight(panel), hide, show)
             }
-            ResetPanels => self.title(),
+            ResetPanels | NewChat | ChatChanges => self.title(),
+            AddToChat => {
+                either(app.selected_lines().is_some(), "Add Selection to Chat", "Add File to Chat")
+            }
+            ManageModels => "Manage Models…",
             ReadAgain => "Refresh Files",
             Export => "Export Game…",
             ShowFolder => REVEAL_GAME,
@@ -332,6 +348,10 @@ impl Command {
             Docs => "Documentation",
             SearchDocs => "Search Documentation",
             GoToFiles => "Focus on Files",
+            NewChat => "New Chat",
+            AddToChat => "Add to Chat",
+            ChatChanges => "Review Changes from Chat",
+            ManageModels => "Manage Models",
         }
     }
 
@@ -389,6 +409,10 @@ impl Command {
             Docs => &icons::PAGE,
             SearchDocs => &icons::TEXT_SEARCH,
             GoToFiles => &icons::LIST,
+            NewChat => &icons::NEW_CHAT,
+            AddToChat => &icons::CHAT,
+            ChatChanges => &icons::CHANGES,
+            ManageModels => &icons::KEY,
             CloseFile => &icons::CLOSE,
             OpenClosed => &icons::BACK,
             NextFile => &icons::RIGHT,
@@ -438,6 +462,9 @@ impl Command {
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
             | MarkTiles | NewTiles | JoinPages => &[],
+            Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
+            Command::Panel(Panel::Chat) => &["mod+alt+i"],
+            NewChat | AddToChat | ChatChanges | ManageModels => &[],
             ResetPanels | Command::Panel(_) | ShowFolder | OpenOutside | Theme | Themes => &[],
             CloseFolders | Command::File(_) => &[],
         }
@@ -470,7 +497,8 @@ impl Command {
     pub fn of(event: &KeyEvent, app: &App, tx: &Tx) -> Option<Command> {
         let is_one = |keys: &str| Chord::parse(keys).is_ok_and(|it| it.matches_tx(event, tx));
         let is_it = |command: &Command| command.chords().iter().any(|it| is_one(it));
-        let mut those = Command::OWN.into_iter().filter(is_it);
+        let chat = Command::Panel(Panel::Chat);
+        let mut those = Command::OWN.into_iter().chain([chat]).filter(is_it);
         let first = those.next()?;
         // In a program that key asks about what the caret is at.
         if first == Docs && app.text().is_some_and(TextEditor::is_ghost) {
@@ -515,6 +543,10 @@ impl Command {
             Left => app.can_open(Dock::Left),
             Right => app.can_open(Dock::Right),
             Bottom => app.can_open(Dock::Bottom),
+            Command::Panel(Panel::Chat) | NewChat => app.project.is_some(),
+            AddToChat => app.open_for_chat().is_some(),
+            ChatChanges => app.chatting.talk().is_some_and(|it| !it.changes.is_empty()),
+            ManageModels => true,
             Command::Panel(panel) => app.has(panel),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
             New | Open | Find | Commands | Theme | Themes | Settings | Docs | SearchDocs
@@ -574,7 +606,12 @@ impl Command {
             Left => app.toggle(Dock::Left),
             Right => app.toggle(Dock::Right),
             Bottom => app.toggle(Dock::Bottom),
+            Command::Panel(Panel::Chat) if !app.is_in_sight(Panel::Chat) => app.show_chat(tx),
             Command::Panel(panel) => app.show_or_hide(panel),
+            NewChat => app.new_chat(tx),
+            AddToChat => app.add_selection_to_chat(tx),
+            ChatChanges => app.show_changes(None, tx),
+            ManageModels => app.manage_models(tx),
             ResetPanels => app.reset_panels(),
             ReadAgain => app.read_again(),
             Export => app.ask_for_export(tx),

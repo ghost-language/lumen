@@ -49,7 +49,9 @@ fn lines(app: &App, look: &Look) -> El {
         |app: &App, at| Cow::Owned(name(app.printed.get(at).map_or(0, |it| it.0))),
         move |app: &App, at| match app.printed.get(at) {
             Some((_, Item::Line(said))) => line(said, &look),
-            Some((at, Item::Report { report, .. })) => report::report(at, report, &look),
+            Some((at, Item::Report { report, .. })) => {
+                report::report(at, report, app.chatting.is_there(), &look)
+            }
             Some((_, Item::Note(note))) => self::note(note, &look),
             None => el(),
         },

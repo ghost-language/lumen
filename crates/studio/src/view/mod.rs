@@ -1,6 +1,7 @@
 //! What is in the window.
 
 mod auto;
+mod changes;
 pub mod code;
 pub mod docs;
 pub mod document;
@@ -28,6 +29,7 @@ pub mod particles;
 mod picking;
 mod playing;
 pub mod preview;
+mod provider;
 mod renaming;
 mod report;
 pub mod settings;
@@ -136,6 +138,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         Some(Over::NewFont) => new_font::new_font(app, &look, &mut layer),
         Some(Over::NewSprite) => new_sprite::new_sprite(app, &look, &mut layer, false),
         Some(Over::NewTiles) => new_sprite::new_sprite(app, &look, &mut layer, true),
+        Some(Over::Provider) => provider::provider(app, &look, &mut layer),
         Some(Over::Settings) => settings::settings(app, &look, &mut layer),
         None => {}
     }
