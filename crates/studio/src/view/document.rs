@@ -10,7 +10,7 @@ use rune_kit::{
     InlineBoxItem, InlineDecorations, Markdown, MarkdownStyle, MissingImage, ScrollBar,
 };
 
-use studio_core::{File, headings};
+use studio_core::headings;
 
 use crate::app::App;
 use crate::files::{self, Page};
@@ -36,9 +36,7 @@ pub fn heading_key(at: usize) -> String {
 /// A page as large as its place. Its key and its bar are given to it where it is put.
 pub fn page(page: &Page, app: &App, look: &Look) -> El {
     let wide = (app.page_width() - 2.0 * SIDE).min(MEASURE);
-    let file = app.opened().map(|it| &it.file);
-    let sheet = words(page, file, wide, &style(look), app, look);
-    let sheet = col().w_full().max_w(MEASURE).child(sheet);
+    let sheet = col().w_full().max_w(MEASURE).child(words(page, wide, &style(look), app, look));
     col()
         .w_full()
         .h_full()
@@ -47,13 +45,12 @@ pub fn page(page: &Page, app: &App, look: &Look) -> El {
 }
 
 /// The page beside its source, where there is less room.
-pub fn beside(page: &Page, file: &File, wide: f32, app: &App, look: &Look) -> El {
+pub fn beside(page: &Page, wide: f32, app: &App, look: &Look) -> El {
     const SIDE: f32 = 18.0;
     let room = (wide - 2.0 * SIDE).min(MEASURE);
     let is_small = room < 420.0;
     let style = if is_small { small(style(look)) } else { style(look) };
-    let sheet =
-        col().w_full().max_w(MEASURE).child(words(page, Some(file), room, &style, app, look));
+    let sheet = col().w_full().max_w(MEASURE).child(words(page, room, &style, app, look));
     col()
         .key("page-beside")
         .w_full()
@@ -73,17 +70,10 @@ pub fn small(style: MarkdownStyle) -> MarkdownStyle {
         .heading_font(3, heading(14.5, 21.0))
 }
 
-fn words(
-    page: &Page,
-    file: Option<&File>,
-    wide: f32,
-    style: &MarkdownStyle,
-    app: &App,
-    look: &Look,
-) -> El {
+fn words(page: &Page, wide: f32, style: &MarkdownStyle, app: &App, look: &Look) -> El {
     let (pictures, others) = (app.pictures.clone(), app.pictures.clone());
-    let file = file.cloned();
-    let (from, home) = (file.clone(), file.clone());
+    let file = app.opened().map(|it| it.file.clone());
+    let from = file.clone();
     let in_tables = Rc::clone(&page.in_tables);
     example(Markdown::from_shared(Arc::clone(&page.text)), app, look)
         .key("words")
@@ -115,7 +105,7 @@ fn words(
         .missing_image(MissingImage::AltText)
         // One that leads to a place in the same page would do nothing.
         .link_targets(|link| !link.starts_with('#'))
-        .on_link_tx(move |app: &mut App, link, tx| app.follow_from(home.as_ref(), link, tx))
+        .on_link_tx(|app: &mut App, link, tx| app.follow(link, tx))
         .render(style)
 }
 

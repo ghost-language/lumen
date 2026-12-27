@@ -19,14 +19,13 @@ Click a file or press ⇧⌘E to move the focus to the list.
 
 | | macOS | Windows and Linux |
 |---|---|---|
-| Move the selection | ↑ ↓ | ↑ ↓ |
+| Go to a file and preview it | ↑ ↓ | ↑ ↓ |
 | Expand or collapse a folder | → ← | → ← |
 | First or last item | Home, End | Home, End |
 | Find an item by name | Start typing its name | Start typing its name |
-| Preview, and stay in the list | Space | Space |
 | Open | ⌘↓, or double-click | Enter, or double-click |
 
-If a sound is open, Space plays it and the arrow keys → and ← seek.
+Space plays the selected sound. The arrow keys → and ← then seek.
 
 ## Select several files
 
@@ -67,8 +66,9 @@ starts there.
 
 ## Tabs
 
-Clicking a file opens it as a preview, with its name in italics, and leaves the focus in the list. The next
-file you open replaces it. Double-click the file to keep it open and start typing.
+Clicking a file, or going to it with the arrow keys, opens it as a preview with its name in italics. The focus
+stays in the list, and the next file you open replaces it. Double-click the file to keep it open and start
+typing.
 
 | Shortcut | |
 |---|---|

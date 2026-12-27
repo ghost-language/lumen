@@ -211,18 +211,21 @@ fn the_arrows_go_through_the_list_of_files() {
     let (_game, mut window) = several("arrows");
     press(&mut window, "a.gs");
     assert_eq!((opened(&window), &*chosen(&window)), ("a.gs", "a.gs"));
-    // Nothing is opened on the way, and Space looks at it.
-    type_key(&mut window, Key::Down);
-    type_key(&mut window, Key::Down);
-    assert_eq!((opened(&window), &*chosen(&window)), ("a.gs", "c.gs"));
-    type_key(&mut window, Key::Text(" ".to_owned()));
-    assert_eq!(opened(&window), "c.gs");
-    type_key(&mut window, Key::Up);
-    assert_eq!((opened(&window), &*chosen(&window)), ("c.gs", "b.gs"));
+    // Each is seen in the tab that makes way for the next one, and the list keeps the keys.
+    let tabs = window.state.tabs.all().len();
+    for (key, path) in [(Key::Down, "b.gs"), (Key::Down, "c.gs"), (Key::Up, "b.gs")] {
+        type_key(&mut window, key);
+        assert_eq!((opened(&window), &*chosen(&window)), (path, path));
+        assert!(!window.state.tabs.shown().unwrap().is_kept);
+        assert_eq!(window.state.tabs.all().len(), tabs);
+    }
+    // Several that are chosen are not opened.
+    type_with(&mut window, Key::Down, SHIFT);
+    assert_eq!((opened(&window), &*chosen(&window)), ("b.gs", "b.gs c.gs"));
 
     // Folders open and close, and are gone out of.
     type_key(&mut window, Key::Home);
-    assert_eq!(chosen(&window), "resources");
+    assert_eq!((opened(&window), &*chosen(&window)), ("b.gs", "resources"));
     type_key(&mut window, Key::Right);
     assert!(window.state.folders.contains("resources"));
     type_key(&mut window, Key::Right);
@@ -244,6 +247,46 @@ fn the_arrows_go_through_the_list_of_files() {
     letters(&mut window, "// hi");
     assert!(window.state.text().unwrap().text().starts_with("// hi"));
     assert!(!window.state.explorer.choice.has_keys);
+}
+
+#[test]
+fn the_arrows_pass_a_sound_and_a_new_tab() {
+    let (game, mut window) = several("arrows-pass");
+    fs::create_dir(game.0.join("audio")).unwrap();
+    fs::write(game.0.join("audio/hit.wav"), "no sound").unwrap();
+    window.update(|app, _| app.catch_up());
+    press(&mut window, "a.gs");
+    let tabs = window.state.tabs.all().len();
+    // What they open in a new tab makes way as well, and is the only one that does.
+    window.update(|app, tx| Command::NewTab.run(app, tx));
+    window.update(|app, tx| app.go_to_files(tx));
+    settle(&mut window);
+    for path in ["b.gs", "c.gs"] {
+        type_key(&mut window, Key::Down);
+        assert_eq!(opened(&window), path);
+        assert_eq!(window.state.tabs.all().len(), tabs);
+    }
+    // They go out of a folder also from a sound, which would hear them if it had been pressed.
+    type_key(&mut window, Key::Home);
+    type_key(&mut window, Key::Right);
+    type_key(&mut window, Key::Right);
+    assert_eq!((opened(&window), &*chosen(&window)), ("audio/hit.wav", "audio/hit.wav"));
+    type_key(&mut window, Key::Left);
+    assert_eq!((opened(&window), &*chosen(&window)), ("audio/hit.wav", "audio"));
+}
+
+#[test]
+fn arrows_that_are_held_are_not_held_up_by_slow_files() {
+    let (_game, mut window) = several("arrows-held");
+    press(&mut window, "a.gs");
+    window.state.explorer.choice.took = 1.0;
+    for _ in 0..2 {
+        window.key(KeyEvent { key: Key::Down, mods: Mods::NONE });
+        window.frame(1.0 / 60.0);
+    }
+    assert_eq!((opened(&window), &*chosen(&window)), ("a.gs", "c.gs"));
+    settle(&mut window);
+    assert_eq!(opened(&window), "c.gs");
 }
 
 #[test]

@@ -1,7 +1,6 @@
 //! Reads the files that are shown.
 
 use std::fs;
-use std::io::Read;
 use std::ops::Range;
 use std::path::Path;
 use std::rc::Rc;
@@ -28,8 +27,6 @@ use crate::tiles::TilesEditor;
 
 /// Text longer than this isn't something that somebody wrote.
 const MOST_TEXT: u64 = 4_000_000;
-/// How much is read of a text that is only looked at.
-const GLANCE: u64 = 64_000;
 /// Nor is a picture's file ever this long.
 const MOST_PICTURE: u64 = 64_000_000;
 /// Nor a font's.
@@ -116,34 +113,6 @@ impl Content {
 pub fn open(project: &Project, file: &File) -> Opened {
     let content = read(&project.place(file), file).unwrap_or_else(Content::Nothing);
     Opened { file: file.clone(), content }
-}
-
-/// Reads a file to be looked at and not worked on. It is fast, as somebody goes through many.
-pub fn glance(project: &Project, file: &File) -> Opened {
-    let is_drawn = file.is_map() || file.is_tiles();
-    let is_text = !file.is_font() && !file.is_pixel_font() && !file.is_particles();
-    let content = match file.kind {
-        Kind::Picture => return open(project, file),
-        _ if is_drawn => return open(project, file),
-        Kind::Code | Kind::Data | Kind::Other if is_text => beginning(&project.place(file)),
-        _ => None,
-    };
-    let content = match content {
-        Some(text) => Content::Text(Box::new(TextEditor::new(&text, &file.path))),
-        None => Content::Nothing("No preview available.".to_owned()),
-    };
-    Opened { file: file.clone(), content }
-}
-
-/// The first lines of a text, if it is one.
-fn beginning(path: &Path) -> Option<String> {
-    let mut bytes = Vec::new();
-    fs::File::open(path).ok()?.take(GLANCE).read_to_end(&mut bytes).ok()?;
-    if bytes.len() as u64 == GLANCE {
-        // The last line, and maybe its last letter, is only there in part.
-        bytes.truncate(bytes.iter().rposition(|it| *it == b'\n')?);
-    }
-    String::from_utf8(bytes).ok().filter(|it| !it.contains('\0'))
 }
 
 fn read(path: &Path, file: &File) -> Result<Content, String> {

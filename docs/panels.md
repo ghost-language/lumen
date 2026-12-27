@@ -63,8 +63,5 @@ The preview depends on the open file:
 - **Markdown** is shown as a formatted page next to its source.
 - **Code** shows the image, sprite or map that is named closest to the cursor.
 
-In the Files panel, the arrow keys preview each file as you reach it, without opening it. Click *Open* to
-open the file. Sounds, songs, particles and fonts have no preview there.
-
 Scroll to zoom and drag to pan. Click the zoom level to fit. The round button switches between a checkered, dark or
 light background.

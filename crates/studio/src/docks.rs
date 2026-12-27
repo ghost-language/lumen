@@ -130,10 +130,6 @@ impl App {
             }),
             Panel::Colors => matches!(content, Some(Content::Picture { .. })),
             Panel::Game => self.live.is_some(),
-            // It shows what the arrows are at in the list of files.
-            Panel::Preview if self.previewing.listed.is_some() || self.listed_file().is_some() => {
-                true
-            }
             Panel::Preview => match content {
                 Some(Content::Sprite(_) | Content::Map(_) | Content::Tiles(_)) => true,
                 Some(Content::Text(editor)) if editor.has_page() => {
@@ -339,7 +335,7 @@ impl App {
             !all.any(|it| is_other(*it))
         });
         match alone_on {
-            Some(dock) if self.is_open(dock) => self.toggle(dock),
+            Some(dock) if self.is_open(dock) => self.toggle(dock, tx),
             _ => self.settings.panels.hide(panel),
         }
         self.keep_settings();

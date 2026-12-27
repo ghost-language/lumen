@@ -432,6 +432,7 @@ impl App {
             | self.follow_searching(tx)
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
+            | self.follow_arrows(tx)
             | self.follow_suggesting(tx);
         self.save_alone(tx);
         self.follow_page(tx);
@@ -1123,12 +1124,6 @@ impl App {
 
     /// Goes where a link of the open page leads.
     pub fn follow(&mut self, link: &str, tx: &mut Tx) {
-        let from = self.opened().map(|it| it.file.clone());
-        self.follow_from(from.as_ref(), link, tx);
-    }
-
-    /// Goes where a link of a page leads that is in a file.
-    pub fn follow_from(&mut self, file: Option<&File>, link: &str, tx: &mut Tx) {
         if link.contains("://") || link.starts_with("mailto:") {
             if let Err(why) = tx.open_url(link) {
                 self.problem = Some(format!("can't open `{link}`: {why}"));
@@ -1138,8 +1133,8 @@ impl App {
         if self.follow_doc(link, tx) {
             return;
         }
-        let from = self.project.as_ref().zip(file);
-        match from.and_then(|(project, file)| project.linked(file, link)).cloned() {
+        let from = self.project.as_ref().zip(self.opened());
+        match from.and_then(|(project, opened)| project.linked(&opened.file, link)).cloned() {
             Some(file) => self.open_file(&file),
             None => self.problem = Some(format!("can't find `{link}`")),
         }
@@ -1824,16 +1819,6 @@ pub const SCENES: &[Scene] = &[
     ("files-chosen", |app| {
         app.sample_text(|_| {});
         app.sample_chosen();
-    }),
-    ("files-arrows", |app| {
-        app.sample_text(|_| {});
-        app.folders.insert("resources".to_owned());
-        let picture = app.listed().into_iter().find(|it| it.path.ends_with(".png"));
-        if let Some(it) = picture {
-            app.explorer.choice.at = Some(it.clone());
-            app.explorer.choice.all = [it].into();
-            app.explorer.choice.has_keys = true;
-        }
     }),
     ("files-throwing", |app| {
         app.sample_text(|_| {});

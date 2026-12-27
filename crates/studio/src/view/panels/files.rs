@@ -382,11 +382,12 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         // Tab goes to where the arrows were.
         .focus_group_active(app.explorer.choice.at.as_ref().map(Spot::key).unwrap_or_default())
         // Typing the start of a name goes to it.
-        .on_focus_group_move(|app: &mut App, to: FocusGroupMove, _: &mut Tx| {
+        .on_focus_group_move(|app: &mut App, to: FocusGroupMove, tx: &mut Tx| {
             let key = to.key.unwrap_or_default();
             let spot = app.listed().into_iter().find(|it| it.key() == key);
             if let Some(spot) = spot {
                 app.choose_file(&spot, How::Alone);
+                app.come_to(&spot, tx);
             }
         })
         .on_focus_within_change(|app: &mut App, is_in, _: &mut Tx| {

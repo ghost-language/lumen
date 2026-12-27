@@ -612,6 +612,20 @@ impl Tabs {
         }
     }
 
+    /// Has a file make way for the next one again, instead of any other that would.
+    pub fn pass(&mut self, path: &str) {
+        let Some((pane, at)) = self.find(path) else { return };
+        let pane = &mut self.panes[pane];
+        pane.all[at].is_kept = false;
+        let is_doc = pane.all[at].is_doc();
+        let other = |(place, it): (usize, &Shown)| {
+            (place != at && !it.is_kept && it.is_doc() == is_doc).then_some(place)
+        };
+        if let Some(other) = pane.all.iter().enumerate().find_map(other) {
+            pane.remove(other);
+        }
+    }
+
     /// Closes a file, and the page with it if it was the last there.
     pub fn close(&mut self, path: &str) {
         let Some((pane, at)) = self.find(path) else { return };
