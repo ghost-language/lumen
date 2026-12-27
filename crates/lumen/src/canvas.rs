@@ -95,11 +95,7 @@ impl Place {
     }
 
     fn transform(&self) -> Transform {
-        Transform::IDENTITY
-            .translate(self.x, self.y)
-            .rotate(self.turn)
-            .scale(self.scale[0], self.scale[1])
-            .translate(-self.origin[0], -self.origin[1])
+        Transform::placed([self.x, self.y], self.turn, self.scale, self.origin)
     }
 }
 
@@ -184,6 +180,10 @@ pub struct Canvas {
     shaded: Option<(Rc<Shader>, u64)>,
     /// How many pixels the painter's screen has now.
     screen: [i32; 2],
+    /// The corners of circles, by how many each has.
+    circles: Vec<Option<Rc<[[f64; 2]]>>>,
+    /// Memory for points that are being drawn.
+    spare: Vec<[f32; 2]>,
 }
 
 impl Canvas {
@@ -210,6 +210,8 @@ impl Canvas {
             shader: None,
             shaded: None,
             screen: [width, height],
+            circles: Vec::new(),
+            spare: Vec::new(),
         }
     }
 
@@ -560,14 +562,29 @@ impl Canvas {
         corners: &[Vertex],
         triangles: impl IntoIterator<Item = u32>,
     ) {
+        self.add_with(texture, |frame, first| {
+            frame.vertices.extend_from_slice(corners);
+            frame.indices.extend(triangles.into_iter().map(|corner| first + corner));
+        });
+    }
+
+    /// Adds a shape with four corners, all of which see the first.
+    fn add_square(&mut self, texture: Option<TextureId>, corners: [Vertex; 4]) {
+        self.add_with(texture, |frame, first| {
+            frame.vertices.extend_from_slice(&corners);
+            frame.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+        });
+    }
+
+    /// Adds what a function writes, which is told the number that its first corner has.
+    fn add_with(&mut self, texture: Option<TextureId>, write: impl FnOnce(&mut Frame, u32)) {
         if self.frame.vertices.len() > MOST_CORNERS {
             self.flush();
         }
         let shade = self.shade();
         let first = self.frame.vertices.len() as u32;
         let start = self.frame.indices.len() as u32;
-        self.frame.vertices.extend_from_slice(corners);
-        self.frame.indices.extend(triangles.into_iter().map(|corner| first + corner));
+        write(&mut self.frame, first);
         let end = self.frame.indices.len() as u32;
         let target = self.target.as_ref().map(|target| target.texture);
         let draw =
@@ -582,20 +599,23 @@ impl Canvas {
     }
 
     /// Fills a shape whose corners all see its first one.
-    fn fill(&mut self, points: &[[f32; 2]], color: Color) {
-        let corners: Vec<Vertex> = points
-            .iter()
-            .map(|position| Vertex { position: *position, uv: [0.5, 0.5], color: color.0 })
-            .collect();
+    fn fill(&mut self, points: impl ExactSizeIterator<Item = [f32; 2]>, color: Color) {
         let last = (points.len() as u32).saturating_sub(1);
-        self.add(None, &corners, (1..last).flat_map(|corner| [0, corner, corner + 1]));
+        self.add_with(None, |frame, first| {
+            frame.vertices.extend(points.map(|position| flat(position, color)));
+            frame.indices.reserve(last as usize * 3);
+            for corner in first + 1..first + last.max(1) {
+                frame.indices.extend_from_slice(&[first, corner, corner + 1]);
+            }
+        });
     }
 
     /// Fills a rectangle of the surface, whatever the transform.
     pub fn fill_box(&mut self, at: [f32; 2], size: [f32; 2], color: Color) {
         let [x, y] = at;
         let [width, height] = size;
-        self.fill(&[[x, y], [x + width, y], [x + width, y + height], [x, y + height]], color);
+        let corners = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
+        self.add_square(None, corners.map(|position| flat(position, color)));
     }
 
     /// Fills a rectangle of the surface that has round corners. Its edge fades out over a
@@ -666,28 +686,17 @@ impl Canvas {
         self.add(None, &corners, strips.flat_map(|a| [a, a + 1, a + 5, a, a + 5, a + 4]));
     }
 
-    fn moved(&self, points: &[f64]) -> Vec<[f32; 2]> {
-        let transform = self.transform();
-        points
-            .chunks(2)
-            .filter(|point| point.len() == 2)
-            .map(|point| transform.apply(point[0], point[1]))
-            .map(|(x, y)| [x as f32, y as f32])
-            .collect()
-    }
-
     /// Fills a shape, given as the coordinates of its corners.
     pub fn fill_polygon(&mut self, points: &[f64]) {
         if points.len() >= 6 {
-            let points = self.moved(points);
-            self.fill(&points, self.color);
+            self.fill(moved(self.transform(), points), self.color);
         }
     }
 
     /// Draws points, given as their coordinates.
     pub fn draw_points(&mut self, points: &[f64]) {
         let size = (self.point_size * self.transform().size()) as f32;
-        for [x, y] in self.moved(points) {
+        for [x, y] in moved(self.transform(), points) {
             if size <= 1.5 {
                 self.fill_box([(x + 0.5).floor(), (y + 0.5).floor()], [1.0, 1.0], self.color);
             } else {
@@ -702,14 +711,22 @@ impl Canvas {
         if points.len() < 4 {
             return;
         }
-        let mut points = self.moved(points);
-        if closed && points.len() > 2 {
-            points.push(points[0]);
+        let mut all = std::mem::take(&mut self.spare);
+        all.clear();
+        all.extend(moved(self.transform(), points));
+        if closed && all.len() > 2 {
+            all.push(all[0]);
         }
         let width = self.line_width * self.transform().size();
         if width <= 1.5 {
-            return self.draw_hairline(&points);
+            self.draw_hairline(&all);
+        } else {
+            self.draw_thick(&all, width);
         }
+        self.spare = all;
+    }
+
+    fn draw_thick(&mut self, points: &[[f32; 2]], width: f64) {
         let half = (width / 2.0) as f32;
         for ends in points.windows(2) {
             let [[x1, y1], [x2, y2]] = [ends[0], ends[1]];
@@ -721,7 +738,7 @@ impl Canvas {
             let (nx, ny) = (-dy / length * half, dx / length * half);
             let sides =
                 [[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]];
-            self.fill(&sides, self.color);
+            self.add_square(None, sides.map(|position| flat(position, self.color)));
         }
         for [x, y] in &points[1..points.len() - 1] {
             self.fill_box([x - half, y - half], [2.0 * half, 2.0 * half], self.color);
@@ -791,7 +808,7 @@ impl Canvas {
 
     /// The corners of an ellipse, as many as it needs to look round.
     pub fn ellipse(
-        &self,
+        &mut self,
         x: f64,
         y: f64,
         across: f64,
@@ -802,13 +819,23 @@ impl Canvas {
         let count = corners
             .filter(|count| *count > 0)
             .unwrap_or((4.0 * radius.max(1.0).sqrt()).ceil() as i64);
-        let count = count.clamp(8, 512);
-        (0..count)
-            .flat_map(|corner| {
-                let (sin, cos) = (TAU * corner as f64 / count as f64).sin_cos();
-                [x + cos * across, y + sin * down]
-            })
-            .collect()
+        let mut points = Vec::with_capacity(count.clamp(8, 512) as usize * 2);
+        for [cos, sin] in self.circle(count.clamp(8, 512) as usize).iter() {
+            points.extend([x + cos * across, y + sin * down]);
+        }
+        points
+    }
+
+    /// The corners of a circle around 0 that is 1 from its middle to its edge.
+    fn circle(&mut self, count: usize) -> Rc<[[f64; 2]]> {
+        if self.circles.len() <= count {
+            self.circles.resize(count + 1, None);
+        }
+        let corner = |corner| {
+            let (sin, cos) = (TAU * corner as f64 / count as f64).sin_cos();
+            [cos, sin]
+        };
+        self.circles[count].get_or_insert_with(|| (0..count).map(corner).collect()).clone()
     }
 
     /// The corners of a slice of a circle, between two angles.
@@ -1033,7 +1060,9 @@ impl Canvas {
         transform: Transform,
     ) {
         let [x, y, width, height] = onto;
-        let [left, top, right, bottom] = transform.bounds(x, y, width, height);
+        let places = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)];
+        let places = places.map(|(x, y)| transform.apply(x, y));
+        let [left, top, right, bottom] = crate::transform::around(places);
         let seen = self.target.as_ref().map_or(self.screen, |target| [target.width, target.height]);
         let [seen_across, seen_down] = seen.map(f64::from);
         if right < 0.0 || bottom < 0.0 || left > seen_across || top > seen_down {
@@ -1041,17 +1070,13 @@ impl Canvas {
         }
         let [[u0, v0], [u1, v1]] = corners_of(part, size);
         let color = self.color.0;
-        let corner = |x: f64, y: f64, uv: [f32; 2]| {
-            let (x, y) = transform.apply(x, y);
+        let corner = |at: usize, uv: [f32; 2]| {
+            let (x, y) = places[at];
             Vertex { position: [x as f32, y as f32], uv, color }
         };
-        let corners = [
-            corner(x, y, [u0, v0]),
-            corner(x + width, y, [u1, v0]),
-            corner(x + width, y + height, [u1, v1]),
-            corner(x, y + height, [u0, v1]),
-        ];
-        self.add(Some(texture), &corners, [0, 1, 2, 0, 2, 3]);
+        let corners =
+            [corner(0, [u0, v0]), corner(1, [u1, v0]), corner(2, [u1, v1]), corner(3, [u0, v1])];
+        self.add_square(Some(texture), corners);
     }
 
     /// Draws a line of text, given as where each glyph is.
@@ -1067,6 +1092,19 @@ impl Canvas {
     pub fn bin(&self) -> &Bin {
         &self.bin
     }
+}
+
+/// Where a transform puts points that are given as their coordinates.
+fn moved(transform: Transform, points: &[f64]) -> impl ExactSizeIterator<Item = [f32; 2]> {
+    points.as_chunks().0.iter().map(move |&[x, y]| {
+        let (x, y) = transform.apply(x, y);
+        [x as f32, y as f32]
+    })
+}
+
+/// A corner that has nothing of a texture.
+fn flat(position: [f32; 2], color: Color) -> Vertex {
+    Vertex { position, uv: [0.5, 0.5], color: color.0 }
 }
 
 /// Where a part of a texture of a size begins and ends in it, from 0 to 1.

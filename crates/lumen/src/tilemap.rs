@@ -11,11 +11,12 @@ use crate::color::{self, Color};
 use crate::engine::Engine;
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
+use crate::quick::{QuickMap, QuickSet};
 use crate::{assets, picture};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Kept, Value, nearest};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::f64::consts::FRAC_PI_2;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -38,20 +39,20 @@ struct Sheet {
     size: [i32; 2],
     margin: i32,
     spacing: i32,
-    solid: HashSet<u32>,
+    solid: QuickSet<u32>,
     /// The corners of those that aren't all solid, in pixels of the tile.
-    shapes: HashMap<u32, Vec<[f64; 2]>>,
+    shapes: QuickMap<u32, Vec<[f64; 2]>>,
     /// Those that only hold what comes from above.
-    platforms: HashSet<u32>,
-    flags: Vec<(String, HashSet<u32>)>,
+    platforms: QuickSet<u32>,
+    flags: Vec<(String, QuickSet<u32>)>,
     /// What is shown for a tile, and for how many seconds each.
-    moving: HashMap<u32, (Vec<u32>, f64)>,
+    moving: QuickMap<u32, (Vec<u32>, f64)>,
     /// How far under the bottom of a tile the foot of what it is a part of is, for those that stand.
-    depth: HashMap<u32, i32>,
-    values: HashMap<u32, Value>,
+    depth: QuickMap<u32, i32>,
+    values: QuickMap<u32, Value>,
     auto: Vec<AutoTile>,
     /// Which of them a tile is of.
-    auto_of: HashMap<u32, usize>,
+    auto_of: QuickMap<u32, usize>,
 }
 
 /// What a layer says about where somebody can go.
@@ -104,12 +105,15 @@ struct Map {
 /// A file that was loaded, which every map made from it shares.
 pub struct Loaded(RefCell<Rc<Map>>);
 
+/// The tiles that a game has put on a layer.
+type Changes = QuickMap<[i32; 2], Tile>;
+
 /// A map of a game, with what the game has changed on it.
 pub struct Tilemap {
     path: String,
     loaded: Rc<Loaded>,
     /// The tiles that the game has put somewhere, by layer and place.
-    changed: RefCell<HashMap<String, HashMap<[i32; 2], Tile>>>,
+    changed: RefCell<HashMap<String, Changes>>,
     /// The layers that the game has shown or hidden.
     shown: RefCell<HashMap<String, bool>>,
 }
@@ -291,7 +295,7 @@ impl Sheet {
             let tile = it.get("tile").and_then(tile_number).filter(|_| !frames.is_empty());
             Some((tile?, (frames, time)))
         });
-        let tiles = |of: &Json, name| -> HashSet<u32> {
+        let tiles = |of: &Json, name| -> QuickSet<u32> {
             json::list(of, name).iter().filter_map(tile_number).collect()
         };
         let shapes = from.get("shapes").and_then(Json::as_object).unwrap_or_default().iter();
@@ -302,7 +306,7 @@ impl Sheet {
         let known = from.get("values").and_then(Json::as_object).unwrap_or_default().iter();
         let auto: Vec<AutoTile> =
             json::list(&from, "autoTiles").iter().map(AutoTile::read).collect();
-        let mut auto_of = HashMap::new();
+        let mut auto_of = QuickMap::default();
         for (at, it) in auto.iter().enumerate() {
             for tile in it.tiles.keys() {
                 auto_of.entry(*tile).or_insert(at);
@@ -339,25 +343,30 @@ impl Sheet {
 
     /// How far under the bottom of a tile its foot is, if it stands.
     fn foot(&self, tile: Tile) -> Option<i32> {
+        if self.depth.is_empty() {
+            return None;
+        }
         self.depth.get(&tile.number()?).copied()
     }
 
-    /// Which part of the picture shows a tile after some seconds, if there is such a one.
-    fn part(&self, tile: u32, seconds: f64) -> Option<Area> {
-        let tile = match self.moving.get(&tile) {
-            Some((frames, time)) => frames[(seconds / time) as usize % frames.len()],
-            None => tile,
-        };
+    /// Answers which part of the picture shows a tile after some seconds, if there is such a one.
+    fn parts(&self, seconds: f64) -> impl Fn(u32) -> Option<Area> {
         // The picture can change while a game is being made.
         let picture = self.picture.size().map(|it| it as i32);
         let [columns, rows] = [0, 1].map(|side| {
             let room = picture[side] - 2 * self.margin + self.spacing;
             (room / (self.size[side] + self.spacing)).max(0)
         });
-        let tile = i32::try_from(tile).ok().filter(|it| *it < columns * rows)?;
         let at = |it: i32, side: usize| self.margin + it * (self.size[side] + self.spacing);
         let [width, height] = self.size;
-        Some(Area { x: at(tile % columns, 0), y: at(tile / columns, 1), width, height })
+        move |tile| {
+            let tile = match self.moving.get(&tile) {
+                Some((frames, time)) => frames[(seconds / time) as usize % frames.len()],
+                None => tile,
+            };
+            let tile = i32::try_from(tile).ok().filter(|it| *it < columns * rows)?;
+            Some(Area { x: at(tile % columns, 0), y: at(tile / columns, 1), width, height })
+        }
     }
 }
 
@@ -503,12 +512,18 @@ impl Tilemap {
 
     /// What is at a place on a layer. Nothing is outside of the map.
     fn tile(&self, map: &Map, layer: &Layer, at: [i32; 2]) -> Tile {
+        let changed = self.changed.borrow();
+        let changes = if changed.is_empty() { None } else { changed.get(&layer.name) };
+        Tilemap::tile_of(map, layer, changes, at)
+    }
+
+    /// The same, for somebody who asks for many and knows what has changed on the layer.
+    fn tile_of(map: &Map, layer: &Layer, changes: Option<&Changes>, at: [i32; 2]) -> Tile {
         let [x, y] = at;
         if x < 0 || y < 0 || x >= map.size[0] || y >= map.size[1] {
             return Tile::default();
         }
-        let changed = self.changed.borrow();
-        let changed = changed.get(&layer.name).and_then(|it| it.get(&at)).copied();
+        let changed = changes.and_then(|it| it.get(&at)).copied();
         let written = || layer.tiles.get((y * map.size[0] + x) as usize).copied();
         changed.or_else(written).unwrap_or_default()
     }
@@ -524,7 +539,7 @@ impl Tilemap {
         if let Some(changed) = changed.get_mut(&layer.name) {
             changed.insert(at, tile);
         } else {
-            changed.insert(layer.name.clone(), HashMap::from([(at, tile)]));
+            changed.insert(layer.name.clone(), Changes::from_iter([(at, tile)]));
         }
     }
 
@@ -627,7 +642,7 @@ impl Tilemap {
     fn stands(&self, map: &Map, layer: &Layer) -> bool {
         let Some(sheet) = layer.sheet.map(|it| &map.sheets[it]) else { return false };
         let changed = self.changed.borrow();
-        let mut changed = changed.get(&layer.name).into_iter().flat_map(HashMap::values);
+        let mut changed = changed.get(&layer.name).into_iter().flat_map(Changes::values);
         layer.stands || !sheet.depth.is_empty() && changed.any(|it| sheet.foot(*it).is_some())
     }
 
@@ -655,13 +670,17 @@ impl Tilemap {
         };
         let across = within(left - more[0], left + width, 0);
         let down = within(top, top + height + more[1], 1);
-        let places = down.flat_map(|y| across.clone().map(move |x| [x, y]));
-        places
-            .filter_map(|place| {
-                let tile = self.tile(map, layer, place);
-                Some((place, tile, sheet.part(tile.number()?, seconds)?))
-            })
-            .collect()
+        let changed = self.changed.borrow();
+        let changes = changed.get(&layer.name);
+        let part = sheet.parts(seconds);
+        let mut seen = Vec::with_capacity(across.len() * down.len());
+        for y in down {
+            seen.extend(across.clone().filter_map(|x| {
+                let tile = Tilemap::tile_of(map, layer, changes, [x, y]);
+                Some(([x, y], tile, part(tile.number()?)?))
+            }));
+        }
+        seen
     }
 
     /// What is in the way around a box: the edges of the map, as nobody walks out of it, and the
@@ -966,7 +985,8 @@ fn with_tiles(class: Bound<Class<Tilemap>>) -> Bound<Class<Tilemap>> {
             let mut tile = Tile::default();
             if !call.is_null(3) {
                 let number = bind::pixels(call, 3)?;
-                let is_there = |it: &u32| sheet.part(*it, 0.0).is_some();
+                let part = sheet.parts(0.0);
+                let is_there = |it: &u32| part(*it).is_some();
                 let Some(number) = u32::try_from(number).ok().filter(is_there) else {
                     let message = format!("can't use tile {number}, which the sheet doesn't have");
                     let help = "tiles are numbered from 0, from left to right and top to bottom, \

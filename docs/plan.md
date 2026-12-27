@@ -69,6 +69,13 @@ crate. Facts about Rune, at the commit that `Cargo.toml` pins:
 **The way out if Rune fails us** is to keep it to one side: documents, tools, undo and file
 formats are in `studio-core`, which knows of no interface at all.
 
+**Speed.** Ghost makes machine code of what runs often in a game, with Cranelift, which comes with
+`ghost-lang` as its feature `machine-code`. `cargo bench -p lumen` says how long a frame takes. *Untried:* a
+Mac refuses such code to an app that is signed with `--options runtime`, as `package.sh` does once there is an
+identity. Ghost sees that and goes on without, which is slower but right. To keep the speed, the app and
+`lumen` need the entitlement `com.apple.security.cs.allow-unsigned-executable-memory`, which has to be decided
+before the first app is notarized.
+
 `ghost-language/vscode` stays, for those who have an editor already.
 
 ## 3. How it looks and feels

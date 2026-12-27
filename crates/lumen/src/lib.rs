@@ -37,6 +37,7 @@ pub mod picture;
 pub mod pixel_font;
 pub mod play;
 pub mod players;
+mod quick;
 pub mod report;
 pub mod shader;
 pub mod sound;
