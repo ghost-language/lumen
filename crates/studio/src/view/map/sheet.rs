@@ -243,7 +243,7 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
     if all.is_empty() {
         return None;
     }
-    let list = row().key("brush-list").w_full().px(6.0).pb(8.0).gap(2.0).wrap().children(all);
+    let list = row().key("brush-list").w_full().px(6.0).pb(8.0).gap(2.0).flex_wrap().children(all);
     let list = match app.map_art.brush_menu {
         None => list,
         Some((at, point)) => {
