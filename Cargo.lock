@@ -516,6 +516,7 @@ dependencies = [
  "rune-jpeg",
  "rune-json",
  "rune-media-av",
+ "rune-objc",
  "rune-sha",
  "rune-transfer",
  "rune-wgsl",
