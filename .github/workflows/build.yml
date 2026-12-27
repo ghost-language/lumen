@@ -75,7 +75,7 @@ jobs:
 
     # The engine is built on its own first, with the features that it is released with.
     - name: Build the engine
-      run: cargo build --release --locked -p lumen
+      run: cargo build --release --locked -p lumen-cli
 
     - name: Build the app
       run: cargo build --release --locked -p studio

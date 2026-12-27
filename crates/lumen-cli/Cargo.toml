@@ -1,0 +1,22 @@
+[package]
+name = "lumen-cli"
+description = "The `lumen` command, which runs a game and makes one file of it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lumen"
+path = "src/main.rs"
+
+[dependencies]
+lumen.workspace = true
+lumen-tools.workspace = true
+
+[dev-dependencies]
+rune-json.workspace = true
+
+[lints]
+workspace = true

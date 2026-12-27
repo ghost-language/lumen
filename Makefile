@@ -2,7 +2,7 @@
 
 # What runs games: target/release/lumen.
 build:
-	cargo build --release -p lumen
+	cargo build --release -p lumen-cli
 
 # make run EXAMPLE=60_rpg
 EXAMPLE ?= 60_rpg
@@ -29,7 +29,7 @@ lint:
 
 # The engine on its own, so that it is tested with the features it is released with.
 test:
-	cargo test -p lumen
+	cargo test -p lumen -p lumen-cli -p lumen-tools
 	cargo test -p studio -p studio-core
 
 check: fmt lint test examples

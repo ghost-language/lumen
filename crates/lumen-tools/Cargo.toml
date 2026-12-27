@@ -1,0 +1,20 @@
+[package]
+name = "lumen-tools"
+description = "What an AI can do with a game: look things up, check it, play it and draw for it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lumen_tools"
+
+[dependencies]
+ghost-lang.workspace = true
+lumen.workspace = true
+rune-json.workspace = true
+studio-core = { path = "../studio-core" }
+
+[lints]
+workspace = true

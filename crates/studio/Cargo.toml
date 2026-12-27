@@ -21,6 +21,7 @@ tooling = ["rune/tooling"]
 [dependencies]
 ghost-lang.workspace = true
 lumen.workspace = true
+lumen-tools.workspace = true
 rune.workspace = true
 rune-codecs.workspace = true
 rune-jpeg.workspace = true

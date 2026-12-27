@@ -6,8 +6,13 @@ This is Lumen: an engine that runs games written in Ghost, and Lumen Studio, an 
 alone is the engine, also in what somebody reads: a game runs with Lumen, and a file is opened in Lumen Studio.
 Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
 
-- `crates/lumen` is the engine and the `lumen` command. **Its own `CLAUDE.md` is about it**; what follows here is
-  about all of it, and about the app.
+- `crates/lumen` is the engine, and all that the `lumen` command does with a game. **Its own `CLAUDE.md` is about it**;
+  what follows here is about all of it, and about the app.
+- `crates/lumen-tools` is what an AI can do with a game, whoever asks: `list.rs` tells it which tools there are, `Tools`
+  uses one by its name, and `mcp.rs` offers them to other programs as `lumen mcp`. A new tool needs an entry in `TOOLS`, an arm
+  in `Tools::call`, a row in `docs/mcp.md` and a test in `crates/lumen-cli/tests/mcp.rs`. What it answers is read by an
+  AI, so an error says what to do instead. A game that it plays follows `lumen::steps`.
+- `crates/lumen-cli` is the `lumen` program: the engine's command with `mcp` added. It has the tests that need the program.
 - `crates/studio` and `crates/studio-core` are Lumen Studio. `docs/plan.md` is its plan, with what was
   decided, the order to build in, and how far it is. Read it first, and keep it true.
 - `docs/` has what people read, `examples/` games to look at and to test with.
@@ -18,8 +23,8 @@ All crates have one version, and get Ghost and Rune at the commits that the `Car
 
 ```bash
 cargo run -- examples/60_rpg             # open a game in the editor
-cargo run -p lumen -- examples/60_rpg    # only play it
-cargo test -p lumen
+cargo run -p lumen-cli -- examples/60_rpg    # only play it
+cargo test -p lumen -p lumen-cli -p lumen-tools
 cargo test -p studio -p studio-core
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 make check                               # those, and every example without a window
@@ -106,8 +111,8 @@ what it has to look like.
   `Checker::for_editing` and answers, and `studio_core::code::answer` puts the question. An answer is
   used only if it is still about what is at the caret: `App::names`, `card` and `call` say so, and
   `view/suggesting.rs` draws nothing else.
-- `docs.rs` has the documentation: Ghost's pages (`ghost_lang::reference::PAGES`), Lumen's
-  (`lumen::modules::PAGES`) and six about the app, both from `docs/`. They are Markdown, and tests hold
+- `docs.rs` has the documentation as the app shows it. The pages are put together in `lumen_tools::docs`: Ghost's
+  (`ghost_lang::reference::PAGES`), Lumen's (`lumen::modules::PAGES`) and those about the app, both from `docs/`. They are Markdown, and tests hold
   them to what they are about. Ghost's are in its own repository, so correct one there. `studio_core::docs`
   puts them in order, searches them and follows their links, and `view/docs.rs` draws the first page and the
   others. A page is open in a tab like a file, as `docs:` and its place.

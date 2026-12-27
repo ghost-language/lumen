@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lumen", "crates/studio", "crates/studio-core"]
+members = ["crates/lumen", "crates/lumen-cli", "crates/lumen-tools", "crates/studio", "crates/studio-core"]
 # `cargo run` opens the editor. Everything else says which crate it means, or `--workspace`.
 default-members = ["crates/studio"]
 resolver = "3"
@@ -13,6 +13,7 @@ repository = "https://github.com/ghost-language/studio"
 
 [workspace.dependencies]
 lumen = { path = "crates/lumen" }
+lumen-tools = { path = "crates/lumen-tools" }
 # Without its default features it is only what reads a program, with no server and no time zones.
 ghost-lang = { git = "https://github.com/ghost-language/ghost", rev = "005c60cd8ebc0f3e5f611c8c5246f5e4519e05f9", default-features = false }
 # To find things in a text. Ghost has it already, for its own patterns.
