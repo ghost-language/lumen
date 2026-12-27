@@ -115,16 +115,24 @@ fn of_class(path: &str, text: &str, entry: &Entry, members: &[Entry]) -> Written
 
 fn of_file(path: &str, text: &str, own: &[&Entry]) -> Written {
     let mut page = format!("# {path}\n\n");
-    let is_function = |it: &&&Entry| it.meaning.sort == Sort::Function;
-    let functions: Vec<_> = own.iter().filter(is_function).collect();
-    let others: Vec<_> = own.iter().filter(|it| !is_function(it)).collect();
-    for (title, group) in [("Functions", functions), ("Constants", others)] {
+    let of = |fits: fn(Sort) -> bool| own.iter().filter(move |it| fits(it.meaning.sort));
+    for (title, group) in [
+        ("Functions", of(|it| it == Sort::Function)),
+        ("Types", of(|it| it == Sort::Type)),
+        ("Constants", of(|it| !matches!(it, Sort::Function | Sort::Type))),
+    ] {
+        let group: Vec<_> = group.collect();
         if group.is_empty() {
             continue;
         }
         _ = write!(page, "## {title}\n\n");
         for it in group {
-            _ = write!(page, "### `{}`\n\n{}", declared(text, it), said(&it.meaning.about));
+            let declared = declared(text, it);
+            _ = write!(page, "### `{declared}`\n\n{}", said(&it.meaning.about));
+            // One that doesn't fit into its heading is shown as it is written.
+            if it.meaning.sort == Sort::Type && declared == it.meaning.name {
+                _ = write!(page, "```ghost\n{};\n```\n\n", text[it.whole.clone()].trim());
+            }
         }
     }
     let made = Made { path: path.to_owned(), range: 0..0, sort: Sort::File };
@@ -146,7 +154,7 @@ fn words_before<'a>(text: &'a str, entry: &Entry) -> &'a str {
 fn declared(text: &str, entry: &Entry) -> String {
     let about = &entry.meaning;
     let written = about.written.lines().next().unwrap_or_default().replace('`', "'");
-    let written = ["function ", "const ", "let "]
+    let written = ["function ", "const ", "let ", "type "]
         .iter()
         .find_map(|it| written.strip_prefix(it))
         .unwrap_or(&written);
@@ -208,6 +216,21 @@ mod tests {
         assert_eq!(
             all[2].text,
             "# hero.gs\n\n## Functions\n\n### `add(a, b)`\n\nAdds.\n\n\
+             ## Constants\n\n### `BIG = 9`\n\n"
+        );
+    }
+
+    #[test]
+    fn a_type_is_shown_with_all_it_stands_for() {
+        let text = "/// How hard it is.\nexport type Level = \"easy\" | \"hard\";\n\
+                    export type Spot = {\n  x: number,\n  y: number,\n  name: string,\n  \
+                    friends: list<Spot>,\n  scores: map<string, number>,\n};\nexport const BIG = 9;\n";
+        let all = pages(&[("a.gs".to_owned(), text.to_owned())].into());
+        assert_eq!(
+            all[0].text,
+            "# a.gs\n\n## Types\n\n### `Level = \"easy\" | \"hard\"`\n\nHow hard it is.\n\n\
+             ### `Spot`\n\n```ghost\ntype Spot = {\n  x: number,\n  y: number,\n  name: string,\n  \
+             friends: list<Spot>,\n  scores: map<string, number>,\n};\n```\n\n\
              ## Constants\n\n### `BIG = 9`\n\n"
         );
     }
