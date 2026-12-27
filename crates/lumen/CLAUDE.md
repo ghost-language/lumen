@@ -3,12 +3,6 @@
 This is about `crates/lumen`: the engine, and the `lumen` command. Paths that begin with
 `src/`, `tests/` or `resources/` are in here, and all others are from the top of the repository.
 
-## The move to Rust
-
-Lumen moved from Go to Rust together with Ghost, whose `RUST.md` has the plan.
-Phases 5 and 7 there are about Lumen. The examples, the README and `install.sh` are for
-the Rust version. `go/` is the Go version.
-
 ## Build and Development Commands
 
 ```bash

@@ -83,7 +83,7 @@ fn power() -> Power {
     UNKNOWN
 }
 
-/// The name of the system, as Go calls it, which games compare it with.
+/// The name of the system, which games compare with `darwin`, `linux` or `windows`.
 const SYSTEM: &str = if cfg!(target_os = "macos") { "darwin" } else { std::env::consts::OS };
 
 /// Opens an address in the browser.

@@ -11,7 +11,6 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
 - `crates/studio` and `crates/studio-core` are Lumen Studio. `docs/plan.md` is its plan, with what was
   decided, the order to build in, and how far it is. Read it first, and keep it true.
 - `docs/` has what people read, `examples/` games to look at and to test with.
-- `go/` is the engine as it was in Go, only to compare with. It has a `CLAUDE.md` too. Change it only when asked.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.
 

@@ -59,27 +59,3 @@ jobs:
       run: shellcheck ./*.sh
     - name: Test
       run: ./install_test.sh
-
-  # The Go version, which stays until the Rust one has replaced it. It looks for Ghost
-  # in a folder beside this repository.
-  go:
-    name: Go
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        path: lumen
-    - name: Set up the build environment
-      uses: ./lumen/.github/actions/setup-sdl2
-      with:
-        ghost-ref: "1.0"
-    - name: Vet
-      working-directory: lumen/go
-      run: go vet ./...
-    - name: Test
-      working-directory: lumen/go
-      env:
-        SDL_VIDEODRIVER: dummy
-        SDL_AUDIODRIVER: dummy
-      run: go test ./...
