@@ -699,6 +699,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-http"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+
+[[package]]
 name = "rune-hunspell"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
@@ -1323,6 +1328,19 @@ dependencies = [
  "rune-kit",
  "rune-media-av",
  "studio-core",
+]
+
+[[package]]
+name = "studio-chat"
+version = "1.0.0-beta.2"
+dependencies = [
+ "lumen-tools",
+ "rune-http",
+ "rune-json",
+ "rune-sha",
+ "rustls",
+ "studio-core",
+ "webpki-roots",
 ]
 
 [[package]]

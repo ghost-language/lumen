@@ -14,7 +14,7 @@ mod sheets;
 mod sprites;
 pub mod values;
 
-pub use list::{TOOLS, Tool};
+pub use list::{ADVICE, TOOLS, Tool};
 pub use play::Player;
 
 use rune_json::Value;
@@ -93,7 +93,7 @@ impl Tools {
     }
 
     /// How a place in the folder is written.
-    fn named(&self, path: &Path) -> String {
+    pub fn named(&self, path: &Path) -> String {
         let inside = path.strip_prefix(&self.root).unwrap_or(path);
         let parts: Vec<_> = inside.iter().map(|it| it.to_string_lossy()).collect();
         if parts.is_empty() { ".".to_owned() } else { parts.join("/") }
@@ -113,7 +113,7 @@ impl Tools {
     }
 
     /// The file that is named with `path`: in the folder of the game that is meant, or from the top.
-    fn file(&self, given: &Value) -> Result<PathBuf, String> {
+    pub fn file(&self, given: &Value) -> Result<PathBuf, String> {
         let name = text(given, "path").ok_or("`path` is missing")?;
         let own = self.place(name)?;
         if own.exists() && text(given, "game").is_none() {

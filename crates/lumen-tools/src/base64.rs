@@ -16,9 +16,30 @@ pub fn encode(bytes: &[u8]) -> String {
     out
 }
 
+/// Reads bytes in base 64, also in the one for addresses, with `=` at the end or without.
+pub fn decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut held, mut count) = (0u32, 0);
+    for letter in text.trim_end_matches('=').bytes() {
+        let letter = match letter {
+            b'-' => b'+',
+            b'_' => b'/',
+            letter => letter,
+        };
+        held = held << 6 | LETTERS.iter().position(|it| *it == letter)? as u32;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((held >> count) as u8);
+            held &= (1 << count) - 1;
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::encode;
+    use super::{decode, encode};
 
     #[test]
     fn bytes_are_written() {
@@ -26,5 +47,10 @@ mod tests {
         let all = ["", "f", "fo", "foo", "foob", "fooba", "foobar"].map(|it| encode(it.as_bytes()));
         assert_eq!(all, ["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"]);
         assert_eq!(encode(&[251, 255]), "+/8=");
+        for text in ["", "f", "fo", "foo", "foobar"] {
+            assert_eq!(decode(&encode(text.as_bytes())).as_deref(), Some(text.as_bytes()));
+        }
+        assert_eq!(decode("-_8"), Some(vec![251, 255]));
+        assert_eq!(decode("a b"), None);
     }
 }
