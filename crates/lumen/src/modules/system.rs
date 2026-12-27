@@ -49,7 +49,7 @@ fn power() -> Power {
     Power { state: "nobattery", ..UNKNOWN }
 }
 
-/// What `pmset` says: `-InternalBattery-0 (id=1)	85%; discharging; 4:32 remaining`.
+/// What `pmset` says: `-InternalBattery-0 (id=1) 85%; discharging; 4:32 remaining`.
 #[cfg(target_os = "macos")]
 fn power() -> Power {
     let Ok(output) = Command::new("pmset").args(["-g", "batt"]).output() else {

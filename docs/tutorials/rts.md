@@ -33,10 +33,8 @@ you don't, read [Your first game](../guides/first-game.md) and Ghost's
 
 ### What you need
 
-Lumen Studio 1.0.0-beta.2 or newer. In older ones, a game can't change auto tiles while it runs, so this game
-stops with *A tilemap has no method `setAutoTile`*. If there is no newer
-[release](https://github.com/ghost-language/studio/releases) yet, [build Lumen Studio](../../README.md#building-lumen)
-from its repository.
+Lumen Studio 1.0.0 or newer. In the first betas, a game can't change auto tiles while it runs, so this game
+stops with *A tilemap has no method `setAutoTile`*. The [README](../../README.md#installation) says how to install it.
 
 ### How to follow along
 
