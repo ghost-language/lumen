@@ -302,7 +302,8 @@ With `LUMEN_HEADLESS=1` a game runs without a window, for CI, a build script, or
 ssh. Lumen then draws everything itself, without a GPU, plays no sound, and has no
 gamepads. `canvas.screenshot()` works as always. Nobody could dismiss an error
 screen, so the first failure is written to the console and ends the run, which
-exits non-zero.
+exits non-zero. The numbers of `ghost:random` are the same in every such run, so that a
+test can be repeated. In a window they are other ones each time.
 
 `LUMEN_HEADLESS=gpu` is the same, but draws with the GPU, which shaders need.
 
@@ -356,9 +357,9 @@ still missing, roughly in the order it will bite.
 `textinput` callback — but every game that wants a name entry field has to build
 caret movement, selection, and clipboard handling itself.
 
-**Physics.** Axis-aligned collision is a few lines of Ghost, which covers a
-top-down RPG and most puzzle games, and covers nothing that needs slopes, joints,
-or stacking.
+**Physics.** `Tilemap.move()` stops a box at the tiles of a map, slides it along walls
+and follows slopes, and boxes that meet are a few lines of Ghost. That covers a top-down
+RPG, a platformer and most puzzle games, and covers nothing that needs joints or stacking.
 
 None of that stops a game shipping today. It is
 the difference between an engine that works and one that gets out of your way.
@@ -377,10 +378,12 @@ Lumen follows LÖVE's model but is not a port, and does not try to be.
 - Batching is automatic rather than an object a game builds. There is no
   `SpriteBatch` to fill: consecutive draws that share a texture are collected
   into one call as they are made, and off-screen sprites are dropped before they
-  reach the GPU. See **Drawing performance** below for what keeps that working.
+  reach the GPU. [Cameras and large worlds](docs/guides/cameras.md#performance)
+  says what keeps that working.
 - Spritesheets and animations are engine objects. LÖVE leaves both to libraries
   like `anim8`; Lumen has no package ecosystem to leave them to, so
   `Spritesheet` and `Animation` ship with it as native classes.
-- Not implemented: particle systems, physics (Box2D), meshes, threads,
-  video, and touch. Simple axis-aligned collision is a few lines of Ghost —
-  `04_collision` and `60_rpg` both show it.
+- Particles are described by a map of options or a file from the particle editor, and
+  Lumen moves them itself.
+- Not implemented: physics (Box2D), meshes, threads, video, and touch. Simple
+  axis-aligned collision is a few lines of Ghost, as `04_collision` shows.

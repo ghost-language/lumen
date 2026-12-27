@@ -16,15 +16,19 @@ struct Played {
 }
 
 impl Played {
+    /// As if there were a window, or a report would end it.
     fn new(name: &str, program: &str) -> Played {
+        Played::start(name, program, true)
+    }
+
+    fn start(name: &str, program: &str, has_window: bool) -> Played {
         let folder = std::env::temp_dir().join(format!("lumen-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let painter = Box::new(Software::new(SIZE[0] as u32, SIZE[1] as u32));
         let sound = Sound::new(true);
         let engine =
             Engine::new(folder.clone(), painter, Box::new(Nowhere), Pads::none(), sound, SIZE);
-        // As if there were a window, or a report would end it.
-        let mut played = Played { folder, game: Game::new(engine.clone(), true), engine };
+        let mut played = Played { folder, game: Game::new(engine.clone(), has_window), engine };
         played.paint("block.png", [255, 0, 0, 255]);
         played.write(program);
         played.game.start(&played.folder.join("main.gs"));
@@ -89,6 +93,44 @@ function update(delta) {
 
 function draw() { image.draw(0, 0); }
 "#;
+
+/// Shows a number by chance as a color, of which there are 16 million.
+const CHANCE: &str = r#"
+import "ghost:random";
+import "lumen:canvas";
+
+let parts = [1, 2, 3].map((part) => random.integer(0, 255));
+
+function draw() {
+    canvas.setColor(...parts);
+    canvas.filledRectangle(0, 0, 10, 10);
+}
+"#;
+
+#[test]
+fn chance_is_another_one_each_time_a_game_is_played() {
+    let mut played = Played::new("chance", CHANCE);
+    played.frame();
+    let first = played.corner();
+    played.game.restart();
+    played.frame();
+    let again = played.corner();
+    let mut other = Played::new("chance-other", CHANCE);
+    other.frame();
+    assert!(first != again && first != other.corner() && again != other.corner());
+}
+
+#[test]
+fn chance_is_the_same_without_a_window() {
+    let [mut one, mut two] =
+        ["same-one", "same-two"].map(|name| Played::start(name, CHANCE, false));
+    one.frame();
+    two.frame();
+    assert_eq!(one.corner(), two.corner());
+    one.game.restart();
+    one.frame();
+    assert_eq!(one.corner(), two.corner());
+}
 
 #[test]
 fn a_game_starts_again_with_what_was_changed() {

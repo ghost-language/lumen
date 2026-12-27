@@ -98,6 +98,21 @@ Called when the window gains or loses focus. Use it to pause the game.
 
 Called after files were reloaded while the game runs. `files` is a list of their paths. See *Hot reload*.
 
+## Random numbers
+
+`ghost:random` gives different numbers each time the game starts. To get the same ones again, such as for a world that
+players can share, set a seed in `load()`:
+
+```ghost
+import "ghost:random";
+
+function load() {
+    random.seed(1234);
+}
+```
+
+Without a window, as in tests or when an AI plays the game, the numbers are the same each time.
+
 ## Waiting
 
 An `async` function can wait with `await` while the game goes on, such as for a cutscene or for a server.
