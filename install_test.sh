@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 case "$url" in
-	*/releases/latest) printf 'https://github.com/ghost-language/studio/releases%s' "${LATEST-/tag/v1.2.3}" ;;
+	*/releases/latest) printf 'https://github.com/ghost-language/lumen/releases%s' "${LATEST-/tag/v1.2.3}" ;;
 	*/releases.atom) printf '%b' "${FEED:-}" ;;
 	*/download/v1.2.3/*) cp "$FILES/${url##*/}" "$to" 2>/dev/null || exit 22 ;;
 	*) exit 22 ;;
@@ -121,8 +121,8 @@ installs_app darwin_arm64 "Apps/Lumen Studio.app/Contents/MacOS" SYSTEM=Darwin M
 installs_app darwin_amd64 "Apps/Lumen Studio.app/Contents/MacOS" SYSTEM=Darwin
 
 # Until there is a latest release, the newest beta is taken.
-feed='<link rel="self" href="https://github.com/ghost-language/studio/releases.atom"/>\n'
-one='<link rel="alternate" type="text/html" href="https://github.com/ghost-language/studio/releases/tag/v%s"/>\n'
+feed='<link rel="self" href="https://github.com/ghost-language/lumen/releases.atom"/>\n'
+one='<link rel="alternate" type="text/html" href="https://github.com/ghost-language/lumen/releases/tag/v%s"/>\n'
 # shellcheck disable=SC2059 # `$one` is a format.
 installs linux_amd64 LATEST= FEED="$feed$(printf "$one$one" 1.2.3 1.0.0-beta.1)"
 refuses "no release yet" LATEST= FEED="$feed"

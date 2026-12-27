@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Lumen Studio and the `lumen` command on macOS and Linux:
 #
-#   curl -fsSL https://github.com/ghost-language/studio/raw/HEAD/install.sh | sh
+#   curl -fsSL https://github.com/ghost-language/lumen/raw/HEAD/install.sh | sh
 #
 # It downloads the latest release from GitHub, checks it against the release's
 # checksums, and puts `lumen` in ~/.lumen/bin. The app goes in Applications on a
@@ -17,7 +17,7 @@
 # a file, a pipe or CI it writes plain lines. NO_COLOR=1 leaves out the colors.
 set -eu
 
-releases="https://github.com/ghost-language/studio/releases"
+releases="https://github.com/ghost-language/lumen/releases"
 
 # ---- What is drawn ----
 

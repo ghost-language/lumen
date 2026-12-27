@@ -32,8 +32,8 @@ use crate::themes::Theme;
 use crate::view::panels::chat::maker;
 
 /// What it is made of, and where somebody can say what is wrong with it.
-const SOURCE: &str = "https://github.com/ghost-language/studio";
-const ISSUES: &str = "https://github.com/ghost-language/studio/issues";
+const SOURCE: &str = "https://github.com/ghost-language/lumen";
+const ISSUES: &str = "https://github.com/ghost-language/lumen/issues";
 const GHOST: &str = "https://github.com/ghost-language/ghost";
 
 const SIZE: [f32; 2] = [780.0, 580.0];
