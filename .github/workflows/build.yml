@@ -3,10 +3,9 @@ name: Build
 # Builds and packs the `lumen` command and Lumen Studio. The app is for now only for Macs, which is
 # where the beta is tried. The engine is also built for Windows and Linux, because Lumen Studio
 # has every one of them in it: a game for a system is made of the engine for that.
-# CI does it for each change of `main`, so that a release does nothing for the first time, and so
-# that the app can be downloaded and tried from the page of a run, under *Artifacts*. It takes a
-# while, as all of it is optimized, so a pull request only has the tests. To pack a branch, run CI
-# for it by hand.
+# It takes a while, as all of it is optimized and Macs are few, so it is only done for a release.
+# To pack a branch, run CI for it by hand: the app can then be downloaded and tried from the page
+# of that run, under *Artifacts*.
 on:
   workflow_call:
     inputs:
@@ -138,6 +137,9 @@ jobs:
       run: |
         cp packed-darwin_amd64/* dist-archive
         ./package_test.sh
+
+    - name: Test the installer
+      run: ./install_test.sh
 
     - name: Upload the package for Intel
       uses: actions/upload-artifact@v4

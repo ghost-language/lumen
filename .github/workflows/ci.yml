@@ -37,10 +37,11 @@ jobs:
     name: Test
     uses: ./.github/workflows/test.yml
 
-  # The `lumen` command and the app, built and packed as for a release.
+  # The `lumen` command and the app, built and packed as for a release. Macs are few and slow, so
+  # this is only done for a release, or when somebody runs CI by hand.
   build:
     name: Build
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/build.yml
 
   apple:
@@ -48,7 +49,6 @@ jobs:
     needs: build
     uses: ./.github/workflows/apple.yml
 
-  # On a Mac it is tested by `test.yml`.
   installer:
     name: Installer
     runs-on: ubuntu-latest
