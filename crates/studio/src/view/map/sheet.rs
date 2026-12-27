@@ -4,7 +4,7 @@ use rune::{
     Color, Cursor, Drag, El, ImageFilter, LineCap, MagnifyEvent, Phase, PointerPress, ScrollSpec,
     Shape, Tx, col, el, icon, row, text,
 };
-use rune_kit::{MenuItem, context_menu};
+use rune_kit::{MenuItem, ScrollBar, context_menu};
 use studio_core::map::{Brush, Cell, MapTool, Sheet, Stamp};
 use studio_core::sprite::{Area, Mask};
 
@@ -91,7 +91,14 @@ fn edge(most: f32) -> El {
 }
 
 fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
-    let mut left = row().gap(6.0).items_center().grow(1.0).w(0.0).scroll_x();
+    let mut left = row()
+        .key("sheet-tools")
+        .gap(6.0)
+        .items_center()
+        .grow(1.0)
+        .w(0.0)
+        .scroll_x()
+        .scroll_fade(rune::ScrollFade::strength(20.0));
     let close = look.icon_button("tiles-close", &icons::CLOSE, "Hide", |app, tx| {
         MapAct::Tiles.run(app, tx);
     });
@@ -259,7 +266,8 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
             .border_sides([0.0, 0.0, 0.0, 1.0], look.line)
             .scroll(ScrollSpec::default())
             .child(line("Brushes", HEADING, look.muted).px(12.0).pt(9.0).pb(4.0))
-            .child(list),
+            .child(list)
+            .scroll_bar_styled(look.bar()),
     )
 }
 
@@ -368,6 +376,7 @@ fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) 
             true
         })
         .child(col().padding(PAD).gap(8.0).children(none).child(picture))
+        .scroll_bars_xy_styled(look.bar(), look.bar())
 }
 
 impl App {

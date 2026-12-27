@@ -11,7 +11,9 @@ use rune::{
     text,
 };
 use rune_kit::syntax::Syntax;
-use rune_kit::{Button, ButtonVariant, Dialog, SegmentedControl, Select, SelectOption, TextInput};
+use rune_kit::{
+    Button, ButtonVariant, Dialog, ScrollBar, SegmentedControl, Select, SelectOption, TextInput,
+};
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
 use studio_core::{Coding, Letters, shown};
@@ -161,7 +163,12 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
                 Page::About => about(look),
             };
             let parts = col().w_full().px(MARGIN).pt(4.0).pb(MARGIN).gap(22.0).children(parts);
-            col().w_full().h_full().scroll(ScrollSpec::default()).child(parts)
+            col()
+                .w_full()
+                .h_full()
+                .scroll(ScrollSpec::default())
+                .child(parts)
+                .scroll_bar_styled(look.bar())
         }
     };
     let sheet = col()
@@ -762,6 +769,7 @@ fn fonts_of(it: Use, app: &App, look: &Look) -> El {
         let none = text("No results").font(BODY).color(look.faint);
         return page.child(row().w_full().h(80.0).center().child(none));
     }
+    let bar = look.bar();
     let look = Look::of(look.is_dark);
     let names: Rc<[Option<&'static str>]> = names.into();
     let keys = Rc::clone(&names);
@@ -771,7 +779,15 @@ fn fonts_of(it: Use, app: &App, look: &Look) -> El {
         move |_: &App, at| Cow::Owned(format!("font {}", keys[at].unwrap_or("standard"))),
         move |app: &App, at| family(it, names[at], at, app, &look).h(ROW),
     );
-    page.child(col().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(rows))
+    page.child(
+        col()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec::default())
+            .child(rows)
+            .scroll_bar_styled(bar),
+    )
 }
 
 /// A font to choose, or what is used without one.

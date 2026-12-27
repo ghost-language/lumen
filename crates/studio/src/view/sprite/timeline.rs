@@ -6,7 +6,7 @@ use std::ops::Range;
 use rune::{
     Color, Cursor, Drag, El, Phase, PointerPress, ScrollPos, Shape, Tx, col, el, icon, row, text,
 };
-use rune_kit::{TextInput, context_menu};
+use rune_kit::{ScrollBar, TextInput, context_menu};
 use studio_core::sprite::{Animation, Blend, Picked, Spot, Way};
 
 use super::{FIELD, Number, act_button, act_item, divider, drop_down, number, popup_menu, srgb};
@@ -79,7 +79,8 @@ pub fn timeline(app: &App, editor: &Editor, look: &Look, most: f32, layer: &mut 
                 tx.live_only();
             }
         }))
-        .child(table);
+        .child(table)
+        .scroll_bars_xy_styled(look.bar(), look.bar());
     let body = menus(app, look, scroll, layer);
     col()
         .key("timeline")
@@ -212,7 +213,15 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
         .fill(look.shell)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
         .child(left)
-        .child(row().grow(1.0).w(0.0).scroll_x().child(middle))
+        .child(
+            row()
+                .key("timeline-tools")
+                .grow(1.0)
+                .w(0.0)
+                .scroll_x()
+                .scroll_fade(rune::ScrollFade::strength(20.0))
+                .child(middle),
+        )
         .child(right)
 }
 

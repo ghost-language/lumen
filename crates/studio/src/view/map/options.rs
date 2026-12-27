@@ -18,7 +18,14 @@ const TALL: f32 = 38.0;
 pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let art = &app.map_art;
     let (tools, tool) = (&art.tools, art.tools.tool);
-    let mut left = row().key("options-left").gap(5.0).items_center().grow(1.0).w(0.0).scroll_x();
+    let mut left = row()
+        .key("options-left")
+        .gap(5.0)
+        .items_center()
+        .grow(1.0)
+        .w(0.0)
+        .scroll_x()
+        .scroll_fade(rune::ScrollFade::strength(20.0));
     let is_terrain = tools.terrain.is_some();
     let has_stamp =
         matches!(tool, MapTool::Stamp | MapTool::Fill | MapTool::Rectangle | MapTool::Line);

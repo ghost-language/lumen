@@ -3,6 +3,7 @@
 //! calls that led there.
 
 use rune::{Color, Cursor, El, Shape, Span, TextStyle, Tx, col, el, icon, row, text};
+use rune_kit::ScrollBar;
 use studio_core::print::{Call, CodeRow, Hue, Paint, Painted, Part, Place, Report};
 
 use crate::app::App;
@@ -242,7 +243,15 @@ fn code_block(place: Option<&Place>, rows: &[CodeRow], look: &Look) -> El {
                 .child(link(place, whole(place), SMALL, look)),
         );
     }
-    block.child(row().key("rows").w_full().fill(look.page).scroll_x().child(lines))
+    block.child(
+        row()
+            .key("rows")
+            .w_full()
+            .fill(look.page)
+            .scroll_x()
+            .child(lines)
+            .scroll_bar_styled(look.bar().horizontal()),
+    )
 }
 
 /// The boxes around what a row of marks is under.
@@ -376,9 +385,20 @@ fn advice(word: &str, words: &Painted, fix: Option<&str>, look: &Look) -> El {
                 .radius(CONTROL)
                 .fill(look.green.back)
                 .items_center()
-                .child(row().grow(1.0).w(0.0).scroll_x().child(
-                    text(fix.to_owned()).font(look.output).color(look.green.ink).selectable(true),
-                ))
+                .child(
+                    row()
+                        .key("fix-words")
+                        .grow(1.0)
+                        .w(0.0)
+                        .scroll_x()
+                        .scroll_fade(rune::ScrollFade::strength(20.0))
+                        .child(
+                            text(fix.to_owned())
+                                .font(look.output)
+                                .color(look.green.ink)
+                                .selectable(true),
+                        ),
+                )
                 .child(copy),
         );
     }

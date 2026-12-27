@@ -1,7 +1,7 @@
 //! The model that is talked to, and the list to choose another from.
 
 use rune::{Align, El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Placement, Popover, TextInput};
+use rune_kit::{Placement, Popover, ScrollBar, TextInput};
 use studio_chat::{Chosen, Model};
 
 use crate::app::App;
@@ -121,7 +121,8 @@ fn list(app: &App, look: &Look) -> El {
         .w_full()
         .max_h(290.0)
         .scroll(ScrollSpec::default())
-        .child(col().w_full().px(5.0).pb(6.0).children(rows));
+        .child(col().w_full().px(5.0).pb(6.0).children(rows))
+        .scroll_bar_styled(look.bar());
     let manage = row()
         .key("manage-models")
         .role("button")

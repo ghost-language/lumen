@@ -8,7 +8,7 @@ use rune::{
     Color, Cx, El, FocusGroupMove, GrowthSpec, Icon, Key, KeyEvent, Mods, PayloadHover,
     PayloadHoverPhase, PointerPress, ScrollFade, ScrollSpec, Tx, col, el, icon, row, text,
 };
-use rune_kit::{Menu, MenuEntry, MenuItem, Placement, TextInput, context_menu};
+use rune_kit::{Menu, MenuEntry, MenuItem, Placement, ScrollBar, TextInput, context_menu};
 use studio_core::{Changed, File, Kind, Project, Row};
 
 use super::Inside;
@@ -449,7 +449,8 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .scroll_fade(ScrollFade::strength(24.0))
-        .child(col().w_full().min_h_frac(1.0).child(rows).child(takes(rest, "")));
+        .child(col().w_full().min_h_frac(1.0).child(rows).child(takes(rest, "")))
+        .scroll_bar_styled(look.bar());
     let place = el().w_full().grow(1.0).min_h(0.0);
     let is_over = app.explorer.over.as_deref() == Some("");
     let ring = is_over.then(|| {

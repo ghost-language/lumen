@@ -6,7 +6,7 @@ use std::rc::Rc;
 use rune::{
     El, GrowthSpec, Key, KeyEvent, ScrollFade, ScrollSpec, TextEdit, Tx, col, el, icon, row, text,
 };
-use rune_kit::TextInput;
+use rune_kit::{ScrollBar, TextInput};
 use studio_core::code::{Finder, Match};
 
 use super::Inside;
@@ -218,6 +218,7 @@ fn list(app: &App, look: &Look) -> El {
     let rows = Rc::new(app.searching.rows());
     let finder = app.searching.search.finder().ok().flatten();
     let (keys, count) = (Rc::clone(&rows), rows.len());
+    let bar = look.bar();
     let look = Look::of(look.is_dark);
     let rows = col()
         .key("matches")
@@ -243,7 +244,8 @@ fn list(app: &App, look: &Look) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .scroll_fade(ScrollFade::strength(24.0))
-        .child(rows);
+        .child(rows)
+        .scroll_bar_styled(bar);
     place.child(scroller)
 }
 

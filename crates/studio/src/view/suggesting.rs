@@ -235,7 +235,8 @@ pub fn all(
             .children(is_both.then(|| look.rule()))
             .children(it.meaning.as_ref().map(|it| said(it, look)))
             .children(it.meaning.as_ref().and_then(|it| leads(app, it, look)))
-            .on_hover_change(|app: &mut App, is_on, tx| app.point_at_card(is_on, tx));
+            .on_hover_change(|app: &mut App, is_on, tx| app.point_at_card(is_on, tx))
+            .scroll_bar_styled(look.bar());
         found.push(spot.hold("card-spot", wide, floats(card, look)));
     }
     found
@@ -405,7 +406,7 @@ fn list(
         .scroll(ScrollSpec::default())
         .scroll_margin(INSET)
         .child(rows)
-        .scroll_bar(&look.kit);
+        .scroll_bar_styled(look.bar());
     // The row says the rest already.
     let chosen = names.meaning(names.at).filter(|it| !it.about.is_empty() || it.import.is_some());
     let more = chosen.filter(|_| has_room).map(|it| {
@@ -417,7 +418,8 @@ fn list(
             .padding(INSIDE)
             .gap(10.0)
             .child(said(it, look))
-            .children(leads(app, it, look));
+            .children(leads(app, it, look))
+            .scroll_bar_styled(look.bar());
         // It is on the side that has the room.
         let left = if is_right { LIST + GAP } else { -(MORE + GAP) };
         let (top, bottom) = if spot.is_over { (None, Some(0.0)) } else { (Some(0.0), None) };
@@ -432,6 +434,7 @@ fn list(
             .scroll(ScrollSpec::default())
             .padding(INSIDE)
             .child(said(it, look))
+            .scroll_bar_styled(look.bar())
     });
     let rule = within.is_some().then(|| look.rule());
     let card = if spot.is_over {

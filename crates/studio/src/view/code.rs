@@ -108,8 +108,11 @@ pub fn page(
             .a11y_hidden(),
     );
     sheet = sheet.children(helps);
-    let across = row().key("across").grow(1.0).w(0.0).items_start().child(sheet);
-    let across = if wraps { across } else { across.scroll_x() };
+    let across_key = format!("across {}", shown.key());
+    let across = row().key(across_key.clone()).grow(1.0).w(0.0).items_start().child(sheet);
+    let bar = editor.across.clone();
+    let hears = move |place| bar.hear(place);
+    let across = if wraps { across } else { across.scroll_x().on_scroll_offset(hears) };
     let gutter = gutter(shown, editor, &known, wrap, side, look);
     let lines = row()
         .key("lines")
@@ -157,7 +160,7 @@ pub fn page(
             }
         })
         .child(col().w_full().child(lines).child(under))
-        .scroll_bar(&look.kit);
+        .scroll_bar_styled(look.bar());
     let content = PAD[1] * 2.0 + layout.visual_row_count() as f32 * tall + below;
     let marks = marks(shown, editor, &known, &found, &layout, [room[1], content], look);
     let mut inside =
@@ -169,6 +172,10 @@ pub fn page(
     if has_map {
         let it = minimap::minimap(shown, editor, &known, &found, &layout, room[1], look);
         inside = inside.child(it);
+    }
+    if !wraps {
+        let right = BAR + if has_map { minimap::WIDE } else { 0.0 };
+        inside = inside.child(editor.across.show(across_key, [side, right], look));
     }
     inside = inside.children(finding::line(app, known.starts.len(), look));
     col()

@@ -7,6 +7,7 @@ use rune::{
     Color, Cursor, Cx, Drag, El, ImageFilter, LineCap, Phase, PointerButton, PointerEvent,
     ScrollFade, ScrollSpec, Shape, Tx, col, el, icon, row, text,
 };
+use rune_kit::ScrollBar;
 use studio_core::map::{Flag, MOST_CORNERS, Ready, TileSet, TileShape};
 use studio_core::sprite::{Area, Rgba};
 
@@ -158,6 +159,7 @@ fn side(app: &App, editor: &TilesEditor, look: &Look) -> El {
         .scroll(ScrollSpec::default())
         .child(mark)
         .child(sizes(app, set, look))
+        .scroll_bar_styled(look.bar())
 }
 
 /// How large the tiles are, and what is between them.

@@ -12,7 +12,8 @@ use rune::{Color, Pixels, Shadow, TextStyle};
 use rune_kit::syntax::{Syntax, SyntaxTheme};
 use rune_kit::{
     ButtonMetrics, BySize, DialogMetrics, FieldMetrics, FocusRingMetrics, IconButtonMetrics, Kit,
-    MenuMetrics, Palette, PopoverMetrics, PopupRowMetrics, Radius, StateColors, Type,
+    MenuMetrics, Palette, PopoverMetrics, PopupRowMetrics, Radius, ScrollBarStyle, StateColors,
+    Type,
 };
 
 use studio_core::code::Problem;
@@ -126,7 +127,18 @@ thread_local! {
     static SAMPLES: RefCell<HashMap<&'static str, Rc<Look>>> = RefCell::default();
 }
 
+/// How strong a scroll bar is, of the color of the text, and how strong while somebody uses it.
+pub const BAR_AT_REST: f32 = 0.24;
+const BAR_IN_USE: f32 = 0.45;
+
 impl Look {
+    /// How scroll bars look: seen on every ground, whatever the theme.
+    pub fn bar(&self) -> ScrollBarStyle {
+        ScrollBarStyle::from_kit(&self.kit)
+            .thumb(self.ink.alpha(BAR_AT_REST))
+            .thumb_hover(self.ink.alpha(BAR_IN_USE))
+    }
+
     /// How a problem looks: red if something is wrong, and amber if it does no harm.
     pub fn of_problem(&self, problem: &Problem) -> Tint {
         if problem.is_idle { self.amber } else { self.red }

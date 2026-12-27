@@ -111,7 +111,8 @@ pub fn controls(app: &App, look: &Look) -> El {
         .child(look.command_button("docs-find", Command::SearchDocs, app))
 }
 
-/// The page that is open, or the list of all of them.
+/// The page that is open, or the list of all of them. Its key and its bar are given to it where
+/// it is put.
 pub fn page(reading: Reading, app: &App, look: &Look) -> El {
     let (inside, most) = match reading.page(&app.docs) {
         Some(doc) => (one(doc, reading, app, look), MEASURE),

@@ -43,6 +43,7 @@ mod maps;
 mod panels;
 mod particles;
 mod pixel_fonts;
+mod scrolling;
 mod songs;
 mod specimens;
 mod texts;

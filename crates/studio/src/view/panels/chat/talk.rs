@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Loader, Markdown, Menu, MenuItem, Placement};
+use rune_kit::{Button, ButtonVariant, Loader, Markdown, Menu, MenuItem, Placement, ScrollBar};
 use studio_chat::{Call, Kind, Mode};
 
 use super::IN;
@@ -27,7 +27,9 @@ pub fn talk(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .grow(1.0)
         .min_h(0.0)
         .scroll(ScrollSpec::stick_bottom());
-    let Some(talk) = app.chatting.talk() else { return area.child(beginning(app, look)) };
+    let Some(talk) = app.chatting.talk() else {
+        return area.child(beginning(app, look)).scroll_bar_styled(look.bar());
+    };
     let last = talk.blocks.len().wrapping_sub(1);
     let mut parts: Vec<El> = Vec::new();
     for (at, it) in talk.blocks.iter().enumerate() {
@@ -56,6 +58,7 @@ pub fn talk(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     area.child(
         col().key(talk.id().to_owned()).w_full().px(IN).pt(10.0).pb(14.0).gap(12.0).children(parts),
     )
+    .scroll_bar_styled(look.bar())
 }
 
 /// What is there before anything is said.
@@ -334,7 +337,8 @@ fn step(app: &App, at: usize, number: usize, it: &Step, look: &Look) -> El {
         let words = text(it.more.to_string()).font(SMALL).color(look.soft).wrap().w_full();
         let words = words.wrap_anywhere().selectable(true);
         el().w_full().pl(20.0).pb(6.0).child(
-            el().w_full()
+            col()
+                .w_full()
                 .px(9.0)
                 .py(7.0)
                 .radius(ROUND)
@@ -342,7 +346,8 @@ fn step(app: &App, at: usize, number: usize, it: &Step, look: &Look) -> El {
                 .max_h(220.0)
                 .key("more")
                 .scroll(ScrollSpec::default())
-                .child(words),
+                .child(words)
+                .scroll_bar_styled(look.bar()),
         )
     });
     col().key(format!("step {number}")).w_full().child(head).children(more)

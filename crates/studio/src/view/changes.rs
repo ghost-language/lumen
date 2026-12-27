@@ -55,6 +55,7 @@ pub fn page(app: &App, look: &Look) -> El {
             .file_header(move |app: &App, at, is_folded| file(app, at, is_folded, &of_names))
             .header_actions(move |app: &App, at| acts(app, at, &of_acts))
             .look(DiffLook::from_kit(&look.kit))
+            .scroll_bar_styled(look.bar())
             .build(app, &look.kit);
     col()
         .key("changes")

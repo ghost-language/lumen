@@ -6,7 +6,7 @@ mod talk;
 mod writing;
 
 use rune::{El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Menu, MenuItem, Placement, TextInput};
+use rune_kit::{Menu, MenuItem, Placement, ScrollBar, TextInput};
 use studio_chat::{Listed, MAKERS, Maker};
 
 use super::Inside;
@@ -121,7 +121,13 @@ fn makers(look: &Look) -> El {
         .child(head)
         .child(look.group(rows))
         .child(foot);
-    col().key("makers").w_full().h_full().scroll(ScrollSpec::default()).child(inside)
+    col()
+        .key("makers")
+        .w_full()
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(inside)
+        .scroll_bar_styled(look.bar())
 }
 
 /// A row that adds one of them.
@@ -162,7 +168,9 @@ fn all(app: &App, look: &Look) -> El {
     let list = col().key("all-chats").w_full().h_full().scroll(ScrollSpec::default());
     if app.chatting.listed.is_empty() {
         let empty = look.empty(&icons::CHATS, "No Chats", "Chats about this game appear here.");
-        return list.child(col().w_full().pt(48.0).items_center().child(empty));
+        return list
+            .child(col().w_full().pt(48.0).items_center().child(empty))
+            .scroll_bar_styled(look.bar());
     }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let now = now.map_or(0, |it| it.as_secs());
@@ -176,7 +184,7 @@ fn all(app: &App, look: &Look) -> El {
         }
         rows.push(listed(app, it, look));
     }
-    list.child(col().w_full().px(6.0).pb(8.0).children(rows))
+    list.child(col().w_full().px(6.0).pb(8.0).children(rows)).scroll_bar_styled(look.bar())
 }
 
 fn listed(app: &App, it: &Listed, look: &Look) -> El {

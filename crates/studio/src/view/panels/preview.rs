@@ -287,7 +287,7 @@ fn of_sheet(app: &App, editor: &TilesEditor, key: &str, look: &Look, cx: &Cx<App
         }
         let wide = app.panel_width(Panel::Preview) - 2.0 * (PAD + crate::view::EDGE + 1.0);
         let tried = auto::tried(editor, wide.min(420.0), look);
-        return Inside::new(super::sheet(Panel::Preview, tried));
+        return Inside::new(super::sheet(Panel::Preview, tried, look));
     }
     let chosen = editor.chosen.filter(|_| matches!(mark, Mark::Moving | Mark::Values));
     let Some(at) = chosen.or(editor.hovered()) else {

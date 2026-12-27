@@ -1,7 +1,7 @@
 //! The colours, to the left of the canvas: the palette, and what is drawn with.
 
 use rune::{El, ImageFilter, PointerButton, ScrollSpec, Tx, col, el, row, text};
-use rune_kit::{ColorPicker, Hsv, Slider, TextInput};
+use rune_kit::{ColorPicker, Hsv, ScrollBar, Slider, TextInput};
 use studio_core::sprite::palette::{self, Order};
 use studio_core::sprite::{Rgba, color, hex};
 
@@ -60,13 +60,15 @@ pub fn colors(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> E
         .border_sides([0.0, 1.0, 0.0, 0.0], look.line)
         .child(head)
         .child(
-            el().key("palette")
+            col()
+                .key("palette")
                 .w_full()
                 .grow(1.0)
                 .min_h(40.0)
                 .px(PAD)
                 .scroll(ScrollSpec::default())
-                .child(rows.pb(8.0)),
+                .child(rows.pb(8.0))
+                .scroll_bar_styled(look.bar()),
         )
         .child(chosen(app, look))
 }

@@ -15,7 +15,7 @@ use rune::{
     Cursor, Cx, Drag, El, PayloadDragOutcome, PayloadHover, PayloadHoverPhase, Phase, PointerPress,
     ScrollSpec, Tx, col, el, icon, row, text,
 };
-use rune_kit::{MenuItem, context_menu};
+use rune_kit::{MenuItem, ScrollBar, context_menu};
 use studio_core::{Dock, Panel, Spot};
 
 use super::EDGE;
@@ -578,12 +578,13 @@ fn inside(app: &App, panel: Panel, look: &Look, cx: &Cx<App>, layer: &mut Vec<El
         Panel::Search => search::search(app, look),
         Panel::Output => output::output(app, look),
         Panel::Problems => problems::problems(app, look),
-        Panel::Outline => Inside::new(sheet(panel, outline::outline(app, look))),
-        Panel::Details => Inside::new(sheet(panel, details::details(app, look))),
-        Panel::Colors => Inside::new(sheet(panel, within(details::colors(app, look)))),
+        Panel::Outline => Inside::new(sheet(panel, outline::outline(app, look), look)),
+        Panel::Details => Inside::new(sheet(panel, details::details(app, look), look)),
+        Panel::Colors => Inside::new(sheet(panel, within(details::colors(app, look)), look)),
         Panel::Game => {
             let (inside, foot) = game::game(app, look, layer);
-            let all = col().w_full().h_full().child(sheet(panel, within(inside))).children(foot);
+            let all =
+                col().w_full().h_full().child(sheet(panel, within(inside), look)).children(foot);
             Inside::new(all)
         }
         Panel::Preview => preview::preview(app, look, cx),
@@ -597,7 +598,7 @@ fn within(inside: El) -> El {
 }
 
 /// Something that scrolls if there is more of it than room.
-fn sheet(panel: Panel, inside: El) -> El {
+fn sheet(panel: Panel, inside: El, look: &Look) -> El {
     col()
         .key(format!("sheet {}", name(panel)))
         .w_full()
@@ -605,6 +606,7 @@ fn sheet(panel: Panel, inside: El) -> El {
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .child(el().w_full().px(SHEET).py(8.0).child(inside.w_full()))
+        .scroll_bar_styled(look.bar())
 }
 
 #[cfg(test)]
