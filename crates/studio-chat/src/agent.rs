@@ -67,6 +67,16 @@ pub enum Event {
     Shortened(Message),
     /// How much a model has read and written.
     Used(Used),
+    /// Claude Code has written down everything until here, in the conversation with this id and as
+    /// the message with that one.
+    Heard {
+        /// The conversation.
+        thread: String,
+        /// The message.
+        at: String,
+    },
+    /// So many tokens the model can read.
+    Room(u64),
     /// It is over.
     Ended(Result<End, Trouble>),
 }

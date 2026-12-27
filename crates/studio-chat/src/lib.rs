@@ -4,11 +4,15 @@
 //! [`agent::run`] sends a conversation to one, lets it use the tools of [`Hands`], and tells what
 //! happens while it does. [`sign_in`] gets a key or a login by way of the browser.
 //!
+//! [`claude`] is for those who have Claude Code: it is a program of its own, which does all of that
+//! itself, and tells the same events.
+//!
 //! What a model has thought is only good for the conversation it was thought in. So nothing that
 //! was sent is ever changed: the instructions and the tools stay the same in a conversation, and
 //! what differs from one message to the next is in the message.
 
 pub mod agent;
+pub mod claude;
 pub mod hands;
 pub mod kept;
 pub mod net;

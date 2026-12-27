@@ -54,7 +54,8 @@ what it has to look like.
 
 - `crates/studio-chat` talks to language models, and has no interface: `provider.rs` has who can be added, `speak/` the three
   ways they are spoken to, `agent.rs` the turns of a conversation, `hands.rs` what a model can do to a game and how it is
-  undone. `chatting.rs` in the app is what the window knows of it. Tests talk to a server on this computer: none may
+  undone. `claude.rs` is for Claude Code, a program that somebody has already: it is started as it is and tells the same `Event`s.
+  Never touch its login, and never build what it does itself. `chatting.rs` in the app is what the window knows of it. Tests talk to a server on this computer: none may
   ever ask a provider.
 - `crates/studio-core` knows of games and their files and has no interface. Documents,
   tools, undo and file formats go here, with tests.

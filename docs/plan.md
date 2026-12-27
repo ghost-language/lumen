@@ -254,6 +254,11 @@ the open file, what is selected and the current errors, and shows each change to
 - With an API key, which is kept in the Keychain and never in a game's folder. With a login where the provider allows one to
   an app like ours: ChatGPT, OpenRouter. **There is no login with a Claude account**, which Anthropic doesn't allow to other apps,
   and none with Google's: those two take a key.
+- **Claude Code, for those who have it.** Whoever has a Claude subscription uses it with the `claude` on their computer, which
+  the app starts without a terminal and shows in the chat (`studio-chat/src/claude.rs`). It is theirs and stays as it is: its
+  own login, which the app never sees or asks for, its own way to work, and its own tools, with those of Lumen as an MCP server.
+  We build no copy of it. What it does to files is noted like any change, and what can't be undone is asked for in the chat.
+  What a game brings along for it, such as hooks, only runs in a folder that somebody has trusted there.
 - What talks to the providers, keeps the chats and changes files is `crates/studio-chat`, which knows nothing of the window.
   `chatting.rs` in the app is its door. The official crate of Anthropic needs tokio, so the requests are written by hand on
   Rune's HTTP client. An answer is read in a thread of its own, so that it can be stopped while the server says nothing.
