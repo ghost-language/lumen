@@ -134,6 +134,22 @@ pub fn tools() -> impl Iterator<Item = &'static lumen_tools::Tool> {
     FILES.iter().chain(TOOLS.iter().filter(|it| it.name != "create_game"))
 }
 
+/// The one with this name.
+pub fn tool(name: &str) -> Option<&'static lumen_tools::Tool> {
+    tools().find(|it| it.name == name)
+}
+
+/// Whether a tool changes nothing. Claude Code has some that aren't here, and those of others that
+/// nobody here knows may do anything.
+pub fn only_reads(name: &str) -> bool {
+    match tool(name) {
+        Some(tool) => tool.only_reads,
+        None => {
+            matches!(name, "fetch_page" | "search_web" | "use_skill" | "find_tools" | "note_steps")
+        }
+    }
+}
+
 /// The tools as a model is told of them.
 pub fn told() -> Vec<Told> {
     tools()
@@ -171,7 +187,8 @@ impl Edits {
         self.turn = turn;
     }
 
-    fn note(&mut self, path: &str, before: Before) {
+    /// Notes what was in a file that is about to be changed.
+    pub(crate) fn note(&mut self, path: &str, before: Before) {
         self.open.entry(path.to_owned()).or_insert_with(|| before.clone());
         // The first one is what is gone back to.
         if !self.all.iter().any(|it| it.0 == self.turn && it.1 == path) {

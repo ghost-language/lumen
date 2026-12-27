@@ -107,7 +107,7 @@ impl Run {
 }
 
 /// Has Windows open no terminal beside the window.
-pub(crate) fn hide_terminal(command: &mut Command) {
+pub fn hide_terminal(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

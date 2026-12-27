@@ -1,5 +1,6 @@
 //! Who runs the models, and which they have.
 
+use crate::claude;
 use crate::net::{Kind, Net, Trouble, post};
 use crate::sign_in::{Login, Site};
 use lumen_tools::values::{list, object, text};
@@ -68,9 +69,19 @@ pub struct Maker {
 /// Those that are offered.
 pub const MAKERS: &[Maker] = &[
     Maker {
+        id: claude::ID,
+        name: "Claude Code",
+        about: "The Claude Code on this computer, with the plan or key you use there.",
+        // It is spoken to in a way of its own.
+        speaks: Speaks::Messages,
+        url: "",
+        site: None,
+        keys: None,
+    },
+    Maker {
         id: "anthropic",
         name: "Anthropic",
-        about: "Claude, with an API key. A Claude subscription can't be used by other apps.",
+        about: "Claude, with an API key. For a Claude subscription, use Claude Code.",
         speaks: Speaks::Messages,
         url: "https://api.anthropic.com/v1",
         site: None,
@@ -139,7 +150,8 @@ pub struct Provider {
     pub name: String,
     /// How it is spoken to.
     pub speaks: Speaks,
-    /// Where it is, without what comes after the version.
+    /// Where it is, without what comes after the version. Of Claude Code it is the program, or
+    /// nothing if that is to be found.
     pub url: String,
 }
 
@@ -153,6 +165,11 @@ impl Provider {
             speaks: maker.speaks,
             url: maker.url.to_owned(),
         }
+    }
+
+    /// Whether it is no server, but Claude Code on this computer.
+    pub fn is_claude_code(&self) -> bool {
+        self.maker == claude::ID
     }
 
     /// The address of a part of it.

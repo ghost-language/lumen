@@ -411,20 +411,73 @@ fn answering(app: &App, running: &Running, look: &Look, layer: &mut Vec<El>) -> 
 }
 
 /// Something that a model may only do once somebody says so.
+/// How high something can be that has to be allowed, before it scrolls.
+const MOST_ASKED: f32 = 140.0;
+
 fn leave(app: &App, call: &Call, look: &Look, layer: &mut Vec<El>) -> El {
-    let path = call.given.as_ref().ok().and_then(|it| it.get("path")).and_then(|it| it.as_str());
+    let of = |name: &str| call.given.as_ref().ok()?.get(name)?.as_str();
+    let path = of("path");
+    // What is to be done, word for word.
+    let mut exactly = None;
+    let mut here = "Allow in This Chat";
     let (title, about, always) = match &*call.name {
         "play_game" => (
             "Play the game?".to_owned(),
             "The model runs your game in the background and looks at it.",
-            "Always Allow Playing",
+            Some("Always Allow Playing"),
         ),
-        _ => (
-            format!("Delete `{}`?", path.unwrap_or("a file")).replace('`', ""),
+        "delete_file" => (
+            format!("Delete {}?", path.unwrap_or("a file")),
             "You can undo this until you close the app.",
-            "Always Allow Deleting",
+            Some("Always Allow Deleting"),
+        ),
+        // The others are only asked for by Claude Code.
+        "run_command" => {
+            exactly = of("command");
+            here = "Allow All Commands in This Chat";
+            let about = "Changes to files of the game can be undone, but nothing else.";
+            ("Run this command?".to_owned(), of("about").unwrap_or(about), None)
+        }
+        "edit_file" | "write_file" => {
+            exactly = path;
+            here = "Allow All Such Files in This Chat";
+            let about = "It is hidden or outside of the game, so you can't undo this here.";
+            ("Change this file?".to_owned(), about, None)
+        }
+        "read_file" | "list_files" | "search_files" => {
+            exactly = path;
+            here = "Allow All Such Files in This Chat";
+            ("Read outside of the game?".to_owned(), "Claude Code wants to look there.", None)
+        }
+        "fetch_page" => {
+            exactly = of("url");
+            here = "Allow All Pages in This Chat";
+            ("Open this page?".to_owned(), "Claude Code reads what is on it.", None)
+        }
+        "search_web" => {
+            exactly = of("query");
+            ("Search the web?".to_owned(), "Claude Code reads what it finds.", None)
+        }
+        name => (
+            format!("Use {}?", name.replace('_', " ")),
+            "This is a tool of your Claude Code.",
+            None,
         ),
     };
+    let exactly = exactly.map(|it| {
+        let words = text(it.to_owned()).font(look.code).color(look.ink).wrap().w_full();
+        col()
+            .key("exactly")
+            .w_full()
+            .max_h(MOST_ASKED)
+            .mt(4.0)
+            .padding(8.0)
+            .radius(ROUND)
+            .fill(look.block)
+            .scroll(ScrollSpec::default())
+            .child(words.selectable(true))
+            .scroll_bar_styled(look.bar())
+    });
     let allow = Button::new("Allow")
         .variant(ButtonVariant::Contrast)
         .on_press(|app: &mut App| app.answer_leave(true, HowLong::Once))
@@ -444,15 +497,18 @@ fn leave(app: &App, call: &Call, look: &Look, layer: &mut Vec<El>) -> El {
                 app.answer_leave(true, how);
             })
         };
-        Menu::new("allow-menu")
+        let menu = Menu::new("allow-menu")
             .label("More Options")
             .trigger(more)
             .placement(Placement::BottomStart)
             .open(true)
             .on_close(|app: &mut App| app.chatting.menu = None)
-            .item(item("Allow in This Chat", HowLong::Here))
-            .item(item(always, HowLong::Always))
-            .build(&look.kit, layer)
+            .item(item(here, HowLong::Here));
+        let menu = match always {
+            Some(always) => menu.item(item(always, HowLong::Always)),
+            None => menu,
+        };
+        menu.build(&look.kit, layer)
     } else {
         more
     };
@@ -461,7 +517,8 @@ fn leave(app: &App, call: &Call, look: &Look, layer: &mut Vec<El>) -> El {
         .role("group")
         .label(title.clone())
         .child(text(title).font(TITLE).color(look.ink).wrap().w_full())
-        .child(text(about).font(SMALL).color(look.muted).wrap().w_full())
+        .child(text(about.to_owned()).font(SMALL).color(look.muted).wrap().w_full())
+        .children(exactly)
         .child(row().pt(6.0).gap(6.0).items_center().child(allow).child(skip).child(more))
 }
 

@@ -38,7 +38,7 @@ pub fn chat(app: &App, look: &Look, layer: &mut Vec<El>) -> Inside {
     let body = if chat.has_list {
         all(app, look)
     } else if chat.choices.added.is_empty() && chat.talk().is_none() {
-        makers(look)
+        makers(app, look)
     } else {
         col()
             .key("chat")
@@ -89,7 +89,7 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
 }
 
 /// Who can be talked to, before somebody was added.
-fn makers(look: &Look) -> El {
+fn makers(app: &App, look: &Look) -> El {
     let head = col()
         .w_full()
         .items_center()
@@ -105,7 +105,7 @@ fn makers(look: &Look) -> El {
                 .wrap()
                 .max_w(270.0),
         );
-    let rows = MAKERS.iter().map(|it| maker(it, look));
+    let rows = MAKERS.iter().map(|it| maker(it, app, look));
     let foot = text("Keys are stored in your keychain. Messages go straight to the provider.")
         .font(SMALL)
         .color(look.muted)
@@ -131,7 +131,9 @@ fn makers(look: &Look) -> El {
 }
 
 /// A row that adds one of them.
-pub fn maker(it: &'static Maker, look: &Look) -> El {
+pub fn maker(it: &'static Maker, app: &App, look: &Look) -> El {
+    let is_found = it.id == studio_chat::claude::ID && app.chatting.has_claude == Some(true);
+    let found = || text("Found").font(SMALL).color(look.green.ink);
     row()
         .key(it.id)
         .role("button")
@@ -147,7 +149,13 @@ pub fn maker(it: &'static Maker, look: &Look) -> El {
             col()
                 .grow(1.0)
                 .w(0.0)
-                .child(text(it.name).font(TITLE).color(look.ink))
+                .child(
+                    row()
+                        .gap(7.0)
+                        .items_center()
+                        .child(text(it.name).font(TITLE).color(look.ink))
+                        .children(is_found.then(found)),
+                )
                 .child(text(it.about).font(SMALL).color(look.muted).wrap().w_full()),
         )
         .child(icon(&icons::CHEVRON_RIGHT, 14.0).color(look.faint).a11y_hidden())
