@@ -48,6 +48,12 @@ jobs:
       with:
         cache: test-${{ matrix.part }}
 
+    # Here and not in a job of its own, because GitHub gives us five Macs at a time, for everything
+    # that runs. All tests in one job took half as long again as these two beside each other.
+    - name: Test the installer
+      if: runner.os == 'macOS' && matrix.part == 'engine'
+      run: ./install_test.sh
+
     - name: Build the tests
       run: cargo test --locked --no-run ${{ matrix.crates }}
 

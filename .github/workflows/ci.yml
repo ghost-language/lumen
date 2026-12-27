@@ -48,17 +48,14 @@ jobs:
     needs: build
     uses: ./.github/workflows/apple.yml
 
+  # On a Mac it is tested by `test.yml`.
   installer:
     name: Installer
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
     - uses: actions/checkout@v4
     - name: Lint
-      if: runner.os == 'Linux'
       run: shellcheck ./*.sh
     - name: Test
       run: ./install_test.sh
