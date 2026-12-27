@@ -106,28 +106,6 @@ impl Run {
     }
 }
 
-/// Makes one file of a game that others can play without Lumen, with the `lumen` that is named. It
-/// takes a moment, so it isn't for the thread that draws.
-pub fn export_game(lumen: &Path, folder: &Path, target: &Path) -> Result<(), String> {
-    let mut command = Command::new(lumen);
-    command.arg("build").arg(folder).arg("-o").arg(target);
-    command.env("NO_COLOR", "1").env_remove("FORCE_COLOR").stdin(Stdio::null());
-    hide_terminal(&mut command);
-    let done = command.output();
-    let done = done.map_err(|why| format!("can't start `{}`: {why}", lumen.display()))?;
-    if done.status.success() {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&done.stderr);
-    let said = said.trim();
-    let said = said.strip_prefix("error: ").unwrap_or(said);
-    Err(if said.is_empty() {
-        "Lumen stopped without an error message".to_owned()
-    } else {
-        said.to_owned()
-    })
-}
-
 /// Has Windows open no terminal beside the window.
 pub(crate) fn hide_terminal(command: &mut Command) {
     #[cfg(windows)]

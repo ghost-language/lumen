@@ -278,11 +278,15 @@ the app               windows, panels, the Kit, input           → Rune
 - The settings can name another `lumen` to run games with, for whoever works on it.
 - **A game that is given to others is made of the small `lumen`**, which is a second program in the
   app. `lumen build` copies the program it is into the game, so with everything in one program every
-  game would carry the editor. *Export the game* starts it. It is also what `lumen` on a terminal is: the installer puts it there.
+  game would carry the editor. It is also what `lumen` on a terminal is: the installer puts it there.
+- **A game is made for every system from one computer.** The app has the small `lumen` of Windows and
+  Linux in it, in `players`, and the one for the Mac is for both processors. `build.yml` builds them, and plays on
+  Windows and Linux what a Mac has made for those. A Mac app has to be signed, which only a Mac does.
+- **A `.lumen` file can be opened again**, which extracts the game to a folder.
 - **The engine, `studio-core`, the tools for an AI, the `lumen` program and the app are crates of one workspace**: one version, one
   commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and
   `package_test.sh` tries it. The beta is only packed for Macs, until it is tried on more than
-  that; `build.yml` has the other systems as comments. Nothing is signed by a developer whom Apple or Microsoft know yet.
+  that. Nothing is signed by a developer whom Apple or Microsoft know yet.
 
 - **`studio-core` has no interface**, so that all of it is tested without one: a list of
   strokes in, a file out.

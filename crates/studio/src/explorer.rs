@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use lumen::archive;
 use rune::{Icon, PointerPress, TextEdit, Tx};
 use rune_kit::MenuItem;
 use studio_core::sprite::SpriteFile;
@@ -541,7 +542,10 @@ impl App {
     }
 
     /// What is let go over the window from elsewhere: a game is opened.
-    pub fn open_dropped(&mut self, paths: &[PathBuf]) {
+    pub fn open_dropped(&mut self, paths: &[PathBuf], tx: &mut Tx) {
+        if let Some(package) = paths.iter().find(|it| archive::is_archive(it)) {
+            return self.open_package(package, tx);
+        }
         let game = |it: &&PathBuf| it.join("main.gs").is_file();
         let of_main = || {
             let main = paths.iter().find(|it| it.file_name().is_some_and(|it| it == "main.gs"))?;

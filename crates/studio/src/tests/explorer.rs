@@ -312,7 +312,7 @@ fn files_from_elsewhere_are_taken_in_and_a_game_is_opened() {
     window.update(|app, _| app.take_in(&[other.0.join("resources/hit.wav")], ""));
     settle(&mut window);
     assert_eq!(opened(&window), "hit.wav");
-    window.update(|app, _| app.open_dropped(std::slice::from_ref(&other.0)));
+    window.update(|app, tx| app.open_dropped(std::slice::from_ref(&other.0), tx));
     settle(&mut window);
     let folder = window.state.project.as_ref().unwrap().folder.clone();
     assert_eq!(folder, fs::canonicalize(&other.0).unwrap());

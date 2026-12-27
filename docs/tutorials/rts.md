@@ -5294,8 +5294,8 @@ What you change here is forgotten when the game ends. When a number feels right,
 
 ## 16. Hand it to somebody
 
-Choose *Export Game…* (⇧⌘B) and a place for it. What comes out is a single file with the whole game in it: an app on a
-Mac, an `.exe` on Windows, a program on Linux. It is for the system that you export it on, and whoever plays it needs
+Choose *Build Game…* (⇧⌘B), the systems it is for, and a place for it. What comes out is one file for each of them
+with the whole game in it: an app for every Mac, an `.exe` for Windows, a program for Linux. Whoever plays it needs
 neither Lumen nor Studio.
 
 ![Dust and Ore](rts/finished.png)

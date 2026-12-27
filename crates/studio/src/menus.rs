@@ -64,7 +64,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     let games: Vec<Line> = app.settings.games.iter().take(GAMES).cloned().map(Line::Game).collect();
     let mut file = acts(&[NewFile, NewTab]);
     file.push(More("New", acts(&new)));
-    file.extend([Gap, act(New), act(Open)]);
+    file.extend([Gap, act(New), act(Open), act(OpenPackage)]);
     if !games.is_empty() {
         file.push(More("Open Recent", games));
     }
@@ -98,7 +98,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     go.extend([Gap, text(TextAct::Back), text(TextAct::Forth), Gap]);
     go.extend([act(NextFile), act(LastFile)]);
     go.extend([act(NextPage), act(LastPage)]);
-    let game = vec![act(Play), act(Stop), Gap, act(Export), Gap, act(ReadAgain), act(ShowFolder)];
+    let game = vec![act(Play), act(Stop), Gap, act(Build), Gap, act(ReadAgain), act(ShowFolder)];
     let mut all = vec![
         ("", vec![act(Settings)]),
         ("File", file),

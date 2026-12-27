@@ -2,6 +2,7 @@
 
 use crate::archive::{self, ENTRY};
 use crate::engine::VERSION;
+use crate::players::{self, System};
 use crate::{assets, play, terminal};
 use ghost_lang::host::nearest;
 use std::ffi::OsString;
@@ -11,7 +12,7 @@ const HELP: &str = "\
 Usage:
 
     lumen [flags] [file|directory|archive]
-    lumen build <directory> [-o game]
+    lumen build <directory> [--target mac|windows|linux] [-o game]
     lumen package <directory> [-o game.lumen]
     lumen mcp [directory]
 
@@ -37,12 +38,14 @@ Running a game:
 
 Shipping a game:
 
-    lumen build mygame -o mygame
+    lumen build mygame
 
-            Build a standalone executable with the engine and the
-            game in one file. Players just run it. Builds for the
-            machine it runs on.
-            On a Mac, `-o Game.app` makes an app.
+            Build a game that runs without Lumen, with the engine in
+            it. Players just open it: an app on a Mac, an .exe on
+            Windows and a program on Linux.
+            `--target windows` builds for another system. The Lumen
+            that comes with Lumen Studio has every system, and a game
+            for Macs, which runs on all of them, is built on one.
 
     lumen package mygame -o mygame.lumen
 
@@ -171,8 +174,10 @@ fn find_here() -> Result<PathBuf, String> {
 
 /// Makes one file of a game.
 fn ship(command: &str, arguments: &[OsString]) -> Result<i32, String> {
-    let usage = || format!("usage: lumen {command} <directory> [-o output]");
-    let (mut folder, mut output) = (None, None);
+    let is_build = command == "build";
+    let target = if is_build { " [--target mac|windows|linux]" } else { "" };
+    let usage = || format!("usage: lumen {command} <directory>{target} [-o output]");
+    let (mut folder, mut output, mut system) = (None, None, System::HERE);
     let mut arguments = arguments.iter();
     while let Some(argument) = arguments.next() {
         let text = argument.to_string_lossy();
@@ -180,6 +185,11 @@ fn ship(command: &str, arguments: &[OsString]) -> Result<i32, String> {
             output = Some(PathBuf::from(arguments.next().ok_or_else(usage)?));
         } else if let Some(path) = text.strip_prefix("-o=") {
             output = Some(PathBuf::from(path));
+        } else if is_build && text == "--target" {
+            let word = arguments.next().ok_or_else(usage)?.to_string_lossy();
+            system = System::ALL.into_iter().find(|it| it.word() == word).ok_or_else(|| {
+                format!("can't build for `{word}`; a target is `mac`, `windows` or `linux`")
+            })?;
         } else if text.starts_with('-') || folder.is_some() {
             return Err(usage());
         } else {
@@ -198,9 +208,20 @@ fn ship(command: &str, arguments: &[OsString]) -> Result<i32, String> {
         archive::package(&folder, &target)?;
         (target, "packaged")
     } else {
-        let target =
-            output.unwrap_or_else(|| format!("{name}{}", std::env::consts::EXE_SUFFIX).into());
-        archive::build(&folder, &target)?;
+        if system == System::Mac && system != System::HERE {
+            return Err(archive::ONLY_ON_A_MAC.to_owned());
+        }
+        let target = output.unwrap_or_else(|| format!("{name}{}", system.ending()).into());
+        let own =
+            std::env::current_exe().map_err(|why| format!("can't find Lumen itself: {why}"))?;
+        let player = players::find(system, &own).ok_or_else(|| {
+            format!(
+                "can't build for {}, because this Lumen was installed without the other systems; \
+                 the one that comes with Lumen Studio has them",
+                system.name()
+            )
+        })?;
+        archive::build(&folder, &target, &player)?;
         (target, "built")
     };
     terminal::made(done, folder.display(), target.display());

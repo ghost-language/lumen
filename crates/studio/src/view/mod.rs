@@ -1,11 +1,11 @@
 //! What is in the window.
 
 mod auto;
+mod building;
 mod changes;
 pub mod code;
 pub mod docs;
 pub mod document;
-mod exporting;
 mod field;
 mod finding;
 mod fixing;
@@ -21,6 +21,7 @@ mod new_particles;
 mod new_song;
 mod new_sprite;
 mod new_tab;
+mod open_package;
 mod page;
 mod pages;
 pub mod palette;
@@ -127,10 +128,11 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .children(toolbar::name(app, &look))
         .child(toolbar::sidebar_button(app, &look, cx))
         .children(menus::drawn(app, &look, &mut layer))
-        .on_drop_files(|app: &mut App, paths, _| app.open_dropped(paths));
+        .on_drop_files(|app: &mut App, paths, tx| app.open_dropped(paths, tx));
     match app.over {
         Some(Over::Palette | Over::Themes) => palette::palette(app, &look, &mut layer),
         Some(Over::NewGame) => new_game::new_game(app, &look, &mut layer),
+        Some(Over::Package) => open_package::open_package(app, &look, &mut layer),
         Some(Over::NewMap) => new_map::new_map(app, &look, &mut layer),
         Some(Over::NewSound) => new_song::new_song(app, &look, &mut layer, true),
         Some(Over::NewSong) => new_song::new_song(app, &look, &mut layer, false),
@@ -144,7 +146,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     }
     new_sprite::closing(app, &look, &mut layer);
     new_sprite::throwing(app, &look, &mut layer);
-    exporting::exporting(app, &look, &mut layer);
+    building::building(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

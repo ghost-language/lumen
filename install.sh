@@ -156,6 +156,10 @@ main() {
 	"$folder/$inside" -v >/dev/null || fail "Lumen $version does not run on this computer"
 	cp "$folder/$inside" "$folder/command"
 	mv -f "$folder/command" "$home/bin/lumen"
+	# What games for other systems are made of, where `lumen` looks for it.
+	players="$(dirname "$folder/$inside")/../Resources/players"
+	rm -rf "$home/players"
+	[ ! -d "$players" ] || cp -R "$players" "$home/players"
 	if [ "$what" = Lumen ]; then
 		echo "Installed \`lumen\` $version in $home/bin"
 	else

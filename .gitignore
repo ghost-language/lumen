@@ -3,4 +3,6 @@ dist/
 # What the Build workflow makes.
 stage/
 dist-archive/
+/players/
+/games/
 .DS_Store

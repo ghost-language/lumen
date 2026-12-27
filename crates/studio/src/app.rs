@@ -26,6 +26,7 @@ use studio_core::{
 
 use crate::act;
 use crate::art::{self, Art, Asking, Editor, Popup};
+use crate::building::Building;
 use crate::camera::Camera;
 use crate::chatting::{self, Chatting};
 use crate::checking::Checking;
@@ -34,7 +35,6 @@ use crate::comparing::Comparing;
 use crate::docks::Moving;
 use crate::docs;
 use crate::explorer::{self, Explorer, Naming};
-use crate::exporting::Exported;
 use crate::files::{self, Content, Opened};
 use crate::finding::Finding;
 use crate::fixing::Fixing;
@@ -88,6 +88,8 @@ pub enum Over {
     /// The color themes, each of which is seen while it is the one that is chosen.
     Themes,
     NewGame,
+    /// A `.lumen` file is opened.
+    Package,
     NewSprite,
     NewTiles,
     NewMap,
@@ -228,8 +230,10 @@ pub struct App {
     /// Where they are kept, and what is there.
     pub settings_file: Option<PathBuf>,
     kept: Settings,
-    /// The game that is being exported, or was.
-    pub export: Option<Exported>,
+    /// The build of the game that is asked for or runs, or how it went.
+    pub building: Option<Building>,
+    /// The `.lumen` file that is being opened.
+    pub package: Option<PathBuf>,
     /// Whether the window has been told if it is dark.
     is_dressed: bool,
     /// Whether something changed by itself when it was looked at last.
@@ -255,8 +259,15 @@ impl App {
         let last = settings.games.first().filter(|_| !settings.is_starting_empty);
         let last = last.filter(|game| game.join("main.gs").is_file()).cloned();
         let mut app = App::new(settings, file);
-        if let Some(folder) = rune::extra_args().first().map(PathBuf::from).or(last) {
+        let named = rune::extra_args().first().map(PathBuf::from);
+        // A package has to be put into a folder first, which is asked for.
+        let package = named.clone().filter(|it| lumen::archive::is_archive(it) && it.is_file());
+        if let Some(folder) = named.filter(|_| package.is_none()).or(last) {
             app.open_project(&folder);
+        }
+        if let Some(package) = package {
+            app.over = Some(Over::Package);
+            app.offer_package(&package);
         }
         app
     }
@@ -346,7 +357,8 @@ impl App {
             sought: TextEdit::new(""),
             weights: [SelectState::new(); 2],
             settings_file,
-            export: None,
+            building: None,
+            package: None,
             is_dressed: false,
             was_moving: false,
             waker: None,
@@ -399,7 +411,7 @@ impl App {
             | has_told
             | self.follow_checking(tx)
             | self.follow_comparing()
-            | self.follow_export()
+            | self.follow_build()
             | self.follow_searching(tx)
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
@@ -815,6 +827,7 @@ impl App {
                 Over::Palette
                 | Over::Themes
                 | Over::NewGame
+                | Over::Package
                 | Over::NewSprite
                 | Over::NewTiles
                 | Over::NewMap
@@ -1151,7 +1164,7 @@ impl App {
         });
     }
 
-    fn ask_for_folder(&mut self, title: &str, tx: &mut Tx, act: fn(&mut App, PathBuf)) {
+    pub fn ask_for_folder(&mut self, title: &str, tx: &mut Tx, act: fn(&mut App, PathBuf)) {
         let options = FileDialogOptions {
             title: title.to_owned(),
             directory: Some(self.games_folder()),
@@ -1247,7 +1260,7 @@ impl App {
     /// The keys that work everywhere.
     pub fn on_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() || self.export.is_some() || !self.explorer.throwing.is_empty() {
+        if self.closing.is_some() || self.building.is_some() || !self.explorer.throwing.is_empty() {
             return false;
         }
         if self.over.is_some() {
@@ -1628,18 +1641,27 @@ pub const SCENES: &[Scene] = &[
         app.change_song(|it| it.choose_track(3));
     }),
     ("song-drums", |app| app.sample_song(song::demo::meadow(), 3.3)),
-    ("exporting", |app| {
+    ("build", App::sample_build),
+    ("build-here", App::ask_for_build),
+    ("open-package", |app| {
+        app.over = Some(Over::Package);
+        app.offer_package(Path::new("/home/ada/Downloads/Moss Garden.lumen"));
+    }),
+    ("built-all", |app| {
+        let made = [".app", ".exe", ".x86_64", ".lumen"];
+        let made = made.map(|it| format!("Moss Garden{it}").into());
+        app.building = Some(Building::Done(made.into()));
+    }),
+    ("building", |app| {
         let (tell, answer) = std::sync::mpsc::channel();
         // As long as somebody could answer, it runs.
         std::mem::forget(tell);
-        app.export = Some(Exported::Running { to: "Moss Garden".into(), answer });
+        app.building = Some(Building::Running { answer });
     }),
-    ("exported", |app| app.export = Some(Exported::Done("Moss Garden".into()))),
-    ("export-failed", |app| {
-        app.export = Some(Exported::Failed(
-            "can't find `/home/ada/lumen/target/release/lumen`, which is needed to export games. \
-             Reinstall Lumen Studio"
-                .to_owned(),
+    ("built", |app| app.building = Some(Building::Done(vec!["Moss Garden.app".into()]))),
+    ("build-failed", |app| {
+        app.building = Some(Building::Failed(
+            "Windows: can't write `/home/ada/Games/Moss Garden.exe`: Permission denied".to_owned(),
         ));
     }),
     ("new-sound", |app| app.over = Some(Over::NewSound)),

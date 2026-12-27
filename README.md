@@ -124,16 +124,20 @@ Asset paths (`new Image(path)`, `new Font(path, size)`, `new Source(path)`,
 A game is a folder. To hand it to someone who does not have Lumen, build it.
 
 ```bash
-lumen build mygame -o mygame            # a standalone executable; players just run it
-lumen package mygame -o mygame.lumen    # one file; players run `lumen mygame.lumen`
+lumen build mygame                      # a game that players just run
+lumen build mygame --target windows     # the same for another system: mac, windows or linux
+lumen package mygame                    # one file; players run `lumen mygame.lumen`
 ```
 
-On a Mac, `-o "My Game.app"` makes an app. On Windows, end the name with `.exe`. Files and folders
-whose names start with a dot, such as `.git`, are left out. In Lumen Studio use *Export Game…*.
+`-o` names the file. A game for Macs is an app that runs on both kinds of them, and is built on a Mac. The
+`lumen` that comes with Lumen Studio builds for every system. Files and folders whose names start with a dot,
+such as `.git`, are left out. In Lumen Studio use *Build Game…*, and *Open Package…* to edit the game in
+a `.lumen` file.
 
 A `.lumen` file is a zip of the game's sources and assets with `main.gs` at
-the root. `build` appends that archive to a copy of the Lumen binary, so the
-result is one file with both the engine and the game in it.
+the root. `build` appends that archive to a copy of the Lumen binary for that system, so the
+result is one file with both the engine and the game in it. An app for the Mac has it in its
+`Resources` instead.
 
 On macOS a built binary is re-signed with an ad-hoc signature as the last step,
 because appending anything to an executable invalidates its existing signature
@@ -348,10 +352,6 @@ Lumen can now carry a real game from an empty folder to a file you hand someone.
 build, in Ghost and nothing else. What follows is an honest account of what is
 still missing, roughly in the order it will bite.
 
-**Cross-compiling.** `lumen build` appends the game to a copy of the Lumen that is
-running, so it builds for the machine it runs on. There is no way yet to build a
-Windows executable from a Mac.
-
 **Text input polish.** The pieces are there — `keyboard.startTextInput()` and the
 `textinput` callback — but every game that wants a name entry field has to build
 caret movement, selection, and clipboard handling itself.
@@ -360,7 +360,7 @@ caret movement, selection, and clipboard handling itself.
 top-down RPG and most puzzle games, and covers nothing that needs slopes, joints,
 or stacking.
 
-None of that stops a game shipping today on the platform it was built on. It is
+None of that stops a game shipping today. It is
 the difference between an engine that works and one that gets out of your way.
 
 ## Differences from LÖVE

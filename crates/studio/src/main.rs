@@ -6,6 +6,7 @@
 mod act;
 mod app;
 mod art;
+mod building;
 mod camera;
 mod chatting;
 mod checking;
@@ -16,7 +17,6 @@ mod docks;
 mod docs;
 mod document;
 mod explorer;
-mod exporting;
 mod files;
 mod finding;
 mod fixing;
@@ -100,6 +100,8 @@ fn main() {
         .chrome(chrome)
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
+        // What is opened with the app in the Finder.
+        .on_open_files(App::open_dropped)
         .on_close(|app, _| app.close());
     // Elsewhere there is no place for one that isn't in the window.
     if cfg!(target_os = "macos") {
