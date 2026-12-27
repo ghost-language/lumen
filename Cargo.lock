@@ -240,7 +240,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lumen"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "ghost-lang",
  "gilrs",
@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-cli"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "lumen",
  "lumen-tools",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "lumen-tools"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "ghost-lang",
  "lumen",
@@ -1317,7 +1317,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "studio"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "ghost-lang",
  "lumen",
@@ -1334,7 +1334,7 @@ dependencies = [
 
 [[package]]
 name = "studio-chat"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "lumen-tools",
  "rune-http",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "studio-core"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "ghost-lang",
  "regex",
