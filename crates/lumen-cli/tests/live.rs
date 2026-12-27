@@ -479,7 +479,7 @@ fn paint(pixel: Pixel) -> vec4f { return numbers.tint * numbers.much * numbers.m
 #[test]
 fn a_font_is_read_again_for_what_is_written_in_it() {
     let folder = Folder::new("font");
-    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../lumen/resources");
     let copy = |folder: &Folder, name: &str| {
         std::fs::copy(fonts.join(name), folder.0.join("mine.ttf")).unwrap();
     };

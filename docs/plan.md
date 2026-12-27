@@ -48,7 +48,7 @@ runs. These follow from that, and every feature is measured against them:
 5. One page has the keys, and the panels are about it. One that has nothing to say about it isn't
    there. The other files that are open are tabs over the page, or on pages beside it. What is used rarely is in the command palette and not on the screen.
 
-**Not in it:** 3D, visual scripting, an asset store, accounts, plug-ins, building for
+**Not in it:** 3D, visual scripting, an asset store, accounts of our own, plug-ins, building for
 another platform than the one it runs on.
 
 ## 2. What it is built with
@@ -237,12 +237,30 @@ is of something that isn't there, and when an example has a mistake. What an edi
 writes comes from the same entries. A game's own classes have pages too, made from how they are declared
 and the `///` comments over them (`game_docs.rs` in the core), and made again as somebody writes.
 
+### Working with an AI
+Two things for 1.0, on the same tools (`crates/lumen-tools`).
+
+**An MCP server, `lumen mcp`. Built** ([mcp.md](mcp.md)). Claude Code, Codex, VS Code and others look things up in the
+documentation, check a game, play it step by step and see pictures of it, and draw sprites. It is written by hand on
+standard input and output, for the version of July 2026 and those before it: the official crate would bring tokio and
+opens nothing that we need. It has no tool for what every such app does itself, such as changing a text.
+
+**A chat in Lumen Studio**, in the manner of Copilot in VS Code: a panel that is out of the way until it is used, which knows
+the open file, what is selected and the current errors, and shows each change to keep or to undo.
+
+- Any number of providers: OpenAI, Anthropic, Google, Ollama, and any address that speaks the same as one of them.
+- With an API key, which is kept in the Keychain and never in a game's folder. With a login where the provider allows one to
+  an app like ours: ChatGPT, OpenRouter. **There is no login with a Claude account**, which Anthropic doesn't allow to other apps,
+  and none with Google's: those two take a key.
+- Not in 1.0: images and music that are generated, and completions while somebody types.
+
 ## 5. How it is put together
 
 ```
 the app               windows, panels, the Kit, input           → Rune
   └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, and four of Rune's
                                                                    small crates: PNG, JPEG, ZIP and JSON
+  └ lumen-tools       what an AI can do with a game           → lumen, studio-core
   └ lumen             runs and draws the game, in a process of its own
 ```
 
@@ -256,7 +274,7 @@ the app               windows, panels, the Kit, input           → Rune
 - **A game that is given to others is made of the small `lumen`**, which is a second program in the
   app. `lumen build` copies the program it is into the game, so with everything in one program every
   game would carry the editor. *Export the game* starts it. It is also what `lumen` on a terminal is: the installer puts it there.
-- **The engine, `studio-core` and the app are three crates of one workspace**: one version, one
+- **The engine, `studio-core`, the tools for an AI, the `lumen` program and the app are crates of one workspace**: one version, one
   commit of Rune, one release. `package.sh` makes what is downloaded, on every change of `main`, and
   `package_test.sh` tries it. The beta is only packed for Macs, until it is tried on more than
   that; `build.yml` has the other systems as comments. Nothing is signed by a developer whom Apple or Microsoft know yet.

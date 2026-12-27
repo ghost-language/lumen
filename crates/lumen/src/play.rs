@@ -11,6 +11,7 @@ use crate::paint::Painter;
 use crate::paint::gpu::Gpu;
 use crate::paint::software::Software;
 use crate::sound::Sound;
+use crate::steps;
 use crate::terminal::warn;
 use rune_window::application::ApplicationHandler;
 use rune_window::cursor::CursorIcon;
@@ -43,6 +44,9 @@ pub fn run(main: &Path, watches: bool) -> Result<i32, String> {
         _ => PathBuf::from("."),
     };
     let headless = std::env::var("LUMEN_HEADLESS").ok().filter(|how| !["", "0"].contains(&&**how));
+    if let Ok(word) = std::env::var(steps::STEPS) {
+        return steps::run(main, folder, word, headless.as_deref().is_some_and(|how| how != "gpu"));
+    }
     if Screen::is_wanted() {
         return run_in_editor(main, folder, headless.is_some());
     }

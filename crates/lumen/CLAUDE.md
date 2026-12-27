@@ -1,6 +1,7 @@
 # The engine
 
-This is about `crates/lumen`: the engine, and the `lumen` command. Paths that begin with
+This is about `crates/lumen`: the engine, and what the `lumen` command does with a game. The program itself is in
+`crates/lumen-cli`, which adds what the engine doesn't know of. Paths that begin with
 `src/`, `tests/` or `resources/` are in here, and all others are from the top of the repository.
 
 ## Build and Development Commands
@@ -8,7 +9,7 @@ This is about `crates/lumen`: the engine, and the `lumen` command. Paths that be
 ```bash
 make build              # target/release/lumen
 make run EXAMPLE=60_rpg # build and run an example
-cargo test -p lumen     # unit tests, small games, and every example played at random
+cargo test -p lumen -p lumen-cli   # unit tests, small games, and every example played at random
 make examples           # run every example for a few seconds, without a window
 make check              # fmt, clippy, test, examples: what CI runs, for the editor too
 ```
@@ -21,10 +22,11 @@ make check              # fmt, clippy, test, examples: what CI runs, for the edi
 Lumen is a game engine that runs games written in Ghost. A game is a folder with
 a `main.gs` in it defining callbacks; Lumen drives them.
 
-- `main.rs`, `cli.rs`: the command. `archive.rs` packages a game, and appends one to
+- `cli.rs`: the command. `archive.rs` packages a game, and appends one to
   the program for `lumen build`.
 - `play.rs`: the window and its events. `game.rs`: starts a game, calls its callbacks,
   keeps time, and is all that a run without a window needs.
+- `steps.rs`: plays a game by steps that another program sends, for `play_game` in `crates/lumen-tools`.
 - `mach.rs`: makes room for a game in a program for the Mac, which has to be signed.
 - `engine.rs`: `Engine`, what every module and object shares, as an `Rc` with cells
   inside. **Never hold a borrow of one across a call into Ghost**: the game may call
@@ -82,11 +84,11 @@ built-in font.
 
 ### Tests
 
-`tests/everything/main.gs` calls every function and method there is: a new one goes in
-there. `tests/games.rs` runs it and the reports, `package` and `build` through the real
+`tests/everything/main.gs` in `crates/lumen-cli` calls every function and method there is: a new one goes in
+there. `tests/games.rs` there runs it and the reports, `package` and `build` through the real
 program. `tests/restart.rs` starts games again: whatever an `Engine` keeps has to be in
 `Engine::reset`, too. `src/live.rs` changes a game while it runs and talks to the editor
-that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` does both. What a
+that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` beside it does both. What a
 game has loaded from a file has to be read again in `Game::reread`. `src/synth/` is the
 synthesizer: `Song` is what a `.song` and a `.sound` hold, `file.rs` reads and writes them, and
 `Player` plays one. It is `pub` because the editor plays with it, so that what somebody hears

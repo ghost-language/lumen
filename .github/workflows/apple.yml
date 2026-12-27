@@ -49,7 +49,7 @@ jobs:
         cache: test
 
     - name: Test the engine
-      run: cargo test --locked -p lumen
+      run: cargo test --locked -p lumen -p lumen-cli -p lumen-tools
 
     - name: Test the app
       run: cargo test --locked -p studio -p studio-core

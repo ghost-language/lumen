@@ -29,7 +29,7 @@ jobs:
         part: [engine, app]
         include:
           - part: engine
-            crates: -p lumen
+            crates: -p lumen -p lumen-cli -p lumen-tools
           - part: app
             crates: -p studio -p studio-core
     env:

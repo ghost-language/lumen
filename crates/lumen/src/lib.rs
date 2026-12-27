@@ -40,6 +40,7 @@ pub mod report;
 pub mod shader;
 pub mod sound;
 pub mod sprite;
+pub mod steps;
 pub mod synth;
 pub mod terminal;
 pub mod text;

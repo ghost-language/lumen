@@ -232,6 +232,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumen-cli"
+version = "1.0.0-beta.2"
+dependencies = [
+ "lumen",
+ "lumen-tools",
+ "rune-json",
+]
+
+[[package]]
+name = "lumen-tools"
+version = "1.0.0-beta.2"
+dependencies = [
+ "ghost-lang",
+ "lumen",
+ "rune-json",
+ "studio-core",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1208,6 +1227,7 @@ version = "1.0.0-beta.2"
 dependencies = [
  "ghost-lang",
  "lumen",
+ "lumen-tools",
  "rune",
  "rune-codecs",
  "rune-jpeg",

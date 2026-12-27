@@ -13,6 +13,7 @@ Usage:
     lumen [flags] [file|directory|archive]
     lumen build <directory> [-o game]
     lumen package <directory> [-o game.lumen]
+    lumen mcp [directory]
 
 Flags:
 
@@ -47,11 +48,32 @@ Shipping a game:
 
             Build a single-file archive. Players run it with
             `lumen mygame.lumen`.
+
+Working with an AI:
+
+    lumen mcp
+
+            Start an MCP server for the games in the working directory.
+            Claude Code, Codex, VS Code and others start it themselves:
+            tell them the command `lumen` with the argument `mcp`.
 ";
+
+/// Another thing that the command can do, which the engine knows nothing of.
+pub struct Extra {
+    /// What it is called after `lumen`.
+    pub name: &'static str,
+    /// Does it, and answers what the process ends with.
+    pub run: fn(&[OsString]) -> Result<i32, String>,
+}
 
 /// Does what the arguments say, and answers what the process ends with.
 pub fn run(arguments: Vec<OsString>) -> i32 {
-    match try_run(arguments) {
+    run_with(arguments, &[])
+}
+
+/// The same for a program that can do more.
+pub fn run_with(arguments: Vec<OsString>, extras: &[Extra]) -> i32 {
+    match try_run(arguments, extras) {
         Ok(status) => status,
         Err(why) => {
             terminal::complain(why);
@@ -60,7 +82,7 @@ pub fn run(arguments: Vec<OsString>) -> i32 {
     }
 }
 
-fn try_run(arguments: Vec<OsString>) -> Result<i32, String> {
+fn try_run(arguments: Vec<OsString>, extras: &[Extra]) -> Result<i32, String> {
     // A game that is in here gets everything else for itself.
     match archive::unpack_own() {
         Ok(None) => {}
@@ -76,6 +98,9 @@ fn try_run(arguments: Vec<OsString>) -> Result<i32, String> {
         Some("-v" | "--version" | "-version") => {
             println!("lumen {VERSION}");
             Ok(0)
+        }
+        Some(name) if let Some(extra) = extras.iter().find(|it| it.name == name) => {
+            (extra.run)(&arguments[1..])
         }
         Some(command @ ("package" | "build")) => ship(command, &arguments[1..]),
         Some("--watch") => match arguments.get(1) {

@@ -2,11 +2,11 @@
 //! asked about a name leads there.
 
 use std::ops::Range;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
 use studio_core::code::{Meaning, text_in};
-use studio_core::docs::{Doc, Docs, PLACE, Shelf, Spot};
+use studio_core::docs::{Doc, Docs, PLACE, Spot};
 use studio_core::game_docs::{self, Written};
 use studio_core::{File, Kind};
 
@@ -57,39 +57,7 @@ impl Reading {
 
 /// Every page that comes with Lumen.
 pub fn docs() -> &'static Arc<Docs> {
-    static DOCS: OnceLock<Arc<Docs>> = OnceLock::new();
-    DOCS.get_or_init(|| {
-        let of_ghost = ghost_lang::reference::PAGES.iter().map(|(path, text)| {
-            let shelf = match path.split('/').nth(1) {
-                Some("modules") => Shelf::GhostModules,
-                Some("values") => Shelf::GhostValues,
-                _ if *path == "tour.md" => Shelf::Start,
-                _ => Shelf::Ghost,
-            };
-            (format!("ghost/{path}"), shelf, *text)
-        });
-        let of_lumen = lumen::modules::PAGES.iter().map(|(path, text)| {
-            let shelf = match path.split('/').nth(1) {
-                Some("modules") => Shelf::LumenModules,
-                Some("classes") => Shelf::LumenClasses,
-                _ => Shelf::Start,
-            };
-            (format!("lumen/{path}"), shelf, *text)
-        });
-        let own = [
-            ("files", include_str!("../../../docs/files.md")),
-            ("code", include_str!("../../../docs/code.md")),
-            ("sprites", include_str!("../../../docs/sprites.md")),
-            ("maps", include_str!("../../../docs/maps.md")),
-            ("sounds", include_str!("../../../docs/sounds.md")),
-            ("particles", include_str!("../../../docs/particles.md")),
-            ("fonts", include_str!("../../../docs/fonts.md")),
-            ("pixel-fonts", include_str!("../../../docs/pixel-fonts.md")),
-            ("panels", include_str!("../../../docs/panels.md")),
-        ];
-        let own = own.map(|(name, text)| (format!("editor/{name}.md"), Shelf::Editor, text));
-        Arc::new(Docs::new(of_lumen.chain(of_ghost).chain(own)))
-    })
+    lumen_tools::docs::all()
 }
 
 /// Whether the path of a tab is that of a page of the documentation.

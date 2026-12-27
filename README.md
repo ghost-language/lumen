@@ -38,6 +38,17 @@ cargo run -- examples/60_rpg
 A game is a folder with a `main.gs` file. Lumen Studio doesn't add project files of its own. See
 [docs/editor.md](docs/editor.md) for its features and keyboard shortcuts.
 
+## Working with an AI
+
+`lumen mcp` is an MCP server for Claude Code, Codex, VS Code and other AI apps. It looks things up in the documentation,
+finds mistakes, plays the game and looks at it, and draws sprites. In the folder of your game:
+
+```bash
+claude mcp add lumen -- lumen mcp
+```
+
+See [docs/mcp.md](docs/mcp.md) for other apps and what it can do.
+
 ## Installation
 
 The beta is only built for Macs for now, with an Apple or an Intel processor. On other systems,
@@ -82,7 +93,9 @@ make check                  # formatting, lints, tests and every example
 
 | Folder | |
 | --- | --- |
-| `crates/lumen` | the engine, and the `lumen` command |
+| `crates/lumen` | the engine |
+| `crates/lumen-cli` | the `lumen` command |
+| `crates/lumen-tools` | what an AI can do with a game, and the MCP server |
 | `crates/studio` | Lumen Studio |
 | `crates/studio-core` | the parts of Lumen Studio that work without an interface |
 | `docs`, `examples` | documentation and example games |
