@@ -16,7 +16,7 @@ lumen = { path = "crates/lumen" }
 lumen-tools = { path = "crates/lumen-tools" }
 studio-chat = { path = "crates/studio-chat" }
 # Without its default features it is only what reads a program, with no server and no time zones.
-ghost-lang = { git = "https://github.com/ghost-language/ghost", rev = "563dc57832bcce41484d59e8152658cc9715dd4b", default-features = false }
+ghost-lang = { git = "https://github.com/ghost-language/ghost", rev = "31c40ad58238850ecf7492dbc74ba8588f9e2042", default-features = false }
 # Safe connections for the chat, exactly as Ghost has them for `fetch()`.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1.0"
