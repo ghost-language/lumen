@@ -5,8 +5,9 @@
 //! cargo bench -p lumen -- examples/60_rpg # one game
 //! ```
 //!
-//! The first number is what half of the frames stay under. The second is the longest one, which is
-//! what a player sees as a jerk.
+//! The first number is what half of the frames stay under, and the second the mean, which has a part
+//! in it of work that only some frames have. The last is the longest one, which is what a player sees
+//! as a jerk.
 
 use lumen::engine::{Engine, Nowhere, SIZE};
 use lumen::game::Game;
@@ -20,7 +21,8 @@ use std::time::{Duration, Instant};
 const WARM: usize = 60;
 const TIMED: usize = 400;
 
-const GAMES: [&str; 5] = [
+const GAMES: [&str; 6] = [
+    BATTLE,
     "benchmarks/bunnies",
     "benchmarks/shapes",
     "benchmarks/text",
@@ -28,22 +30,27 @@ const GAMES: [&str; 5] = [
     "examples/70_rts",
 ];
 
+/// This one has only its beginning in its folder. Everything else is that of a game.
+const BATTLE: &str = "benchmarks/battle";
+const BATTLE_IN: &str = "examples/70_rts";
+
 fn main() {
     let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     // Cargo adds a flag of its own.
     let asked: Vec<String> = std::env::args().skip(1).filter(|it| !it.starts_with('-')).collect();
     let games = if asked.is_empty() { GAMES.map(String::from).to_vec() } else { asked };
-    println!("{:24}{:>10}{:>10}", "", "half", "longest");
+    println!("{:24}{:>10}{:>10}{:>10}", "", "half", "mean", "longest");
     for name in games {
-        let [half, longest] = time(&top.join(&name)).map(|time| time.as_secs_f64() * 1000.0);
-        println!("{name:24}{half:7.2} ms{longest:7.2} ms");
+        let [half, mean, longest] = time(&top, &name).map(|time| time.as_secs_f64() * 1000.0);
+        println!("{name:24}{half:7.2} ms{mean:7.2} ms{longest:7.2} ms");
     }
 }
 
-fn time(folder: &Path) -> [Duration; 2] {
+fn time(top: &Path, name: &str) -> [Duration; 3] {
     let size = SIZE.map(|side| side as u32);
-    let folder: PathBuf = folder.canonicalize().expect("there is such a game");
-    let main = folder.join("main.gs");
+    let find = |name| -> PathBuf { top.join(name).canonicalize().expect("there is such a game") };
+    let main = find(name).join("main.gs");
+    let folder = find(if name == BATTLE { BATTLE_IN } else { name });
     let engine = Engine::new(
         folder,
         Box::new(Nothing(0)),
@@ -63,7 +70,8 @@ fn time(folder: &Path) -> [Duration; 2] {
     }
     let mut times = times.split_off(WARM);
     times.sort_unstable();
-    [times[times.len() / 2], times[times.len() - 1]]
+    let mean = times.iter().sum::<Duration>() / TIMED as u32;
+    [times[TIMED / 2], mean, times[TIMED - 1]]
 }
 
 /// A painter that paints nothing.
