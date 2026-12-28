@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use rune::{Cx, El, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ScrollBar};
 
-use super::panels::files::{icon_of, name_of};
+use super::panels::files::name_of;
 use super::toolbar::TALL;
 use super::{
     changes, code, docs, document, font, map, new_tab, particles, playing, preview, song, sound,
@@ -15,6 +15,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::files::Content;
 use crate::icons;
+use crate::kinds;
 use crate::parts::{at_once, line};
 use crate::tabs::Shown;
 use crate::theme::*;
@@ -195,7 +196,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),
         Content::Nothing(why) => {
-            let empty = look.empty(icon_of(&opened.file), "Nothing to show", why);
+            let empty = look.empty(kinds::of(&opened.file).image, "Nothing to show", why);
             col().key("nothing").w_full().h_full().center().pb(TALL).child(empty)
         }
     };

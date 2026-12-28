@@ -29,6 +29,8 @@ pub struct Searching {
     pub words: TextEdit,
     pub with: TextEdit,
     pub search: Search,
+    /// The folder that it is looked for in, instead of the whole game.
+    pub folder: Option<String>,
     pub looked: Looked,
     /// The name whose uses are listed, instead of what was typed.
     pub uses: Option<String>,
@@ -41,7 +43,7 @@ pub struct Searching {
     /// What was replaced last, which can be taken back.
     pub done: Option<Done>,
     due: Option<Instant>,
-    running: Option<Receiver<(Search, Looked)>>,
+    running: Option<Receiver<(Search, Option<String>, Looked)>>,
 }
 
 /// Something that was written into files.
@@ -115,6 +117,19 @@ impl App {
         self.in_window(home, tx, |tx| tx.focus_when_shown(WORDS, false));
     }
 
+    /// Opens the panel to look for something in a folder only. The game's own has no path, and is all
+    /// of it.
+    pub fn search_in(&mut self, folder: &str, tx: &mut Tx) {
+        self.begin_searching(false, tx);
+        self.search_only(Some(folder.to_owned()).filter(|it| !it.is_empty()));
+    }
+
+    /// Looks for the same in a folder, or in the whole game.
+    pub fn search_only(&mut self, folder: Option<String>) {
+        self.searching.folder = folder;
+        self.change_searching(|_| {});
+    }
+
     /// Closes the panel. What was typed is there again the next time.
     pub fn end_searching(&mut self, tx: &mut Tx) {
         self.end_uses();
@@ -166,12 +181,12 @@ impl App {
         let mut is_new = false;
         if let Some(running) = &self.searching.running {
             match running.try_recv() {
-                Ok((search, looked)) => {
+                Ok((search, folder, looked)) => {
                     let it = &mut self.searching;
                     it.running = None;
                     is_new = true;
                     // While it was looked for, somebody may have typed on.
-                    if search == it.search {
+                    if search == it.search && folder == it.folder {
                         if looked != it.looked {
                             it.at = None;
                         }
@@ -203,6 +218,8 @@ impl App {
         }
         let Some(project) = &self.project else { return };
         let it = &mut self.searching;
+        // A folder that is gone would never have anything in it again.
+        it.folder.take_if(|it| !project.has(it));
         let finder = it.search.finder();
         it.why = finder.as_ref().err().cloned();
         let Ok(Some(finder)) = finder else {
@@ -211,7 +228,13 @@ impl App {
             return;
         };
         let files = project.files.iter().filter(|it| code::is_written(it));
-        let paths: Vec<String> = files.map(|it| it.path.clone()).collect();
+        let only = it.folder.clone();
+        let is_meant = |path: &str| {
+            let own = only.as_ref().map(|it| path.strip_prefix(it.as_str()));
+            own.is_none_or(|it| it.is_some_and(|it| it.starts_with('/')))
+        };
+        let files = files.map(|it| it.path.clone()).filter(|it| is_meant(it));
+        let paths: Vec<String> = files.collect();
         let (folder, search) = (project.folder.clone(), it.search.clone());
         let (texts, waker) = (self.open_texts(), self.waker());
         let (tell, running) = channel();
@@ -219,7 +242,7 @@ impl App {
         thread::spawn(move || {
             let looked = code::look_through(&folder, &paths, &texts, &finder, MOST);
             // Nobody waits for it when the window is closed.
-            _ = tell.send((search, looked));
+            _ = tell.send((search, only, looked));
             if let Some(waker) = waker {
                 waker();
             }
@@ -230,7 +253,7 @@ impl App {
     pub fn search_here(&mut self) {
         self.searching.due = None;
         self.search_now();
-        if let Some(Ok((_, looked))) = self.searching.running.take().map(|it| it.recv()) {
+        if let Some(Ok((.., looked))) = self.searching.running.take().map(|it| it.recv()) {
             self.searching.looked = looked;
         }
     }

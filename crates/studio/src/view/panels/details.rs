@@ -1,14 +1,14 @@
 //! What is known about the file that is open, and the colours of a picture.
 
 use lumen::particles::SHAPES;
-use rune::{Color, El, Tx, col, el, icon, row, text};
+use rune::{Color, El, Tx, col, el, row, text};
 use studio_core::print::Place;
 use studio_core::{File, Kind, wave};
 
 use super::ROW;
-use super::files::icon_of;
 use crate::app::App;
 use crate::files::{Content, Opened};
+use crate::kinds;
 use crate::parts::{line, sentence};
 use crate::theme::*;
 
@@ -127,7 +127,7 @@ pub fn details(app: &App, look: &Look) -> El {
                 .center()
                 .radius(9.0)
                 .fill(look.block)
-                .child(icon(icon_of(file), 18.0).color(look.soft).a11y_hidden()),
+                .child(kinds::of(file).drawn(18.0, look)),
         )
         .child(col().grow(1.0).w(0.0).child(line(file.name(), TITLE, look.ink)).child(line(
             if file.folder().is_empty() { "In this game" } else { file.folder() },
@@ -190,7 +190,7 @@ fn use_of(by: &File, at: usize, look: &Look) -> El {
         .items_center()
         .focusable(true)
         .hover(look.hover)
-        .child(icon(icon_of(&by), 14.0).color(look.soft).a11y_hidden())
+        .child(kinds::of(&by).drawn(14.0, look))
         .child(line(&by.path, BODY, look.ink))
         .child(el().grow(1.0))
         .children(number)

@@ -105,6 +105,9 @@ If several lines are selected, the search is limited to them. The dotted button 
 Press ⇧⌘F to search the code, Markdown and data files of the game. Unsaved changes are included.
 Sprites, images, sounds, maps and tilesets aren't searched.
 
+To search one folder, right-click it in the *Files* panel and choose *Find in Folder…*. The folder is shown below the
+field. Click its **×** to search the whole game again.
+
 Click a result to open it, or press Enter and ⇧Enter to step through them. Click a file to collapse its
 results.
 

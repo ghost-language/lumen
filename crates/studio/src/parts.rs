@@ -119,8 +119,7 @@ impl Look {
     }
 
     /// The small box with an icon before a title.
-    pub fn tile(&self, image: &'static Icon) -> El {
-        let inside = icon(image, 13.0).color(self.soft);
+    pub fn tile(&self, inside: El) -> El {
         self.raise(row().size(22.0, 22.0).center().child(inside), 6.0).a11y_hidden()
     }
 

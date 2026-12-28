@@ -77,8 +77,7 @@ fn the_menu_of_a_folder_makes_things_in_it() {
     window.secondary_up(x, y);
     settle(&mut window);
     assert!(window.find_by_role("menuitem", FileAct::Trash.title()).is_ok());
-    choose(&mut window, "New");
-    choose(&mut window, "Folder…");
+    choose(&mut window, "New Folder…");
     words(&mut window, "tiles");
     type_key(&mut window, Key::Enter);
     assert!(game.0.join("resources/tiles").is_dir());
@@ -534,10 +533,130 @@ fn a_menu_closes_once_something_is_chosen() {
     assert!(!window.state.is_menu_open && window.find("typed").is_some());
     type_key(&mut window, Key::Escape);
 
-    press(&mut window, "order");
+    press(&mut window, "files-more");
     let [x, y, w, h] = window.find_by_role("menuitemradio", "Group by Type").unwrap().rect;
     window.pointer_down(x + w / 2.0, y + h / 2.0);
     window.pointer_up(x + w / 2.0, y + h / 2.0);
     settle(&mut window);
-    assert!(!window.state.is_order_open && window.state.settings.is_by_type);
+    assert!(!window.state.is_more_open && window.state.settings.is_by_type);
+}
+
+/// The lines of the menu that is open, from its top to its bottom.
+fn lines(window: &mut Runtime<App>, row: &str) -> Vec<&'static str> {
+    let (x, y) = window.find(row).unwrap_or_else(|| panic!("there is no `{row}`"));
+    window.secondary_down(x, y);
+    window.secondary_up(x, y);
+    settle(window);
+    let others = ["New File…", "New Folder…", "New Asset", "Add to Chat", "Open"];
+    let names = FileAct::ALL.map(FileAct::title).into_iter().chain(others);
+    let line = |name: &'static str| {
+        window.find_by_role("menuitem", name).ok().map(|it| (it.rect[1] as i32, name))
+    };
+    let mut all: Vec<(i32, &str)> = names.filter_map(line).collect();
+    all.sort_unstable();
+    type_key(window, Key::Escape);
+    all.into_iter().map(|it| it.1).collect()
+}
+
+#[test]
+fn the_menu_of_the_files_is_in_the_order_of_vs_code() {
+    let (_game, mut window) = several("order");
+    let reveal = FileAct::Reveal.title();
+    let trash = FileAct::Trash.title();
+    let file = lines(&mut window, "a.gs");
+    let of_file = [
+        "Open to the Side",
+        "Open in Default App",
+        reveal,
+        "Add to Chat",
+        "Cut",
+        "Copy",
+        "Copy Path",
+        "Copy Relative Path",
+        "Rename…",
+        "Duplicate",
+        trash,
+    ];
+    assert_eq!(file, of_file);
+    let folder = lines(&mut window, "resources/");
+    let begins = ["New File…", "New Folder…", "New Asset", reveal, "Find in Folder…"];
+    let of_folder = ["Cut", "Copy", "Paste"].iter().chain(&of_file[6..]);
+    assert_eq!(folder, begins.iter().chain(of_folder).copied().collect::<Vec<_>>());
+    // The game's own folder can't be cut, renamed or thrown away.
+    let game = lines(&mut window, "rest");
+    assert_eq!(game, begins.into_iter().chain(["Paste", "Copy Path"]).collect::<Vec<_>>());
+}
+
+#[test]
+fn what_is_new_goes_into_the_folder_that_is_chosen() {
+    let (game, mut window) = several("quick");
+    press(&mut window, "resources/");
+    press(&mut window, "new-file");
+    words(&mut window, "slime");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(opened(&window), "resources/slime.gs");
+    // The file that was made is chosen now, so the next goes beside it.
+    press(&mut window, "new-folder");
+    words(&mut window, "tiles");
+    type_key(&mut window, Key::Enter);
+    assert!(game.0.join("resources/tiles").is_dir());
+    press(&mut window, "a.gs");
+    press(&mut window, "new-file");
+    words(&mut window, "d");
+    type_key(&mut window, Key::Enter);
+    assert!(game.0.join("d.gs").is_file());
+
+    // One button closes every folder.
+    assert!(window.find("resources/slime.gs").is_some());
+    press(&mut window, "close-folders");
+    assert!(window.find("resources/slime.gs").is_none());
+    assert!(window.state.folders.is_empty());
+}
+
+#[test]
+fn something_is_looked_for_in_one_folder() {
+    let (game, mut window) = several("within");
+    fs::write(game.0.join("resources/words.json"), "{ \"let\": 1 }\n").unwrap();
+    fs::create_dir(game.0.join("resources-old")).unwrap();
+    fs::write(game.0.join("resources-old/more.json"), "{ \"let\": 2 }\n").unwrap();
+    window.update(|app, _| app.catch_up());
+    settle(&mut window);
+    let found = |window: &mut Runtime<App>| {
+        window.update(|app, _| app.search_here());
+        settle(window);
+        let files = &window.state.searching.looked.files;
+        files.iter().map(|it| it.0.clone()).collect::<Vec<_>>().join(" ")
+    };
+    ask(&mut window, "resources/", "Find in Folder…");
+    words(&mut window, "let");
+    assert_eq!(found(&mut window), "resources/words.json");
+    // It goes with the folder, and the whole game is a press away.
+    window.update(|app, _| {
+        let to = studio_core::Move { from: "resources".into(), to: "art".into() };
+        assert_eq!(app.put_elsewhere(to), Ok(()));
+    });
+    assert_eq!(found(&mut window), "art/words.json");
+    press(&mut window, "search-all");
+    assert_eq!(window.state.searching.folder, None);
+    assert!(found(&mut window).contains("a.gs b.gs c.gs"));
+
+    // A folder that is gone holds nobody up.
+    window.update(|app, tx| app.search_in("art", tx));
+    fs::remove_dir_all(game.0.join("art")).unwrap();
+    window.update(|app, _| app.catch_up());
+    assert!(found(&mut window).contains("main.gs"));
+    assert_eq!(window.state.searching.folder, None);
+}
+
+#[test]
+fn the_keys_of_vs_code_work_in_the_list_of_files() {
+    let (_game, mut window) = several("chords");
+    press_twice(&mut window, "a.gs");
+    press(&mut window, "b.gs");
+    type_with(&mut window, Key::Enter, Mods { ctrl: true, ..Mods::NONE });
+    assert!(window.state.tabs.is_split());
+    press(&mut window, "resources/");
+    let held = Mods { alt: true, shift: true, ..Mods::NONE };
+    type_with(&mut window, Key::Text("F".to_owned()), held);
+    assert_eq!(window.state.searching.folder.as_deref(), Some("resources"));
 }
