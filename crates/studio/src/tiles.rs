@@ -4,16 +4,17 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use rune::Pixels;
+use rune::{Icon, Pixels};
 use studio_core::map::{
-    Cell, Layout, Map, Sheet, Sides, TileDocument, TileSet, TileShape, draw, fit,
+    CELLS, Cell, Map, Sheet, Sides, TileDocument, TileSet, TileShape, draw, fit,
 };
-use studio_core::sprite::{Area, Image, from_png};
+use studio_core::sprite::{Area, Image, from_png, line};
 
 use crate::app::App;
 use crate::art::Art;
 use crate::camera::Camera;
 use crate::files::Content;
+use crate::icons;
 use crate::maps::MapArt;
 use crate::saving::{Upkeep, Work};
 use crate::sheets::Lent;
@@ -44,6 +45,28 @@ impl Mark {
         (Mark::Moving, "Animations", '4'),
         (Mark::Depth, "Depth", '5'),
         (Mark::Values, "Values", '6'),
+    ];
+}
+
+/// What a terrain is painted with. A tile has 3 by 3 cells, and the right button erases them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Painter {
+    /// One cell after the other.
+    Brush,
+    Eraser,
+    /// All cells from one to another.
+    Rectangle,
+    /// All cells of whole tiles.
+    Fill,
+}
+
+impl Painter {
+    /// Every one, with what it is called and its key, which are those of the tools for maps.
+    pub const ALL: [(Painter, &'static str, &'static Icon, char); 4] = [
+        (Painter::Brush, "Brush", &icons::PENCIL, 'b'),
+        (Painter::Eraser, "Eraser", &icons::CLEAR, 'e'),
+        (Painter::Rectangle, "Rectangle", &icons::RECTANGLE, 'u'),
+        (Painter::Fill, "Fill Tile", &icons::BUCKET, 'g'),
     ];
 }
 
@@ -102,12 +125,6 @@ impl Trial {
     }
 }
 
-/// Every shape, and where it is in the picture that has them all: 12 beside each other.
-pub fn chart() -> impl Iterator<Item = ([i32; 2], Sides)> {
-    let places = Area::new(0, 0, 12, 4).pixels();
-    places.filter_map(|at| Some((at, Layout::Blob.sides(at)?)))
-}
-
 /// What the pointer is in the middle of.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marking {
@@ -115,10 +132,8 @@ pub enum Marking {
     Solid(bool),
     /// Tiles get a flag, or lose it.
     Flag(bool),
-    /// A block becomes a terrain, or no more.
-    Block { from: [i32; 2], is_away: bool },
-    /// Single sides do.
-    Sides { is_away: bool },
+    /// Cells are painted with a terrain, or erased.
+    Paint { from: [i32; 2], is_away: bool },
     /// A block stands on its bottom, or lies flat again.
     Depth { from: [i32; 2], is_away: bool },
     /// Tiles are gone over that one shows after the other.
@@ -144,6 +159,8 @@ pub struct TilesEditor {
     /// Where the pointer is, in pixels of the picture.
     pub hover: Option<[f32; 2]>,
     pub marking: Option<Marking>,
+    /// The cells that the brush went over since the button went down.
+    stroke: Vec<[i32; 2]>,
     /// The terrain that tiles are marked with.
     pub terrain: usize,
     /// The flag that they are.
@@ -194,6 +211,7 @@ impl TilesEditor {
             is_lent: false,
             hover: None,
             marking: None,
+            stroke: Vec::new(),
             terrain: 0,
             flag: 0,
             chosen: None,
@@ -201,6 +219,11 @@ impl TilesEditor {
             upkeep: Upkeep::default(),
         };
         editor.read_picture();
+        let mut set = editor.document.set().clone();
+        if set.paint_makers(editor.grid()[0]) {
+            editor.document = TileDocument::new(set);
+            editor.try_out();
+        }
         editor
     }
 
@@ -245,7 +268,7 @@ impl TilesEditor {
 
         let mut chart = Map::new([12, 4], set.tile);
         let mut layer = chart.tile_layer(path, path);
-        for (at, sides) in self::chart() {
+        for (at, sides) in Sides::chart() {
             if let Some(tile) = terrain.with_shape(sides) {
                 layer.set(at, Cell::new(tile));
             }
@@ -316,13 +339,14 @@ impl TilesEditor {
         (is_on && grid[0] > 0 && grid[1] > 0).then_some(tile)
     }
 
-    /// Which side of its tile a place is on: -1, 0 or 1 across and down.
-    pub fn side(&self, at: [f32; 2]) -> [i32; 2] {
-        let area = self.area(self.tile(self.place(at)));
+    /// The cell that a place is in, of which each tile has 3 by 3.
+    pub fn cell(&self, at: [f32; 2]) -> [i32; 2] {
+        let place = self.place(at);
+        let area = self.area(self.tile(place));
         let (from, size) = ([area.x, area.y], [area.w, area.h]);
         [0, 1].map(|side| {
-            let part = (at[side] - from[side] as f32) * 3.0 / size[side] as f32;
-            (part.floor() as i32 - 1).clamp(-1, 1)
+            let part = (at[side] - from[side] as f32) * CELLS as f32 / size[side] as f32;
+            place[side] * CELLS + (part.floor() as i32).clamp(0, CELLS - 1)
         })
     }
 
@@ -363,16 +387,10 @@ impl TilesEditor {
                 if self.document.set().terrains.is_empty() {
                     self.terrain = self.document.add_terrain();
                 }
-                self.document.begin("Terrain");
-                Some(if tools.layout == Layout::Sides {
-                    // Pressing a side that is on takes it away, as one does with the others.
-                    let of = self.document.set().terrain_of(tile).filter(|it| it.0 == self.terrain);
-                    let to = self.side(at);
-                    let is_on = of.is_some_and(|it| to == [0, 0] || it.1.has(to));
-                    Marking::Sides { is_away: is_other || is_on }
-                } else {
-                    Marking::Block { from: place, is_away: is_other }
-                })
+                self.document.begin("Paint Auto Tiles");
+                self.stroke.clear();
+                let is_away = is_other || tools.painter == Painter::Eraser;
+                Some(Marking::Paint { from: self.cell(at), is_away })
             }
             Mark::Depth => {
                 // A press on what stands already chooses it, and one that goes on is for more.
@@ -400,7 +418,7 @@ impl TilesEditor {
     /// The pointer goes over tiles while the button is down.
     pub fn go_over(&mut self, tools: &MapArt, at: [f32; 2]) {
         let (place, columns, terrain) = (self.place(at), self.grid()[0], self.terrain);
-        let (tile, side) = (self.tile(place), self.side(at));
+        let tile = self.tile(place);
         match self.marking {
             Some(Marking::Solid(is_solid)) => {
                 self.chosen = Some(tile);
@@ -417,19 +435,32 @@ impl TilesEditor {
                     }
                 });
             }
-            Some(Marking::Block { from, is_away }) => {
-                let (layout, block) = (tools.layout, block_of(tools.layout, from, place));
-                let grid = self.grid();
+            Some(Marking::Paint { from, is_away }) => {
+                let (cell, grid) = (self.cell(at), self.grid());
+                let last = self.stroke.last().copied();
+                if last == Some(cell) {
+                    return;
+                }
+                match tools.painter {
+                    // The pointer can be far from where it was, and all between is painted too.
+                    Painter::Brush | Painter::Eraser => {
+                        self.stroke.extend(line(last.unwrap_or(cell), cell));
+                    }
+                    Painter::Rectangle | Painter::Fill => {
+                        let [from, to] = [from, cell].map(|it| match tools.painter {
+                            Painter::Fill => it.map(|it| it.div_euclid(CELLS)),
+                            _ => it,
+                        });
+                        let Area { x, y, w, h } = Area::between(from, to);
+                        let by = if tools.painter == Painter::Fill { CELLS } else { 1 };
+                        self.stroke = Area::new(x * by, y * by, w * by, h * by).pixels().collect();
+                        // Where the pointer is comes last.
+                        self.stroke.push(cell);
+                    }
+                }
+                let stroke = &self.stroke;
                 self.document.change_anew(|set| {
-                    if layout == Layout::Maker {
-                        let first = (block.y * grid[0] + block.x) as u32;
-                        set.terrains[terrain].maker = (!is_away).then_some(first);
-                        return;
-                    }
-                    if layout != Layout::Middle && !is_away {
-                        set.terrains[terrain].maker = None;
-                    }
-                    set.set_layout(terrain, layout, block, grid, is_away);
+                    set.paint(terrain, stroke.iter().copied(), grid, is_away);
                 });
             }
             Some(Marking::Depth { from, is_away }) => {
@@ -449,19 +480,6 @@ impl TilesEditor {
                     }
                 });
             }
-            Some(Marking::Sides { is_away }) => self.document.change(|set| {
-                let was = set.terrain_of(tile).filter(|it| it.0 == terrain).map(|it| it.1);
-                let sides = match (side, is_away) {
-                    // Its middle is the tile itself.
-                    ([0, 0], true) => None,
-                    ([0, 0], false) => Some(was.unwrap_or_default()),
-                    (side, _) => match was {
-                        None if is_away => None,
-                        was => Some(was.unwrap_or(Sides::default()).with(side, !is_away)),
-                    },
-                };
-                set.set_sides(terrain, tile, sides);
-            }),
             Some(Marking::Moving { is_away: true, .. }) => {
                 let tiles = self.together(tools.together);
                 self.document.change(|set| set.moving.retain(|it, _| !tiles.contains(it)));
@@ -513,15 +531,6 @@ impl TilesEditor {
     pub fn release(&mut self, is_kept: bool) {
         self.marking = None;
         if is_kept { self.document.settle() } else { self.document.cancel() }
-    }
-}
-
-/// Which tiles a layout is put on, when one goes from one of them to another.
-pub fn block_of(layout: Layout, from: [i32; 2], to: [i32; 2]) -> Area {
-    match layout.size() {
-        // One can drag over it from any corner, or only press the first.
-        Some([w, h]) => Area::new(from[0].min(to[0]), from[1].min(to[1]), w, h),
-        None => Area::between(from, to),
     }
 }
 

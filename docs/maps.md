@@ -32,7 +32,7 @@ show your changes before you save.
 |---|---|---|
 | 1 | Collision | Choose a shape and click tiles to add it. Drag the corners in the large view for a custom shape with up to 16 corners. *One Way* makes a platform. |
 | 2 | Flags | Labels that the game can check for, such as water or ladder. A tile can have several. |
-| 3 | Auto Tiles | Terrain such as grass, water or a path that picks its own edges. Choose the layout of your image and click its first tile. |
+| 3 | Auto Tiles | Terrain such as grass, water or a path that picks its own edges. Paint over it in the image and leave out its edges. |
 | 4 | Animations | Drag over the frames of an animated tile. Click one to set its frame duration. |
 | 5 | Depth | Drag over a whole object, such as a tree or a house. Characters in front of its base are drawn over it, and those behind it are hidden by it. Click one to set its base offset. |
 | 6 | Values | Any other data, as names and values |
@@ -41,23 +41,32 @@ Right-click to remove any of these from a tile.
 
 ### Auto tiles
 
-An auto tile picks its shape from the eight tiles around it, which gives 47 shapes. You don't have to draw all
-of them, and most common layouts work:
+An auto tile picks its shape from the eight tiles around it, which gives 47 shapes. You don't have to draw all of them.
 
-| Layout | |
-|---|---|
-| 5 × 3 | A 3 × 3 border, with the four inner corners to its right |
-| 3 × 3, Corners | The same in two parts |
-| 4 × 4 | A 3 × 3 border, plus single rows and columns |
-| 12 × 4 | All 47 shapes, as in Godot's template |
-| 7 × 7 | All 47 shapes, each continuing into the next |
-| RPG Maker | 2 × 3 tiles, whose quarters are combined into all 47 shapes |
-| Middle | Any number of tiles that fill the middle |
-| Manual | Click the sides and corners where a tile connects |
+Click *New Auto Tiles*, then paint over the tiles in the image and leave out their edges. Each tile is divided into 3 × 3
+cells: its center, sides and corners. A painted side or corner connects to the next tile, and one that isn't painted has
+an edge. The center has to be painted for the tile to be used.
+
+| Shortcut | Tool | |
+|---|---|---|
+| B | Brush | Paints one cell after the other. |
+| E | Eraser | The right button erases with any tool. |
+| U | Rectangle | Paints all cells between two corners. One drag is enough for a pond or an island. |
+| G | Fill Tile | Paints whole tiles, for those without an edge. If there are several, they are used at random. |
+
+What to paint in common images:
+
+- **A 3 × 3 border**: drag with the Rectangle from the center of its first tile to the center of its last tile.
+- **The four inner corners**: fill the tiles, then erase the corners where the image has an edge.
+- **Rows and columns that are one tile wide**: drag from the center of one end to the center of the other.
+- **RPG Maker auto tiles** (2 × 3): paint the lower 2 × 2 tiles from center to center. In the tile at the top right, paint
+  everything except the four corners. Then generate the other shapes.
+
+*Preview* shows the result while you paint.
 
 - **Generate the Other 34** creates the missing shapes from the ones you drew and adds them to the bottom of the image,
-  where you can touch them up. A border, its middle and the inner corners are enough. *Regenerate* updates them after
-  you change the originals.
+  where you can touch them up. A border, its middle and the inner corners are enough, and *Shapes* says what is still to be
+  painted. *Regenerate* updates them after you change the originals.
 - **Test Area** is a small map for trying them out.
 - **Thumbnail Tile** is the tile shown at the pointer and in the tile list.
 - **Probability** sets how often a tile is used when several share a shape. A tile with 5 appears five times as often as
@@ -143,8 +152,7 @@ Save the map or its tileset while the game runs to update it there. See the refe
 
 Tiles count from 0, left to right and top to bottom. A solid tile without a shape blocks as a whole, and a shape is
 a list of corners in pixels. An auto tile lists the sides and corners on which each tile connects. Its optional fields are
-`probability`, `connectsTo`, `generated` (the tiles that Lumen Studio created), `rpgMaker` (the first RPG Maker tile) and
-`thumbnail`. `depth` is how many pixels the base of a tile is below its bottom edge, and can be negative. `margin` and
+`probability`, `connectsTo`, `generated` (the tiles that Lumen Studio created) and `thumbnail`. `depth` is how many pixels the base of a tile is below its bottom edge, and can be negative. `margin` and
 `spacing` are there if the image has space around or between its tiles.
 
 In a `.map`, each layer has a `name`, a `type` of `tiles` or `objects`, `visible`, `locked` and `opacity`. A tile layer names its

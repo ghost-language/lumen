@@ -9,7 +9,7 @@ use crate::act::{Keys, cmd, cmd_shift, key, named, shift};
 use crate::app::App;
 use crate::icons;
 use crate::maps::AtMap;
-use crate::tiles::Mark;
+use crate::tiles::{Mark, Painter};
 
 /// Something that can be done to a map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -373,6 +373,11 @@ pub fn on_tiles_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
             }
             if let Some((mark, ..)) = Mark::ALL.iter().find(|mark| it.chars().eq([mark.2])) {
                 app.map_art.mark = *mark;
+                return true;
+            }
+            let painter = Painter::ALL.iter().find(|painter| it.chars().eq([painter.3]));
+            if let Some((painter, ..)) = painter.filter(|_| app.map_art.mark == Mark::Terrain) {
+                app.map_art.painter = *painter;
                 return true;
             }
         }

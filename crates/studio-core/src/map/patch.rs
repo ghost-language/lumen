@@ -63,10 +63,16 @@ impl Sides {
         Sides(if is_on { self.0 | bit } else { self.0 & !bit })
     }
 
-    /// Every shape that a tile can have, of which nobody could tell more apart. They are in the
-    /// order in which many programs have them in 12 columns.
+    /// Every shape that a tile can have, of which nobody could tell more apart.
     pub fn every() -> impl Iterator<Item = Sides> {
-        BLOB.as_flattened().iter().filter_map(|it| it.map(Sides))
+        Sides::chart().map(|it| it.1)
+    }
+
+    /// The same with where each is in a picture of 12 by 4 tiles that has them all.
+    pub fn chart() -> impl Iterator<Item = ([i32; 2], Sides)> {
+        let rows = (0..).zip(BLOB.iter());
+        let all = rows.flat_map(|(y, row)| (0..).zip(row).map(move |(x, it)| ([x, y], it)));
+        all.filter_map(|(at, it)| Some((at, Sides((*it)?))))
     }
 
     /// Without the corners that nobody could see, as one of the sides beside them ends.
@@ -82,29 +88,6 @@ impl Sides {
         let wrong = self.plain().0 ^ wanted.plain().0;
         (wrong & 0b0101_0101).count_ones() * 5 + (wrong & 0b1010_1010).count_ones()
     }
-}
-
-/// How the tiles of a terrain are placed in a sheet. Most sheets do it in one of these ways.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layout {
-    /// The edges around a middle, 3 by 3.
-    Border,
-    /// The same with the corners that go inwards on the right of it, 5 by 3.
-    Full,
-    /// Only those corners, around something else, 2 by 2.
-    Corners,
-    /// The edges around a middle with single rows and columns too, 4 by 4.
-    Lines,
-    /// Every shape there is, 12 by 4, as Godot has it.
-    Blob,
-    /// The same 7 by 7, where each goes on in the one beside it.
-    Loop,
-    /// What RPG Maker has: 2 by 3 tiles, whose quarters make up all the others.
-    Maker,
-    /// Any number of tiles that are all in the middle and look differently.
-    Middle,
-    /// One side of a tile after the other.
-    Sides,
 }
 
 /// The shapes of 12 by 4 tiles, as the bits of [`Sides`]. They are those of the template that
@@ -127,72 +110,6 @@ const BLOB: [[Option<u8>; 12]; 4] = {
         row([0, 4, 68, 64, 117, 71, 197, 93, 7, 199, 215, 193], 12),
     ]
 };
-
-/// The shapes of 7 by 7 tiles, each of which fits to those beside it. The one that is alone is
-/// there three times, of which the first counts.
-const LOOP: [[u8; 7]; 7] = [
-    [0, 4, 92, 124, 116, 80, 0],
-    [16, 20, 87, 223, 241, 21, 64],
-    [29, 117, 85, 71, 221, 125, 112],
-    [31, 253, 113, 28, 127, 247, 209],
-    [23, 199, 213, 95, 255, 245, 81],
-    [5, 84, 93, 119, 215, 193, 17],
-    [0, 1, 7, 197, 69, 68, 65],
-];
-
-impl Layout {
-    /// How many tiles it has across and down, if that is always the same.
-    pub fn size(self) -> Option<[i32; 2]> {
-        match self {
-            Layout::Border => Some([3, 3]),
-            Layout::Full => Some([5, 3]),
-            Layout::Corners => Some([2, 2]),
-            Layout::Lines => Some([4, 4]),
-            Layout::Blob => Some([12, 4]),
-            Layout::Loop => Some([7, 7]),
-            Layout::Maker => Some([2, 3]),
-            Layout::Middle | Layout::Sides => None,
-        }
-    }
-
-    /// On which sides a terrain goes on from the tile at a place of the layout. There is none at
-    /// some, and none by itself in RPG Maker's.
-    pub fn sides(self, [x, y]: [i32; 2]) -> Option<Sides> {
-        let along = |at: i32| match at {
-            // The fourth one is alone.
-            3 => 0..=0,
-            _ => (if at > 0 { -1 } else { 0 })..=(if at < 2 { 1 } else { 0 }),
-        };
-        let border = || {
-            let (across, down) = (along(x), along(y));
-            Sides::from_fn(|to| across.contains(&to[0]) && down.contains(&to[1]))
-        };
-        let inwards = |x: i32| {
-            let to = [if x == 0 { 1 } else { -1 }, if y == 0 { 1 } else { -1 }];
-            Sides::ALL.with(to, false)
-        };
-        let (column, row) = (usize::try_from(x).ok()?, usize::try_from(y).ok()?);
-        match self {
-            Layout::Middle => return Some(Sides::ALL),
-            Layout::Sides | Layout::Maker => return None,
-            _ => {}
-        }
-        let [wide, tall] = self.size()?;
-        if x >= wide || y >= tall {
-            return None;
-        }
-        match self {
-            Layout::Full if x > 2 => (y < 2).then(|| inwards(x - 3)),
-            Layout::Corners => Some(inwards(x)),
-            Layout::Blob => BLOB[row][column].map(Sides),
-            Layout::Loop => {
-                let is_spare = matches!([x, y], [6, 0] | [0, 6]);
-                (!is_spare).then(|| Sides(LOOP[row][column]))
-            }
-            _ => Some(border()),
-        }
-    }
-}
 
 /// A number for a place that looks as if it came by chance, and is always the same.
 pub fn chance([x, y]: [i32; 2]) -> u32 {
@@ -244,19 +161,15 @@ pub fn fit(layer: &mut MapLayer, set: &TileSet, area: Area, whole: Area) {
 #[cfg(test)]
 mod tests {
     use super::super::model::Map;
+    use super::super::paint::often;
     use super::*;
 
     /// A sheet with a terrain in the block at its top left, and the corners that go inwards.
     fn sheet() -> TileSet {
         let mut set = TileSet::new("a.png", [8, 8]);
-        let block = Area::new(0, 0, 4, 4).pixels();
-        let mut path = Terrain::new("path", [0; 4]);
-        let of = |layout: Layout, at| layout.sides(at).unwrap();
-        path.tiles.extend(block.map(|[x, y]| ((y * 10 + x) as u32, of(Layout::Lines, [x, y]))));
-        for [x, y] in Area::new(0, 0, 2, 2).pixels() {
-            path.tiles.insert((y * 10 + x + 5) as u32, of(Layout::Corners, [x, y]));
-        }
-        set.terrains.push(path);
+        set.terrains.push(Terrain::new("path", [0; 4]));
+        often::lines(&mut set, [0, 0], [10, 10]);
+        often::corners(&mut set, [5, 0], [10, 10]);
         set
     }
 
@@ -317,38 +230,15 @@ mod tests {
         assert_eq!(sides.name(), "n ne e");
         assert!(sides.has([1, -1]) && !sides.has([0, 1]));
         assert_eq!(sides.with([1, -1], false).with([0, 1], true).name(), "n e s");
-        let names = |of: Layout, at| of.sides(at).map(Sides::name);
-        assert_eq!(names(Layout::Border, [0, 0]).unwrap(), "e se s");
-        assert_eq!(names(Layout::Lines, [3, 1]).unwrap(), "n s");
-        assert_eq!(names(Layout::Lines, [3, 3]).unwrap(), "");
-        assert_eq!(names(Layout::Full, [3, 2]), None);
-        assert_eq!(Layout::Full.sides([4, 1]), Layout::Corners.sides([1, 1]));
-        assert_eq!(Layout::Middle.sides([5, 9]), Some(Sides::ALL));
         assert_eq!(Sides::named("ne").plain(), Sides::default(), "nobody sees such a corner");
     }
+
     #[test]
-    fn the_large_layouts_have_every_shape_once() {
-        let all: Vec<_> = Sides::every().collect();
-        assert_eq!(all.len(), 47);
-        for layout in [Layout::Blob, Layout::Loop] {
-            let [wide, tall] = layout.size().unwrap();
-            let places = Area::new(0, 0, wide, tall).pixels();
-            let found: Vec<_> = places.filter_map(|it| layout.sides(it)).collect();
-            assert_eq!(found.len(), 47, "{layout:?}");
-            for it in &all {
-                assert_eq!(it.plain(), *it);
-                assert!(found.contains(it), "{layout:?} is without {}", it.name());
-            }
-        }
-        // In the one that goes around, what is beside each other fits.
-        for [x, y] in Area::new(0, 0, 7, 7).pixels() {
-            let (Some(it), Some(right)) =
-                (Layout::Loop.sides([x, y]), Layout::Loop.sides([x + 1, y]))
-            else {
-                continue;
-            };
-            assert_eq!(it.has([1, 0]), right.has([-1, 0]), "at {x}, {y}");
-        }
+    fn every_shape_is_in_the_chart_once() {
+        let all: std::collections::BTreeSet<_> = Sides::every().collect();
+        assert_eq!((all.len(), Sides::every().count()), (47, 47));
+        assert!(all.iter().all(|it| it.plain() == *it));
+        assert_eq!(Sides::chart().last(), Some(([11, 3], Sides::named("n w nw"))));
     }
 
     #[test]

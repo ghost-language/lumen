@@ -8,7 +8,7 @@ use rune::{
     ScrollFade, ScrollSpec, Shape, Tx, col, el, icon, row, text,
 };
 use rune_kit::ScrollBar;
-use studio_core::map::{Flag, MOST_CORNERS, Ready, TileSet, TileShape};
+use studio_core::map::{CELLS, Flag, MOST_CORNERS, Ready, TileSet, TileShape};
 use studio_core::sprite::{Area, Rgba};
 
 use super::auto;
@@ -28,7 +28,7 @@ use crate::pages::on_page;
 use crate::parts::line;
 use crate::saving::Work;
 use crate::theme::*;
-use crate::tiles::{Mark, Marking, TilesEditor, block_of};
+use crate::tiles::{Mark, Marking, Painter, TilesEditor};
 
 const PAD: f32 = 10.0;
 const WIDE: f32 = auto::INNER + 2.0 * PAD + 1.0;
@@ -747,7 +747,7 @@ fn canvas(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &Cx
             })
         }
         Mark::Flags => flagged(marks, editor, zoom, &place),
-        Mark::Terrain => footprint(sides(marks, editor, &place), app, editor, &place),
+        Mark::Terrain => pointed(painted(marks, editor, &place), app, editor, &place),
         Mark::Depth => standing(marks, editor, zoom, &place, look),
         Mark::Moving => {
             let taken = editor.together(art.together);
@@ -778,21 +778,16 @@ fn canvas(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &Cx
     {
         marks = ring(marks, place(it));
     }
-    if let Some(
-        Marking::Block { from, .. } | Marking::Moving { from, .. } | Marking::Depth { from, .. },
-    ) = editor.marking
+    if let Some(Marking::Moving { from, .. } | Marking::Depth { from, .. }) = editor.marking
         && let Some(at) = editor.hover
     {
-        let to = editor.place(at);
-        let is_auto = matches!(editor.marking, Some(Marking::Block { .. }));
-        let block = if is_auto { block_of(art.layout, from, to) } else { Area::between(from, to) };
-        let block = block.and(Area::new(0, 0, columns, rows));
+        let block = Area::between(from, editor.place(at)).and(Area::new(0, 0, columns, rows));
         let [one, other] = [[block.x, block.y], [block.right() - 1, block.bottom() - 1]];
         let area = editor.area(editor.tile(one)).with(editor.area(editor.tile(other)));
         if !matches!(editor.marking, Some(Marking::Moving { .. })) {
             marks = ring(marks, on(camera, area));
         }
-    } else if let Some(tile) = editor.hovered() {
+    } else if let Some(tile) = editor.hovered().filter(|_| art.mark != Mark::Terrain) {
         marks = ring(marks, place(tile));
     }
     let ground = el().absolute(left, top).size(across, down).pixels_tile(&look.checks, [16.0; 2]);
@@ -868,53 +863,46 @@ fn flagged(
     shape
 }
 
-/// Shows where a layout would go from the tile under the pointer, before it is pressed.
-fn footprint(
+/// Shows what a press would paint: the cell under the pointer, and the others of its tile.
+fn pointed(
     mut shape: Shape,
     app: &App,
     editor: &TilesEditor,
     place: &impl Fn(u32) -> [f32; 4],
 ) -> Shape {
-    let layout = app.map_art.layout;
-    let set = editor.document.set();
-    if editor.is_picking {
-        return editor.hovered().map_or(shape.clone(), |it| ring(shape, place(it)));
+    let painter = app.map_art.painter;
+    let cell_place = |cell: [i32; 2]| cell_in(place(editor.tile(cell.map(|it| it / CELLS))), cell);
+    if let (Some(Marking::Paint { from, .. }), Painter::Rectangle, Some(at)) =
+        (editor.marking, painter, editor.hover)
+    {
+        let [one, other] = [from, editor.cell(at)].map(cell_place);
+        let [left, top] = [one[0].min(other[0]), one[1].min(other[1])];
+        let right = (one[0] + one[2]).max(other[0] + other[2]);
+        let bottom = (one[1] + one[3]).max(other[1] + other[3]);
+        return ring(shape, [left, top, right - left, bottom - top]);
     }
-    if let Some(it) = set.terrains.get(editor.terrain).and_then(|it| it.maker) {
-        shape = around(shape, editor, block_at(editor, it, [2, 3]), place);
+    let (Some(tile), Some(at)) = (editor.hovered(), editor.hover) else { return shape };
+    let [x, y, w, h] = place(tile);
+    if editor.is_picking || painter == Painter::Fill {
+        return ring(shape, [x, y, w, h]);
     }
-    let (Some(tile), Some(size), None) = (editor.hovered(), layout.size(), editor.marking) else {
-        return shape;
-    };
-    let block = block_at(editor, tile, size);
-    let color = set.terrains.get(editor.terrain).map_or([35, 121, 234, 255], |it| it.color);
-    for [x, y] in block.pixels() {
-        if let Some(sides) = layout.sides([x - block.x, y - block.y]) {
-            shape = auto::sketch(shape, place(editor.tile([x, y])), sides, srgb(color), 1.0);
+    // Where the cells are is only of use where they can be told apart.
+    if w.min(h) >= 18.0 {
+        for at in 0..=CELLS {
+            let part = at as f32 / CELLS as f32;
+            let color = Color::WHITE.alpha(0.5);
+            shape = shape
+                .rect([x + w * part - 0.5, y, 1.0, h], color)
+                .rect([x, y + h * part - 0.5, w, 1.0], color);
         }
     }
-    around(shape, editor, block, place)
+    ring(shape, cell_place(editor.cell(at)))
 }
 
-/// So many tiles from one on, as far as there are any.
-fn block_at(editor: &TilesEditor, tile: u32, [w, h]: [i32; 2]) -> Area {
-    let [columns, rows] = editor.grid();
-    let (tile, wide) = (tile as i32, columns.max(1));
-    Area::new(tile % wide, tile / wide, w, h).and(Area::new(0, 0, columns, rows))
-}
-
-fn around(
-    shape: Shape,
-    editor: &TilesEditor,
-    block: Area,
-    place: &impl Fn(u32) -> [f32; 4],
-) -> Shape {
-    if block.is_empty() {
-        return shape;
-    }
-    let [x, y, ..] = place(editor.tile([block.x, block.y]));
-    let [right, bottom, w, h] = place(editor.tile([block.right() - 1, block.bottom() - 1]));
-    ring(shape, [x, y, right + w - x, bottom + h - y])
+/// Where a cell is, within the place of its tile.
+fn cell_in([x, y, w, h]: [f32; 4], cell: [i32; 2]) -> [f32; 4] {
+    let [across, down] = cell.map(|it| it.rem_euclid(CELLS) as f32 / CELLS as f32);
+    [x + across * w, y + down * h, w / CELLS as f32, h / CELLS as f32]
 }
 
 /// Marks what stands, with a line where its foot is.
@@ -943,18 +931,40 @@ fn standing(
     shape
 }
 
-/// Marks the tiles of terrains, on the sides that each goes on.
-fn sides(mut shape: Shape, editor: &TilesEditor, place: &impl Fn(u32) -> [f32; 4]) -> Shape {
+/// Shows where terrains are painted, with a line around the one that is painted with.
+fn painted(mut shape: Shape, editor: &TilesEditor, place: &impl Fn(u32) -> [f32; 4]) -> Shape {
+    let columns = editor.grid()[0].max(1);
     for (at, terrain) in editor.document.set().terrains.iter().enumerate() {
-        let color = srgb(terrain.color).alpha(if at == editor.terrain { 0.62 } else { 0.28 });
-        for (tile, sides) in &terrain.tiles {
-            let [x, y, w, h] = place(*tile);
-            for down in 0..3 {
-                for across in 0..3 {
-                    let to = [across - 1, down - 1];
-                    if to == [0, 0] || sides.has(to) {
-                        let (left, top) = (across as f32 * w / 3.0, down as f32 * h / 3.0);
-                        shape = shape.rect([x + left, y + top, w / 3.0, h / 3.0], color);
+        let is_taken = at == editor.terrain;
+        let color = srgb(terrain.color);
+        let is_on = |cell: [i32; 2]| {
+            let [x, y] = cell.map(|it| it.div_euclid(CELLS));
+            let tile = (0..columns).contains(&x).then(|| u32::try_from(y * columns + x).ok());
+            let to = cell.map(|it| it.rem_euclid(CELLS) - 1);
+            let sides = tile.flatten().and_then(|it| terrain.tiles.get(&it));
+            sides.is_some_and(|it| to == [0, 0] || it.has(to))
+        };
+        for tile in terrain.tiles.keys() {
+            let from = [*tile as i32 % columns, *tile as i32 / columns].map(|it| it * CELLS);
+            let whole = place(*tile);
+            let cells = Area::new(from[0], from[1], CELLS, CELLS).pixels();
+            for cell in cells.filter(|it| is_on(*it)) {
+                let [x, y, w, h] = cell_in(whole, cell);
+                shape = shape.rect([x, y, w, h], color.alpha(if is_taken { 0.5 } else { 0.25 }));
+                // Those that were generated have no line, as nobody has painted them.
+                if !is_taken || terrain.made.contains(tile) {
+                    continue;
+                }
+                let thick = (w.min(h) / 12.0).clamp(0.5, 1.5);
+                let [right, bottom] = [x + w - thick, y + h - thick];
+                for (to, edge) in [
+                    ([-1, 0], [x, y, thick, h]),
+                    ([1, 0], [right, y, thick, h]),
+                    ([0, -1], [x, y, w, thick]),
+                    ([0, 1], [x, bottom, w, thick]),
+                ] {
+                    if !is_on([cell[0] + to[0], cell[1] + to[1]]) {
+                        shape = shape.rect(edge, Color::WHITE.alpha(0.9));
                     }
                 }
             }

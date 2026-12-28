@@ -1076,7 +1076,7 @@ impl Map {
 #[cfg(test)]
 mod tests {
     use super::super::draw::Sheet;
-    use super::super::patch::Layout;
+    use super::super::paint::often;
     use super::super::tiles::Terrain;
     use super::*;
     use crate::sprite::Image;
@@ -1085,7 +1085,7 @@ mod tests {
     fn sheets() -> Sheets {
         let mut set = TileSet::new("a.png", [8, 8]);
         set.terrains.push(Terrain::new("path", [0; 4]));
-        set.set_layout(0, Layout::Lines, Area::new(0, 0, 4, 4), [10, 10], false);
+        often::lines(&mut set, [0, 0], [10, 10]);
         let sheet = Sheet { set, picture: Image::new(80, 80) };
         [("a.tiles".to_owned(), Ok(sheet))].into_iter().collect()
     }

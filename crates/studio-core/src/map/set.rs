@@ -1,7 +1,7 @@
 //! What somebody does to the tiles of a sheet, and how it is undone.
 
 use super::history::History;
-use super::patch::{Layout, Sides};
+use super::patch::Sides;
 use super::tiles::{Flag, Moving, Terrain, TileSet};
 use crate::sprite::{Area, Rgba};
 
@@ -175,26 +175,6 @@ impl TileSet {
         }
     }
 
-    /// Has the tiles of a block be a terrain's, by how they are placed there, or no more. What
-    /// isn't in a picture with so many tiles is left out.
-    pub fn set_layout(
-        &mut self,
-        terrain: usize,
-        layout: Layout,
-        block: Area,
-        [columns, rows]: [i32; 2],
-        is_away: bool,
-    ) {
-        for [x, y] in block.and(Area::new(0, 0, columns, rows)).pixels() {
-            let tile = (y * columns + x) as u32;
-            if is_away {
-                self.set_sides(terrain, tile, None);
-            } else if let Some(sides) = layout.sides([x - block.x, y - block.y]) {
-                self.set_sides(terrain, tile, Some(sides));
-            }
-        }
-    }
-
     /// Has the tiles of a block stand on the bottom of it, or lie flat again.
     pub fn set_standing(&mut self, block: Area, columns: i32, is_away: bool) {
         for [x, y] in block.pixels() {
@@ -290,22 +270,11 @@ impl TileSet {
 
 #[cfg(test)]
 mod tests {
+    use super::super::paint::often;
     use super::*;
 
     fn document() -> TileDocument {
         TileDocument::new(TileSet::new("a.png", [16, 16]))
-    }
-
-    #[test]
-    fn a_hole_has_the_inner_corners() {
-        let mut it = document();
-        it.add_terrain();
-        let mut set = it.set().clone();
-        set.set_layout(0, Layout::Corners, Area::new(2, 1, 2, 2), [8, 4], false);
-        let missing = |tile: u32, to| !set.terrains[0].tiles[&tile].has(to);
-        assert!(missing(10, [1, 1]) && missing(11, [-1, 1]));
-        assert!(missing(18, [1, -1]) && missing(19, [-1, -1]));
-        assert!(!missing(10, [-1, -1]) && !missing(10, [1, 0]));
     }
 
     #[test]
@@ -368,17 +337,13 @@ mod tests {
         let mut it = document();
         let (path, wall) = (it.add_terrain(), it.add_terrain());
         assert_eq!(it.set().terrains[wall].name, "Terrain 2");
-        it.edit("Terrain", |set| {
-            set.set_layout(path, Layout::Border, Area::new(1, 0, 3, 3), [8, 4], false)
-        });
+        it.edit("Terrain", |set| often::border(set, [1, 0], [8, 4]));
         assert_eq!(it.set().terrains[path].tiles[&1].name(), "e se s");
         assert_eq!(it.set().terrain_of(10), Some((path, Sides::ALL)));
         it.edit("Terrain", |set| set.set_sides(wall, 10, Some(Sides::default())));
         assert_eq!(it.set().terrain_of(10), Some((wall, Sides::default())));
         assert_eq!(it.set().terrains[path].tiles.len(), 8);
-        it.edit("Terrain", |set| {
-            set.set_layout(path, Layout::Border, Area::new(1, 0, 3, 3), [8, 4], true)
-        });
+        it.edit("Terrain", |set| set.paint(path, Area::new(3, 0, 9, 9).pixels(), [8, 4], true));
         assert!(it.set().terrains[path].tiles.is_empty());
         it.edit("Joins", |set| set.terrains[wall].joins.push("Terrain 1".to_owned()));
         it.edit("Rename", |set| set.rename_terrain(path, "Path".to_owned()));
