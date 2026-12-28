@@ -178,7 +178,7 @@ icons! {
     SOUND = "audio-lines";
     SOURCE = "code";
     SPRAY = "spray-can";
-    SPRITE = "person-running";
+    SPRITE = "chess-queen";
     SQUARE = "square";
     STAMP = "stamp";
     STEP_BACK = "step-back";
