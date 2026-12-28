@@ -68,10 +68,10 @@ pub use playing::window as play_window;
 
 /// The look that a window has now.
 fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {
-    let [code, output] = [Use::Code, Use::Output].map(|it| it.style(&app.settings));
+    let letters = [Use::Code, Use::Output, Use::Terminal].map(|it| it.style(&app.settings));
     let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
     let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    Look::with(theme, code, output)
+    Look::with(theme, letters)
 }
 
 /// The whole window.

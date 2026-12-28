@@ -22,13 +22,15 @@ pub enum Panel {
     Output,
     /// What is wrong in the programs.
     Problems,
+    /// A shell in the folder of the game.
+    Terminal,
     /// The chat with a language model.
     Chat,
 }
 
 impl Panel {
     /// Every one, in the order they are listed.
-    pub const ALL: [Panel; 10] = [
+    pub const ALL: [Panel; 11] = [
         Panel::Files,
         Panel::Search,
         Panel::Outline,
@@ -38,6 +40,7 @@ impl Panel {
         Panel::Preview,
         Panel::Output,
         Panel::Problems,
+        Panel::Terminal,
         Panel::Chat,
     ];
 
@@ -53,6 +56,7 @@ impl Panel {
             Panel::Preview => "preview",
             Panel::Output => "output",
             Panel::Problems => "problems",
+            Panel::Terminal => "terminal",
             Panel::Chat => "chat",
         }
     }
@@ -131,7 +135,7 @@ impl Default for Panels {
             docks: [
                 vec![group(&[Panel::Files, Panel::Search], 1.0)],
                 vec![group(&right, 1.4), group(&[Panel::Preview], 1.0)],
-                vec![group(&[Panel::Output, Panel::Problems], 1.0)],
+                vec![group(&[Panel::Output, Panel::Problems, Panel::Terminal], 1.0)],
             ],
             apart: Vec::new(),
         }
@@ -256,11 +260,13 @@ impl Panels {
             return;
         }
         let first = Panels::default();
-        let Some((dock, group, _)) = first.find(panel) else { return };
-        let others = first.groups(dock)[group].panels.iter();
-        let mut places = others.filter_map(|it| self.find(*it));
-        let spot = match places.next() {
-            Some((dock, group, at)) => Spot::Tab { dock, group, at: at + 1 },
+        let Some((dock, group, at)) = first.find(panel) else { return };
+        // After the nearest that is before it at first, or else before the nearest after it.
+        let (before, after) = first.groups(dock)[group].panels.split_at(at);
+        let before = before.iter().rev().filter_map(|it| self.find(*it)).map(|it| (it, 1));
+        let after = after.iter().filter_map(|it| self.find(*it)).map(|it| (it, 0));
+        let spot = match before.chain(after).next() {
+            Some(((dock, group, at), by)) => Spot::Tab { dock, group, at: at + by },
             None => Spot::Own { dock, at: if dock == Dock::Left { 0 } else { usize::MAX } },
         };
         let was = match spot {
@@ -357,22 +363,22 @@ mod tests {
     #[test]
     fn a_panel_goes_into_another_group_or_gets_one_of_its_own() {
         let mut panels = Panels::default();
-        let first = "files* search | outline* details colors game chat preview* | output* problems";
+        let first = "files* search | outline* details colors game chat preview* | output* problems terminal";
         assert_eq!(sides(&panels), first);
         panels.put(Panel::Files, Spot::Tab { dock: Dock::Right, group: 0, at: 1 });
         assert_eq!(
             sides(&panels),
-            "search* | outline files* details colors game chat preview* | output* problems"
+            "search* | outline files* details colors game chat preview* | output* problems terminal"
         );
         panels.put(Panel::Files, Spot::Own { dock: Dock::Left, at: 0 });
         panels.put(Panel::Preview, Spot::Own { dock: Dock::Left, at: 9 });
         assert_eq!(
             sides(&panels),
-            "files* search* preview* | outline details* colors game chat | output* problems"
+            "files* search* preview* | outline details* colors game chat | output* problems terminal"
         );
         // Beside the output, which is then seen with it.
         panels.put(Panel::Problems, Spot::Own { dock: Dock::Bottom, at: 0 });
-        assert!(sides(&panels).ends_with("| problems* output*"));
+        assert!(sides(&panels).ends_with("| problems* output* terminal"));
     }
 
     #[test]
@@ -405,10 +411,13 @@ mod tests {
         let mut panels = Panels::default();
         panels.hide(Panel::Colors);
         panels.hide(Panel::Preview);
-        assert_eq!(sides(&panels), "files* search | outline* details game chat | output* problems");
+        assert_eq!(
+            sides(&panels),
+            "files* search | outline* details game chat | output* problems terminal"
+        );
         assert_eq!(panels.hidden(), "colors preview");
         panels.show(Panel::Colors);
-        assert!(sides(&panels).contains("| outline* colors details game chat |"));
+        assert!(sides(&panels).contains("| outline* details colors game chat |"));
         panels.turn_to(Panel::Preview);
         assert!(sides(&panels).contains("chat preview* |"));
         assert_eq!(panels.hidden(), "");
@@ -456,7 +465,7 @@ mod tests {
         let read = Panels::parse(["game moon* game NaN", "preview*,, game", ""], "colors");
         assert_eq!(
             sides(&read),
-            "files* search game* outline chat details | preview* | output* problems"
+            "files* search outline details game* chat | preview* | output* problems terminal"
         );
     }
 }

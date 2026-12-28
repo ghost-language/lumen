@@ -5,6 +5,7 @@
 
 mod act;
 mod app;
+mod app_icon;
 mod art;
 mod building;
 mod camera;
@@ -50,6 +51,7 @@ mod specimen;
 mod sprites;
 mod suggesting;
 mod tabs;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -100,13 +102,18 @@ fn main() {
         traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
         drag_regions: true,
     };
-    if let Err(why) = rune::set_app_icon(ICON) {
+    let settings = studio_core::Settings::place().map(|it| studio_core::Settings::read(&it));
+    let chosen = app_icon::chosen(&settings.unwrap_or_default());
+    if !chosen.is_standard() {
+        chosen.show();
+    } else if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }
     let app = rune::App::new(spec)
         .chrome(chrome)
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
+        .on_ime(App::compose_in_terminal)
         // What is opened with the app in the Finder.
         .on_open_files(App::open_dropped)
         .on_focus(|app, has_focus, _| {

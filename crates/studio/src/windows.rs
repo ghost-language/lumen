@@ -92,7 +92,7 @@ impl Beside {
             Beside::Build => (480.0, 432.0),
             Beside::Play => (960.0, 600.0),
             Beside::Panel(panel) => match panel {
-                Panel::Output => (760.0, 420.0),
+                Panel::Output | Panel::Terminal => (760.0, 420.0),
                 Panel::Problems => (680.0, 360.0),
                 Panel::Preview => (480.0, 420.0),
                 Panel::Chat => (440.0, 640.0),
@@ -119,6 +119,7 @@ impl Beside {
         let spec = SharedWindowSpec::new(self.key(), self.title(), self.size(), self.view())
             .color_scheme(scheme)
             .on_key(on_key)
+            .on_ime(App::compose_in_terminal)
             .poll(|app, _, tx| app.follow_beside(tx))
             .on_focus(|app: &mut App, has_focus, tx| app.has_come_to_front(has_focus, tx))
             .on_close(|app: &mut App, tx| app.has_closed(Beside::here(tx)));

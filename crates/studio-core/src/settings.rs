@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::code::Indent;
 use crate::pages::Pages;
 use crate::panels::{Dock, Panel, Panels};
+use crate::terminal::Shape;
 
 /// How many games are remembered.
 const MOST_GAMES: usize = 12;
@@ -16,6 +17,10 @@ const MOST_GAMES: usize = 12;
 /// What is written for each side.
 const DOCKS: [(Dock, &str); 3] =
     [(Dock::Left, "left-panels"), (Dock::Right, "right-panels"), (Dock::Bottom, "bottom-panels")];
+
+/// What is written for each cursor of the terminal.
+const CURSORS: [(Shape, &str); 3] =
+    [(Shape::Block, "block"), (Shape::Beam, "bar"), (Shape::Under, "underline")];
 
 /// A side of the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -151,6 +156,8 @@ pub struct Settings {
     pub light_theme: Option<String>,
     /// The same while it is dark.
     pub dark_theme: Option<String>,
+    /// What the icon of the app is called, if it isn't the one that it comes with.
+    pub app_icon: Option<String>,
     /// Whether files are listed by type.
     pub is_by_type: bool,
     /// The letters of the interface, of which only the font can be another.
@@ -159,6 +166,12 @@ pub struct Settings {
     pub code_letters: Letters,
     /// The letters of what a game prints.
     pub output_letters: Letters,
+    /// The letters of the terminal, where they aren't those of what a game prints.
+    pub terminal_letters: Letters,
+    /// What is started in the terminal, with its arguments, if it isn't the shell somebody has.
+    pub shell: Option<String>,
+    /// What the cursor of the terminal looks like, unless a program says so.
+    pub cursor: Shape,
     /// How code is written in.
     pub code: Coding,
     /// Whether files are saved a moment after they were changed.
@@ -244,6 +257,7 @@ impl Settings {
                 "theme" => settings.is_dark = Some(value == "dark"),
                 "light-theme" => settings.light_theme = Some(value.to_owned()),
                 "dark-theme" => settings.dark_theme = Some(value.to_owned()),
+                "app-icon" => settings.app_icon = Some(value.to_owned()),
                 "group-files" => settings.is_by_type = value == "type",
                 "confirm-delete" => settings.is_trashing_unasked = value == "off",
                 "code-tab-size" => {
@@ -256,6 +270,11 @@ impl Settings {
                 "left-side" => settings.sidebar = side(value),
                 "right-side" => settings.panel = side(value),
                 "bottom-side" => settings.output = side(value),
+                "terminal-shell" => settings.shell = Some(value.to_owned()),
+                "terminal-cursor" => {
+                    let known = CURSORS.iter().find(|it| it.1 == value);
+                    settings.cursor = known.map_or(Shape::default(), |it| it.0);
+                }
                 "lumen" => settings.lumen = Some(value.into()),
                 "games-folder" => settings.games_folder = Some(value.into()),
                 "builds" => settings.builds = Some(value.to_owned()),
@@ -300,6 +319,7 @@ impl Settings {
             Some(("interface", what)) => Some((&mut self.interface_letters, what)),
             Some(("code", what)) => Some((&mut self.code_letters, what)),
             Some(("console", what)) => Some((&mut self.output_letters, what)),
+            Some(("terminal", what)) => Some((&mut self.terminal_letters, what)),
             _ => None,
         };
         let number = || value.parse().ok().filter(|it: &f32| it.is_finite());
@@ -329,6 +349,9 @@ impl Settings {
                 add(name, theme);
             }
         }
+        if let Some(icon) = &self.app_icon {
+            add("app-icon", icon);
+        }
         if self.is_by_type {
             add("group-files", "type");
         }
@@ -336,6 +359,7 @@ impl Settings {
             ("interface", &self.interface_letters),
             ("code", &self.code_letters),
             ("console", &self.output_letters),
+            ("terminal", &self.terminal_letters),
         ] {
             if let Some(family) = &letters.family {
                 add(&format!("{name}-font"), family);
@@ -356,6 +380,14 @@ impl Settings {
         }
         if code.indent_size != first.indent_size {
             add("code-tab-size", &code.indent_size.to_string());
+        }
+        if let Some(shell) = &self.shell {
+            add("terminal-shell", shell);
+        }
+        if let Some((_, name)) =
+            CURSORS.iter().find(|it| it.0 == self.cursor && it.0 != Shape::Block)
+        {
+            add("terminal-cursor", name);
         }
         if self.is_saving {
             add("auto-save", "on");
@@ -470,6 +502,7 @@ mod tests {
             .into(),
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),
+            app_icon: Some("Pixel".to_owned()),
             is_by_type: true,
             code_letters: Letters {
                 family: Some("A Font".to_owned()),
@@ -478,6 +511,9 @@ mod tests {
                 line: Some(1.5),
             },
             output_letters: Letters { size: Some(11.0), ..Letters::default() },
+            terminal_letters: Letters { line: Some(1.1), ..Letters::default() },
+            shell: Some("/a folder/fish --private".to_owned()),
+            cursor: Shape::Beam,
             code: Coding {
                 wraps: true,
                 has_guides: false,

@@ -1,5 +1,5 @@
-//! The fonts that can be chosen: one for the interface, one for code, and one for what a game
-//! prints. Until one is, they are the two that come with the app.
+//! The fonts that can be chosen: one for the interface, one for code, one for what a game prints
+//! and one for the terminal. Until one is, they are the two that come with the app.
 
 use rune::TextStyle;
 use std::sync::OnceLock;
@@ -12,7 +12,11 @@ use crate::theme::{CODE, FAMILIES};
 
 /// The least and the most that letters can be made, and how tall a line can be for its letters.
 pub const SIZES: [f32; 2] = [10.0, 20.0];
-pub const LINES: [f32; 2] = [1.2, 2.2];
+const LINES: [f32; 2] = [1.2, 2.2];
+/// The same in a terminal, where pictures that are made of letters need lines that touch.
+const LINES_OF_TERMINAL: [f32; 2] = [1.0, 2.2];
+/// How tall a line of the terminal is until somebody says so.
+const LINE_OF_TERMINAL: f32 = 1.4;
 
 /// What a font is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,16 +24,16 @@ pub enum Use {
     Interface,
     Code,
     Output,
+    Terminal,
 }
 
 impl Use {
-    pub const ALL: [Use; 3] = [Use::Interface, Use::Code, Use::Output];
-
     pub fn name(self) -> &'static str {
         match self {
             Use::Interface => "Interface",
             Use::Code => "Code",
             Use::Output => "Output",
+            Use::Terminal => "Terminal",
         }
     }
 
@@ -38,6 +42,7 @@ impl Use {
             Use::Interface => &settings.interface_letters,
             Use::Code => &settings.code_letters,
             Use::Output => &settings.output_letters,
+            Use::Terminal => &settings.terminal_letters,
         }
     }
 
@@ -46,6 +51,7 @@ impl Use {
             Use::Interface => &mut settings.interface_letters,
             Use::Code => &mut settings.code_letters,
             Use::Output => &mut settings.output_letters,
+            Use::Terminal => &mut settings.terminal_letters,
         }
     }
 
@@ -56,6 +62,7 @@ impl Use {
             (None, Use::Interface) => FAMILIES.0,
             (None, Use::Code) => FAMILIES.1,
             (None, Use::Output) => Use::Code.family(settings),
+            (None, Use::Terminal) => Use::Output.family(settings),
         }
     }
 
@@ -64,27 +71,54 @@ impl Use {
         match self {
             Use::Interface => "Inter (default)",
             Use::Code => "JetBrains Mono (default)",
-            Use::Output => "Same as code",
+            Use::Output => "Same as the code editor",
+            Use::Terminal => "Same as game output",
         }
+    }
+
+    /// The least and the most that a line can be.
+    pub fn lines(self) -> [f32; 2] {
+        if self == Use::Terminal { LINES_OF_TERMINAL } else { LINES }
     }
 
     /// How tall a line is for its letters.
     pub fn line(self, settings: &Settings) -> f32 {
-        let line = self.letters(settings).line;
-        line.map_or(CODE.line_height / CODE.size, |line| line.clamp(LINES[0], LINES[1]))
+        let [least, most] = self.lines();
+        let own =
+            if self == Use::Terminal { LINE_OF_TERMINAL } else { CODE.line_height / CODE.size };
+        self.letters(settings).line.map_or(own, |line| line.clamp(least, most))
     }
 
-    /// How code looks, or what is printed.
-    pub fn style(self, settings: &Settings) -> TextStyle {
+    fn size(self, settings: &Settings) -> f32 {
+        match self.letters(settings).size {
+            Some(size) => size.clamp(SIZES[0], SIZES[1]),
+            None if self == Use::Terminal => Use::Output.size(settings),
+            None => CODE.size,
+        }
+    }
+
+    /// How heavy its letters are. Those of another font may not have the same weights.
+    pub fn weight(self, settings: &Settings) -> f32 {
         let letters = self.letters(settings);
-        let size = letters.size.unwrap_or(CODE.size).clamp(SIZES[0], SIZES[1]);
-        let family = match (self, &letters.family) {
+        match letters.weight {
+            Some(weight) => weight.clamp(100.0, 900.0),
+            None if self == Use::Terminal && letters.family.is_none() => {
+                Use::Output.weight(settings)
+            }
+            None => CODE.weight,
+        }
+    }
+
+    /// How code looks, what is printed, or what is in the terminal.
+    pub fn style(self, settings: &Settings) -> TextStyle {
+        let family = match (self, &self.letters(settings).family) {
             // The two that the window knows are those of the interface and of code.
-            (Use::Output, Some(family)) => named(family, FAMILIES.1),
+            (Use::Output | Use::Terminal, Some(family)) => named(family, FAMILIES.1),
+            (Use::Terminal, None) => Use::Output.style(settings).family,
             (Use::Interface, _) => Family::Sans,
             _ => Family::Mono,
         };
-        let weight = letters.weight.map_or(CODE.weight, |weight| weight.clamp(100.0, 900.0));
+        let (size, weight) = (self.size(settings), self.weight(settings));
         TextStyle { size, family, weight, ..CODE }.lh((size * self.line(settings)).round())
     }
 }
@@ -113,6 +147,12 @@ pub fn weights(family: &str) -> Vec<u16> {
     let is_own = [FAMILIES.0, FAMILIES.1].contains(&family);
     let weights = installed(family).filter(|_| !is_own).map(|it| it.weights().to_vec());
     weights.filter(|it| !it.is_empty()).unwrap_or_else(|| vec![400])
+}
+
+/// Whether a font has bold letters. Those that come with the app have none.
+pub fn has_bold(family: &str) -> bool {
+    let is_own = [FAMILIES.0, FAMILIES.1].contains(&family);
+    !is_own && weights(family).iter().any(|it| *it >= 600)
 }
 
 /// What a weight is called.

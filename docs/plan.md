@@ -113,7 +113,9 @@ Rules that come with it:
 - Affect UI is a paid kit. It is an inspiration: use none of its source, icons or logo.
 - **Lumen's logo is Lucide's `sun`**, on its own and in the color of the text beside it, so
   nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the same everywhere, so
-  don't improvise one. Its solid mark, copied as it is, is the icon of a `.gs` file.
+  don't improvise one. Its solid mark, copied as it is, is the icon of a `.gs` file. Where there is
+  room, from about 32 pixels up, it has two small arms: `resources/app/wisp` has it at rest, with
+  two poses and six expressions, all with the body of the mark.
 
 ```
 ┌──────────────┬────────────────────────────────────────┬───────────────┐
@@ -153,7 +155,7 @@ already have a window with *Restart* (`R`), which reads every file again.
 buttons of the system, which is what Lumen makes for a game that asks for nothing. Its size,
 and whether it is borderless or fills the screen, is for the game's code to say
 (`window.setMode`, `setBorderless`, `setFullscreen`). The editor has no setting for these.
-**The game inside the editor** is for who asks for it, with *Play in a tab* in the settings.
+**The game inside the editor** is for who asks for it, with *Open games in* in the settings.
 
 ### Sprites
 **Built.** It is a whole editor and not a small one: [Aseprite](https://www.aseprite.org) is what it
@@ -270,12 +272,25 @@ the open file, what is selected and the current errors, and shows each change to
 - Hugging Face and GitHub Copilot would allow a login too, once an app is registered with them.
 - Not in 1.0: images and music that are generated, and completions while somebody types.
 
+**A terminal in Lumen Studio. Built** ([panels.md](panels.md)): a panel beside the output, with the shell somebody has, in
+the folder of the game.
+
+- **What a terminal is comes from `alacritty_terminal`**, the crate that Alacritty and Zed stand on: it starts the shell
+  on all three systems, and knows what is on its screen. Doing that ourselves needs `unsafe`, which is forbidden here.
+  libghostty was looked at too. It needs Zig to build it and has no stable interface yet.
+- `studio_core::terminal` is the only place that uses it. It gives out a `Screen`, which is plain lines, colours and a
+  cursor, so another crate can take its place.
+- Its shell, cursor and font have a page in the settings. How far it goes back and the rest are fixed, as the shell's own
+  files say most of what somebody wants another way.
+- There is one terminal, and it ends with its game. Several of them, with tabs, can come later.
+
 ## 5. How it is put together
 
 ```
 the app               windows, panels, the Kit, input           → Rune
-  └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, and four of Rune's
-                                                                   small crates: PNG, JPEG, ZIP and JSON
+  └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, four of Rune's
+                                                                   small crates: PNG, JPEG, ZIP and JSON,
+                                                                   and alacritty_terminal for the terminal
   └ studio-chat       providers, keys, conversations and what they change → lumen-tools, and Rune's HTTP and JSON
   └ lumen-tools       what an AI can do with a game           → lumen, studio-core
   └ lumen             runs and draws the game, in a process of its own
@@ -287,6 +302,10 @@ the app               windows, panels, the Kit, input           → Rune
 - **Lumen is a part of the editor.** It is a crate that the app is built with.
   To play a game the app starts itself once more with `--play <folder>`, and is Lumen then. So
   Lumen is never missing, and a game still has a process of its own.
+- **A page of the settings is about a thing that somebody uses**, such as the code editor, the terminal or games, and has all of
+  it, its font too. There is no page for fonts, and none for what is left over.
+- **The app has nineteen icons to choose from.** Ten are the logo in another light, and nine are Wisp, whose outline never changes.
+  The bundle keeps the first.
 - The settings can name another `lumen` to run games with, for whoever works on it.
 - **A game that is given to others is made of the small `lumen`**, which is a second program in the
   app. `lumen build` copies the program it is into the game, so with everything in one program every

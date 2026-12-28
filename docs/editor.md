@@ -44,6 +44,7 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘B | Toggle the left sidebar |
 | ⌘I | Toggle the right sidebar |
 | ⌘J | Toggle the bottom panel |
+| ⌃` | Show or hide the [terminal](panels.md) |
 | ⌘E | Toggle between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
@@ -58,7 +59,7 @@ A game runs in its own window and its own process, so a crash or an endless loop
 editor. The *Output* panel shows what the game prints and any errors. Click a file name in an error to go
 to the line.
 
-To run the game inside the editor instead, turn on *Play in a tab* in *Settings → Run*. The game gets
+To run the game inside the editor instead, set *Open games in* to *Editor Tab* in *Settings → Games*. The game gets
 the keyboard while its tab has focus, except for shortcuts such as ⌘R. Drag the tab to a side to see the
 game next to its code, or out of the window to play in a window that belongs to the editor. Click *Stop* or
 close the tab or window to stop the game.
@@ -162,7 +163,19 @@ through the list. Press Enter to apply it or Escape to keep the current one.
 Code uses the colors that the authors of each theme published. Some colors of the interface are adjusted so
 that text stays readable.
 
-Fonts for the interface, code and output are in *Settings → Fonts*.
+### App icon
+
+Choose another icon for Lumen Studio in *Settings → Appearance*: the sun of Lumen, or Wisp, Ghost's mascot. On a Mac it changes in the Dock at once, and the
+Finder keeps the original. On Windows and Linux it changes the next time you open the app.
+
+### Fonts
+
+| Font | Where to change it |
+|---|---|
+| Interface | *Settings → Appearance* |
+| Code | *Settings → Code Editor* |
+| Game output | *Settings → Games* |
+| Terminal | *Settings → Terminal* |
 
 The included fonts are [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), and the icons are from

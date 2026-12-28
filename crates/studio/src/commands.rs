@@ -477,6 +477,7 @@ impl Command {
             | MarkTiles | NewTiles | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
+            Command::Panel(Panel::Terminal) => &["ctrl+`"],
             NewChat | AddToChat | ChatChanges | ManageModels => &[],
             ResetPanels
             | Command::Panel(_)
@@ -543,8 +544,8 @@ impl Command {
     pub fn of(event: &KeyEvent, app: &App, tx: &Tx) -> Option<Command> {
         let is_one = |keys: &str| Chord::parse(keys).is_ok_and(|it| it.matches_tx(event, tx));
         let is_it = |command: &Command| command.chords().iter().any(|it| is_one(it));
-        let chat = Command::Panel(Panel::Chat);
-        let mut those = Command::OWN.into_iter().chain([chat]).filter(is_it);
+        let panels = [Panel::Chat, Panel::Terminal].map(Command::Panel);
+        let mut those = Command::OWN.into_iter().chain(panels).filter(is_it);
         let first = those.next()?;
         // In a program that key asks about what the caret is at.
         if first == Docs && app.text().is_some_and(TextEditor::is_ghost) {
@@ -652,6 +653,7 @@ impl Command {
             Left => app.toggle(Dock::Left, tx),
             Right => app.toggle(Dock::Right, tx),
             Bottom => app.toggle(Dock::Bottom, tx),
+            Command::Panel(Panel::Terminal) => app.show_or_leave_terminal(tx),
             Command::Panel(panel) if let Some(home) = app.home(panel) => app.open_window(home, tx),
             TakeOut(panel) => app.take_out(panel, None),
             Command::Panel(Panel::Chat) if !app.is_in_sight(Panel::Chat) => app.show_chat(tx),

@@ -88,6 +88,10 @@ what it has to look like.
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
+- `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its
+  screen is `studio_core::terminal`'s to know, the only place that uses `alacritty_terminal`. `view/panels/terminal.rs`
+  draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A
+  test only ever starts `/bin/sh`, and `terminal.txt` is what is on the screen in a picture.
 - `new_tab.rs` is the page of a new tab, which stands in `Tabs` under a path that no file can have (`is_own`).
 - `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
@@ -129,9 +133,15 @@ what it has to look like.
   What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
   has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
   films the window and holds it to that.
-- `fonts.rs` has the three fonts that can be chosen. The one of the interface and the one of code are
-  the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's is named. Code is
-  drawn with `look.code` and what is printed with `look.output`, never with `CODE`.
+- `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
+  `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`. Wisp's have the outline of
+  `resources/app/wisp/wisp.svg`, which a test compares: only light and material differ.
+- `resources/app/wisp` has Wisp as it is drawn from about 32 pixels up: at rest, its poses `wave` and `cheer`, and its
+  expressions. Its body and its eyes at rest are those of `ghost-mark.svg`, which stays the one for smaller sizes. Use these
+  files as they are, and never draw another.
+- `fonts.rs` has the four fonts that can be chosen. The one of the interface and the one of code are
+  the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's and the terminal's are named. Code
+  is drawn with `look.code`, what is printed with `look.output` and the terminal with `look.terminal`, never with `CODE`.
 - `kinds.rs` says which icon and colour each kind of file has, by its ending. Whatever shows a file asks it, so that a
   file looks the same everywhere. A new kind needs a row there.
 - `icons.rs` has the icons, which are Lucide's with lines 1.75 thick. `sun` is the logo and
@@ -145,7 +155,7 @@ what it has to look like.
   or two of it are compiled into one program.
 - `unsafe` is forbidden. Add no dependency without asking.
 - Affect UI is an inspiration and a paid kit: use none of its source, icons or logo. Don't
-  improvise Wisp, Ghost's mascot.
+  improvise Wisp, Ghost's mascot: its drawings are in `resources/app/wisp`.
 - Messages say "can't", and quote code in backticks.
 - Nothing is drawn over what somebody makes. Its buttons are in the toolbar.
 - What is in the toolbar stays where it is when a side opens or closes, on the way too. Each

@@ -16,16 +16,19 @@ use rune_kit::{
 };
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
+use studio_core::terminal::{Shape as Cursor, own_shell};
 use studio_core::{Coding, Letters, shown};
 
 use crate::app::App;
+use crate::app_icon::{self, AppIcon};
 use crate::commands::Command;
 use crate::files;
-use crate::fonts::{self, LINES, SIZES, Use};
+use crate::fonts::{self, SIZES, Use};
 use crate::icons;
 use crate::particle_act;
 use crate::parts::{at_once, line};
 use crate::song_act;
+use crate::terminal::letter_of;
 use crate::text_act;
 use crate::theme::*;
 use crate::themes::Theme;
@@ -51,23 +54,24 @@ pub enum Page {
     #[default]
     General,
     Appearance,
-    Fonts,
-    /// The fonts to choose from. It isn't in the list, as it belongs to the page before.
-    Font(Use),
+    Shortcuts,
     /// How code is written in.
-    Code,
-    Playing,
+    Editor,
+    Terminal,
+    /// How games are made and played.
+    Games,
     /// Who can be talked to in the chat.
     Chat,
-    Keyboard,
     About,
+    /// The fonts to choose from. It isn't in the list, as it belongs to the page before.
+    Font(Use),
 }
 
 impl Page {
     /// Those in the list, by what belongs together.
     pub const GROUPS: [&[Page]; 3] = [
-        &[Page::General, Page::Appearance, Page::Fonts, Page::Code],
-        &[Page::Playing, Page::Chat, Page::Keyboard],
+        &[Page::General, Page::Appearance, Page::Shortcuts],
+        &[Page::Editor, Page::Terminal, Page::Games, Page::Chat],
         &[Page::About],
     ];
 
@@ -75,15 +79,16 @@ impl Page {
         match self {
             Page::General => "General",
             Page::Appearance => "Appearance",
-            Page::Fonts => "Fonts",
-            Page::Code => "Code",
-            Page::Font(Use::Interface) => "Interface font",
-            Page::Font(Use::Code) => "Code font",
-            Page::Font(Use::Output) => "Output font",
-            Page::Playing => "Run",
+            Page::Shortcuts => "Shortcuts",
+            Page::Editor => "Code Editor",
+            Page::Terminal => "Terminal",
+            Page::Games => "Games",
             Page::Chat => "Chat",
-            Page::Keyboard => "Keyboard",
             Page::About => "About",
+            Page::Font(Use::Interface) => "Interface Font",
+            Page::Font(Use::Code) => "Code Font",
+            Page::Font(Use::Output) => "Output Font",
+            Page::Font(Use::Terminal) => "Terminal Font",
         }
     }
 
@@ -94,38 +99,50 @@ impl Page {
 
     /// The one in the list that it belongs to.
     fn entry(self) -> Page {
-        if let Page::Font(_) = self { Page::Fonts } else { self }
+        match self {
+            Page::Font(Use::Interface) => Page::Appearance,
+            Page::Font(Use::Code) => Page::Editor,
+            Page::Font(Use::Output) => Page::Games,
+            Page::Font(Use::Terminal) => Page::Terminal,
+            _ => self,
+        }
     }
 
     /// What can be found on it, besides its name.
     fn words(self) -> &'static str {
         match self {
-            Page::General => "start last game open folder new games confirm delete files trash",
-            Page::Appearance => "theme system light dark files tree type",
-            Page::Fonts | Page::Font(_) => {
-                "letters size weight line height typography interface code editor output terminal"
+            Page::General => {
+                "startup reopen last game auto save confirm delete trash files group folder type"
             }
-            Page::Code => {
-                "editor write text wrap long lines format save brackets quotes pairs guides indent headings sticky minimap problems errors"
+            Page::Appearance => {
+                "theme color system light dark app icon wisp ghost dock interface font letters"
             }
-            Page::Playing => "lumen play playing output prints choose engine",
+            Page::Shortcuts => "keyboard keys commands",
+            Page::Editor => {
+                "text font letters size weight line height word wrap format on save brackets quotes indentation tabs spaces guides sticky scroll minimap problems errors suggestions hints import hover documentation color swatches whitespace newline"
+            }
+            Page::Terminal => {
+                "shell command line cursor block bar underline font letters size weight height zsh bash fish powershell"
+            }
+            Page::Games => {
+                "new game location folder play run window tab output prints font letters size weight line height engine lumen"
+            }
             Page::Chat => {
                 "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent"
             }
-            Page::Keyboard => "keys shortcuts commands",
-            Page::About => "version source ghost problem report issue",
+            Page::About | Page::Font(_) => "version source ghost problem report issue",
         }
     }
 
     fn tile(self) -> (&'static Icon, Solid) {
         match self {
             Page::General => (&icons::GENERAL, GREY),
-            Page::Appearance => (&icons::CONTRAST, BLUE),
-            Page::Fonts | Page::Font(_) => (&icons::FONT, RED),
-            Page::Code => (&icons::SOURCE, TEAL),
-            Page::Playing => (&icons::PLAY, GREEN),
+            Page::Appearance | Page::Font(_) => (&icons::CONTRAST, BLUE),
+            Page::Shortcuts => (&icons::KEYBOARD, SLATE),
+            Page::Editor => (&icons::SOURCE, TEAL),
+            Page::Terminal => (&icons::TERMINAL, BLACK),
+            Page::Games => (&icons::GAME, GREEN),
             Page::Chat => (&icons::CHAT, PURPLE),
-            Page::Keyboard => (&icons::KEYBOARD, GREY),
             Page::About => (&icons::LOGO, ORANGE),
         }
     }
@@ -153,16 +170,16 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
         Page::Font(it) => fonts_of(it, app, look),
         _ => {
             let parts = match page {
-                Page::General => general(app, look),
-                Page::Appearance => appearance(app, look),
-                Page::Fonts | Page::Font(_) => letters(app, look, &mut over),
-                Page::Code => writing(app, look),
-                Page::Playing => playing(app, look),
+                Page::General | Page::Font(_) => general(app, look),
+                Page::Appearance => appearance(app, look, &mut over),
+                Page::Shortcuts => shortcuts(look),
+                Page::Editor => editor(app, look, &mut over),
+                Page::Terminal => terminal(app, look, &mut over),
+                Page::Games => games(app, look, &mut over),
                 Page::Chat => chat(app, look),
-                Page::Keyboard => keyboard(look),
-                Page::About => about(look),
+                Page::About => about(app, look),
             };
-            let parts = col().w_full().px(MARGIN).pt(4.0).pb(MARGIN).gap(22.0).children(parts);
+            let parts = col().w_full().px(MARGIN).pt(4.0).pb(MARGIN).gap(26.0).children(parts);
             col()
                 .w_full()
                 .h_full()
@@ -250,7 +267,7 @@ fn sidebar(app: &App, look: &Look) -> El {
             .radius(CONTROL)
             .items_center()
             .child(look.solid(image, colors, 20.0))
-            .child(text(it.name()).font(BODY).color(look.ink));
+            .child(text(it.name()).font(if is_open { PART } else { BODY }).color(look.ink));
         let entry = if is_open { entry.fill(look.select) } else { entry.hover(look.hover) };
         entry.on_press(move |app: &mut App| app.turn_to(it))
     };
@@ -297,6 +314,13 @@ fn part(name: &str, look: &Look, it: El) -> El {
     col().w_full().gap(8.0).child(name).child(it)
 }
 
+/// The same with something at the other end of the name.
+fn part_with(name: &str, look: &Look, other: El, it: El) -> El {
+    let name = text(name).font(PART).color(look.ink).px(2.0);
+    let head = row().w_full().items_center().child(name).child(el().grow(1.0)).child(other);
+    col().w_full().gap(8.0).child(head).child(it)
+}
+
 fn switch(name: &str, is_on: bool, look: &Look, act: impl Fn(&mut App) + 'static) -> El {
     let act = move |app: &mut App| {
         act(app);
@@ -335,28 +359,43 @@ fn place(name: &str, path: Option<&Path>, look: &Look, buttons: Vec<El>) -> El {
 }
 
 fn general(app: &App, look: &Look) -> Vec<El> {
-    let starts = "Reopen the last game on startup";
+    let starts = "Reopen last game";
     let last = switch(starts, !app.settings.is_starting_empty, look, |app| {
         app.settings.is_starting_empty = !app.settings.is_starting_empty;
     });
-    let choose = button("Choose…", ButtonVariant::Neutral, look, App::ask_for_games_folder);
-    let folder = place("Location for new games", Some(&app.games_folder()), look, vec![choose]);
-    let asks = "Confirm before deleting files";
+    let asks = "Confirm before deleting";
     let asking = switch(asks, !app.settings.is_trashing_unasked, look, |app| {
         app.settings.is_trashing_unasked = !app.settings.is_trashing_unasked;
     });
     let saves = switch("Auto save", app.settings.is_saving, look, |app| {
         app.settings.is_saving = !app.settings.is_saving;
     });
-    let more = "Saves files a second after you stop making changes.";
+    let list =
+        SegmentedControl::new(&["Folder", "Type"], Some(usize::from(app.settings.is_by_type)))
+            .key("list-by")
+            .label("Group files by")
+            .fit()
+            .on_pick(|app: &mut App, at, _| {
+                app.settings.is_by_type = at == 1;
+                app.keep_settings();
+            })
+            .build(&look.kit);
+    let last = setting(starts, "Opens the game you worked on last.", look, last);
     vec![
-        look.group([setting(starts, "", look, last), setting("Auto save", more, look, saves)]),
-        look.group([folder]),
-        look.group([setting(asks, "", look, asking)]),
+        part("Startup", look, look.group([last])),
+        part(
+            "Files",
+            look,
+            look.group([
+                setting("Auto save", "Saves one second after your last change.", look, saves),
+                setting(asks, "Deleted files go to the Trash.", look, asking),
+                setting("Group files by", "", look, list),
+            ]),
+        ),
     ]
 }
 
-fn appearance(app: &App, look: &Look) -> Vec<El> {
+fn appearance(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
     let sides = [("System", None), ("Light", Some(false)), ("Dark", Some(true))];
     let sides = sides.map(|(name, is_dark)| side(app, name, is_dark, look));
     let sides = row()
@@ -369,29 +408,80 @@ fn appearance(app: &App, look: &Look) -> Vec<El> {
         .gap(18.0)
         .justify_center()
         .children(sides);
-    let list =
-        SegmentedControl::new(&["Folders", "Type"], Some(usize::from(app.settings.is_by_type)))
-            .key("list-by")
-            .label("Group files by")
-            .fit()
-            .on_pick(|app: &mut App, at, _| {
-                app.settings.is_by_type = at == 1;
-                app.keep_settings();
-            })
-            .build(&look.kit);
-    vec![
+    let is_dark = app.sees_dark.unwrap_or(look.is_dark);
+    let half = SegmentedControl::new(&["Light", "Dark"], Some(usize::from(is_dark)))
+        .key("themes of")
+        .label("Themes for")
+        .fit()
+        .on_pick(|app: &mut App, at, _| app.sees_dark = Some(at == 1))
+        .build(&look.kit);
+    let mut parts = vec![
         look.group([sides]),
-        part("Light theme", look, look.group([themes(app, false, look)])),
-        part("Dark theme", look, look.group([themes(app, true, look)])),
-        part("Files", look, look.group([setting("Group files by", "", look, list)])),
-    ]
+        part_with("Color theme", look, half, look.group([themes(app, is_dark, look)])),
+        part("Interface font", look, look.group(of_font(Use::Interface, app, look, over))),
+    ];
+    parts.extend(restore(&[Use::Interface], app, look));
+    parts.push(part("App icon", look, look.group([app_icons(app, look)])));
+    parts
+}
+
+/// The icons that the app can have, as they are in the Dock.
+fn app_icons(app: &App, look: &Look) -> El {
+    /// How many are beside each other.
+    const ACROSS: usize = 5;
+    const TILE: f32 = 58.0;
+    let chosen = app_icon::chosen(&app.settings);
+    let of = |it: &'static AppIcon| {
+        let is_chosen = it.name == chosen.name;
+        let ring = if is_chosen { look.blue.ink } else { Color::TRANSPARENT };
+        let (font, ink) = if is_chosen { (TITLE, look.ink) } else { (BODY, look.soft) };
+        let tile = el().size(TILE, TILE).pixels(it.picture());
+        col()
+            .key(format!("icon {}", it.name))
+            .role("radio")
+            .label(it.name)
+            .checked(is_chosen)
+            .focusable(true)
+            .grow(1.0)
+            .w(0.0)
+            .items_center()
+            .gap(6.0)
+            .child(el().padding(3.0).radius(17.0).border(2.0, ring).child(tile))
+            .child(text(it.name).font(font).color(ink))
+            .on_press(move |app: &mut App, _: &mut Tx| app.change_icon(it))
+    };
+    let group = |(name, icons): (&str, &'static [AppIcon])| {
+        let rows = icons.chunks(ACROSS);
+        // A row that isn't full keeps its columns under those above.
+        let gaps = |some: &[AppIcon]| (some.len()..ACROSS).map(|_| el().grow(1.0).w(0.0));
+        let rows =
+            rows.map(|some| row().w_full().children(some.iter().map(&of)).children(gaps(some)));
+        let name = text(name).font(SMALL).color(look.muted).px(INSET - 6.0);
+        col().w_full().gap(12.0).child(name).children(rows)
+    };
+    let (suns, wisps) = app_icon::ALL.split_at(app_icon::SUNS);
+    let groups = [("Sun", suns), ("Wisp", wisps)];
+    let all = col()
+        .key("app icons")
+        .role("radiogroup")
+        .label("App icon")
+        .w_full()
+        .px(6.0)
+        .py(14.0)
+        .gap(20.0)
+        .children(groups.map(group));
+    if cfg!(target_os = "macos") {
+        return all;
+    }
+    let more = "Applies the next time you open Lumen Studio.";
+    all.child(text(more).font(SMALL).color(look.muted).px(INSET - 6.0))
 }
 
 /// What the settings say of the card about a name.
 const HOVER: &str = if cfg!(target_os = "macos") {
-    "When this is off, hold ⌘ while hovering over a name."
+    "When off, hold ⌘ while you point at a name."
 } else {
-    "When this is off, hold Ctrl while hovering over a name."
+    "When off, hold Ctrl while you point at a name."
 };
 
 /// How many spaces a level of indentation is, with what makes it less and more.
@@ -415,7 +505,7 @@ fn tab_size(app: &App, look: &Look) -> El {
 }
 
 /// How code is written in.
-fn writing(app: &App, look: &Look) -> Vec<El> {
+fn editor(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
     let it = &app.settings.code;
     let one = |name: &str, more: &str, is_on: bool, of: fn(&mut Coding) -> &mut bool| {
         let act = move |app: &mut App| {
@@ -437,18 +527,20 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
         .build(&look.kit);
     let mut indentation = vec![setting("Indent using", "", look, style)];
     if !it.has_tabs {
-        indentation.push(setting("Tab size", "Spaces per level.", look, tab_size(app, look)));
+        indentation.push(setting("Tab size", "Spaces for each level.", look, tab_size(app, look)));
     }
     indentation.push(one(
         "Detect indentation",
-        "Files that are already indented keep their own style.",
+        "Uses the indentation that a file already has.",
         it.finds_indent,
         |it| &mut it.finds_indent,
     ));
-    vec![
+    let mut parts = vec![part("Font", look, look.group(of_font(Use::Code, app, look, over)))];
+    parts.extend(restore(&[Use::Code], app, look));
+    parts.extend([
         part("Indentation", look, look.group(indentation)),
         part(
-            "Editing",
+            "Typing",
             look,
             look.group([
                 one(
@@ -458,30 +550,10 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
                     |it| &mut it.closes_pairs,
                 ),
                 one(
-                    "Format on save",
-                    "Files with syntax errors are saved unchanged.",
-                    it.is_formatted,
-                    |it| &mut it.is_formatted,
-                ),
-                one("Trim trailing whitespace on save", "", it.trims, |it| &mut it.trims),
-                one("Insert final newline on save", "", it.ends_lines, |it| &mut it.ends_lines),
-            ]),
-        ),
-        part(
-            "Suggestions",
-            look,
-            look.group([
-                one(
                     "Suggest as you type",
                     "Press Tab or Enter to accept a suggestion.",
                     it.suggests,
                     |it| &mut it.suggests,
-                ),
-                one(
-                    "Parameter hints",
-                    "Shows the parameters of a function as you type its arguments.",
-                    it.shows_calls,
-                    |it| &mut it.shows_calls,
                 ),
                 one(
                     "Auto import",
@@ -489,7 +561,23 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
                     it.adds_imports,
                     |it| &mut it.adds_imports,
                 ),
-                one("Show documentation on hover", HOVER, it.explains, |it| &mut it.explains),
+                one(
+                    "Parameter hints",
+                    "Shows the parameters of a function while you write a call.",
+                    it.shows_calls,
+                    |it| &mut it.shows_calls,
+                ),
+            ]),
+        ),
+        part(
+            "Saving",
+            look,
+            look.group([
+                one("Format on save", "Skips files with syntax errors.", it.is_formatted, |it| {
+                    &mut it.is_formatted
+                }),
+                one("Trim trailing whitespace", "", it.trims, |it| &mut it.trims),
+                one("Insert final newline", "", it.ends_lines, |it| &mut it.ends_lines),
             ]),
         ),
         part(
@@ -500,7 +588,7 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
                 one("Indent guides", "", it.has_guides, |it| &mut it.has_guides),
                 one(
                     "Sticky scroll",
-                    "Keeps the current class and method at the top of the editor.",
+                    "Keeps the current class and method in sight at the top.",
                     it.has_headings,
                     |it| &mut it.has_headings,
                 ),
@@ -512,19 +600,21 @@ fn writing(app: &App, look: &Look) -> Vec<El> {
                 ),
                 one(
                     "Inline problem messages",
-                    "Problems are always underlined.",
+                    "Problems are underlined either way.",
                     it.says_problems,
                     |it| &mut it.says_problems,
                 ),
                 one(
                     "Color swatches",
-                    "Shows the colors in a line at its end. Click one to edit it.",
+                    "Shows the colors used in a line. Click one to edit it.",
                     it.has_colors,
                     |it| &mut it.has_colors,
                 ),
+                one("Documentation on hover", HOVER, it.explains, |it| &mut it.explains),
             ]),
         ),
-    ]
+    ]);
+    parts
 }
 
 /// Who can be talked to, and what they may do.
@@ -586,28 +676,61 @@ fn added(it: &Added, look: &Look) -> El {
         .key(it.provider.id.clone())
 }
 
-/// How letters are: those of the interface, of code and of what a game prints.
-fn letters(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
-    let mut parts: Vec<El> = Use::ALL
-        .into_iter()
-        .map(|it| {
-            let mut rows = vec![font(it, app, look)];
-            if it != Use::Interface {
-                rows.push(measures(it, app, look, over));
-            }
-            rows.push(row().w_full().padding(INSET).child(sample(it, look)));
-            part(it.name(), look, look.group(rows))
-        })
-        .collect();
-    if Use::ALL.iter().any(|it| *it.letters(&app.settings) != Letters::default()) {
-        let name = "Restore Defaults";
-        let back = button(name, ButtonVariant::Neutral, look, |app, tx| {
-            for it in Use::ALL {
-                app.change_letters(it, |letters| *letters = Letters::default(), tx);
-            }
-        });
-        parts.push(row().w_full().justify_end().child(back));
+/// Everything about one font, with how it looks.
+fn of_font(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
+    let mut rows = vec![font(it, app, look)];
+    if it != Use::Interface {
+        rows.push(measures(it, app, look, over));
     }
+    rows.push(row().w_full().padding(INSET).child(sample(it, app, look)));
+    rows
+}
+
+/// What takes back everything that was chosen for some fonts, if anything was.
+fn restore(fonts: &'static [Use], app: &App, look: &Look) -> Option<El> {
+    if fonts.iter().all(|it| *it.letters(&app.settings) == Letters::default()) {
+        return None;
+    }
+    let back = button("Restore Defaults", ButtonVariant::Neutral, look, move |app, tx| {
+        for it in fonts {
+            app.change_letters(*it, |letters| *letters = Letters::default(), tx);
+        }
+    });
+    Some(row().w_full().justify_end().child(back))
+}
+
+/// The shell, its cursor and its letters.
+fn terminal(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
+    const CURSORS: [Cursor; 3] = [Cursor::Block, Cursor::Beam, Cursor::Under];
+    let own = own_shell();
+    let shell = TextInput::new(&app.shell)
+        .label("Shell")
+        .placeholder(own.as_deref().unwrap_or("Default shell"))
+        .width(Some(240.0))
+        .on_edit(|app: &mut App| &mut app.shell)
+        .on_change(|app: &mut App, _: &mut Tx| {
+            let typed = app.shell.text.trim();
+            app.settings.shell = (!typed.is_empty()).then(|| typed.to_owned());
+            app.keep_settings();
+        })
+        .build(&look.kit)
+        .key("terminal-shell");
+    let at = CURSORS.iter().position(|it| *it == app.settings.cursor);
+    let cursor = SegmentedControl::new(&["Block", "Bar", "Underline"], at)
+        .key("terminal-cursor")
+        .label("Cursor")
+        .fit()
+        .on_pick(|app: &mut App, at, _| {
+            app.settings.cursor = CURSORS[at];
+            app.keep_settings();
+        })
+        .build(&look.kit);
+    let more = "Leave empty for your default shell. Restart the terminal to apply.";
+    let mut parts = vec![
+        look.group([setting("Shell", more, look, shell), setting("Cursor", "", look, cursor)]),
+        part("Font", look, look.group(of_font(Use::Terminal, app, look, over))),
+    ];
+    parts.extend(restore(&[Use::Terminal], app, look));
     parts
 }
 
@@ -618,27 +741,31 @@ fn in_itself(family: &str) -> TextStyle {
 
 fn font(it: Use, app: &App, look: &Look) -> El {
     let family = it.family(&app.settings);
-    let is_as_code = it == Use::Output && it.letters(&app.settings).family.is_none();
-    let name = if is_as_code { "Same as code" } else { family };
+    let is_as_another = matches!(it, Use::Output | Use::Terminal);
+    let is_as_another = is_as_another && it.letters(&app.settings).family.is_none();
+    let name = if is_as_another { it.standard() } else { family };
     let name = text(name).font(in_itself(family)).color(look.muted).truncate();
     let choose = button("Choose…", ButtonVariant::Neutral, look, move |app, _| {
         app.sought = TextEdit::new("");
         app.turn_to(Page::Font(it));
     })
     .key(format!("choose {}", it.name()));
-    setting("Font", "", look, row().gap(12.0).items_center().child(name).child(choose))
+    setting("Font family", "", look, row().gap(12.0).items_center().child(name).child(choose))
 }
 
 /// The weight, the size and the height of a line, beside each other.
 fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
     let settings = &app.settings;
-    let letters = it.letters(settings);
     let weights = fonts::weights(it.family(settings));
     let options = weights
         .iter()
         .map(|weight| SelectOption::new(weight.to_string(), fonts::weight_name(*weight)));
-    let weight = letters.weight.map_or(400, |weight| weight as u16);
-    let at = usize::from(it == Use::Output);
+    let weight = it.weight(settings) as u16;
+    let at = match it {
+        Use::Terminal => 2,
+        Use::Output => 1,
+        _ => 0,
+    };
     let weight = Select::options(format!("weight {}", it.name()), options)
         .label("Weight")
         .current(Some(&weight.to_string()))
@@ -656,7 +783,7 @@ fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
     });
     let tall = (it.line(settings) * 10.0).round() / 10.0;
     let line =
-        steps(it, "Line height", tall, tall.to_string(), 0.1, LINES, look, |letters, line| {
+        steps(it, "Line height", tall, tall.to_string(), 0.1, it.lines(), look, |letters, line| {
             letters.line = Some((line * 10.0).round() / 10.0);
         });
     let field = |name: &'static str, inside: El| {
@@ -709,7 +836,7 @@ fn steps(
 }
 
 /// Some lines as they look with the letters that were chosen.
-fn sample(it: Use, look: &Look) -> El {
+fn sample(it: Use, app: &App, look: &Look) -> El {
     let block = col().key(format!("sample {}", it.name())).w_full().px(INSET).py(12.0);
     let block = block.radius(CONTROL).fill(look.page).border(1.0, look.line);
     match it {
@@ -728,6 +855,29 @@ fn sample(it: Use, look: &Look) -> El {
         Use::Output => {
             let lines = [("Loaded 6 sounds", look.prose), ("Loaded the world", look.prose)];
             block.children(lines.map(|(words, color)| text(words).font(look.output).color(color)))
+        }
+        Use::Terminal => {
+            let [_, red, green, _, blue, ..] = look.tints().map(Color::srgb);
+            let line = |parts: &[(&'static str, Color)]| {
+                let part = |(words, color): &(&'static str, Color)| {
+                    text(*words).font(look.terminal).color(*color)
+                };
+                row().children(parts.iter().map(part))
+            };
+            let [wide, tall] = letter_of(look);
+            let ink = Color::srgb(look.theme.ink);
+            let cursor = match app.settings.cursor {
+                Cursor::Block => el().size(wide, tall),
+                Cursor::Beam => el().size(2.0, tall),
+                Cursor::Under => el().size(wide, 2.0).mt(tall - 2.0),
+            };
+            let lines = [
+                line(&[("$ ", green), ("git status --short", ink)]),
+                line(&[(" M ", red), ("main.gs", ink)]),
+                line(&[("?? ", red), ("maps/", blue)]),
+                line(&[("$ ", green)]).child(cursor.fill(ink)),
+            ];
+            block.children(lines)
         }
     }
 }
@@ -926,41 +1076,54 @@ fn window([wide, tall]: [f32; 2], look: &Look) -> El {
         .a11y_hidden()
 }
 
-fn playing(app: &App, look: &Look) -> Vec<El> {
+fn games(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
+    let choose = button("Choose…", ButtonVariant::Neutral, look, App::ask_for_games_folder);
+    let folder = place("Location", Some(&app.games_folder()), look, vec![choose]);
+    let plays = "Open games in";
+    let in_tab = SegmentedControl::new(
+        &["New Window", "Editor Tab"],
+        Some(usize::from(app.settings.plays_in_tab)),
+    )
+    .key("plays-in")
+    .label(plays)
+    .fit()
+    .on_pick(|app: &mut App, at, _| {
+        app.settings.plays_in_tab = at == 1;
+        app.keep_settings();
+    })
+    .build(&look.kit);
+    let opens = "Show output when a game prints";
+    let output = switch(opens, app.wants_output, look, |app| {
+        app.wants_output = !app.wants_output;
+    });
+    let mut printed = vec![setting(opens, "Errors always show it.", look, output)];
+    printed.extend(of_font(Use::Output, app, look, over));
     let choose =
         || button("Choose…", ButtonVariant::Neutral, look, App::ask_for_lumen).key("choose-lumen");
-    let version = text(lumen::engine::VERSION).font(BODY).color(look.muted);
-    let is_part = "Included with Lumen Studio.";
-    let other = match &app.settings.lumen {
+    let engine = "Lumen engine";
+    let engine = match &app.settings.lumen {
         Some(lumen) => {
             let back = button("Use Built-in", ButtonVariant::Neutral, look, |app, _| {
                 app.choose_lumen(None);
             });
-            place("Custom Lumen executable", Some(lumen), look, vec![back, choose()])
+            place(engine, Some(lumen), look, vec![back, choose()])
         }
         None => {
-            let more = "For developing Lumen itself.";
-            setting("Custom Lumen executable", more, look, choose())
+            let more = format!("Built in, version {}", lumen::engine::VERSION);
+            setting(engine, &more, look, choose())
         }
     };
-    let opens = "Show output when the game prints";
-    let output = switch(opens, app.wants_output, look, |app| {
-        app.wants_output = !app.wants_output;
-    });
-    let more = "Errors always show the output.";
-    let tab = "Play in a tab";
-    let in_tab = switch(tab, app.settings.plays_in_tab, look, |app| {
-        app.settings.plays_in_tab = !app.settings.plays_in_tab;
-    });
-    let about = "Runs the game inside the editor instead of in its own window.";
-    vec![
-        look.group([setting(tab, about, look, in_tab)]),
-        part("Output", look, look.group([setting(opens, more, look, output)])),
-        part("Lumen", look, look.group([setting("Version", is_part, look, version), other])),
-    ]
+    let mut parts = vec![
+        part("New games", look, look.group([folder])),
+        part("Playing", look, look.group([setting(plays, "", look, in_tab)])),
+        part("Output", look, look.group(printed)),
+    ];
+    parts.extend(restore(&[Use::Output], app, look));
+    parts.push(part("Engine", look, look.group([engine])));
+    parts
 }
 
-fn keyboard(look: &Look) -> Vec<El> {
+fn shortcuts(look: &Look) -> Vec<El> {
     use Command::*;
     let groups: [(&str, &[Command]); 4] = [
         ("Game", &[Play, Stop, New, Open, Build, ReadAgain]),
@@ -977,7 +1140,9 @@ fn keyboard(look: &Look) -> Vec<El> {
             ],
         ),
     ];
+    // What has no keys is in the menus, and in the palette.
     let group = |(name, commands): (&str, &[Command])| -> El {
+        let commands = commands.iter().filter(|it| it.keys().is_some());
         let entry = |command: &Command| {
             row()
                 .w_full()
@@ -990,7 +1155,7 @@ fn keyboard(look: &Look) -> Vec<El> {
                 .child(el().grow(1.0))
                 .children(command.keys().map(|keys| look.key_in(&keys, look.soft)))
         };
-        part(name, look, look.group(commands.iter().map(entry)))
+        part(name, look, look.group(commands.map(entry)))
     };
     let mut parts: Vec<El> = groups.into_iter().map(group).collect();
     let of_code = text_act::ALL.iter().map(|it| Command::Text(it.0));
@@ -1025,10 +1190,16 @@ fn keyboard(look: &Look) -> Vec<El> {
     parts
 }
 
-fn about(look: &Look) -> Vec<El> {
-    let version = |name, version: &str| {
-        setting(name, "", look, text(version).font(BODY).color(look.muted).selectable(true))
-    };
+fn about(app: &App, look: &Look) -> Vec<El> {
+    let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
+    let hero = col()
+        .key("hero")
+        .w_full()
+        .pt(10.0)
+        .items_center()
+        .child(el().size(76.0, 76.0).pixels(app_icon::chosen(&app.settings).picture()))
+        .child(text("Lumen Studio").font(HERO).color(look.ink).mt(14.0))
+        .child(text(version).font(BODY).color(look.muted).selectable(true).mt(3.0));
     let link = |name: &'static str, url: &'static str| {
         let arrow = icon(&icons::OPEN_OUTSIDE, 14.0).color(look.faint).a11y_hidden();
         setting(name, "", look, arrow)
@@ -1038,17 +1209,12 @@ fn about(look: &Look) -> Vec<El> {
             .hover(look.hover)
             .on_press(move |app: &mut App, tx: &mut Tx| app.follow(url, tx))
     };
-    let words = "The editor for games made with Lumen.";
     vec![
-        look.hero(&icons::LOGO, ORANGE, "Lumen Studio", words),
+        hero,
         look.group([
-            version("Editor", env!("CARGO_PKG_VERSION")),
-            version("Engine", lumen::engine::VERSION),
-        ]),
-        look.group([
+            link("Report an issue", ISSUES),
             link("Source code", SOURCE),
             link("Ghost language", GHOST),
-            link("Report an issue", ISSUES),
         ]),
     ]
 }

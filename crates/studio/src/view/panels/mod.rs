@@ -10,6 +10,7 @@ pub mod output;
 mod preview;
 pub mod problems;
 mod search;
+pub mod terminal;
 
 use rune::{
     Cursor, Cx, Drag, El, PayloadDragOutcome, PayloadHover, PayloadHoverPhase, Phase, PointerPress,
@@ -233,6 +234,7 @@ impl Side<'_> {
             | Panel::Search
             | Panel::Output
             | Panel::Problems
+            | Panel::Terminal
             | Panel::Game
             | Panel::Chat => "",
             _ => app.shown_path(),
@@ -320,9 +322,12 @@ impl Side<'_> {
             .tab(image, words, color, is_seen, is_first)
             .key(label)
             .label(label)
-            .on_press(move |app: &mut App| {
+            .on_press(move |app: &mut App, tx: &mut Tx| {
                 app.turn_panel_to(panel);
                 app.keep_settings();
+                if panel == Panel::Terminal {
+                    app.type_in_terminal(tx);
+                }
             })
             .on_middle_press(move |app: &mut App, tx: &mut Tx| app.close_panel(panel, tx))
             .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
@@ -599,6 +604,7 @@ fn inside(app: &App, panel: Panel, look: &Look, cx: &Cx<App>, layer: &mut Vec<El
         Panel::Search => search::search(app, look),
         Panel::Output => output::output(app, look),
         Panel::Problems => problems::problems(app, look),
+        Panel::Terminal => terminal::terminal(app, look, cx, layer),
         Panel::Outline => Inside::new(sheet(panel, outline::outline(app, look), look)),
         Panel::Details => Inside::new(sheet(panel, details::details(app, look), look)),
         Panel::Colors => Inside::new(sheet(panel, within(details::colors(app, look)), look)),

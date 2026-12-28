@@ -188,6 +188,7 @@ icons! {
     TABLE = "table";
     TAG = "tag";
     TAKE = "squares-subtract";
+    TERMINAL = "square-terminal";
     TEXT_SEARCH = "text-search";
     THOUGHT = "brain";
     TILES = "layout-grid";

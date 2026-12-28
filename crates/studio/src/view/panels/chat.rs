@@ -133,7 +133,7 @@ fn makers(app: &App, look: &Look) -> El {
 /// A row that adds one of them.
 pub fn maker(it: &'static Maker, app: &App, look: &Look) -> El {
     let is_found = it.id == studio_chat::claude::ID && app.chatting.has_claude == Some(true);
-    let found = || text("Found").font(SMALL).color(look.green.ink);
+    let found = || text("Installed").font(SMALL).color(look.green.ink);
     row()
         .key(it.id)
         .role("button")

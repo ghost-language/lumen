@@ -42,12 +42,12 @@ Symbols that need an import get one automatically:
 - When you type a name and a `.`, such as `keyboard.`, or `new` and a class name. This only happens if one
   file or module has that name, and nothing in your file does.
 
-One undo removes the import. To add imports yourself, turn off *Auto import* in *Settings → Code*. Suggestions
+One undo removes the import. To add imports yourself, turn off *Auto import* in *Settings → Code Editor*. Suggestions
 that need an import are hidden then.
 
 ## Indentation
 
-New files are indented with two spaces. Change that in *Settings → Code*: *Tab size* sets the number of
+New files are indented with two spaces. Change that in *Settings → Code Editor*: *Tab size* sets the number of
 spaces per level, and *Indent using* switches to tabs. Files that are already indented keep their own style,
 unless you turn off *Detect indentation*.
 
@@ -57,7 +57,7 @@ convert the whole file. Formatting keeps the file's indentation.
 ## Documentation on hover
 
 Hold ⌘ and hover over a name to see what it is and its documentation. The card stays open while the pointer
-is on it. To show it without holding ⌘, turn on *Show documentation on hover* in *Settings → Code*.
+is on it. To show it without holding ⌘, turn on *Documentation on hover* in *Settings → Code Editor*.
 
 Press F1 to open the full page for the symbol at the cursor.
 
@@ -117,7 +117,7 @@ reverts the whole replacement, except in files that have changed since.
 
 ## Keyboard shortcuts
 
-All of these are also in the command palette and in *Settings → Keyboard*.
+All of these are also in the command palette and in *Settings → Shortcuts*.
 
 | | Mac | Windows and Linux |
 |---|---|---|
@@ -167,10 +167,10 @@ Sticky scroll keeps the current class and method at the top of the editor. Click
 
 ## Settings
 
-*Settings → Code* has the options for indentation, auto closing brackets, suggestions, auto import, parameter
+*Settings → Code Editor* has the options for indentation, auto closing brackets, suggestions, auto import, parameter
 hints, hover, word wrap, indent guides, sticky scroll, the minimap, inline problems and color swatches. It also
-sets what happens on save: formatting, trimming trailing whitespace and inserting a final newline. Fonts and
-sizes are in *Settings → Fonts*.
+sets what happens on save: formatting, trimming trailing whitespace and inserting a final newline. The font and
+its size are on the same page.
 
 ## Saving
 

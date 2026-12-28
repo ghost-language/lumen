@@ -15,6 +15,7 @@ for every game. On Windows and Linux, use Ctrl instead of ⌘.
 | Preview | A live preview of what you are working on |
 | Output | What the game prints, and its errors |
 | Problems | Problems in all files of the game |
+| Terminal | A shell in the folder of the game |
 
 Panels hide when they have nothing to show for the open file.
 
@@ -48,7 +49,32 @@ time you start Lumen Studio.
 | ⌘B | Toggle Left Sidebar |
 | ⌘I | Toggle Right Sidebar |
 | ⌘J | Toggle Bottom Panel |
+| ⌃` | Terminal |
 | ⌃⌘I | Chat (Ctrl+Alt+I on Windows and Linux) |
+
+## The Terminal panel
+
+Press ⌃` to open a terminal in the folder of the game. It runs your own shell, so your commands, your prompt and
+tools such as Git work as they do anywhere else. Press ⌃` again to hide it. The shell keeps running.
+
+- **Copy and paste** with ⌘C and ⌘V. On Windows and Linux, use Ctrl+Shift+C and Ctrl+Shift+V, because Ctrl+C stops
+  the running program. Right-click for a menu.
+- **Select** by dragging. Double-click for a word, triple-click for a line. In a program that uses the mouse, hold ⇧.
+- **Open** a link or a file such as `main.gs:12` with a ⌘-click, or a Ctrl-click on Windows and Linux.
+- **Scroll** with the wheel, or with ⇧Page Up and ⇧Page Down.
+
+While you type in the terminal, Ctrl and a letter go to the shell and not to Lumen Studio. On Windows and Linux,
+this includes shortcuts such as Ctrl+S. Click outside of the terminal to use them again.
+
+If the shell ends, press Enter to start a new one. Opening another game ends the shell and everything that runs in it.
+
+*Settings → Terminal* has these options:
+
+- **Shell** is the program that the terminal runs. Leave it empty for your default shell, or enter another one, such
+  as `/opt/homebrew/bin/fish`. Add arguments after it. If you do, put quotes around a path with spaces. Click
+  *Restart Terminal* to start the new shell.
+- **Cursor** is a block, a bar or an underline. A program such as Vim can still use its own.
+- **Font** is the font of the output until you choose another one. The colors are those of your theme.
 
 ## The Preview panel
 

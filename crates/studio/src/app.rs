@@ -25,6 +25,7 @@ use studio_core::{
 };
 
 use crate::act;
+use crate::app_icon::AppIcon;
 use crate::art::{self, Art, Asking, Editor, Popup};
 use crate::building::{Building, Made};
 use crate::camera::Camera;
@@ -63,6 +64,7 @@ use crate::sound::Sound;
 use crate::specimen::{self, FontView, Specimen};
 use crate::suggesting::Suggesting;
 use crate::tabs::{Shown, Tabs, To};
+use crate::terminal::Shell;
 use crate::text::TextEditor;
 use crate::text_act;
 use crate::themes::Theme;
@@ -201,6 +203,8 @@ pub struct App {
     /// The game that runs, what it printed, and how the last one ended.
     run: Option<Run>,
     pub printed: Output,
+    /// The shell in the folder of the game.
+    pub terminal: Shell,
     pub end: Option<End>,
     /// What is known of the game that runs, and what was changed in it.
     pub live: Option<Live>,
@@ -229,8 +233,13 @@ pub struct App {
     pub pages_after: Vec<Page>,
     /// What is typed to find a font.
     pub sought: TextEdit,
-    /// Whether the weights of the letters of code are shown, and of what is printed.
-    pub weights: [SelectState; 2],
+    /// Whether the settings show the dark themes, once somebody has said so.
+    pub sees_dark: Option<bool>,
+    /// The shell that is typed in the settings.
+    pub shell: TextEdit,
+    /// Whether the weights of the letters of code are shown, of what is printed, and of the
+    /// terminal.
+    pub weights: [SelectState; 3],
     /// Where they are kept, and what is there.
     pub settings_file: Option<PathBuf>,
     kept: Settings,
@@ -288,6 +297,7 @@ impl App {
             pane
         };
         let output = settings.output.unwrap_or(OUTPUT);
+        let shell = TextEdit::new(settings.shell.as_deref().unwrap_or_default());
         App {
             project: None,
             problem: None,
@@ -346,6 +356,7 @@ impl App {
             clip: None,
             run: None,
             printed: Output::default(),
+            terminal: Shell::default(),
             end: None,
             live: None,
             screen: None,
@@ -363,7 +374,9 @@ impl App {
             pages_before: Vec::new(),
             pages_after: Vec::new(),
             sought: TextEdit::new(""),
-            weights: [SelectState::new(); 2],
+            sees_dark: None,
+            shell,
+            weights: [SelectState::new(); 3],
             settings_file,
             building: None,
             windows: Windows::default(),
@@ -430,6 +443,7 @@ impl App {
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
             | self.follow_arrows(tx)
+            | self.follow_terminal(tx)
             | self.follow_suggesting(tx);
         self.save_alone(tx);
         self.follow_page(tx);
@@ -468,6 +482,7 @@ impl App {
         self.leave_build();
         self.run = None;
         self.live = None;
+        self.terminal = Shell::default();
         self.end_chats();
         self.put_all_aside();
         self.keep_settings();
@@ -508,6 +523,8 @@ impl App {
                 self.live = None;
                 self.end = None;
                 self.printed.clear();
+                // The next one has a shell in its own folder.
+                self.terminal.end();
                 self.is_output_open = false;
                 // The last game has its files open again, if they are still there.
                 let was = std::mem::take(&mut self.settings.tabs);
@@ -878,6 +895,12 @@ impl App {
         }
     }
 
+    /// Has a page of the settings open in a picture.
+    fn show_settings(&mut self, page: Page) {
+        self.over = Some(Over::Settings);
+        self.page = page;
+    }
+
     /// Turns to a page of the settings.
     pub fn turn_to(&mut self, page: Page) {
         if page != self.page {
@@ -1237,6 +1260,13 @@ impl App {
     pub fn change_theme(&mut self, is_dark: Option<bool>, tx: &mut Tx) {
         self.settings.is_dark = is_dark;
         self.dress(tx);
+        self.keep_settings();
+    }
+
+    /// Gives the app another icon.
+    pub fn change_icon(&mut self, icon: &'static AppIcon) {
+        self.settings.app_icon = (!icon.is_standard()).then(|| icon.name.to_owned());
+        icon.show();
         self.keep_settings();
     }
 
@@ -2331,31 +2361,21 @@ pub const SCENES: &[Scene] = &[
     ("chat-add-own", |app| app.sample_adding("custom")),
     ("settings-chat", |app| {
         app.sample_chat();
-        app.over = Some(Over::Settings);
-        app.turn_to(Page::Chat);
+        app.show_settings(Page::Chat);
     }),
-    ("settings", |app| {
-        app.over = Some(Over::Settings);
-    }),
-    ("appearance", |app| {
-        app.over = Some(Over::Settings);
-        app.page = Page::Appearance;
-    }),
-    ("fonts", |app| {
-        app.over = Some(Over::Settings);
-        app.turn_to(Page::Fonts);
+    ("settings", |app| app.over = Some(Over::Settings)),
+    ("settings-appearance", |app| app.show_settings(Page::Appearance)),
+    ("settings-shortcuts", |app| app.show_settings(Page::Shortcuts)),
+    ("settings-editor", |app| app.show_settings(Page::Editor)),
+    ("settings-terminal", |app| app.show_settings(Page::Terminal)),
+    ("settings-games", |app| app.show_settings(Page::Games)),
+    ("settings-about", |app| app.show_settings(Page::About)),
+    ("settings-font", |app| {
+        app.show_settings(Page::Editor);
+        app.turn_to(Page::Font(Use::Code));
     }),
     ("font-file", |app| app.sample_font("resources/fonts/silver.ttf", lumen::text::SILVER)),
     ("font-smooth", |app| app.sample_font("resources/fonts/inter.ttf", crate::theme::FONTS[0])),
-    ("settings-code", |app| {
-        app.over = Some(Over::Settings);
-        app.turn_to(Page::Code);
-    }),
-    ("font", |app| {
-        app.over = Some(Over::Settings);
-        app.turn_to(Page::Fonts);
-        app.turn_to(Page::Font(Use::Code));
-    }),
     ("letters", |app| {
         app.settings.interface_letters.family = Some("DejaVu Sans".to_owned());
         app.settings.code_letters = Letters {
@@ -2368,22 +2388,7 @@ pub const SCENES: &[Scene] = &[
         app.show("main.gs");
         app.print(&["Loaded 6 sounds", "Loaded the world"], include_str!("report.txt"));
     }),
-    ("writing", |app| {
-        app.over = Some(Over::Settings);
-        app.page = Page::Code;
-    }),
-    ("playing", |app| {
-        app.over = Some(Over::Settings);
-        app.page = Page::Playing;
-    }),
-    ("keyboard", |app| {
-        app.over = Some(Over::Settings);
-        app.page = Page::Keyboard;
-    }),
-    ("about", |app| {
-        app.over = Some(Over::Settings);
-        app.page = Page::About;
-    }),
+    ("terminal", |app| app.sample_terminal(include_str!("terminal.txt"))),
     ("output", |app| {
         app.show("main.gs");
         app.end = Some(End::Failed);

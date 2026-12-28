@@ -5283,8 +5283,8 @@ function update(dt) {
 
 ![The panels beside the game](rts/15.png)
 
-The two panels are in *Game* on the right, above the variables of the game. To see the game right beside them, turn on
-*Play in a tab* in *Settings → Run*, and start it again.
+The two panels are in *Game* on the right, above the variables of the game. To see the game right beside them, set
+*Open games in* to *Editor Tab* in *Settings → Games*, and start it again.
 
 Drag *Speed* to 4 and skip the first minutes. Press *Attack Now* and see whether your base holds. Choose the tank in
 *Units* and drag its *Damage* while it is shooting.

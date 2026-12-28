@@ -22,6 +22,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1.0"
 # To find things in a text. Ghost has it already, for its own patterns.
 regex = "1.12"
+# The screen of a terminal and the shell behind it, for the panel of that name. Only
+# `studio_core::terminal` uses it. Its one default feature writes a screen into a file.
+alacritty_terminal = { version = "0.26", default-features = false }
 
 # Rune: windows, the GPU, sound, the decoders and the interface library. Every crate of it is
 # pinned to the one commit, or two of it are compiled into one program.

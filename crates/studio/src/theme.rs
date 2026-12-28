@@ -68,6 +68,8 @@ pub struct Tint {
 /// The two colours of a tile, from its top to its bottom. They are the same in the dark.
 pub type Solid = [u32; 2];
 pub const GREY: Solid = [0x9a9aa2, 0x74747c];
+pub const SLATE: Solid = [0x6c6c76, 0x484850];
+pub const BLACK: Solid = [0x45454d, 0x1e1e22];
 pub const ORANGE: Solid = [0xffb04a, 0xf08a1c];
 pub const GREEN: Solid = [0x5fd183, 0x2fa75a];
 pub const BLUE: Solid = [0x5aa9ff, 0x2379ea];
@@ -110,9 +112,10 @@ pub struct Look {
     /// What is behind a picture, so that what is see-through is seen to be, and neither a
     /// light picture nor a dark one is lost on it. It is repeated.
     pub checks: Pixels,
-    /// The letters of code, and of what a game prints.
+    /// The letters of code, of what a game prints, and of the terminal.
     pub code: TextStyle,
     pub output: TextStyle,
+    pub terminal: TextStyle,
     /// The same for the widgets of Rune's kit.
     pub kit: Kit,
 }
@@ -133,7 +136,7 @@ thread_local! {
 
 /// How strong a scroll bar is, of the color of the text, and how strong while somebody uses it.
 pub const BAR_AT_REST: f32 = 0.24;
-const BAR_IN_USE: f32 = 0.45;
+pub const BAR_IN_USE: f32 = 0.45;
 
 impl Look {
     /// How scroll bars look: seen on every ground, whatever the theme.
@@ -154,11 +157,13 @@ impl Look {
     }
 
     /// The look in this theme, with these letters. It is made only when they have changed.
-    pub fn with(theme: &'static Theme, code: TextStyle, output: TextStyle) -> Rc<Look> {
+    pub fn with(theme: &'static Theme, letters: [TextStyle; 3]) -> Rc<Look> {
+        let [code, output, terminal] = letters;
         LOOKS.with_borrow_mut(|looks| {
             let look = &mut looks[usize::from(theme.is_dark)];
-            if (look.theme.name, look.code, look.output) != (theme.name, code, output) {
-                *look = Rc::new(Look { code, output, ..Look::new(theme) });
+            let had = [look.code, look.output, look.terminal];
+            if (look.theme.name, had) != (theme.name, letters) {
+                *look = Rc::new(Look { code, output, terminal, ..Look::new(theme) });
             }
             Rc::clone(look)
         })
@@ -179,6 +184,11 @@ impl Look {
     /// The same for code.
     pub fn letter_of_code(&self) -> f32 {
         measure("0000000000", &[], self.code, None).0 / 10.0
+    }
+
+    /// The same for the terminal.
+    pub fn letter_of_terminal(&self) -> f32 {
+        measure("0000000000", &[], self.terminal, None).0 / 10.0
     }
 
     fn new(theme: &'static Theme) -> Look {
@@ -222,11 +232,30 @@ impl Look {
             checks: checks(is_dark),
             code: CODE,
             output: CODE,
+            terminal: CODE,
             kit: Kit::neutral(is_dark),
         };
         look.kit = look.make_kit();
         look.syntax = look.make_syntax();
         look
+    }
+
+    /// The colours that a terminal has names for: black, red, green, yellow, blue, magenta, cyan and
+    /// white, and the same again for what is to stand out.
+    pub fn tints(&self) -> [u32; 16] {
+        let theme = self.theme;
+        let page = theme.grounds[1];
+        let [red, amber, green, blue, purple, cyan] = theme.tints;
+        let grey = |part| mix(page, theme.ink, part);
+        let plain = [red, green, amber, blue, purple, cyan].map(|it| readable(it, page));
+        let mut all = [0; 16];
+        all[0] = if self.is_dark { grey(0.16) } else { theme.ink };
+        all[8] = grey(0.5);
+        // White has to be read on a light page as well.
+        (all[7], all[15]) = (grey(0.78), theme.ink);
+        all[1..7].copy_from_slice(&plain);
+        all[9..15].copy_from_slice(&plain.map(|it| mix(it, theme.ink, 0.25)));
+        all
     }
 
     /// The shadow and the thin line of what stands out from a page.

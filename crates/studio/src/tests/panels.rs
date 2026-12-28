@@ -90,7 +90,7 @@ fn a_panel_is_dragged_to_every_side() {
     window.pointer_move(edge.0, edge.1);
     window.frame(1.0 / 60.0);
     drop_at(&mut window, edge);
-    assert_eq!(seen(&window, Dock::Bottom), "[Output] Problems | [Outline]");
+    assert_eq!(seen(&window, Dock::Bottom), "[Output] Problems Terminal | [Outline]");
 
     // The next window has them there too.
     let file = game.0.join(".settings/settings");

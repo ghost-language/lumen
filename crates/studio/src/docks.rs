@@ -60,6 +60,7 @@ pub fn name(panel: Panel) -> &'static str {
         Panel::Preview => "Preview",
         Panel::Output => "Output",
         Panel::Problems => "Problems",
+        Panel::Terminal => "Terminal",
         Panel::Chat => "Chat",
     }
 }
@@ -76,6 +77,7 @@ pub fn said(panel: Panel) -> [&'static str; 2] {
         Panel::Preview => ["Show Preview", "Hide Preview"],
         Panel::Output => ["Show Output", "Hide Output"],
         Panel::Problems => ["Show Problems", "Hide Problems"],
+        Panel::Terminal => ["Show Terminal", "Hide Terminal"],
         Panel::Chat => ["Show Chat", "Hide Chat"],
     }
 }
@@ -92,6 +94,7 @@ pub fn taken_out(panel: Panel) -> &'static str {
         Panel::Preview => "Move Preview into New Window",
         Panel::Output => "Move Output into New Window",
         Panel::Problems => "Move Problems into New Window",
+        Panel::Terminal => "Move Terminal into New Window",
         Panel::Chat => "Move Chat into New Window",
     }
 }
@@ -107,6 +110,7 @@ pub fn icon_of(panel: Panel) -> &'static Icon {
         Panel::Preview => &icons::EYE,
         Panel::Output => &icons::OUTPUT,
         Panel::Problems => &icons::PROBLEM,
+        Panel::Terminal => &icons::TERMINAL,
         Panel::Chat => &icons::CHAT,
     }
 }
@@ -138,7 +142,7 @@ impl App {
                 Some(Content::Text(_)) => !self.named().is_empty(),
                 _ => false,
             },
-            Panel::Output | Panel::Problems => self.project.is_some(),
+            Panel::Output | Panel::Problems | Panel::Terminal => self.project.is_some(),
             Panel::Chat => self.project.is_some() && self.chatting.is_there(),
         }
     }
@@ -337,6 +341,14 @@ impl App {
         match alone_on {
             Some(dock) if self.is_open(dock) => self.toggle(dock, tx),
             _ => self.settings.panels.hide(panel),
+        }
+        self.keep_settings();
+    }
+
+    /// Has a panel out of the way without taking its tab away: its side is closed.
+    pub fn leave_panel(&mut self, panel: Panel, tx: &mut Tx) {
+        if let Some((dock, ..)) = self.panels().find(panel).filter(|it| self.is_open(it.0)) {
+            self.toggle(dock, tx);
         }
         self.keep_settings();
     }
