@@ -29,9 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Both Macs on the same macOS, which only changes when this does. A Mac with an Intel
-          # processor builds for both: GitHub has too few of the others, and gives up on a job that
-          # waits for one.
+          # Both on the same macOS, which only changes when this does. These Macs have an Apple processor,
+          # and build for those with an Intel one too.
           - name: darwin_amd64
             os: blacksmith-6vcpu-macos-15
             target: x86_64-apple-darwin
@@ -137,10 +136,11 @@ jobs:
           mv dist-archive/* "packed-$name"
         done
 
-    # This also makes the games that are played on Windows and Linux below.
+    # The one that this Mac can start. This also makes the games that are played on Windows and Linux
+    # below.
     - name: Try what was packed
       run: |
-        cp packed-darwin_amd64/* dist-archive
+        cp packed-darwin_arm64/* dist-archive
         ./package_test.sh
 
     - name: Upload the package for Intel
