@@ -40,7 +40,7 @@ case "$url" in
 	*/releases/latest) printf 'https://github.com/ghost-language/lumen/releases%s' "${LATEST-/tag/v1.2.3}" ;;
 	*/releases.atom) printf '%b' "${FEED:-}" ;;
 	*/download/v1.2.3/*) cp "$FILES/${url##*/}" "$to" 2>/dev/null || exit 22 ;;
-	*) exit 22 ;;
+	*) echo "curl: (22) The requested URL returned error: ${ERROR:-404}" >&2; exit 22 ;;
 esac
 FAKE
 cat >"$folder/fake/uname" <<'FAKE'
@@ -127,6 +127,17 @@ one='<link rel="alternate" type="text/html" href="https://github.com/ghost-langu
 installs linux_amd64 LATEST= FEED="$feed$(printf "$one$one" 1.2.3 1.0.0-beta.1)"
 refuses "no release yet" LATEST= FEED="$feed"
 
+# The downloads of a release come some minutes after it. Until then it is the one before, but not a beta.
+# shellcheck disable=SC2059 # `$one` is a format.
+feed="$feed$(printf "$one$one$one$one" 1.4.0-beta.1 1.3.0 1.3.0-beta.1 1.2.3)"
+installs linux_amd64 LATEST=/tag/v1.3.0 FEED="$feed"
+case "$said" in *"Installed \`lumen\` 1.2.3"*"Lumen 1.3.0 is on its way"*) ;; *) wrong "saying what is on its way" ;; esac
+refuses "could not download version 1.3.0" LATEST=/tag/v1.3.0
+refuses "could not download version 1.3.0" LATEST=/tag/v1.3.0 FEED="$feed" ERROR=503
+refuses "could not download version 1.3.0" LUMEN_VERSION=1.3.0 FEED="$feed"
+installs linux_amd64
+case "$said" in *"on its way"*) wrong "nothing is on its way" ;; esac
+
 refuses "no installer for MINGW64_NT" SYSTEM=MINGW64_NT
 refuses "no build of Lumen for riscv64" MACHINE=riscv64
 refuses "no build of Lumen for armv7l" MACHINE=armv7l
@@ -197,6 +208,9 @@ draws "Installed in ~/.lumen/studio" SHELL_TO_TRY=sh LUMEN_STUDIO=yes
 [ "$status" = 0 ] && [ "$("$home/.lumen/bin/lumen-studio")" = linux_amd64 ] || wrong "the app while it draws"
 draws "Installed in ~/Apps" SHELL_TO_TRY=sh LUMEN_STUDIO=yes SYSTEM=Darwin
 [ "$status" = 0 ] && [ -x "$home/Apps/Lumen Studio.app/Contents/MacOS/lumen" ] || wrong "the app on a Mac while it draws"
+draws "Lumen 1.3.0 is on its way" SHELL_TO_TRY=sh LATEST=/tag/v1.3.0 FEED="$feed"
+[ "$status" = 0 ] || wrong "drawing what is on its way"
+[ "$("$home/.lumen/bin/lumen")" = linux_amd64 ] || wrong "installing the one before while it draws"
 draws "could not download version 9.9.9" SHELL_TO_TRY=sh LUMEN_VERSION=9.9.9
 [ "$status" = 1 ] || wrong "drawing a failure"
 echo more >>"$folder/files/lumen_1.2.3_linux_amd64.tar.gz"

@@ -87,4 +87,7 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         TAG: ${{ inputs.tag || github.event.release.tag_name }}
-      run: gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
+      # `install.sh` takes a release for ready once it has checksums, so these come last.
+      run: |
+        gh release upload "$TAG" ./[Ll]umen* --clobber --repo "$GITHUB_REPOSITORY"
+        gh release upload "$TAG" checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
