@@ -27,7 +27,7 @@ jobs:
   # install.sh and everybody's bug reports disagree.
   verify:
     name: Verify
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     steps:
 
@@ -63,7 +63,7 @@ jobs:
   publish:
     name: Publish
     needs: [test, build]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     permissions:
       # To attach the archives to the release.

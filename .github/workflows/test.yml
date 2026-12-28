@@ -19,7 +19,7 @@ jobs:
 
   test:
     name: ${{ matrix.part }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 45
     strategy:
       fail-fast: false
