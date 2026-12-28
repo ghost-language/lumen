@@ -5,6 +5,7 @@
 
 mod act;
 mod app;
+mod app_icon;
 mod art;
 mod building;
 mod camera;
@@ -100,7 +101,11 @@ fn main() {
         traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
         drag_regions: true,
     };
-    if let Err(why) = rune::set_app_icon(ICON) {
+    let settings = studio_core::Settings::place().map(|it| studio_core::Settings::read(&it));
+    let chosen = app_icon::chosen(&settings.unwrap_or_default());
+    if !chosen.is_standard() {
+        chosen.show();
+    } else if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }
     let app = rune::App::new(spec)

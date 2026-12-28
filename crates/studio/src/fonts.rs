@@ -28,9 +28,6 @@ pub enum Use {
 }
 
 impl Use {
-    /// Those on the page of fonts. The terminal has its own on its page.
-    pub const TOGETHER: [Use; 3] = [Use::Interface, Use::Code, Use::Output];
-
     pub fn name(self) -> &'static str {
         match self {
             Use::Interface => "Interface",
@@ -74,8 +71,8 @@ impl Use {
         match self {
             Use::Interface => "Inter (default)",
             Use::Code => "JetBrains Mono (default)",
-            Use::Output => "Same as code",
-            Use::Terminal => "Same as output",
+            Use::Output => "Same as the code editor",
+            Use::Terminal => "Same as game output",
         }
     }
 

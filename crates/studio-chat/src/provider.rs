@@ -71,7 +71,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: claude::ID,
         name: "Claude Code",
-        about: "The Claude Code on this computer, with the plan or key you use there.",
+        about: "Uses Claude Code on this computer, with your plan or API key.",
         // It is spoken to in a way of its own.
         speaks: Speaks::Messages,
         url: "",
@@ -81,7 +81,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: "anthropic",
         name: "Anthropic",
-        about: "Claude, with an API key. For a Claude subscription, use Claude Code.",
+        about: "Claude, with an API key. To use a Claude plan, choose Claude Code.",
         speaks: Speaks::Messages,
         url: "https://api.anthropic.com/v1",
         site: None,
@@ -99,7 +99,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: "google",
         name: "Google",
-        about: "Gemini, with an API key. There is a free tier.",
+        about: "Gemini, with an API key. Has a free tier.",
         speaks: Speaks::Completions,
         url: "https://generativelanguage.googleapis.com/v1beta/openai",
         site: None,
@@ -108,7 +108,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: "openrouter",
         name: "OpenRouter",
-        about: "Models of many companies with one account.",
+        about: "Models from many companies, with one account.",
         speaks: Speaks::Completions,
         url: "https://openrouter.ai/api/v1",
         site: Some(Site::OpenRouter),
@@ -117,7 +117,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: "ollama",
         name: "Ollama",
-        about: "Models that run on this computer, for free and without an account.",
+        about: "Models that run on this computer. Free, with no account.",
         speaks: Speaks::Completions,
         url: "http://localhost:11434/v1",
         site: None,
@@ -126,7 +126,7 @@ pub const MAKERS: &[Maker] = &[
     Maker {
         id: "custom",
         name: "Custom Endpoint",
-        about: "Any other server that speaks like OpenAI or Anthropic, such as LM Studio.",
+        about: "Any server with an OpenAI or Anthropic API, such as LM Studio.",
         speaks: Speaks::Completions,
         url: "",
         site: None,

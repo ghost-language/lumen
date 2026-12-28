@@ -68,6 +68,8 @@ pub struct Tint {
 /// The two colours of a tile, from its top to its bottom. They are the same in the dark.
 pub type Solid = [u32; 2];
 pub const GREY: Solid = [0x9a9aa2, 0x74747c];
+pub const SLATE: Solid = [0x6c6c76, 0x484850];
+pub const BLACK: Solid = [0x45454d, 0x1e1e22];
 pub const ORANGE: Solid = [0xffb04a, 0xf08a1c];
 pub const GREEN: Solid = [0x5fd183, 0x2fa75a];
 pub const BLUE: Solid = [0x5aa9ff, 0x2379ea];

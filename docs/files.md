@@ -46,7 +46,7 @@ Right-click a file, a folder or the empty space below them:
 | Open in Default App | | | The same as double-clicking it there |
 | Rename… | ↩ or F2 | F2 | Keeps the extension unless you type another |
 | Duplicate | | | Copies it to the same folder and asks for a name |
-| Move to Trash | ⌘⌫ | Delete | Asks first, unless you turn off *Confirm before deleting files* under *Settings → General* |
+| Move to Trash | ⌘⌫ | Delete | Asks first, unless you turn off *Confirm before deleting* under *Settings → General* |
 
 *Collapse All Folders* is in the menu above the list.
 

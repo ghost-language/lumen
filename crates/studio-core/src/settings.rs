@@ -156,6 +156,8 @@ pub struct Settings {
     pub light_theme: Option<String>,
     /// The same while it is dark.
     pub dark_theme: Option<String>,
+    /// What the icon of the app is called, if it isn't the one that it comes with.
+    pub app_icon: Option<String>,
     /// Whether files are listed by type.
     pub is_by_type: bool,
     /// The letters of the interface, of which only the font can be another.
@@ -255,6 +257,7 @@ impl Settings {
                 "theme" => settings.is_dark = Some(value == "dark"),
                 "light-theme" => settings.light_theme = Some(value.to_owned()),
                 "dark-theme" => settings.dark_theme = Some(value.to_owned()),
+                "app-icon" => settings.app_icon = Some(value.to_owned()),
                 "group-files" => settings.is_by_type = value == "type",
                 "confirm-delete" => settings.is_trashing_unasked = value == "off",
                 "code-tab-size" => {
@@ -345,6 +348,9 @@ impl Settings {
             if let Some(theme) = theme {
                 add(name, theme);
             }
+        }
+        if let Some(icon) = &self.app_icon {
+            add("app-icon", icon);
         }
         if self.is_by_type {
             add("group-files", "type");
@@ -496,6 +502,7 @@ mod tests {
             .into(),
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),
+            app_icon: Some("Pixel".to_owned()),
             is_by_type: true,
             code_letters: Letters {
                 family: Some("A Font".to_owned()),

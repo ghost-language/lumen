@@ -153,7 +153,7 @@ already have a window with *Restart* (`R`), which reads every file again.
 buttons of the system, which is what Lumen makes for a game that asks for nothing. Its size,
 and whether it is borderless or fills the screen, is for the game's code to say
 (`window.setMode`, `setBorderless`, `setFullscreen`). The editor has no setting for these.
-**The game inside the editor** is for who asks for it, with *Play in a tab* in the settings.
+**The game inside the editor** is for who asks for it, with *Open games in* in the settings.
 
 ### Sprites
 **Built.** It is a whole editor and not a small one: [Aseprite](https://www.aseprite.org) is what it
@@ -296,6 +296,9 @@ the app               windows, panels, the Kit, input           → Rune
 - **Lumen is a part of the editor.** It is a crate that the app is built with.
   To play a game the app starts itself once more with `--play <folder>`, and is Lumen then. So
   Lumen is never missing, and a game still has a process of its own.
+- **A page of the settings is about a thing that somebody uses**, such as the code editor, the terminal or games, and has all of
+  it, its font too. There is no page for fonts, and none for what is left over.
+- **The app has ten icons to choose from.** Each is the logo in another light, never another drawing. The bundle keeps the first.
 - The settings can name another `lumen` to run games with, for whoever works on it.
 - **A game that is given to others is made of the small `lumen`**, which is a second program in the
   app. `lumen build` copies the program it is into the game, so with everything in one program every

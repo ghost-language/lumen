@@ -168,12 +168,7 @@ impl Look {
 
     /// Rows that belong together, with a line between each two.
     pub fn group(&self, rows: impl IntoIterator<Item = El>) -> El {
-        let mut group = col()
-            .w_full()
-            .radius(BLOCK)
-            .fill(self.hover)
-            .border(1.0, self.line)
-            .clip_rounded(BLOCK);
+        let mut group = col().w_full().radius(BLOCK).fill(self.hover).clip_rounded(BLOCK);
         for (at, row) in rows.into_iter().enumerate() {
             if at > 0 {
                 group = group.child(el().w_full().px(14.0).child(self.rule()));

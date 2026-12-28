@@ -758,7 +758,11 @@ fn another_lumen_can_be_used_and_the_one_in_here_again() {
     assert!(!window.state.is_running());
     assert!(window.find("problem").is_some());
     type_key(&mut window, Key::Command(','));
-    press(&mut window, &Page::Playing.key());
+    press(&mut window, &Page::Games.key());
+    // The engine comes last on it.
+    let (x, y) = window.find("plays-in").unwrap();
+    window.wheel(x, y, -400.0);
+    settle(&mut window);
     press(&mut window, "Use Built-in");
     assert!(window.state.settings.lumen.is_none());
 }
@@ -773,8 +777,7 @@ fn the_settings_are_found_and_changed() {
         assert_eq!(window.state.page, page);
     }
     // It goes back the way it came, and forward again.
-    for (key, page) in [("back", Page::Keyboard), ("back", Page::Chat), ("forward", Page::Keyboard)]
-    {
+    for (key, page) in [("back", Page::Chat), ("back", Page::Games), ("forward", Page::Chat)] {
         press(&mut window, key);
         assert_eq!(window.state.page, page);
     }
@@ -845,6 +848,11 @@ fn each_half_has_a_theme_in_the_settings() {
     let mut window = window_with(Settings::default(), None, None);
     type_key(&mut window, Key::Command(','));
     press(&mut window, &Page::Appearance.key());
+    // The dark ones are shown first, as it is dark now.
+    let (x, y) = window.find("themes of").unwrap();
+    window.pointer_down(x - 20.0, y);
+    window.pointer_up(x - 20.0, y);
+    settle(&mut window);
     press(&mut window, "Alucard");
     // It is for the light, and it is dark now.
     assert_eq!(window.state.theme.get().name, "Lumen Dark");
@@ -861,30 +869,24 @@ fn code_and_output_have_letters_of_their_own() {
     let game = Game::new("letters");
     let mut window = window_with(Settings::default(), None, Some(&game));
     type_key(&mut window, Key::Command(','));
-    press(&mut window, &Page::Fonts.key());
+    press(&mut window, &Page::Editor.key());
     let sizes = |window: &Runtime<App>| {
         [Use::Code, Use::Output].map(|it| it.style(&window.state.settings).size)
     };
     assert_eq!(sizes(&window), [12.0, 12.0]);
     press(&mut window, "more Code Size");
     press(&mut window, "more Code Size");
-    // The output is further down.
-    let (x, y) = window.find("more Code Size").unwrap();
-    window.wheel(x, y, -400.0);
-    settle(&mut window);
+    press(&mut window, "more Code Line height");
+    // The output's are where a game is played.
+    press(&mut window, &Page::Games.key());
     press(&mut window, "less Output Size");
     assert_eq!(sizes(&window), [14.0, 11.0]);
-    window.wheel(x, y, 400.0);
-    settle(&mut window);
-    press(&mut window, "more Code Line height");
     assert_eq!(Use::Code.line(&window.state.settings), 1.8);
     // A line of code is as tall as was said, and a letter as wide.
     let look = Look::of(window.state.theme.get().is_dark);
     assert_eq!((look.code.line_height, look.output.size), (25.0, 11.0));
     assert!((look.letter() - 6.6).abs() < 0.01, "{}", look.letter());
     // The font that is used until another is chosen comes first, and going back leaves it.
-    window.wheel(x, y, -400.0);
-    settle(&mut window);
     press(&mut window, "choose Output");
     assert_eq!(window.state.page, Page::Font(Use::Output));
     // What is typed there looks for a font at once.
@@ -895,7 +897,22 @@ fn code_and_output_have_letters_of_their_own() {
     press(&mut window, "font standard");
     assert_eq!(window.state.settings.output_letters.family, None);
     press(&mut window, "back");
-    assert_eq!(window.state.page, Page::Fonts);
+    assert_eq!(window.state.page, Page::Games);
+}
+
+#[test]
+fn the_app_can_have_another_icon() {
+    let mut window = window_with(Settings::default(), None, None);
+    type_key(&mut window, Key::Command(','));
+    press(&mut window, &Page::Appearance.key());
+    // They are under the themes.
+    let (x, y) = window.find("Lumen Dark").unwrap();
+    window.wheel(x, y, -400.0);
+    settle(&mut window);
+    press(&mut window, "icon Pixel");
+    assert_eq!(window.state.settings.app_icon.as_deref(), Some("Pixel"));
+    press(&mut window, "icon Graphite");
+    assert_eq!(window.state.settings.app_icon, None);
 }
 
 #[test]

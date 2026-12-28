@@ -133,6 +133,8 @@ what it has to look like.
   What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
   has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
   films the window and holds it to that.
+- `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
+  `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`.
 - `fonts.rs` has the four fonts that can be chosen. The one of the interface and the one of code are
   the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's and the terminal's are named. Code
   is drawn with `look.code`, what is printed with `look.output` and the terminal with `look.terminal`, never with `CODE`.
