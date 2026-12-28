@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vehicle models</title>
+<style>
+:root{color-scheme:dark;--bg:#132d5c;--grid:#1b396e;--line:#d6e6ff;--dim:#9dbdf0;--gold:#ffce5c}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--bg);color:var(--line);font:15px/1.45 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px;font-weight:600}p{margin:0;color:var(--dim);max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;margin:18px 0}
+fieldset{border:0;padding:0;margin:0}legend,label span{display:block;font-size:13px;color:var(--dim);margin-bottom:5px;padding:0}
+.seg{display:flex}button{font:inherit;color:var(--line);background:transparent;border:1px solid #41639f;padding:7px 13px;cursor:pointer;margin-left:-1px}
+button:first-child{border-radius:6px 0 0 6px;margin-left:0}button:last-child{border-radius:0 6px 6px 0}button:only-child{border-radius:6px}button[aria-pressed=true]{background:var(--line);color:#132d5c}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:2px}input[type=range]{width:180px;accent-color:var(--gold);display:block;height:37px;margin:0}
+.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}figure{margin:0;min-width:0}
+canvas{display:block;width:100%;aspect-ratio:1;border:1px solid #2c4d8a;border-radius:8px;background:#63c74d}
+#big{background:var(--bg) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/8.333% 8.333%;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);cursor:grab;touch-action:pan-y}
+#big:active{cursor:grabbing}#small,#art{image-rendering:pixelated}figcaption{padding-top:8px}figcaption b{color:var(--gold);font-weight:600}figcaption span{display:block;color:var(--dim);font-size:13px}
+[hidden]{display:none!important}@media(max-width:760px){body{padding:16px}.views{grid-template-columns:1fr 1fr}.views figure:first-child{grid-column:1/-1}}
+</style>
+<h1>Vehicle models</h1><p>Built from the numbers of the blueprint, and seen by the camera of the game. Drag the model to turn it.</p>
+<div class="bar">
+<fieldset><legend>Vehicle</legend><div class="seg" id="kind"></div></fieldset>
+<fieldset><legend>Light</legend><div class="seg" id="light"><button data-v="smooth" aria-pressed="true">Smooth</button><button data-v="flat" aria-pressed="false">Sprite shades</button></div></fieldset>
+<fieldset><legend>Turn 45°</legend><div class="seg"><button id="left">Left</button><button id="right">Right</button></div></fieldset>
+<label id="tl"><span>Turret</span><input id="turret" type="range" min="-180" max="180" value="0"></label>
+<label><span>Camera height</span><input id="tilt" type="range" min="0" max="90" value="30"></label>
+<fieldset><legend>Camera</legend><div class="seg"><button id="reset">Game camera</button></div></fieldset>
+</div>
+<div class="views">
+<figure><canvas id="big" width="960" height="960" tabindex="0" aria-label="3D model"></canvas><figcaption><b>Model</b><span>The form and where the light falls</span></figcaption></figure>
+<figure><canvas id="small" width="96" height="96"></canvas><figcaption><b>Model shrunk to pixels</b><span>No pixel placed by hand</span></figcaption></figure>
+<figure><canvas id="art" width="96" height="96"></canvas><figcaption><b>Drawn sprite</b><span id="which"></span></figcaption></figure>
+</div>
+<script>
+/*DATA*/
+const $=q=>document.querySelector(q),rad=Math.PI/180,rgb=Object.fromEntries(Object.entries(COLORS).map(([k,v])=>[k,[0,2,4].map(i=>parseInt(v.slice(i,i+2),16)/255)]));
+const S={kind:Object.keys(DATA)[0],angle:45,turret:0,tilt:30,light:'smooth'},NAMES=['Right','Down right','Down','Down left','Left','Up left','Up','Up right'];
+const glc=document.createElement('canvas'),gl=glc.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true});
+const make=(t,s)=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);return h},prog=gl.createProgram();
+gl.attachShader(prog,make(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec3 c;varying vec3 v;void main(){v=c;gl_Position=vec4(p,1.);}'));
+gl.attachShader(prog,make(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}'));
+gl.linkProgram(prog);gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+for(const[n,o]of[['p',0],['c',12]]){const l=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,24,o)}
+gl.enable(gl.DEPTH_TEST);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+for(const k in DATA)DATA[k].faces=DATA[k].model.map(([part,ramp,turns,up,pts,mid])=>{let n=[0,0,0];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];n[0]+=(p[1]-q[1])*(p[2]+q[2]);n[1]+=(p[2]-q[2])*(p[0]+q[0]);n[2]+=(p[0]-q[0])*(p[1]+q[1])});n=unit(n);
+ const m=[0,1,2].map(i=>pts.reduce((s,p)=>s+p[i],0)/pts.length);if(dot(n,sub(m,mid))<0)n=n.map(v=>-v);return{ramp,turns,n,pts:pts.map(p=>p.map((v,i)=>v+n[i]*up*.06))}});
+const LIGHT=unit([-.5,.28,.82]);
+function color(f,n){const r=f.ramp;if(r.length==1)return rgb[r];
+ if(S.light=='flat'){if(n[2]>.9)return rgb[r[1]];const h=Math.hypot(n[0],n[1])||1,t=(-n[0]*.8+n[1]*.6)/h;let k=t>.95?2:t>-.3?3:4;if(n[2]>.2)k=Math.max(1,k-1);return rgb[r[k]]}
+ const x=Math.min(4,Math.max(.6,3.7-2.9*Math.max(-.1,dot(n,LIGHT)))),i=Math.min(3,Math.floor(x)),a=rgb[r[i]],b=rgb[r[i+1]];return a.map((v,j)=>v+(b[j]-v)*(x-i))}
+function render(size,target,half=48,low=22){const D=DATA[S.kind],A=S.angle*rad,T=S.turret*rad,e=S.tilt*rad,se=Math.sin(e),f=Math.min(1,Math.cos(e)/Math.cos(30*rad)),V=[];
+ for(const q of D.faces){const move=(p,w)=>{let[a,c,z]=p;if(q.turns){a-=D.mount*w;const u=a*Math.cos(T)-c*Math.sin(T);c=a*Math.sin(T)+c*Math.cos(T);a=u+D.mount*w}return[a*Math.cos(A)-c*Math.sin(A),a*Math.sin(A)+c*Math.cos(A),z]};
+  const c=color(q,move(q.n,0)),P=q.pts.map(p=>{const[x,y,z]=move(p,1);return[x/half,(z*f-y*se-low*(half==48?1:f))/half,-(y*f+z*se)/120]});
+  for(let i=1;i<P.length-1;i++)for(const p of[P[0],P[i],P[i+1]])V.push(...p,...c)}
+ glc.width=glc.height=size;gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,V.length/6);
+ const g=target.getContext('2d');g.clearRect(0,0,size,size);g.drawImage(glc,0,0)}
+const sheets={};for(const k in DATA){sheets[k]=new Image;sheets[k].onload=draw;sheets[k].src=DATA[k].sheet}
+function draw(){render(960,$('#big'),37,11);render(96,$('#small'));const m=v=>((Math.round(v/45)%8)+8)%8,h=m(S.angle),t=DATA[S.kind].turret?m(S.turret):0,g=$('#art').getContext('2d');
+ g.clearRect(0,0,96,96);if(sheets[S.kind].complete)g.drawImage(sheets[S.kind],h*96,t*96,96,96,0,0,96,96);
+ $('#which').textContent='Heading: '+NAMES[h].toLowerCase()+(S.tilt!=30?'. Always the game camera.':'');$('#tl').hidden=!DATA[S.kind].turret;$('#turret').value=S.turret;$('#tilt').value=S.tilt;
+ document.querySelectorAll('#kind button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==S.kind));document.querySelectorAll('#light button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==S.light))}
+for(const k in DATA){const b=document.createElement('button');b.dataset.v=k;b.textContent=k[0].toUpperCase()+k.slice(1);$('#kind').append(b)}
+$('#kind').onclick=e=>{if(e.target.dataset.v){S.kind=e.target.dataset.v;S.turret=0;draw()}};$('#light').onclick=e=>{if(e.target.dataset.v){S.light=e.target.dataset.v;draw()}};
+const turn=s=>{S.angle=(Math.round(S.angle/45)+s)*45;draw()};$('#left').onclick=()=>turn(1);$('#right').onclick=()=>turn(-1);$('#reset').onclick=()=>{S.tilt=30;S.angle=Math.round(S.angle/45)*45;draw()};
+$('#turret').oninput=e=>{S.turret=+e.target.value;draw()};$('#tilt').oninput=e=>{S.tilt=+e.target.value;draw()};
+const big=$('#big');big.onpointerdown=e=>{big.setPointerCapture(e.pointerId);big.last=e.clientX};big.onpointermove=e=>{if(big.last!=null){S.angle-=(e.clientX-big.last)*.6;big.last=e.clientX;draw()}};big.onpointerup=big.onpointercancel=()=>{big.last=null};
+big.onkeydown=e=>{if(e.key=='ArrowLeft')turn(1);else if(e.key=='ArrowRight')turn(-1)};draw();
+</script></html>

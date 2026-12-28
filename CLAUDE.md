@@ -16,6 +16,7 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
 - `crates/studio` and `crates/studio-core` are Lumen Studio. `docs/plan.md` is its plan, with what was
   decided, the order to build in, and how far it is. Read it first, and keep it true.
 - `docs/` has what people read, `examples/` games to look at and to test with.
+- `.claude/skills/pixel-art` is how the art of `examples/70_rts` is drawn: the rules, and the scripts that draw and check it. Use it for new art.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.
 
