@@ -8,7 +8,9 @@ use rune::{
     Color, Cx, El, FocusGroupMove, GrowthSpec, Icon, Key, KeyEvent, Mods, PayloadHover,
     PayloadHoverPhase, PointerPress, ScrollFade, ScrollSpec, Tx, col, el, icon, row, text,
 };
-use rune_kit::{Menu, MenuEntry, MenuItem, Placement, ScrollBar, TextInput, context_menu};
+use rune_kit::{
+    FieldMetrics, Menu, MenuEntry, MenuItem, Placement, ScrollBar, TextInput, context_menu,
+};
 use studio_core::{Changed, File, Kind, Project, Row};
 
 use super::Inside;
@@ -30,6 +32,10 @@ pub struct Carried(pub Vec<Spot>);
 /// How tall a row is, and how far one is in for each folder.
 const ROW: f32 = 26.0;
 const STEP: f32 = 15.0;
+/// How far a name is from its icon, and from the edge of the field that it is typed in. It is at the
+/// same place there.
+const BESIDE: f32 = 7.0;
+const INDENT: f32 = 6.0;
 
 /// How wide the button for the order is in the head.
 const BUTTON: f32 = 28.0;
@@ -502,6 +508,13 @@ fn naming_row(
     look: &Look,
 ) -> El {
     let is_folder = std::ptr::eq(image, &raw const icons::FOLDER);
+    // Its ring is inside it, as the next row is right under this one.
+    let mut kit = look.kit.clone();
+    kit.metrics.field = kit.metrics.field.map(|it| FieldMetrics {
+        padding_x: INDENT,
+        focus_offset: -it.focus_width,
+        ..it
+    });
     let input = TextInput::new(&app.explorer.typed)
         .label(label)
         .placeholder(if is_folder { "folder" } else { "player.gs" })
@@ -518,7 +531,7 @@ fn naming_row(
             }
             true
         })
-        .build(&look.kit)
+        .build(&kit)
         .key(NAMING);
     let mut it = row().w_full().h(ROW).pl(4.0).items_center();
     let mut indent = 2.0;
@@ -526,7 +539,7 @@ fn naming_row(
         it = it.child(branch(depth, look));
         indent = STEP + 3.0;
     }
-    it.child(icon(image, 15.0).color(look.soft).ml(indent).mr(4.0).a11y_hidden())
+    it.child(icon(image, 15.0).color(look.soft).ml(indent).mr(BESIDE - INDENT).a11y_hidden())
         .child(el().grow(1.0).w(0.0).child(input))
         .on_focus_within_change(|app: &mut App, is_in, tx: &mut Tx| {
             if !is_in {
@@ -553,14 +566,16 @@ fn handled(
         spot.path == it || spot.path.strip_prefix(it).is_some_and(|it| it.starts_with('/'))
     });
     let is_chosen = choice.has(spot);
-    let it = match (is_chosen, choice.has_keys) {
+    // Whoever types a name has the keys in its field, and only that is seen to have them.
+    let is_typed = app.explorer.naming.is_some();
+    let it = match (is_chosen, choice.has_keys && !is_typed) {
         _ if is_into => it.fill(look.blue.back),
         // As in the Finder, it is only blue while the keys go there.
         (true, true) => it.fill(look.blue.back),
         (true, false) => it.fill(look.select),
         (false, _) => it.hover(look.hover),
     };
-    let it = if choice.is_marked(spot) {
+    let it = if choice.is_marked(spot) && !is_typed {
         it.border(1.0, look.blue.ink)
     } else if is_asked && !is_chosen {
         it.border(1.0, look.edge)
@@ -647,7 +662,7 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
         .items_center()
         .child(branch(depth, look))
         .child(row().w(STEP).center().child(icon(arrow, 13.0).color(look.muted)))
-        .child(icon(image, 15.0).color(look.soft).ml(3.0).mr(7.0).a11y_hidden())
+        .child(icon(image, 15.0).color(look.soft).ml(3.0).mr(BESIDE).a11y_hidden())
         .child(line(name, BODY, changed.map_or(look.soft, |it| it.0)));
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
 }
@@ -686,10 +701,10 @@ fn file_row(app: &App, file: &File, depth: Option<usize>, look: &Look) -> El {
         Some(depth) => it
             .level(depth as u32 + 1)
             .child(branch(depth, look))
-            .child(image.ml(STEP + 3.0).mr(7.0))
+            .child(image.ml(STEP + 3.0).mr(BESIDE))
             .child(line(file.name(), style, color).grow(1.0)),
         None => it
-            .child(image.ml(2.0).mr(7.0))
+            .child(image.ml(2.0).mr(BESIDE))
             .child(line(file.name(), style, color))
             .child(el().grow(1.0).min_w(8.0))
             .child(line(file.folder(), SMALL, look.faint).mr(2.0)),
