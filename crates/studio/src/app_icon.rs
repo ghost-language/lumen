@@ -1,6 +1,7 @@
 //! The icons that the app can have in the Dock and in the taskbar. Each is the logo in another
-//! light, or Wisp, Ghost's mascot, whose outline is always that of `ghost-mark`. They were drawn from the files beside them that end in `.svg`, on Apple's grid, which has
-//! room around the tile.
+//! light, or Wisp, Ghost's mascot, whose outline is always that of `resources/app/wisp/wisp.svg`.
+//! They were drawn from the files beside them that end in `.svg`, on Apple's grid, which has room
+//! around the tile.
 
 use std::sync::OnceLock;
 
@@ -34,11 +35,11 @@ macro_rules! icons {
     };
 }
 
-/// How many there are with the logo, and with Wisp.
-pub const GROUP: usize = 10;
+/// How many there are with the logo. Those after them have Wisp.
+pub const SUNS: usize = 10;
 
-/// The first is the one that the app comes with. The logo has ten, and Wisp the ten after it.
-pub static ALL: [AppIcon; 2 * GROUP] = icons! {
+/// The first is the one that the app comes with.
+pub static ALL: [AppIcon; SUNS + 9] = icons! {
     "Graphite" "graphite",
     "Daylight" "daylight",
     "Amber" "amber",
@@ -58,7 +59,6 @@ pub static ALL: [AppIcon; 2 * GROUP] = icons! {
     "Pumpkin" "pumpkin",
     "Ectoplasm" "ectoplasm",
     "Neon" "neon",
-    "Sprite" "sprite",
 };
 
 /// The one that was chosen.
@@ -135,6 +135,23 @@ mod tests {
             let seen = |x: usize, y: usize| whole.pixels[(y * SIZE + x) * 4 + 3];
             assert_eq!((seen(4, 4), seen(SIZE / 2, TILE[0] + 4)), (0, 255), "{}", it.name);
             it.picture();
+        }
+    }
+
+    #[test]
+    fn wisp_is_always_drawn_the_same() {
+        let read = |name: &str| {
+            let place = concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources/app/");
+            std::fs::read_to_string(format!("{place}{name}.svg")).unwrap()
+        };
+        let wisp = read("wisp/wisp");
+        let outline = wisp.split(" d=\"").nth(1).and_then(|it| it.split('"').next()).unwrap();
+        for it in &ALL[SUNS..] {
+            assert!(
+                read(&format!("icons/{}", it.name.to_lowercase())).contains(outline),
+                "{}",
+                it.name
+            );
         }
     }
 

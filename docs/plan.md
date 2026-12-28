@@ -113,7 +113,9 @@ Rules that come with it:
 - Affect UI is a paid kit. It is an inspiration: use none of its source, icons or logo.
 - **Lumen's logo is Lucide's `sun`**, on its own and in the color of the text beside it, so
   nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the same everywhere, so
-  don't improvise one. Its solid mark, copied as it is, is the icon of a `.gs` file.
+  don't improvise one. Its solid mark, copied as it is, is the icon of a `.gs` file. Where there is
+  room, from about 32 pixels up, it has two small arms: `resources/app/wisp` has it at rest, with
+  two poses and six expressions, all with the body of the mark.
 
 ```
 ┌──────────────┬────────────────────────────────────────┬───────────────┐
@@ -302,7 +304,7 @@ the app               windows, panels, the Kit, input           → Rune
   Lumen is never missing, and a game still has a process of its own.
 - **A page of the settings is about a thing that somebody uses**, such as the code editor, the terminal or games, and has all of
   it, its font too. There is no page for fonts, and none for what is left over.
-- **The app has twenty icons to choose from.** Ten are the logo in another light, and ten are Wisp, whose outline never changes.
+- **The app has nineteen icons to choose from.** Ten are the logo in another light, and nine are Wisp, whose outline never changes.
   The bundle keeps the first.
 - The settings can name another `lumen` to run games with, for whoever works on it.
 - **A game that is given to others is made of the small `lumen`**, which is a second program in the

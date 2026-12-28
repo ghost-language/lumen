@@ -452,11 +452,15 @@ fn app_icons(app: &App, look: &Look) -> El {
     };
     let group = |(name, icons): (&str, &'static [AppIcon])| {
         let rows = icons.chunks(ACROSS);
-        let rows = rows.map(|some| row().w_full().children(some.iter().map(&of)));
+        // A row that isn't full keeps its columns under those above.
+        let gaps = |some: &[AppIcon]| (some.len()..ACROSS).map(|_| el().grow(1.0).w(0.0));
+        let rows =
+            rows.map(|some| row().w_full().children(some.iter().map(&of)).children(gaps(some)));
         let name = text(name).font(SMALL).color(look.muted).px(INSET - 6.0);
         col().w_full().gap(12.0).child(name).children(rows)
     };
-    let groups = ["Sun", "Wisp"].into_iter().zip(app_icon::ALL.chunks(app_icon::GROUP));
+    let (suns, wisps) = app_icon::ALL.split_at(app_icon::SUNS);
+    let groups = [("Sun", suns), ("Wisp", wisps)];
     let all = col()
         .key("app icons")
         .role("radiogroup")

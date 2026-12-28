@@ -135,7 +135,10 @@ what it has to look like.
   films the window and holds it to that.
 - `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
   `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`. Wisp's have the outline of
-  `ghost-mark.svg`, and `sprite` the dots of Ghost's `install.sh`: only light and material differ.
+  `resources/app/wisp/wisp.svg`, which a test compares: only light and material differ.
+- `resources/app/wisp` has Wisp as it is drawn from about 32 pixels up: at rest, its poses `wave` and `cheer`, and its
+  expressions. Its body and its eyes at rest are those of `ghost-mark.svg`, which stays the one for smaller sizes. Use these
+  files as they are, and never draw another.
 - `fonts.rs` has the four fonts that can be chosen. The one of the interface and the one of code are
   the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's and the terminal's are named. Code
   is drawn with `look.code`, what is printed with `look.output` and the terminal with `look.terminal`, never with `CODE`.
@@ -152,7 +155,7 @@ what it has to look like.
   or two of it are compiled into one program.
 - `unsafe` is forbidden. Add no dependency without asking.
 - Affect UI is an inspiration and a paid kit: use none of its source, icons or logo. Don't
-  improvise Wisp, Ghost's mascot.
+  improvise Wisp, Ghost's mascot: its drawings are in `resources/app/wisp`.
 - Messages say "can't", and quote code in backticks.
 - Nothing is drawn over what somebody makes. Its buttons are in the toolbar.
 - What is in the toolbar stays where it is when a side opens or closes, on the way too. Each
