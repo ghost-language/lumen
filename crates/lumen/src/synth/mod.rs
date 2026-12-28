@@ -23,7 +23,7 @@ pub mod wave;
 pub use dial::{Dial, Unit};
 pub use effect::Kind;
 pub use patch::Patch;
-pub use player::{Player, render};
+pub use player::{Player, render, render_into};
 pub use song::{Clip, Effect, Instrument, Note, Pad, Pattern, Song, Track};
 
 /// How many ticks a beat has. A sixteenth is 24 of them, and a triplet of eighths 32.

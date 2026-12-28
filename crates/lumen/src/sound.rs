@@ -1,6 +1,7 @@
 //! Sounds. A file is decoded once, and a mixer of Lumen's own adds up everything that
 //! plays. Rune decodes the files and takes the sound to the speakers. What the editor made is
-//! played by [`crate::synth`]: a `.sound` once, when it is read, and a `.song` while it is heard.
+//! played by [`crate::synth`]: a `.sound` once, on a thread of its own as soon as it is read, and a
+//! `.song` while it is heard.
 
 use crate::assets;
 use crate::bind::{self, Bound};
@@ -8,11 +9,13 @@ use crate::engine::Engine;
 use crate::synth::{self, BEAT, Player, Song, file};
 use ghost_lang::host::{Answer, Call, Class, Value};
 use rune_media_av::audio::{AudioOutput, AudioOutputSpec, SampleFormat};
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
 
 /// How many sounds can play at once. Any more are left out, because a game that
 /// starts one each frame would otherwise only make noise.
@@ -24,21 +27,96 @@ const RATE: u32 = 48_000;
 /// The samples of a file, for the left and the right.
 pub struct Clip {
     rate: u32,
-    frames: Vec<[i16; 2]>,
+    made: Mutex<Made>,
+    /// What they are still to be made of, until somebody begins with that.
+    song: Mutex<Option<Arc<Song>>>,
 }
 
+/// The samples that there are by now.
+struct Made {
+    frames: Vec<[i16; 2]>,
+    /// Whether there are no more to come.
+    is_all: bool,
+}
+
+/// How many samples are made before they can be heard.
+const PIECE: usize = 1024;
+
 impl Clip {
+    fn new(rate: u32, frames: Vec<[i16; 2]>) -> Clip {
+        Clip { rate, made: Mutex::new(Made { frames, is_all: true }), song: Mutex::default() }
+    }
+
+    /// The samples of a `.sound`, which [`Clip::make`] makes.
+    fn of(song: Arc<Song>) -> Clip {
+        let made = Made { frames: Vec::new(), is_all: false };
+        Clip { rate: RATE, made: Mutex::new(made), song: Mutex::new(Some(song)) }
+    }
+
+    /// Locked by the thread that makes them only while it adds some.
+    fn made(&self) -> MutexGuard<'_, Made> {
+        self.made.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes on making the samples, if nobody has.
+    fn take_on(&self) -> Option<Arc<Song>> {
+        self.song.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    /// Makes the samples, which can be heard while more are made.
+    fn make(&self, song: &Arc<Song>) {
+        /// Whatever happens, nothing may wait for more for ever.
+        struct Ends<'c>(&'c Clip);
+        impl Drop for Ends<'_> {
+            fn drop(&mut self) {
+                self.0.made().is_all = true;
+            }
+        }
+
+        let ends = Ends(self);
+        let mut piece = Vec::with_capacity(PIECE * 2);
+        synth::render_into(song, RATE, LONGEST, |some| {
+            piece.extend(some.iter().map(|frame| frame.map(whole)));
+            if piece.len() >= PIECE {
+                self.made().frames.append(&mut piece);
+            }
+        });
+        self.made().frames.append(&mut piece);
+        drop(ends);
+    }
+
+    /// Sees that samples are being made that somebody wants to hear. Others may be before
+    /// them, and one of those can take long.
+    fn hurry(self: &Arc<Clip>) {
+        if let Some(song) = self.take_on() {
+            let (clip, own) = (self.clone(), song.clone());
+            if thread::Builder::new().name("sound".into()).spawn(move || clip.make(&own)).is_err() {
+                self.make(&song);
+            }
+        }
+    }
+
     /// Reads a WAV, OGG, MP3, FLAC or whatever else Rune can decode.
     pub fn decode(bytes: &[u8]) -> Result<Clip, String> {
         let sound = rune_audio::decode(bytes).map_err(|why| why.to_string())?;
         let channels = usize::from(sound.channels()).max(1);
-        let whole = |sample: f32| (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16;
         let frames = sound.samples().chunks_exact(channels).map(|frame| match frame {
             [only] => [whole(*only); 2],
             [left, right, ..] => [whole(*left), whole(*right)],
             [] => [0; 2],
         });
-        Ok(Clip { rate: sound.sample_rate(), frames: frames.collect() })
+        Ok(Clip::new(sound.sample_rate(), frames.collect()))
+    }
+}
+
+fn whole(sample: f32) -> i16 {
+    (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16
+}
+
+impl Made {
+    /// Whether what is heard at a place is still to be made.
+    fn is_behind(&self, place: f64) -> bool {
+        !self.is_all && place as usize + 1 >= self.frames.len()
     }
 
     /// What is heard between two samples.
@@ -72,7 +150,7 @@ pub enum Heard {
 
 impl Heard {
     /// Reads a file. What it is called says what is in it.
-    pub fn read(path: &Path, bytes: &[u8]) -> Result<Heard, String> {
+    fn read(path: &Path, bytes: &[u8]) -> Result<Heard, String> {
         if !file::is_one(&path.to_string_lossy()) {
             return Clip::decode(bytes).map(|clip| Heard::Clip(Arc::new(clip)));
         }
@@ -80,10 +158,7 @@ impl Heard {
         if path.extension().is_some_and(|it| it.eq_ignore_ascii_case("song")) {
             return Ok(Heard::Song(song));
         }
-        let whole = |it: f32| (it.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16;
-        let frames = synth::render(&song, RATE, LONGEST);
-        let frames = frames.into_iter().map(|frame| frame.map(whole)).collect();
-        Ok(Heard::Clip(Arc::new(Clip { rate: RATE, frames })))
+        Ok(Heard::Clip(Arc::new(Clip::of(song))))
     }
 }
 
@@ -120,12 +195,20 @@ impl Voice {
     fn goes_on(&self) -> bool {
         self.is_looping
             || match &self.playing {
-                Playing::Clip(clip) => self.place < clip.frames.len() as f64,
+                Playing::Clip(clip) => {
+                    let made = clip.made();
+                    !made.is_all || self.place < made.frames.len() as f64
+                }
                 // It is over with its last echo.
                 Playing::Song(player) => {
                     player.tick() < player.song().length().into() || player.is_loud()
                 }
             }
+    }
+
+    /// Whether it is silent because its samples are still to be made.
+    fn is_waiting(&self) -> bool {
+        matches!(&self.playing, Playing::Clip(clip) if clip.made().is_behind(self.place))
     }
 
     fn song(&mut self) -> Option<&mut Player> {
@@ -155,7 +238,7 @@ impl Mixer {
 
     /// Ends sounds. A wave that is cut off is heard as a click, so they fade for a moment.
     fn end(&mut self, is: impl Fn(&Voice) -> bool) {
-        self.voices.retain(|voice| !(voice.is_paused && is(voice)));
+        self.voices.retain(|voice| !(is(voice) && (voice.is_paused || voice.is_waiting())));
         for voice in self.voices.iter_mut().filter(|voice| is(voice)) {
             voice.fading = -step(0.008);
             // It is in nobody's way any more.
@@ -177,26 +260,36 @@ impl Mixer {
             if let Playing::Song(player) = &mut voice.playing {
                 player.is_repeating = voice.is_looping;
             }
+            let clip = match &voice.playing {
+                Playing::Clip(clip) => Some(clip.clone()),
+                Playing::Song(_) => None,
+            };
+            let made = clip.as_ref().map(|clip| (clip.made(), clip.rate));
             for frame in out.chunks_exact_mut(channels) {
                 let volume = master * voice.volume * voice.fade;
-                let [left, right] = match &mut voice.playing {
-                    Playing::Clip(clip) => {
-                        let length = clip.frames.len() as f64;
+                let [left, right] = match (&mut voice.playing, &made) {
+                    (Playing::Song(player), _) => {
+                        let mut one = [[0.0; 2]];
+                        player.fill(&mut one);
+                        one[0]
+                    }
+                    (Playing::Clip(_), Some((made, clip_rate))) => {
+                        // It goes on from here once there is more.
+                        if made.is_behind(voice.place) {
+                            break;
+                        }
+                        let length = made.frames.len() as f64;
                         if voice.place >= length {
                             if !voice.is_looping || length == 0.0 {
                                 break;
                             }
                             voice.place %= length;
                         }
-                        let both = clip.at(voice.place, voice.is_looping);
-                        voice.place += f64::from(clip.rate) / f64::from(rate);
+                        let both = made.at(voice.place, voice.is_looping);
+                        voice.place += f64::from(*clip_rate) / f64::from(rate);
                         both
                     }
-                    Playing::Song(player) => {
-                        let mut one = [[0.0; 2]];
-                        player.fill(&mut one);
-                        one[0]
-                    }
+                    (Playing::Clip(_), None) => break,
                 };
                 let (left, right) =
                     (left * volume * voice.sides[0], right * volume * voice.sides[1]);
@@ -226,6 +319,8 @@ pub struct Sound {
     trouble: RefCell<Option<String>>,
     is_silent: bool,
     clips: RefCell<HashMap<PathBuf, Rc<RefCell<Heard>>>>,
+    /// The thread that makes the samples of each `.sound`, one after the other.
+    maker: OnceCell<Sender<Arc<Clip>>>,
 }
 
 impl Sound {
@@ -238,7 +333,31 @@ impl Sound {
             trouble: RefCell::default(),
             is_silent,
             clips: RefCell::default(),
+            maker: OnceCell::new(),
         }
+    }
+
+    /// Reads a file. The samples of a `.sound` are made meanwhile, so that no frame waits.
+    fn read(&self, path: &Path, bytes: &[u8]) -> Result<Heard, String> {
+        let heard = Heard::read(path, bytes)?;
+        if let Heard::Clip(clip) = &heard
+            && !clip.made().is_all
+        {
+            let maker = self.maker.get_or_init(|| {
+                let (asks, asked) = channel::<Arc<Clip>>();
+                // Without a thread, each is made when it is first played.
+                _ = thread::Builder::new().name("sounds".into()).spawn(move || {
+                    for clip in asked {
+                        if let Some(song) = clip.take_on() {
+                            clip.make(&song);
+                        }
+                    }
+                });
+                asks
+            });
+            _ = maker.send(clip.clone());
+        }
+        Ok(heard)
     }
 
     fn mixer(&self) -> MutexGuard<'_, Mixer> {
@@ -322,7 +441,7 @@ impl Sound {
             return Ok(false);
         }
         let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-        let heard = Heard::read(path, &bytes)?;
+        let heard = self.read(path, &bytes)?;
         for (path, it) in known {
             if let Heard::Song(song) = &heard {
                 // Music goes on where it is, with what was changed.
@@ -372,7 +491,10 @@ impl Source {
             mixer.end(|voice| voice.is_stream);
         }
         let playing = match &*self.heard.borrow() {
-            Heard::Clip(clip) => Playing::Clip(clip.clone()),
+            Heard::Clip(clip) => {
+                clip.hurry();
+                Playing::Clip(clip.clone())
+            }
             Heard::Song(song) => {
                 let mut player = Player::new(RATE, song.clone());
                 player.tempo = self.tempo.get();
@@ -488,7 +610,9 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
                 Some(heard) => heard,
                 None => {
                     let bytes = assets::read(engine, call, 0)?;
-                    let heard = Heard::read(&path, &bytes)
+                    let heard = engine
+                        .sound
+                        .read(&path, &bytes)
                         .map_err(|why| assets::failure(call, 0, &path, &why))?;
                     let heard = Rc::new(RefCell::new(heard));
                     engine.sound.clips.borrow_mut().insert(path.clone(), heard.clone());
@@ -649,7 +773,7 @@ mod tests {
     fn voice(frames: Vec<[i16; 2]>, rate: u32) -> Voice {
         Voice {
             id: 0,
-            playing: Playing::Clip(Arc::new(Clip { rate, frames })),
+            playing: Playing::Clip(Arc::new(Clip::new(rate, frames))),
             path: Path::new("").into(),
             place: 0.0,
             is_looping: false,
@@ -676,6 +800,49 @@ mod tests {
         mixer.mix(&mut out, 2, 100);
         assert_eq!(out, [0.5, 0.5, 0.5, 0.5, 0.25, 0.5, 0.25, 0.5, 0.0, 0.0, 0.0, 0.0]);
         assert!(mixer.voices.is_empty());
+    }
+
+    /// A sound of the game that is timed, read but not made.
+    fn unmade() -> (Arc<Song>, Arc<Clip>) {
+        let bytes = include_bytes!("../../../examples/70_rts/resources/shot.sound");
+        let song = Arc::new(file::read(bytes).unwrap());
+        (song.clone(), Arc::new(Clip::of(song)))
+    }
+
+    #[test]
+    fn what_is_still_being_made_is_waited_for() {
+        let (song, clip) = unmade();
+        let mut mixer = mixer();
+        let id = mixer.start(Voice { playing: Playing::Clip(clip.clone()), ..voice(vec![], RATE) });
+        let mut out = [9.0; 256];
+        mixer.mix(&mut out, 2, RATE);
+        assert!(out == [0.0; 256] && mixer.voices[0].place == 0.0);
+
+        // What there is by now is heard at once, but for the last, which needs one after it.
+        clip.made().frames = vec![[16384; 2]; 4];
+        mixer.mix(&mut out, 2, RATE);
+        assert_eq!(out[..8], [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0]);
+        mixer.end(|voice| Some(voice.id) == id);
+        assert!(mixer.voices.is_empty(), "what is silent needs no time to fade");
+
+        // In the end it is what it would be if it were made at once.
+        clip.made().frames.clear();
+        clip.make(&song);
+        let all: Vec<_> =
+            synth::render(&song, RATE, LONGEST).into_iter().map(|it| it.map(whole)).collect();
+        let made = clip.made();
+        assert!(made.is_all && !all.is_empty() && made.frames == all);
+    }
+
+    #[test]
+    fn a_sound_is_made_by_one_thread_only() {
+        let (_, clip) = unmade();
+        clip.hurry();
+        assert!(clip.take_on().is_none());
+        while !clip.made().is_all {
+            thread::yield_now();
+        }
+        assert!(!clip.made().frames.is_empty());
     }
 
     #[test]

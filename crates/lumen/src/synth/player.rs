@@ -423,25 +423,39 @@ fn peak(level: &mut [f32; 2], both: &[[f32; 2]]) {
 
 /// Plays a song once from its start, to the end of its last echo or as many seconds.
 pub fn render(song: &Arc<Song>, rate: u32, seconds: f32) -> Vec<[f32; 2]> {
+    let mut all = Vec::new();
+    render_into(song, rate, seconds, |some| all.extend_from_slice(some));
+    all
+}
+
+/// The same, a little at a time.
+pub fn render_into(song: &Arc<Song>, rate: u32, seconds: f32, mut give: impl FnMut(&[[f32; 2]])) {
     let mut player = Player::new(rate, Arc::clone(song));
     let end = f64::from(song.length());
     let most = (seconds * rate as f32) as usize;
-    let mut all: Vec<[f32; 2]> = Vec::new();
     let mut block = [[0.0; 2]; BLOCK];
     player.play();
+    let mut made = 0;
+    // What is silent is only given once something follows, but for the first block of it.
     let mut quiet = 0;
-    while all.len() < most {
+    let mut held: Vec<[f32; 2]> = Vec::new();
+    while made < most {
         player.fill(&mut block);
-        all.extend_from_slice(&block);
+        made += BLOCK;
         let is_silent = block.iter().flatten().all(|it| it.abs() < 0.000_2);
         quiet = if is_silent { quiet + BLOCK } else { 0 };
+        if quiet > BLOCK {
+            held.extend_from_slice(&block);
+        } else {
+            give(&held);
+            held.clear();
+            give(&block);
+        }
         // An echo is waited for no longer than half a second.
         if player.tick >= end && quiet > rate as usize / 2 {
             break;
         }
     }
-    all.truncate(all.len() - quiet.saturating_sub(BLOCK));
-    all
 }
 
 #[cfg(test)]
