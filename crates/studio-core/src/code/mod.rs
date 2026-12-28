@@ -162,21 +162,40 @@ pub fn changed(text: &str, changes: &[Change]) -> String {
     made + &text[at..]
 }
 
+/// How many bytes are looked at together. Nearly all of a long text is the same after a change,
+/// and one by one that would take longer than to type a letter.
+const TOGETHER: usize = 1024;
+
+/// How many bytes two texts begin with that are the same.
+fn same(a: &[u8], b: &[u8]) -> usize {
+    let blocks = a.as_chunks::<TOGETHER>().0.iter().zip(b.as_chunks::<TOGETHER>().0);
+    let at = blocks.take_while(|(a, b)| a == b).count() * TOGETHER;
+    at + a[at..].iter().zip(&b[at..]).take_while(|(a, b)| a == b).count()
+}
+
+/// How many bytes two texts end with that are the same.
+fn same_at_end(a: &[u8], b: &[u8]) -> usize {
+    let blocks = a.rchunks_exact(TOGETHER).zip(b.rchunks_exact(TOGETHER));
+    let at = blocks.take_while(|(a, b)| a == b).count() * TOGETHER;
+    let (a, b) = (&a[..a.len() - at], &b[..b.len() - at]);
+    at + a.iter().rev().zip(b.iter().rev()).take_while(|(a, b)| a == b).count()
+}
+
 /// The one change that makes a text into another. What is the same at both ends isn't in it.
 pub fn difference(text: &str, new: &str) -> Option<Change> {
     if text == new {
         return None;
     }
-    let same = |a: &mut dyn Iterator<Item = (char, char)>| -> usize {
-        a.take_while(|(a, b)| a == b).map(|it| it.0.len_utf8()).sum()
-    };
-    let start = same(&mut text.chars().zip(new.chars()));
-    let (old_rest, new_rest) = (&text[start..], &new[start..]);
-    let end = same(&mut old_rest.chars().rev().zip(new_rest.chars().rev()));
-    Some(Change {
-        range: start..text.len() - end,
-        text: new_rest[..new_rest.len() - end].to_owned(),
-    })
+    let (old, now) = (text.as_bytes(), new.as_bytes());
+    let mut start = same(old, now);
+    while !text.is_char_boundary(start) || !new.is_char_boundary(start) {
+        start -= 1;
+    }
+    let mut end = same_at_end(&old[start..], &now[start..]);
+    while !text.is_char_boundary(old.len() - end) || !new.is_char_boundary(now.len() - end) {
+        end -= 1;
+    }
+    Some(Change { range: start..text.len() - end, text: new[start..new.len() - end].to_owned() })
 }
 
 /// Where a place in a text is after changes. One that is where something is put in is after it.
@@ -210,6 +229,29 @@ mod tests {
         assert_eq!(difference("a é b", "a è b"), Some(change(2..4, "è")));
         assert_eq!(difference("aa", "aaa"), Some(change(2..2, "a")));
         assert_eq!(difference("", "a"), Some(change(0..0, "a")));
+        assert_eq!(difference("aé", "aéé"), Some(change(3..3, "é")));
+        // Letters that begin or end with the same byte are still not the same.
+        assert_eq!(difference("éx", "ê"), Some(change(0..3, "ê")));
+        assert_eq!(difference("¢", "â"), Some(change(0..2, "â")));
+        assert_eq!(difference("â", "Ģ"), Some(change(0..2, "Ģ")));
+    }
+
+    #[test]
+    fn a_change_is_found_wherever_it_is_in_a_long_text() {
+        let long = "é and so on, ".repeat(400);
+        for at in [0, 2, 1023, 1024, 1026, 2048, 3000, long.len() - 2, long.len()] {
+            let at = long.floor_char_boundary(at);
+            for (more, gone) in [("ü", 0), ("", 2), ("new\n", 5)] {
+                let gone = long.ceil_char_boundary((at + gone).min(long.len()));
+                let new = format!("{}{more}{}", &long[..at], &long[gone..]);
+                if let Some(found) = difference(&long, &new) {
+                    assert!(found.range.len() <= gone - at && found.text.len() <= more.len());
+                    assert_eq!(changed(&long, &[found]), new, "{at}");
+                } else {
+                    assert_eq!(long, new);
+                }
+            }
+        }
     }
 
     fn told(program: &str) -> Vec<(&str, Part)> {

@@ -228,6 +228,10 @@ of every file have a panel, and so has the outline, and the preview shows the pi
 From VS Code are its keys, folding and the headings at the top. From Zed are the calm page, and problems
 said at the end of their line. That the whole report opens under it is ours.
 
+A text of up to 50 MB can be opened. One of 10 MB is drawn again in less than a frame, and
+`how_long_a_large_text_takes` measures it: what goes through the whole text belongs in `Known`, which is made
+once for each change, and never in a view.
+
 ### Documentation
 As in Godot, all of it is in the editor, and what somebody writes leads there: F1 on a name, *Read more*
 on its card, and F12 on what is not made in the game. A page has a list of what is on it, links to others,

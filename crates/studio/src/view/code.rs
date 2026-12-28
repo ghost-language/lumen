@@ -48,6 +48,8 @@ const MOST_HEADINGS: usize = 5;
 /// How far the colours at the end of a line are apart, and how many there are at most.
 const SWATCH: f32 = 16.0;
 const MOST_SWATCHES: usize = 16;
+/// How many bytes before and after what is seen are looked through for the word at the caret.
+const NEAR: usize = 200_000;
 /// How wide a report under a line is at most.
 const REPORT: f32 = 680.0;
 
@@ -61,7 +63,8 @@ pub fn page(
     cx: &Cx<App>,
     layer: &mut Vec<El>,
 ) -> El {
-    let room = cx.layout_size_in(&app.tabs.scope(), "code-room").unwrap_or_default();
+    let [left, top, wide, tall] = cx.layout_in(&app.tabs.scope(), "code-room").unwrap_or_default();
+    let room = [wide, tall];
     let wraps = app.settings.code.wraps;
     let known = editor.known();
     // One more place for the arrows that fold, and the same width however far it is scrolled.
@@ -84,6 +87,20 @@ pub fn page(
         sheet = sheet.child(band(PAD[1] + layout.y_for_byte(*at), look));
     }
     sheet = sheet.child(field);
+    // There is as much room under the last line as there is over it, so that it can be anywhere. It
+    // is a part of what scrolls sideways, which cuts off all that is beyond it: what is suggested on
+    // the last line goes over this.
+    let below = (room[1] - 4.0 * look.code.line_height).max(0.0);
+    let under = el().key("under").w_full().h(below).cursor(Cursor::Text).a11y_hidden().on_press(
+        |app: &mut App, tx: &mut Tx| {
+            if let Some(editor) = app.text_mut() {
+                let end = editor.text().len();
+                editor.set_carets(&[[end, end]]);
+            }
+            app.write_here(tx);
+        },
+    );
+    sheet = sheet.child(under);
     if app.settings.code.has_guides {
         sheet = sheet.child(guides(editor, &known, &layout, [letter, room[1]], look));
     }
@@ -94,11 +111,15 @@ pub fn page(
     if app.settings.code.says_problems {
         sheet = sheet.children(said(app, editor, &known, &layout, look));
     }
-    // There is as much room under the last line as there is over it, so that it can be anywhere.
-    let below = (room[1] - 4.0 * look.code.line_height).max(0.0);
     let spot = editor.spot.unwrap_or(editor.edit.focus).min(editor.text().len());
     let [x, y] = layout.position_for_byte(spot);
-    let near = suggesting::Room { wide: room[0] - side - BAR - PAD[0], tall: room[1] };
+    let near = suggesting::Room {
+        window: [app.width.get(), app.height.get()],
+        from: [left + side, top],
+        tall: room[1],
+        line: look.code.line_height,
+        across: if wraps { 0.0 } else { editor.across.offset() },
+    };
     let helps = suggesting::all(app, editor, &known, &layout, &near, look);
     sheet = sheet.children(open_report(app, editor, &known, &layout, room[0] - side, look)).child(
         el().key(SPOT)
@@ -113,7 +134,7 @@ pub fn page(
     let bar = editor.across.clone();
     let hears = move |place| bar.hear(place);
     let across = if wraps { across } else { across.scroll_x().on_scroll_offset(hears) };
-    let gutter = gutter(shown, editor, &known, wrap, side, look);
+    let gutter = gutter(shown, editor, &known, &layout, wrap, side, look);
     let lines = row()
         .key("lines")
         .w_full()
@@ -121,15 +142,6 @@ pub fn page(
         .items_start()
         .child(gutter)
         .child(across);
-    let under = el().key("under").w_full().h(below).cursor(Cursor::Text).a11y_hidden().on_press(
-        |app: &mut App, tx: &mut Tx| {
-            if let Some(editor) = app.text_mut() {
-                let end = editor.text().len();
-                editor.set_carets(&[[end, end]]);
-            }
-            app.write_here(tx);
-        },
-    );
     let goes_back = shown.goes_back();
     // Whoever types goes on where they are, whatever is opened beside that. What is only looked at
     // from the list of files leaves the keys there.
@@ -159,7 +171,7 @@ pub fn page(
                 tx.focus_in(page.clone(), CODE_FIELD, false);
             }
         })
-        .child(col().w_full().child(lines).child(under))
+        .child(lines)
         .scroll_bar_styled(look.bar());
     let content = PAD[1] * 2.0 + layout.visual_row_count() as f32 * tall + below;
     let marks = marks(shown, editor, &known, &found, &layout, [room[1], content], look);
@@ -231,13 +243,6 @@ fn field(
             at.is_some()
         })
         .on_change(|app: &mut App, _: &mut Tx| app.has_typed())
-        .highlight_spans(move |_: &str| {
-            let span = |(range, kind): &(std::ops::Range<usize>, rune_kit::syntax::Syntax)| {
-                Span::new(range.start, range.end).color(theme.color(*kind))
-            };
-            colors.iter().map(span).collect()
-        })
-        .highlight_key(key.finish())
         .line_numbers(false)
         .internal_scroll(false)
         .width(None)
@@ -254,8 +259,19 @@ fn field(
         .folds(&editor.fold_ranges())
         .text_highlights(lit(editor, known, found, look))
         .text_decorations(wrong.chain(link))
-        .layout_handle(&editor.layout)
-        .build(&look.kit);
+        .layout_handle(&editor.layout);
+    // Rune goes through the whole text to know whether its colours are the same, which a long one
+    // without any is spared.
+    let it = if colors.is_empty() {
+        it
+    } else {
+        let span = move |(range, kind): &(std::ops::Range<usize>, rune_kit::syntax::Syntax)| {
+            Span::new(range.start, range.end).color(theme.color(*kind))
+        };
+        it.highlight_spans(move |_: &str| colors.iter().map(span).collect())
+            .highlight_key(key.finish())
+    };
+    let it = it.build(&look.kit);
     if leading.is_some() { it.cursor(Cursor::Pointer) } else { it }
 }
 
@@ -273,16 +289,20 @@ fn seen(problem: &Problem, text: &str) -> std::ops::Range<usize> {
 /// The brackets around a caret are marked too.
 fn lit(editor: &TextEditor, known: &Known, found: &Found, look: &Look) -> Vec<TextHighlight> {
     let caret = editor.caret();
+    let seen = first_seen(editor, look);
     let mut all = Vec::new();
     if !found.all.is_empty() {
         // Those around what is seen, if there are very many.
-        let top = known.starts.get(editor.top.get()).copied().unwrap_or(0);
-        let first = found.all.partition_point(|it| it.end < top).saturating_sub(MOST_SHOWN / 2);
+        let first = found.all.partition_point(|it| it.end < seen).saturating_sub(MOST_SHOWN / 2);
         for (at, range) in found.all.iter().enumerate().skip(first).take(MOST_SHOWN) {
             all.push(look.kit.find_highlight(range.clone(), found.at == Some(at)));
         }
     } else if editor.edit.focused {
-        let same = code::words_like(editor.text(), &known.parts, caret);
+        // A long text is only looked through around what is seen.
+        let text = editor.text();
+        let near = text.floor_char_boundary(seen.saturating_sub(NEAR))
+            ..text.ceil_char_boundary((seen + NEAR).min(text.len()));
+        let same = code::words_like(text, &known.parts, caret, near);
         let same = same.into_iter().take(MOST_SHOWN);
         all.extend(same.map(|it| TextHighlight::new(it, look.select).radius(3.0).vpad(0.0)));
     }
@@ -297,11 +317,19 @@ fn lit(editor: &TextEditor, known: &Known, found: &Found, look: &Look) -> Vec<Te
     all
 }
 
+/// Where the first letter that is seen is, as the text was laid out last.
+fn first_seen(editor: &TextEditor, look: &Look) -> usize {
+    let row =
+        editor.layout.visual_row_at_y((editor.top.get() as f32 + 0.5) * look.code.line_height);
+    row.map_or(0, |it| it.byte_start.min(editor.text().len()))
+}
+
 /// The numbers of the lines, with the arrows that fold.
 fn gutter(
     shown: &Shown,
     editor: &TextEditor,
     known: &Known,
+    layout: &Layout,
     wrap: Option<f32>,
     side: f32,
     look: &Look,
@@ -315,11 +343,19 @@ fn gutter(
     // Where a selection ends at the start of a line, that isn't one of those selected.
     let [from, to] = editor.caret();
     let active = known.line_of(to) - usize::from(from < to && known.starts.contains(&to));
-    LineNumberGutter::new(editor.text())
+    // It goes through all of what it is given, each time. How many lines there are is all that it
+    // needs to know, if they are as tall as each other.
+    let (count, tall) = (known.starts.len(), look.code.line_height);
+    let last = known.starts.last().map_or(0.0, |it| layout.y_for_byte(*it));
+    let is_even = wrap.is_none()
+        && known.folds.is_empty()
+        && layout.visual_row_count() == count
+        && (last - (count - 1) as f32 * tall).abs() < 1.0;
+    let lines = is_even.then(|| "\n".repeat(count - 1));
+    LineNumberGutter::new(lines.as_deref().unwrap_or(editor.text()))
         .key("gutter")
         .style(look.code)
         .width(side)
-        .line_starts(&known.starts)
         .wrap_width(wrap)
         .active_line(Some(active))
         .pad_y(PAD[1])
@@ -567,7 +603,10 @@ fn open_report(
     let text = editor.text();
     let indent = known.starts[line] + indent_of(&text[known.starts[line]..]).len();
     let [x, y] = layout.position_for_byte(indent);
-    let wide = (wide - x - 2.0 * PAD[0] - BAR).clamp(280.0, REPORT);
+    let most = wide - 2.0 * PAD[0] - BAR;
+    let wide = (most - x).clamp(280.0, REPORT);
+    // At the end of a long line it begins further left, or the page would cut it off.
+    let x = x.min((most - wide).max(0.0));
     let words = problem.text.clone();
     let close = look.icon_button("close-report", &icons::CLOSE, "Close", |app, tx| {
         if let Some(editor) = app.text_mut() {

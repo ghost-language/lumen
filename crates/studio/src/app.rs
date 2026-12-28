@@ -1829,6 +1829,12 @@ pub const SCENES: &[Scene] = &[
         app.sample_text(|_| {});
         app.sample_naming("enemies/slime");
     }),
+    ("files-new-empty", |app| {
+        app.sample_text(|_| {});
+        app.explorer.choice.at = app.listed().first().cloned();
+        app.explorer.choice.has_keys = true;
+        app.sample_naming("");
+    }),
     ("files-taken", |app| {
         app.sample_text(|_| {});
         app.sample_naming("main");
@@ -1915,6 +1921,27 @@ pub const SCENES: &[Scene] = &[
         });
     }),
     ("text-names", |app| app.sample_suggesting("let step = ", "    this.wa", Ask::Names)),
+    ("text-names-last", |app| {
+        app.sample_text(|it| {
+            it.set_text("let stories = [];\n\nfor (let story in st)\n");
+            let at = it.text().len() - 2;
+            it.set_carets(&[[at, at]]);
+            it.edit.focused = true;
+        });
+        app.suggest_now(Ask::Names);
+    }),
+    // At the right edge of the page, over what is beside it.
+    ("text-names-over", |app| {
+        app.sample_text(|it| {
+            it.set_text(
+                "import \"lumen:canvas\";\n\nlet title = \"The one with the long name\" + canvas.g\n",
+            );
+            let at = it.text().len() - 1;
+            it.set_carets(&[[at, at]]);
+            it.edit.focused = true;
+        });
+        app.suggest_now(Ask::Names);
+    }),
     ("text-module", |app| app.sample_suggesting("let step = ", "    canvas.", Ask::Names)),
     ("text-import", |app| {
         app.sample_suggesting("let step = ", "    let town = new Ma", Ask::Names);

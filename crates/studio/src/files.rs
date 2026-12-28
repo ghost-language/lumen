@@ -25,8 +25,10 @@ use crate::specimen::FontView;
 use crate::text::TextEditor;
 use crate::tiles::TilesEditor;
 
-/// Text longer than this isn't something that somebody wrote.
-const MOST_TEXT: u64 = 4_000_000;
+/// Text longer than this is slow to write in, and takes several times its size in memory.
+const MOST_TEXT: u64 = 50_000_000;
+/// No song that somebody made is longer than this.
+const MOST_SONG: u64 = 4_000_000;
 /// Nor is a picture's file ever this long.
 const MOST_PICTURE: u64 = 64_000_000;
 /// Nor a font's.
@@ -145,7 +147,7 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
             })
         }
         Kind::Sound if file.is_song() => {
-            let song = lumen::synth::file::read(&bytes(MOST_TEXT)?).map_err(why)?;
+            let song = lumen::synth::file::read(&bytes(MOST_SONG)?).map_err(why)?;
             let is_sound = file.path.ends_with(".sound");
             Ok(Content::Song(Box::new(SongEditor::new(song, is_sound))))
         }
