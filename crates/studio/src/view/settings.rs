@@ -115,7 +115,7 @@ impl Page {
                 "startup reopen last game auto save confirm delete trash files group folder type"
             }
             Page::Appearance => {
-                "theme color system light dark app icon dock interface font letters"
+                "theme color system light dark app icon wisp ghost dock interface font letters"
             }
             Page::Shortcuts => "keyboard keys commands",
             Page::Editor => {
@@ -418,10 +418,10 @@ fn appearance(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
     let mut parts = vec![
         look.group([sides]),
         part_with("Color theme", look, half, look.group([themes(app, is_dark, look)])),
-        part("App icon", look, look.group([app_icons(app, look)])),
         part("Interface font", look, look.group(of_font(Use::Interface, app, look, over))),
     ];
     parts.extend(restore(&[Use::Interface], app, look));
+    parts.push(part("App icon", look, look.group([app_icons(app, look)])));
     parts
 }
 
@@ -450,17 +450,22 @@ fn app_icons(app: &App, look: &Look) -> El {
             .child(text(it.name).font(font).color(ink))
             .on_press(move |app: &mut App, _: &mut Tx| app.change_icon(it))
     };
-    let rows =
-        app_icon::ALL.chunks(ACROSS).map(|some| row().w_full().children(some.iter().map(&of)));
+    let group = |(name, icons): (&str, &'static [AppIcon])| {
+        let rows = icons.chunks(ACROSS);
+        let rows = rows.map(|some| row().w_full().children(some.iter().map(&of)));
+        let name = text(name).font(SMALL).color(look.muted).px(INSET - 6.0);
+        col().w_full().gap(12.0).child(name).children(rows)
+    };
+    let groups = ["Sun", "Wisp"].into_iter().zip(app_icon::ALL.chunks(app_icon::GROUP));
     let all = col()
         .key("app icons")
         .role("radiogroup")
         .label("App icon")
         .w_full()
         .px(6.0)
-        .py(16.0)
-        .gap(14.0)
-        .children(rows);
+        .py(14.0)
+        .gap(20.0)
+        .children(groups.map(group));
     if cfg!(target_os = "macos") {
         return all;
     }

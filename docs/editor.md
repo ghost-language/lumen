@@ -165,7 +165,7 @@ that text stays readable.
 
 ### App icon
 
-Choose another icon for Lumen Studio in *Settings → Appearance*. On a Mac it changes in the Dock at once, and the
+Choose another icon for Lumen Studio in *Settings → Appearance*: the sun of Lumen, or Wisp, Ghost's mascot. On a Mac it changes in the Dock at once, and the
 Finder keeps the original. On Windows and Linux it changes the next time you open the app.
 
 ### Fonts

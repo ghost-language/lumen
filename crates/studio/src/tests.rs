@@ -906,12 +906,12 @@ fn the_app_can_have_another_icon() {
     let mut window = window_with(Settings::default(), None, None);
     type_key(&mut window, Key::Command(','));
     press(&mut window, &Page::Appearance.key());
-    // They are under the themes.
+    // They come last on it.
     let (x, y) = window.find("Lumen Dark").unwrap();
-    window.wheel(x, y, -400.0);
+    window.wheel(x, y, -2000.0);
     settle(&mut window);
-    press(&mut window, "icon Pixel");
-    assert_eq!(window.state.settings.app_icon.as_deref(), Some("Pixel"));
+    press(&mut window, "icon Wisp");
+    assert_eq!(window.state.settings.app_icon.as_deref(), Some("Wisp"));
     press(&mut window, "icon Graphite");
     assert_eq!(window.state.settings.app_icon, None);
 }

@@ -1,5 +1,5 @@
 //! The icons that the app can have in the Dock and in the taskbar. Each is the logo in another
-//! light. They were drawn from the files beside them that end in `.svg`, on Apple's grid, which has
+//! light, or Wisp, Ghost's mascot, whose outline is always that of `ghost-mark`. They were drawn from the files beside them that end in `.svg`, on Apple's grid, which has
 //! room around the tile.
 
 use std::sync::OnceLock;
@@ -34,8 +34,11 @@ macro_rules! icons {
     };
 }
 
-/// The first is the one that the app comes with.
-pub static ALL: [AppIcon; 10] = icons! {
+/// How many there are with the logo, and with Wisp.
+pub const GROUP: usize = 10;
+
+/// The first is the one that the app comes with. The logo has ten, and Wisp the ten after it.
+pub static ALL: [AppIcon; 2 * GROUP] = icons! {
     "Graphite" "graphite",
     "Daylight" "daylight",
     "Amber" "amber",
@@ -46,6 +49,16 @@ pub static ALL: [AppIcon; 10] = icons! {
     "Pixel" "pixel",
     "Blueprint" "blueprint",
     "Spectrum" "spectrum",
+    "Wisp" "wisp",
+    "Daybreak" "daybreak",
+    "Ember" "ember",
+    "Haunt" "haunt",
+    "Phantom" "phantom",
+    "Moonlight" "moonlight",
+    "Pumpkin" "pumpkin",
+    "Ectoplasm" "ectoplasm",
+    "Neon" "neon",
+    "Sprite" "sprite",
 };
 
 /// The one that was chosen.
