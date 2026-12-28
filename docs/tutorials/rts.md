@@ -52,7 +52,7 @@ Above each piece of code is the file it belongs to, and where in it:
 Shortcuts are those of a Mac. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥.
 
 If you lose your place, the finished game is in
-[`examples/70_rts`](https://github.com/ghost-language/studio/tree/HEAD/examples/70_rts). Each file that you make in an
+[`examples/70_rts`](https://github.com/ghost-language/lumen/tree/HEAD/examples/70_rts). Each file that you make in an
 editor is there too, so you can also take one from there and go on.
 
 ## 1. A new game
@@ -106,7 +106,7 @@ meant. Point at any name to see what it does, and press F1 on one to open its pa
 ### What you begin with
 
 An army takes weeks to draw, so most of the pictures are here already. Download [Lumen's
-repository](https://github.com/ghost-language/studio/archive/HEAD.zip), and drag these onto the list of files:
+repository](https://github.com/ghost-language/lumen/archive/HEAD.zip), and drag these onto the list of files:
 
 - from `examples/70_rts/resources`, into a folder `resources`: the folders `blue`, `red` and `effects`, and the files
   `icons.sprite`, `panel.png` and `walls.png`

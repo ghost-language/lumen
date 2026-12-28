@@ -261,7 +261,7 @@ pub(crate) fn opened(request: Request, provider: &Provider, secret: &Secret) -> 
     // This is how OpenRouter knows which app it is.
     let request = match provider.maker.as_str() {
         "openrouter" => request
-            .header("HTTP-Referer", "https://github.com/ghost-language/studio")
+            .header("HTTP-Referer", "https://github.com/ghost-language/lumen")
             .header("X-Title", "Lumen Studio"),
         _ => request,
     };

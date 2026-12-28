@@ -57,7 +57,7 @@ Lumen is only built for Macs for now, with an Apple or an Intel processor. On ot
 This installs Lumen Studio and the `lumen` command:
 
 ```bash
-curl -fsSL https://github.com/ghost-language/studio/raw/HEAD/install.sh | sh
+curl -fsSL https://github.com/ghost-language/lumen/raw/HEAD/install.sh | sh
 ```
 
 The app is installed in Applications, and the command in `~/.lumen/bin`. The installer shows how to add that
@@ -71,7 +71,7 @@ folder to your `PATH`. Run it again to update.
 
 Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. To uninstall, delete the folder and the app.
 
-There is also a disk image on the [releases page](https://github.com/ghost-language/studio/releases).
+There is also a disk image on the [releases page](https://github.com/ghost-language/lumen/releases).
 Lumen Studio isn't notarized by Apple yet, so macOS blocks a copy that you downloaded with a browser.
 Open it once, then click *Open Anyway* in System Settings, under *Privacy & Security*. The installer
 above doesn't need this step.
