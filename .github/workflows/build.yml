@@ -29,23 +29,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Both Macs on the same macOS, which only changes when this does. A Mac with an Intel
-          # processor builds for both: GitHub has too few of the others, and gives up on a job that
-          # waits for one.
+          # Both on the same macOS, which only changes when this does. These Macs have an Apple processor,
+          # and build for those with an Intel one too.
           - name: darwin_amd64
-            os: macos-15-intel
+            os: blacksmith-6vcpu-macos-15
             target: x86_64-apple-darwin
           - name: darwin_arm64
-            os: macos-15-intel
+            os: blacksmith-6vcpu-macos-15
             target: aarch64-apple-darwin
           # In a container with a C library from 2018, because a program runs with
           # the one it was built with or a newer one.
           - name: linux_amd64
-            os: ubuntu-latest
+            os: blacksmith-4vcpu-ubuntu-2604
             target: x86_64-unknown-linux-gnu
             container: quay.io/pypa/manylinux_2_28_x86_64
           - name: windows_amd64
-            os: windows-latest
+            os: blacksmith-4vcpu-windows-2025
             target: x86_64-pc-windows-msvc
     defaults:
       run:
@@ -97,7 +96,7 @@ jobs:
   pack:
     name: Pack
     needs: build
-    runs-on: macos-15-intel
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 30
     steps:
 
@@ -137,10 +136,11 @@ jobs:
           mv dist-archive/* "packed-$name"
         done
 
-    # This also makes the games that are played on Windows and Linux below.
+    # The one that this Mac can start. This also makes the games that are played on Windows and Linux
+    # below.
     - name: Try what was packed
       run: |
-        cp packed-darwin_amd64/* dist-archive
+        cp packed-darwin_arm64/* dist-archive
         ./package_test.sh
 
     - name: Upload the package for Intel
@@ -178,9 +178,9 @@ jobs:
       matrix:
         include:
           - system: windows
-            os: windows-latest
+            os: blacksmith-4vcpu-windows-2025
           - system: linux
-            os: ubuntu-latest
+            os: blacksmith-4vcpu-ubuntu-2604
     steps:
 
     - name: Download the games
