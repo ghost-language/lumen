@@ -16,16 +16,18 @@ use rune_kit::{
 };
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
+use studio_core::terminal::{Shape as Cursor, own_shell};
 use studio_core::{Coding, Letters, shown};
 
 use crate::app::App;
 use crate::commands::Command;
 use crate::files;
-use crate::fonts::{self, LINES, SIZES, Use};
+use crate::fonts::{self, SIZES, Use};
 use crate::icons;
 use crate::particle_act;
 use crate::parts::{at_once, line};
 use crate::song_act;
+use crate::terminal::letter_of;
 use crate::text_act;
 use crate::theme::*;
 use crate::themes::Theme;
@@ -57,6 +59,7 @@ pub enum Page {
     /// How code is written in.
     Code,
     Playing,
+    Terminal,
     /// Who can be talked to in the chat.
     Chat,
     Keyboard,
@@ -67,7 +70,7 @@ impl Page {
     /// Those in the list, by what belongs together.
     pub const GROUPS: [&[Page]; 3] = [
         &[Page::General, Page::Appearance, Page::Fonts, Page::Code],
-        &[Page::Playing, Page::Chat, Page::Keyboard],
+        &[Page::Playing, Page::Terminal, Page::Chat, Page::Keyboard],
         &[Page::About],
     ];
 
@@ -80,7 +83,9 @@ impl Page {
             Page::Font(Use::Interface) => "Interface font",
             Page::Font(Use::Code) => "Code font",
             Page::Font(Use::Output) => "Output font",
+            Page::Font(Use::Terminal) => "Terminal font",
             Page::Playing => "Run",
+            Page::Terminal => "Terminal",
             Page::Chat => "Chat",
             Page::Keyboard => "Keyboard",
             Page::About => "About",
@@ -94,7 +99,11 @@ impl Page {
 
     /// The one in the list that it belongs to.
     fn entry(self) -> Page {
-        if let Page::Font(_) = self { Page::Fonts } else { self }
+        match self {
+            Page::Font(Use::Terminal) => Page::Terminal,
+            Page::Font(_) => Page::Fonts,
+            _ => self,
+        }
     }
 
     /// What can be found on it, besides its name.
@@ -103,12 +112,15 @@ impl Page {
             Page::General => "start last game open folder new games confirm delete files trash",
             Page::Appearance => "theme system light dark files tree type",
             Page::Fonts | Page::Font(_) => {
-                "letters size weight line height typography interface code editor output terminal"
+                "letters size weight line height typography interface code editor output"
             }
             Page::Code => {
                 "editor write text wrap long lines format save brackets quotes pairs guides indent headings sticky minimap problems errors"
             }
             Page::Playing => "lumen play playing output prints choose engine",
+            Page::Terminal => {
+                "shell command line cursor block bar underline font letters size weight zsh bash fish powershell"
+            }
             Page::Chat => {
                 "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent"
             }
@@ -124,6 +136,7 @@ impl Page {
             Page::Fonts | Page::Font(_) => (&icons::FONT, RED),
             Page::Code => (&icons::SOURCE, TEAL),
             Page::Playing => (&icons::PLAY, GREEN),
+            Page::Terminal => (&icons::TERMINAL, GREY),
             Page::Chat => (&icons::CHAT, PURPLE),
             Page::Keyboard => (&icons::KEYBOARD, GREY),
             Page::About => (&icons::LOGO, ORANGE),
@@ -158,6 +171,7 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
                 Page::Fonts | Page::Font(_) => letters(app, look, &mut over),
                 Page::Code => writing(app, look),
                 Page::Playing => playing(app, look),
+                Page::Terminal => terminal(app, look, &mut over),
                 Page::Chat => chat(app, look),
                 Page::Keyboard => keyboard(look),
                 Page::About => about(look),
@@ -588,26 +602,69 @@ fn added(it: &Added, look: &Look) -> El {
 
 /// How letters are: those of the interface, of code and of what a game prints.
 fn letters(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
-    let mut parts: Vec<El> = Use::ALL
-        .into_iter()
-        .map(|it| {
-            let mut rows = vec![font(it, app, look)];
-            if it != Use::Interface {
-                rows.push(measures(it, app, look, over));
-            }
-            rows.push(row().w_full().padding(INSET).child(sample(it, look)));
-            part(it.name(), look, look.group(rows))
-        })
+    let mut parts: Vec<El> = Use::TOGETHER
+        .iter()
+        .map(|it| part(it.name(), look, of_font(*it, app, look, over)))
         .collect();
-    if Use::ALL.iter().any(|it| *it.letters(&app.settings) != Letters::default()) {
-        let name = "Restore Defaults";
-        let back = button(name, ButtonVariant::Neutral, look, |app, tx| {
-            for it in Use::ALL {
-                app.change_letters(it, |letters| *letters = Letters::default(), tx);
-            }
-        });
-        parts.push(row().w_full().justify_end().child(back));
+    parts.extend(restore(&Use::TOGETHER, app, look));
+    parts
+}
+
+/// Everything about one font, with how it looks.
+fn of_font(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
+    let mut rows = vec![font(it, app, look)];
+    if it != Use::Interface {
+        rows.push(measures(it, app, look, over));
     }
+    rows.push(row().w_full().padding(INSET).child(sample(it, app, look)));
+    look.group(rows)
+}
+
+/// What takes back everything that was chosen for some fonts, if anything was.
+fn restore(fonts: &'static [Use], app: &App, look: &Look) -> Option<El> {
+    if fonts.iter().all(|it| *it.letters(&app.settings) == Letters::default()) {
+        return None;
+    }
+    let back = button("Restore Defaults", ButtonVariant::Neutral, look, move |app, tx| {
+        for it in fonts {
+            app.change_letters(*it, |letters| *letters = Letters::default(), tx);
+        }
+    });
+    Some(row().w_full().justify_end().child(back))
+}
+
+/// The shell, its cursor and its letters.
+fn terminal(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
+    const CURSORS: [Cursor; 3] = [Cursor::Block, Cursor::Beam, Cursor::Under];
+    let own = own_shell();
+    let shell = TextInput::new(&app.shell)
+        .label("Shell")
+        .placeholder(own.as_deref().unwrap_or("Default shell"))
+        .width(Some(240.0))
+        .on_edit(|app: &mut App| &mut app.shell)
+        .on_change(|app: &mut App, _: &mut Tx| {
+            let typed = app.shell.text.trim();
+            app.settings.shell = (!typed.is_empty()).then(|| typed.to_owned());
+            app.keep_settings();
+        })
+        .build(&look.kit)
+        .key("terminal-shell");
+    let at = CURSORS.iter().position(|it| *it == app.settings.cursor);
+    let cursor = SegmentedControl::new(&["Block", "Bar", "Underline"], at)
+        .key("terminal-cursor")
+        .label("Cursor")
+        .fit()
+        .on_pick(|app: &mut App, at, _| {
+            app.settings.cursor = CURSORS[at];
+            app.keep_settings();
+        })
+        .build(&look.kit);
+    let more = "Leave empty for your default shell. Applies when the terminal restarts.";
+    let mut parts = vec![
+        look.group([setting("Shell", more, look, shell), setting("Cursor", "", look, cursor)]),
+        part("Font", look, of_font(Use::Terminal, app, look, over)),
+    ];
+    parts.extend(restore(&[Use::Terminal], app, look));
     parts
 }
 
@@ -618,8 +675,9 @@ fn in_itself(family: &str) -> TextStyle {
 
 fn font(it: Use, app: &App, look: &Look) -> El {
     let family = it.family(&app.settings);
-    let is_as_code = it == Use::Output && it.letters(&app.settings).family.is_none();
-    let name = if is_as_code { "Same as code" } else { family };
+    let is_as_another = matches!(it, Use::Output | Use::Terminal);
+    let is_as_another = is_as_another && it.letters(&app.settings).family.is_none();
+    let name = if is_as_another { it.standard() } else { family };
     let name = text(name).font(in_itself(family)).color(look.muted).truncate();
     let choose = button("Choose…", ButtonVariant::Neutral, look, move |app, _| {
         app.sought = TextEdit::new("");
@@ -632,13 +690,16 @@ fn font(it: Use, app: &App, look: &Look) -> El {
 /// The weight, the size and the height of a line, beside each other.
 fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
     let settings = &app.settings;
-    let letters = it.letters(settings);
     let weights = fonts::weights(it.family(settings));
     let options = weights
         .iter()
         .map(|weight| SelectOption::new(weight.to_string(), fonts::weight_name(*weight)));
-    let weight = letters.weight.map_or(400, |weight| weight as u16);
-    let at = usize::from(it == Use::Output);
+    let weight = it.weight(settings) as u16;
+    let at = match it {
+        Use::Terminal => 2,
+        Use::Output => 1,
+        _ => 0,
+    };
     let weight = Select::options(format!("weight {}", it.name()), options)
         .label("Weight")
         .current(Some(&weight.to_string()))
@@ -656,7 +717,7 @@ fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
     });
     let tall = (it.line(settings) * 10.0).round() / 10.0;
     let line =
-        steps(it, "Line height", tall, tall.to_string(), 0.1, LINES, look, |letters, line| {
+        steps(it, "Line height", tall, tall.to_string(), 0.1, it.lines(), look, |letters, line| {
             letters.line = Some((line * 10.0).round() / 10.0);
         });
     let field = |name: &'static str, inside: El| {
@@ -709,7 +770,7 @@ fn steps(
 }
 
 /// Some lines as they look with the letters that were chosen.
-fn sample(it: Use, look: &Look) -> El {
+fn sample(it: Use, app: &App, look: &Look) -> El {
     let block = col().key(format!("sample {}", it.name())).w_full().px(INSET).py(12.0);
     let block = block.radius(CONTROL).fill(look.page).border(1.0, look.line);
     match it {
@@ -728,6 +789,29 @@ fn sample(it: Use, look: &Look) -> El {
         Use::Output => {
             let lines = [("Loaded 6 sounds", look.prose), ("Loaded the world", look.prose)];
             block.children(lines.map(|(words, color)| text(words).font(look.output).color(color)))
+        }
+        Use::Terminal => {
+            let [_, red, green, _, blue, ..] = look.tints().map(Color::srgb);
+            let line = |parts: &[(&'static str, Color)]| {
+                let part = |(words, color): &(&'static str, Color)| {
+                    text(*words).font(look.terminal).color(*color)
+                };
+                row().children(parts.iter().map(part))
+            };
+            let [wide, tall] = letter_of(look);
+            let ink = Color::srgb(look.theme.ink);
+            let cursor = match app.settings.cursor {
+                Cursor::Block => el().size(wide, tall),
+                Cursor::Beam => el().size(2.0, tall),
+                Cursor::Under => el().size(wide, 2.0).mt(tall - 2.0),
+            };
+            let lines = [
+                line(&[("$ ", green), ("git status --short", ink)]),
+                line(&[(" M ", red), ("main.gs", ink)]),
+                line(&[("?? ", red), ("maps/", blue)]),
+                line(&[("$ ", green)]).child(cursor.fill(ink)),
+            ];
+            block.children(lines)
         }
     }
 }

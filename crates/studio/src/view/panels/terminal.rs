@@ -82,12 +82,12 @@ struct Pen<'a> {
 
 fn screen(app: &App, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
     let (shell, letter) = (&app.terminal, letter_of(look));
-    let strikes = !fonts::has_bold(Use::Output.family(&app.settings));
+    let strikes = !fonts::has_bold(Use::Terminal.family(&app.settings));
     let pen = Pen {
         look,
-        font: look.terminal_text(),
+        font: look.terminal,
         letter,
-        tints: look.terminal(),
+        tints: look.tints(),
         strikes,
         select: cx.selection_color(),
     };

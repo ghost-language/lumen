@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 use rune::{Drag, Ime, Key, KeyEvent, Mods, Phase, PointerPress, Tx, WheelEvent};
 use studio_core::Panel;
 use studio_core::print::Place;
-use studio_core::terminal::{At, Choose, Heard, Palette, Screen, Size, Terminal, Wants};
+use studio_core::terminal::{
+    At, Choose, Heard, Palette, Screen, Shape, Size, Terminal, Wants, command,
+};
 
 use crate::app::App;
 use crate::theme::Look;
@@ -34,6 +36,7 @@ pub struct Shell {
     room: Option<[f32; 2]>,
     size: Option<Size>,
     palette: Option<Palette>,
+    cursor: Shape,
     /// Since when it is to have another size than it has.
     differs: Option<Instant>,
     pub has_ended: bool,
@@ -49,8 +52,6 @@ pub struct Shell {
     typed: Option<Instant>,
     /// When the files are looked at again, as a program may have changed them.
     due: Option<Instant>,
-    /// The program that is started, if it isn't the shell somebody has.
-    pub program: Option<&'static [&'static str]>,
     /// What is on the screen in a picture, where no shell is started.
     sample: Option<&'static str>,
 }
@@ -61,7 +62,6 @@ impl Shell {
         *self = Shell {
             room: self.room,
             has_keys: self.has_keys,
-            program: self.program,
             sample: self.sample,
             ..Shell::default()
         };
@@ -269,6 +269,11 @@ impl App {
         if self.terminal.palette.replace(palette) != Some(palette) {
             self.terminal.change(|it| it.set_palette(palette));
         }
+        let cursor = self.settings.cursor;
+        if std::mem::replace(&mut self.terminal.cursor, cursor) != cursor {
+            self.terminal.change(|it| it.set_cursor(cursor));
+            is_new = true;
+        }
         if is_seen && self.terminal.it.is_none() && self.terminal.trouble.is_none() {
             is_new |= self.start_shell(palette);
         }
@@ -320,9 +325,13 @@ impl App {
                     waker();
                 }
             };
-            let program = self.terminal.program;
-            match Terminal::start(&project.folder, program, size, palette, wake) {
-                Ok(it) => self.terminal.it = Some(it),
+            let parts = self.settings.shell.as_deref().map(command);
+            let parts = parts.iter().flatten().map(String::as_str).collect::<Vec<_>>();
+            match Terminal::start(&project.folder, &parts, size, palette, wake) {
+                Ok(it) => {
+                    it.set_cursor(self.settings.cursor);
+                    self.terminal.it = Some(it);
+                }
                 Err(why) => self.terminal.trouble = Some(why),
             }
         }
@@ -575,7 +584,7 @@ impl App {
 
 /// How wide and how tall the room of a letter is.
 pub fn letter_of(look: &Look) -> [f32; 2] {
-    [look.letter(), look.terminal_text().line_height]
+    [look.letter_of_terminal(), look.terminal.line_height]
 }
 
 fn size_in([wide, tall]: [f32; 2], look: &Look) -> Size {
@@ -593,7 +602,7 @@ fn palette_of(look: &Look) -> Palette {
     Palette {
         text: parts(look.theme.ink),
         page: parts(look.theme.grounds[1]),
-        tints: look.terminal().map(parts),
+        tints: look.tints().map(parts),
     }
 }
 

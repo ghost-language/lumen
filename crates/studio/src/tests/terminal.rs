@@ -1,5 +1,7 @@
 //! The terminal, with a real shell in it. It is the plainest one there is.
 
+use studio_core::terminal::Shape;
+
 use super::*;
 use crate::terminal::TERMINAL;
 
@@ -145,4 +147,58 @@ fn its_menu_leaves_everything_where_it_is() {
     settle(&mut window);
     assert!(window.state.terminal.menu.is_none());
     assert!(window.state.terminal.has_chosen() && window.state.terminal.has_keys);
+}
+
+#[test]
+fn the_settings_say_which_shell_it_is_and_how_it_looks() {
+    let (_game, mut window) = shell("shell-settings");
+    run(&mut window, "echo \"first $0\"", "first /bin/sh");
+    let tall = window.state.terminal.screen.rows.len();
+    window.update(|app, tx| Command::Settings.run(app, tx));
+    settle(&mut window);
+    press(&mut window, &Page::Terminal.key());
+    let [x, y, wide, high] = window.find_by_role("radio", "Underline").unwrap().rect;
+    window.pointer_down(x + wide / 2.0, y + high / 2.0);
+    window.pointer_up(x + wide / 2.0, y + high / 2.0);
+    settle(&mut window);
+    let cursor = |app: &App| app.terminal.screen.cursor.as_ref().unwrap().shape;
+    assert_eq!(cursor(&window.state), Shape::Under);
+    // Lines that are closer to each other make room for more of them.
+    for _ in 0..3 {
+        press(&mut window, "less Terminal Line height");
+    }
+    wait_until(&mut window, "there are more lines", |app| app.terminal.screen.rows.len() > tall);
+    // Another shell is there once it is started again, with what it is given.
+    press(&mut window, "terminal-shell");
+    type_key(&mut window, Key::Command('a'));
+    letters(&mut window, "/bin/sh -c 'echo second; read x'");
+    assert_eq!(window.state.settings.shell.as_deref(), Some("/bin/sh -c 'echo second; read x'"));
+    assert!(said(&window.state).contains("first /bin/sh"));
+    window.update(|app, tx| app.show_over(None, tx));
+    window.update(|app, tx| app.restart_terminal(tx));
+    wait_until(&mut window, "the other shell", |app| said(app) == "second");
+    assert_eq!(cursor(&window.state), Shape::Under);
+    // One that isn't there says so.
+    window.update(|app, tx| {
+        app.settings.shell = Some("/no/such shell".to_owned());
+        app.restart_terminal(tx);
+    });
+    wait_until(&mut window, "it says why", |app| app.terminal.trouble.is_some());
+}
+
+#[test]
+fn it_has_the_letters_of_the_output_until_it_has_its_own() {
+    let mut settings = Settings::default();
+    settings.output_letters.family = Some("Menlo".to_owned());
+    settings.output_letters.size = Some(15.0);
+    settings.output_letters.weight = Some(500.0);
+    let [output, own] = [Use::Output, Use::Terminal].map(|it| it.style(&settings));
+    assert_eq!((own.family, own.size, own.weight), (output.family, 15.0, 500.0));
+    assert_eq!((own.line_height, Use::Terminal.family(&settings)), (21.0, "Menlo"));
+    settings.terminal_letters.family = Some("Monaco".to_owned());
+    settings.terminal_letters.line = Some(1.0);
+    let own = Use::Terminal.style(&settings);
+    // Another font may not have that weight.
+    assert_eq!((own.size, own.weight, own.line_height), (15.0, 400.0, 15.0));
+    assert_ne!(own.family, output.family);
 }

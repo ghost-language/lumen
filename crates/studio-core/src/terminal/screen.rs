@@ -90,9 +90,10 @@ pub struct Row {
 }
 
 /// What a cursor looks like while somebody types there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Shape {
     /// A box over the letter.
+    #[default]
     Block,
     /// A line under it.
     Under,

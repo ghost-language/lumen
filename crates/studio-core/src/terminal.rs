@@ -1,6 +1,7 @@
 //! A terminal: a shell in the folder of the game, and the screen that it writes on. The shell and
 //! what its programs say are Alacritty's to understand, and nothing outside of here knows that.
 
+mod command;
 mod screen;
 
 use std::borrow::Cow;
@@ -17,8 +18,11 @@ use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, Term, TermMode, viewport_to_point};
 use alacritty_terminal::tty;
-use alacritty_terminal::vte::ansi::{NamedColor, Processor, Rgb, StdSyncHandler};
+use alacritty_terminal::vte::ansi::{
+    CursorShape, CursorStyle, NamedColor, Processor, Rgb, StdSyncHandler,
+};
 
+pub use command::{command, own_shell};
 pub use screen::{Cursor, Ink, Part, Row, Screen, Shape, Sign, Stroke, Style};
 
 /// How many lines are kept above the screen.
@@ -204,6 +208,17 @@ impl EventListener for Ear {
     }
 }
 
+/// How a screen is, with a cursor for programs that don't ask for one.
+fn config(cursor: Shape) -> Config {
+    let shape = match cursor {
+        Shape::Block => CursorShape::Block,
+        Shape::Under => CursorShape::Underline,
+        Shape::Beam => CursorShape::Beam,
+    };
+    let default_cursor_style = CursorStyle { shape, blinking: false };
+    Config { scrolling_history: HISTORY, default_cursor_style, ..Config::default() }
+}
+
 /// A shell that runs, and its screen. It ends when this is dropped.
 pub struct Terminal {
     term: Arc<FairMutex<Term<Ear>>>,
@@ -212,11 +227,11 @@ pub struct Terminal {
 }
 
 impl Terminal {
-    /// Starts a shell in a folder: the one that somebody has, or the program that is given with its
-    /// arguments. `wake` is called from another thread when there is something to hear.
+    /// Starts a shell in a folder: the program that is given with its arguments, or the one that
+    /// somebody has if none is. `wake` is called from another thread when there is something to hear.
     pub fn start(
         folder: &Path,
-        shell: Option<&[&str]>,
+        shell: &[&str],
         size: Size,
         palette: Palette,
         wake: impl Fn() + Send + Sync + 'static,
@@ -230,10 +245,9 @@ impl Terminal {
             ("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION")),
         ];
         let options = tty::Options {
-            shell: shell.and_then(|it| {
-                let (program, arguments) = it.split_first()?;
+            shell: shell.split_first().map(|(program, arguments)| {
                 let arguments = arguments.iter().map(|it| (*it).to_owned()).collect();
-                Some(tty::Shell::new((*program).to_owned(), arguments))
+                tty::Shell::new((*program).to_owned(), arguments)
             }),
             working_directory: Some(folder.to_owned()),
             env: own.map(|(name, value)| (name.to_owned(), value.to_owned())).into(),
@@ -265,8 +279,8 @@ impl Terminal {
             palette: Mutex::new(palette),
         });
         let ear = || Ear { shared: Arc::clone(&shared), to: to.clone(), wake: Arc::clone(&wake) };
-        let config = Config { scrolling_history: HISTORY, ..Config::default() };
-        let term = Arc::new(FairMutex::new(Term::new(config, &size, ear())));
+        let term = Term::new(config(Shape::default()), &size, ear());
+        let term = Arc::new(FairMutex::new(term));
         let ear = ear();
         (Terminal { term, shared, heard }, ear)
     }
@@ -312,6 +326,11 @@ impl Terminal {
     /// Says which colours there are now.
     pub fn set_palette(&self, palette: Palette) {
         *open(&self.shared.palette) = palette;
+    }
+
+    /// Says what the cursor looks like while no program has asked for another.
+    pub fn set_cursor(&self, cursor: Shape) {
+        self.term.lock().set_options(config(cursor));
     }
 
     /// What the program that runs wants to be told.

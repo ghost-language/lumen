@@ -93,10 +93,12 @@ fn window(game: Option<&Game>) -> Runtime<App> {
 }
 
 /// None of these reads or writes the settings of whoever runs the tests.
-fn window_with(settings: Settings, file: Option<PathBuf>, game: Option<&Game>) -> Runtime<App> {
-    let mut app = App::new(settings, file);
+fn window_with(mut settings: Settings, file: Option<PathBuf>, game: Option<&Game>) -> Runtime<App> {
     // Nor do they start the shell that somebody has, with all that it does.
-    app.terminal.program = cfg!(unix).then_some(&["/bin/sh"]);
+    if cfg!(unix) && settings.shell.is_none() {
+        settings.shell = Some("/bin/sh".to_owned());
+    }
+    let mut app = App::new(settings, file);
     if let Some(game) = game {
         app.open_project(&game.0);
     }

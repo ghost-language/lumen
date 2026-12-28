@@ -11,7 +11,7 @@ const fn size(columns: usize, lines: usize) -> Size {
 /// A shell that has nothing of whoever runs the tests.
 fn start(size: Size, does: &str) -> Terminal {
     let shell = ["/bin/sh", "-c", does];
-    Terminal::start(&std::env::temp_dir(), Some(&shell), size, PALETTE, || {}).unwrap()
+    Terminal::start(&std::env::temp_dir(), &shell, size, PALETTE, || {}).unwrap()
 }
 
 /// Waits until something is on the screen.
@@ -41,7 +41,7 @@ const PLAIN: Style =
 #[test]
 fn a_shell_starts_in_the_folder_and_answers() {
     let folder = std::env::temp_dir().canonicalize().unwrap();
-    let it = Terminal::start(&folder, Some(&["/bin/sh"]), size(80, 24), PALETTE, || {}).unwrap();
+    let it = Terminal::start(&folder, &["/bin/sh"], size(80, 24), PALETTE, || {}).unwrap();
     it.write(&b"echo \"$TERM in $(pwd)\"\r"[..]);
     let says = format!("xterm-256color in {}", folder.display());
     wait(&it, "it answers", |it| it.text().contains(&says));
@@ -185,4 +185,19 @@ fn a_paste_can_not_say_that_it_is_over() {
     wait(&it, "it is ready", |it| it.text() == "go");
     it.paste("a\u{1b}[201~b");
     wait(&it, "it is pasted", |it| it.text() == "goE[200~a[201~bE[201~");
+}
+
+#[test]
+fn a_program_can_have_another_cursor_than_was_chosen() {
+    let it = start(size(20, 4), "sleep 60");
+    let shape = |it: &Terminal| it.screen().cursor.unwrap().shape;
+    assert_eq!(shape(&it), Shape::Block);
+    it.set_cursor(Shape::Beam);
+    assert_eq!(shape(&it), Shape::Beam);
+    let it = start(size(20, 4), "printf '\\033[3 q'; read x; printf '\\033[0 q'; sleep 60");
+    it.set_cursor(Shape::Beam);
+    let is = |shape| move |it: &Screen| it.cursor.as_ref().is_some_and(|it| it.shape == shape);
+    wait(&it, "the program has its own", is(Shape::Under));
+    it.write(&b"\r"[..]);
+    wait(&it, "it is as was chosen again", is(Shape::Beam));
 }

@@ -66,8 +66,15 @@ tools such as Git work as they do anywhere else. Press ⌃` again to hide it. Th
 While you type in the terminal, Ctrl and a letter go to the shell and not to Lumen Studio. On Windows and Linux,
 this includes shortcuts such as Ctrl+S. Click outside of the terminal to use them again.
 
-The terminal has the colors of your theme and the font of the output, which you can change in *Settings*. If the
-shell ends, press Enter to start a new one. Opening another game ends the shell and everything that runs in it.
+If the shell ends, press Enter to start a new one. Opening another game ends the shell and everything that runs in it.
+
+*Settings → Terminal* has these options:
+
+- **Shell** is the program that the terminal runs. Leave it empty for your default shell, or enter another one, such
+  as `/opt/homebrew/bin/fish`. Add arguments after it. If you do, put quotes around a path with spaces. Click
+  *Restart Terminal* to start the new shell.
+- **Cursor** is a block, a bar or an underline. A program such as Vim can still use its own.
+- **Font** is the font of the output until you choose another one. The colors are those of your theme.
 
 ## The Preview panel
 

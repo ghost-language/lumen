@@ -110,9 +110,10 @@ pub struct Look {
     /// What is behind a picture, so that what is see-through is seen to be, and neither a
     /// light picture nor a dark one is lost on it. It is repeated.
     pub checks: Pixels,
-    /// The letters of code, and of what a game prints.
+    /// The letters of code, of what a game prints, and of the terminal.
     pub code: TextStyle,
     pub output: TextStyle,
+    pub terminal: TextStyle,
     /// The same for the widgets of Rune's kit.
     pub kit: Kit,
 }
@@ -154,11 +155,13 @@ impl Look {
     }
 
     /// The look in this theme, with these letters. It is made only when they have changed.
-    pub fn with(theme: &'static Theme, code: TextStyle, output: TextStyle) -> Rc<Look> {
+    pub fn with(theme: &'static Theme, letters: [TextStyle; 3]) -> Rc<Look> {
+        let [code, output, terminal] = letters;
         LOOKS.with_borrow_mut(|looks| {
             let look = &mut looks[usize::from(theme.is_dark)];
-            if (look.theme.name, look.code, look.output) != (theme.name, code, output) {
-                *look = Rc::new(Look { code, output, ..Look::new(theme) });
+            let had = [look.code, look.output, look.terminal];
+            if (look.theme.name, had) != (theme.name, letters) {
+                *look = Rc::new(Look { code, output, terminal, ..Look::new(theme) });
             }
             Rc::clone(look)
         })
@@ -179,6 +182,11 @@ impl Look {
     /// The same for code.
     pub fn letter_of_code(&self) -> f32 {
         measure("0000000000", &[], self.code, None).0 / 10.0
+    }
+
+    /// The same for the terminal.
+    pub fn letter_of_terminal(&self) -> f32 {
+        measure("0000000000", &[], self.terminal, None).0 / 10.0
     }
 
     fn new(theme: &'static Theme) -> Look {
@@ -222,6 +230,7 @@ impl Look {
             checks: checks(is_dark),
             code: CODE,
             output: CODE,
+            terminal: CODE,
             kit: Kit::neutral(is_dark),
         };
         look.kit = look.make_kit();
@@ -229,15 +238,9 @@ impl Look {
         look
     }
 
-    /// The letters of a terminal: those of what a game prints, with lines as close as pictures need
-    /// that are made of letters.
-    pub fn terminal_text(&self) -> TextStyle {
-        self.output.lh((self.output.size * 1.4).round())
-    }
-
     /// The colours that a terminal has names for: black, red, green, yellow, blue, magenta, cyan and
     /// white, and the same again for what is to stand out.
-    pub fn terminal(&self) -> [u32; 16] {
+    pub fn tints(&self) -> [u32; 16] {
         let theme = self.theme;
         let page = theme.grounds[1];
         let [red, amber, green, blue, purple, cyan] = theme.tints;

@@ -233,8 +233,11 @@ pub struct App {
     pub pages_after: Vec<Page>,
     /// What is typed to find a font.
     pub sought: TextEdit,
-    /// Whether the weights of the letters of code are shown, and of what is printed.
-    pub weights: [SelectState; 2],
+    /// The shell that is typed in the settings.
+    pub shell: TextEdit,
+    /// Whether the weights of the letters of code are shown, of what is printed, and of the
+    /// terminal.
+    pub weights: [SelectState; 3],
     /// Where they are kept, and what is there.
     pub settings_file: Option<PathBuf>,
     kept: Settings,
@@ -293,6 +296,7 @@ impl App {
             pane
         };
         let output = settings.output.unwrap_or(OUTPUT);
+        let shell = TextEdit::new(settings.shell.as_deref().unwrap_or_default());
         App {
             project: None,
             problem: None,
@@ -370,7 +374,8 @@ impl App {
             pages_before: Vec::new(),
             pages_after: Vec::new(),
             sought: TextEdit::new(""),
-            weights: [SelectState::new(); 2],
+            shell,
+            weights: [SelectState::new(); 3],
             settings_file,
             building: None,
             windows: Windows::default(),
@@ -2307,6 +2312,10 @@ pub const SCENES: &[Scene] = &[
     ("settings-code", |app| {
         app.over = Some(Over::Settings);
         app.turn_to(Page::Code);
+    }),
+    ("settings-terminal", |app| {
+        app.over = Some(Over::Settings);
+        app.turn_to(Page::Terminal);
     }),
     ("font", |app| {
         app.over = Some(Over::Settings);

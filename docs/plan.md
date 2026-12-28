@@ -274,6 +274,8 @@ the folder of the game.
   libghostty was looked at too. It needs Zig to build it and has no stable interface yet.
 - `studio_core::terminal` is the only place that uses it. It gives out a `Screen`, which is plain lines, colours and a
   cursor, so another crate can take its place.
+- Its shell, cursor and font have a page in the settings. How far it goes back and the rest are fixed, as the shell's own
+  files say most of what somebody wants another way.
 - There is one terminal, and it ends with its game. Several of them, with tabs, can come later.
 
 ## 5. How it is put together

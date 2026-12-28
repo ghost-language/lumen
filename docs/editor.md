@@ -163,7 +163,8 @@ through the list. Press Enter to apply it or Escape to keep the current one.
 Code uses the colors that the authors of each theme published. Some colors of the interface are adjusted so
 that text stays readable.
 
-Fonts for the interface, code and output are in *Settings → Fonts*.
+Fonts for the interface, code and output are in *Settings → Fonts*, and the font of the terminal is in
+*Settings → Terminal*.
 
 The included fonts are [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), and the icons are from
