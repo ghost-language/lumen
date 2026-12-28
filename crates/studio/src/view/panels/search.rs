@@ -10,9 +10,9 @@ use rune_kit::{ScrollBar, TextInput};
 use studio_core::code::{Finder, Match};
 
 use super::Inside;
-use super::files::icon_of;
 use crate::app::App;
 use crate::icons;
+use crate::kinds;
 use crate::parts::line;
 use crate::searching::{Row, WORDS};
 use crate::theme::*;
@@ -100,7 +100,33 @@ fn fields(app: &App, look: &Look) -> El {
             .child(el().grow(1.0).w(0.0).child(with))
             .child(all)
     });
-    col().w_full().pl(4.0).pr(8.0).pt(8.0).gap(6.0).child(first).children(second)
+    let only = it.folder.as_ref().map(|it| only(it, look));
+    let fields = col().w_full().pl(4.0).pr(8.0).pt(8.0).gap(6.0);
+    fields.child(first).children(second).children(only)
+}
+
+/// The folder that it is looked for in, and the way back to all of them.
+fn only(folder: &str, look: &Look) -> El {
+    let back = look
+        .icon_button("search-all", &icons::CLOSE, "Search All Folders", |app, _| {
+            app.search_only(None);
+        })
+        .size(20.0, 20.0);
+    let it = row()
+        .key("search-only")
+        .label(format!("Only in {folder}"))
+        .max_w_frac(1.0)
+        .h(24.0)
+        .pl(7.0)
+        .pr(2.0)
+        .gap(6.0)
+        .items_center()
+        .radius(CONTROL)
+        .fill(look.select)
+        .child(icon(&icons::FOLDER, 13.0).color(look.soft).a11y_hidden())
+        .child(row().shrink().min_w(0.0).child(line(folder, SMALL, look.ink)))
+        .child(back);
+    row().w_full().pl(22.0).child(it)
 }
 
 /// Whose uses are listed, and the way back.
@@ -210,7 +236,8 @@ fn done(app: &App, look: &Look) -> Option<El> {
 fn list(app: &App, look: &Look) -> El {
     let place = el().w_full().grow(1.0).min_h(0.0);
     if app.searching.search.words.is_empty() && app.searching.uses.is_none() {
-        let words = "Searches the code, Markdown and data files in this game.";
+        let of = app.searching.folder.as_ref().map_or("this game", |_| "this folder");
+        let words = format!("Searches the code, Markdown and data files in {of}.");
         let words = text(words).font(BODY).color(look.faint).wrap();
         return place.child(el().w_full().px(14.0).pt(12.0).child(words));
     }
@@ -284,8 +311,6 @@ fn end(app: &App, it: Row, number: usize, help: &str, look: &Look) -> El {
 
 fn file_row(app: &App, at: usize, look: &Look) -> El {
     let Some((path, all)) = app.searching.looked.files.get(at) else { return el() };
-    let file = app.project.iter().flat_map(|it| &it.files).find(|it| it.path == *path);
-    let image = file.map_or(&icons::FILE, icon_of);
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
     let is_open = !app.searching.closed.contains(path);
     let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
@@ -305,7 +330,7 @@ fn file_row(app: &App, at: usize, look: &Look) -> El {
         .hover(look.hover)
         .hover_group_pointer()
         .child(icon(arrow, 12.0).color(look.faint).a11y_hidden())
-        .child(icon(image, 14.0).color(look.soft).a11y_hidden())
+        .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(name, BODY, look.ink))
         .child(el().grow(1.0).w(0.0).child(line(folder, SMALL, look.faint)))
         .child(end(app, Row::File(at), all.len(), "Replace All in File", look))

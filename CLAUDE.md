@@ -138,8 +138,10 @@ what it has to look like.
 - `fonts.rs` has the four fonts that can be chosen. The one of the interface and the one of code are
   the two that Rune's window knows (`Family::Sans` and `Family::Mono`); the output's and the terminal's are named. Code
   is drawn with `look.code`, what is printed with `look.output` and the terminal with `look.terminal`, never with `CODE`.
+- `kinds.rs` says which icon and colour each kind of file has, by its ending. Whatever shows a file asks it, so that a
+  file looks the same everywhere. A new kind needs a row there.
 - `icons.rs` has the icons, which are Lucide's with lines 1.75 thick. `sun` is the logo and
-  is used for nothing else.
+  is used for nothing else. `ghost-mark` is Ghost's own: never draw it another way.
 
 ## Rules
 

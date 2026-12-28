@@ -71,6 +71,11 @@ impl Across {
         }
     }
 
+    /// How far the text is scrolled.
+    pub fn offset(&self) -> f32 {
+        self.0.place.get()[0]
+    }
+
     /// The bar for the text with that key, so far from both sides.
     pub fn show(&self, key: String, [left, right]: [f32; 2], look: &Look) -> El {
         let (it, over) = (Rc::clone(&self.0), Rc::clone(&self.0));

@@ -5,13 +5,23 @@ instead of ⌥.
 
 ## Create a file
 
-Press ⌘N or click **+** above the list, then type a name:
+Press ⌘N, or click **New File…** above the list, then type a name:
 
 - A name without an extension creates a Ghost file: `player` creates `player.gs`.
 - A `/` creates folders: `enemies/slime` creates `slime.gs` in `enemies`.
 - `hero.sprite`, `town.map` or `coin.sound` opens the dialog for that type.
 
-Press Enter to create it or Esc to cancel. To create a file in a specific folder, right-click the folder.
+Press Enter to create it or Esc to cancel. The buttons above the list are:
+
+| | |
+|---|---|
+| New File… | Creates a file in the selected folder, or next to the selected file |
+| New Folder… | Creates a folder there |
+| Collapse All Folders | Closes every open folder |
+| ⋯ | *New Asset*, *View as Tree* or *Group by Type*, and *Refresh Files* |
+
+*New Asset* creates a sprite, tileset, map, sound, song, particles or font. To create something in another folder,
+right-click that folder.
 
 ## Navigate with the keyboard
 
@@ -34,21 +44,30 @@ arrow key. ⌘A selects all, and Esc returns to one. The actions below then appl
 
 ## File actions
 
-Right-click a file, a folder or the empty space below them:
+Right-click a file or a folder:
 
 | | macOS | Windows and Linux | |
 |---|---|---|---|
-| Open to the Side | | | Opens the file in a split |
-| Cut, Copy, Paste | ⌘X ⌘C ⌘V | Ctrl X, Ctrl C, Ctrl V | Also to and from Finder or File Explorer |
+| Open to the Side | ⌃↩ | Ctrl Enter | Opens the file in a split |
+| Open in Default App | | | The same as double-clicking it in Finder or File Explorer |
+| Reveal in Finder | ⌥⌘R | Alt Shift R | Shows it in its folder |
+| Add to Chat | | | Attaches the file to your next message |
+| Cut, Copy | ⌘X ⌘C | Ctrl X, Ctrl C | Also to Finder or File Explorer |
 | Copy Path | ⌥⌘C | Ctrl Alt C | The path on your computer |
 | Copy Relative Path | ⌥⇧⌘C | Ctrl Alt Shift C | The path inside the game |
-| Reveal in Finder | | | Shows it in its folder |
-| Open in Default App | | | The same as double-clicking it there |
 | Rename… | ↩ or F2 | F2 | Keeps the extension unless you type another |
 | Duplicate | | | Copies it to the same folder and asks for a name |
 | Move to Trash | ⌘⌫ | Delete | Asks first, unless you turn off *Confirm before deleting* under *Settings → General* |
 
-*Collapse All Folders* is in the menu above the list.
+A folder also has:
+
+| | macOS | Windows and Linux | |
+|---|---|---|---|
+| New File…, New Folder…, New Asset | | | Creates something in that folder |
+| Find in Folder… | ⌥⇧F | Alt Shift F | [Searches](code.md#find-in-files) only the files in it |
+| Paste | ⌘V | Ctrl V | Also from Finder or File Explorer |
+
+Right-click the empty space below the list for the game's own folder.
 
 Drag files or folders onto another folder to move them. Drop files from elsewhere to copy them into the
 game. Drop a folder with a `main.gs` on the window to open it.

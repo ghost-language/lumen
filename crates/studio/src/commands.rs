@@ -219,7 +219,9 @@ impl Command {
         // These are among the app's own already.
         let is_own = |it: &FileAct| matches!(it, FileAct::Outside | FileAct::Beside);
         // These are about the list of files, where they have a menu and keys.
-        let is_of_list = |it: &FileAct| matches!(it, FileAct::Cut | FileAct::Copy | FileAct::Paste);
+        let is_of_list = |it: &FileAct| {
+            matches!(it, FileAct::Cut | FileAct::Copy | FileAct::Paste | FileAct::FindIn)
+        };
         let of_files = FileAct::ALL.into_iter().filter(move |it| !is_own(it) && !is_of_list(it));
         Command::OWN
             .into_iter()
@@ -380,12 +382,12 @@ impl Command {
             JoinPages => &icons::JOIN,
             Commands => &icons::COMMAND,
             Search => &icons::FILE_SEARCH,
-            CloseFolders => &icons::FOLD_ALL,
+            CloseFolders => &icons::COLLAPSE,
             Larger => &icons::LARGER,
             Smaller => &icons::SMALLER,
             UsualSize => &icons::FIT,
             Command::File(act) => act.icon(),
-            NewSprite => &icons::PENCIL,
+            NewSprite => &icons::SPRITE,
             NewTiles => &icons::TILES,
             NewMap | FromTiled => &icons::MAP,
             NewSound => &icons::SOUND,
@@ -685,12 +687,15 @@ impl Command {
 
     /// It in a menu.
     pub fn item(self, app: &App) -> MenuItem {
-        let item = MenuItem::new(self.name(app)).icon(self.icon()).on_select_tx(
-            move |app: &mut App, tx| {
-                app.close_menus();
-                self.run(app, tx);
-            },
-        );
+        self.plain(app).icon(self.icon())
+    }
+
+    /// It in a menu that has no icons for what is done.
+    pub fn plain(self, app: &App) -> MenuItem {
+        let item = MenuItem::new(self.name(app)).on_select_tx(move |app: &mut App, tx| {
+            app.close_menus();
+            self.run(app, tx);
+        });
         match self.keys() {
             Some(keys) => item.shortcut(keys),
             None => item,

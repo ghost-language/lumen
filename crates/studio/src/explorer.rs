@@ -110,6 +110,8 @@ pub enum FileAct {
     Beside,
     Cut,
     Copy,
+    /// Looks for something in the files of a folder only.
+    FindIn,
     /// Puts what was copied into the folder, from here or from anywhere else.
     Paste,
     Rename,
@@ -124,8 +126,9 @@ pub enum FileAct {
 use FileAct::*;
 
 impl FileAct {
-    pub const ALL: [FileAct; 11] = [
+    pub const ALL: [FileAct; 12] = [
         Beside,
+        FindIn,
         Cut,
         Copy,
         Paste,
@@ -141,6 +144,7 @@ impl FileAct {
     pub fn title(self) -> &'static str {
         match self {
             Beside => "Open to the Side",
+            FindIn => "Find in Folder…",
             Cut => "Cut",
             Copy => "Copy",
             Paste => "Paste",
@@ -160,6 +164,7 @@ impl FileAct {
     pub fn icon(self) -> &'static Icon {
         match self {
             Beside => &icons::COLUMNS,
+            FindIn => &icons::FILE_SEARCH,
             Cut => &icons::CUT,
             Copy => &icons::COPY,
             Paste => &icons::PASTE,
@@ -176,6 +181,9 @@ impl FileAct {
     pub fn keys(self) -> Option<&'static str> {
         let is_mac = cfg!(target_os = "macos");
         let (on_mac, elsewhere) = match self {
+            Beside => ("⌃↩", "Ctrl Enter"),
+            FindIn => ("⌥⇧F", "Alt Shift F"),
+            Reveal => ("⌥⌘R", "Alt Shift R"),
             Cut => ("⌘X", "Ctrl X"),
             Copy => ("⌘C", "Ctrl C"),
             Paste => ("⌘V", "Ctrl V"),
@@ -198,6 +206,7 @@ impl FileAct {
             Beside | Outside => is_every(|it| !it.is_folder),
             Paste => !spots.is_empty(),
             Reveal => spots.len() == 1,
+            FindIn => spots.len() == 1 && spots[0].is_folder,
             CopyPath | CopyWholePath => is_every(|_| true),
         }
     }
@@ -214,6 +223,7 @@ impl FileAct {
         match self {
             Rename => app.begin_naming(Naming::Of(first.clone()), tx),
             Duplicate => app.duplicate(spots, tx),
+            FindIn => app.search_in(&first.path, tx),
             Cut | Copy => app.copy_files(spots, self == Cut, tx),
             Paste => app.paste_files(first, tx),
             Beside => {
@@ -239,7 +249,6 @@ impl FileAct {
     pub fn item(self, spots: &[Spot]) -> MenuItem {
         let about = spots.to_vec();
         let item = MenuItem::new(self.title())
-            .icon(self.icon())
             .danger(self == Trash)
             .disabled(!self.can(spots))
             .on_select_tx(move |app: &mut App, tx: &mut Tx| {
@@ -275,6 +284,14 @@ impl App {
         let choice = &self.explorer.choice;
         let at = choice.at.clone().filter(|_| choice.has_keys);
         at.or_else(|| self.seen_file()).map_or_else(String::new, |it| it.inside().to_owned())
+    }
+
+    /// The folder that is chosen in the list, or that the file is in that is. It is the game's own if
+    /// nothing is.
+    pub fn chosen_folder(&self) -> String {
+        let choice = &self.explorer.choice;
+        let at = choice.at.as_ref().filter(|it| choice.has(it));
+        at.map_or_else(String::new, |it| it.inside().to_owned())
     }
 
     /// Opens every folder that something is in, and shows it in the list.
@@ -634,6 +651,10 @@ impl App {
         }
         self.tabs.closed_moved(&it);
         self.explorer.choice.moved(&it);
+        let searched = &mut self.searching.folder;
+        if let Some(now) = searched.as_deref().and_then(|path| it.of(path)) {
+            *searched = Some(now);
+        }
         self.folders =
             self.folders.iter().map(|path| it.of(path).unwrap_or(path.clone())).collect();
         self.problems.retain(|path, _| it.of(path).is_none());

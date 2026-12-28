@@ -164,7 +164,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         look.hero(&icons::TILES, GREEN, "New Tileset", "An image of tiles for maps.")
     } else {
         look.hero(
-            &icons::PENCIL,
+            &icons::SPRITE,
             PURPLE,
             "New Sprite",
             "An image with layers, frames and \

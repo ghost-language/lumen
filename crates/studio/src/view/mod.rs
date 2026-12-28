@@ -151,6 +151,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .children(toolbar::name(app, &look))
         .child(toolbar::sidebar_button(app, &look, cx))
         .children(menus::drawn(app, &look, &mut layer))
+        .child(suggesting::layer())
         .on_drop_files(|app: &mut App, paths, tx| app.open_dropped(paths, tx));
     match app.over {
         Some(Over::Palette | Over::Themes) => palette::palette(app, &look, &mut layer),

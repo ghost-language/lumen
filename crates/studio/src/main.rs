@@ -24,6 +24,7 @@ mod fixing;
 mod font_act;
 mod fonts;
 mod icons;
+mod kinds;
 mod lettering;
 mod live;
 mod map_act;

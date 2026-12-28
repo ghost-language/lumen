@@ -113,7 +113,7 @@ Rules that come with it:
 - Affect UI is a paid kit. It is an inspiration: use none of its source, icons or logo.
 - **Lumen's logo is Lucide's `sun`**, on its own and in the color of the text beside it, so
   nothing else uses that icon. Wisp, Ghost's mascot, is always drawn the same everywhere, so
-  don't improvise one.
+  don't improvise one. Its solid mark, copied as it is, is the icon of a `.gs` file.
 
 ```
 ┌──────────────┬────────────────────────────────────────┬───────────────┐
@@ -228,6 +228,10 @@ of every file have a panel, and so has the outline, and the preview shows the pi
 
 From VS Code are its keys, folding and the headings at the top. From Zed are the calm page, and problems
 said at the end of their line. That the whole report opens under it is ours.
+
+A text of up to 50 MB can be opened. One of 10 MB is drawn again in less than a frame, and
+`how_long_a_large_text_takes` measures it: what goes through the whole text belongs in `Known`, which is made
+once for each change, and never in a view.
 
 ### Documentation
 As in Godot, all of it is in the editor, and what somebody writes leads there: F1 on a name, *Read more*
@@ -361,7 +365,7 @@ didn't, from its manual as it was in December 2026. All of it was agreed to.
 | Changed Files: what is new, changed or gone since the last commit, with its difference | Marks in the tree on files that are new, changed or in conflict, and on their folders. The difference is for Git's own tools | **Built** |
 | [The tile map](https://defold.com/manuals/tilemap/): Space shows the tiles over the map, Shift picks a tile or a block of them from it, X and Y flip the brush, and Z turns it | X, Y and Z are the same. Space moves what is open, as everywhere here, and the tiles are under the map. | **Built** |
 | Outline: what is in the open file, with an eye to hide a part | The layers of a sprite are in its timeline. **Built.** The functions of a file have a panel, and so do the objects of a map | **Built** |
-| New files from templates in the project | Files of every kind from the menu of the tree, a new tab or the palette, without templates of a project | **Built** |
+| New files from templates in the project | Files of every kind from the buttons over the tree, its menu, a new tab or the palette, without templates of a project | **Built** |
 | Breakpoints, stepping, and what each name holds | Later. Ghost's machine has nothing to stop at yet. | After 5 |
 
 ## 8. A game that is changed while it runs
@@ -438,7 +442,8 @@ runs one and shows what it prints, and a report leads to its line. One palette f
 commands and games. What is set, and which games were open, is kept in the system's folder.
 The files that are open are tabs, which are there again next time. Files are made, renamed, moved
 and thrown away in the list, several at once and with the keyboard as in VS Code, and what names them
-follows ([files.md](files.md)).
+follows ([files.md](files.md)). The menu of the list has the groups and names of VS Code, and each kind
+of file has an icon of its own.
 A game is changed while it runs, by saving a file or in the panel (§8).
 
 What the editor says follows what other editors say: names of commands, tools and panels are those of

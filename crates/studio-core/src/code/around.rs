@@ -119,8 +119,13 @@ pub fn smaller(
 }
 
 /// Every other place that has the same name as the one that the caret is in, or as what is
-/// chosen if that is a whole one. Strings and comments aren't looked into.
-pub fn words_like(text: &str, parts: &[(Range<usize>, Part)], [a, b]: Caret) -> Vec<Range<usize>> {
+/// chosen if that is a whole one, in that part of the text. Strings and comments aren't looked into.
+pub fn words_like(
+    text: &str,
+    parts: &[(Range<usize>, Part)],
+    [a, b]: Caret,
+    within: Range<usize>,
+) -> Vec<Range<usize>> {
     let (from, to) = (a.min(b), a.max(b));
     let Some(word) = word_at(text, to).filter(|it| from == to || *it == (from..to)) else {
         return Vec::new();
@@ -134,7 +139,8 @@ pub fn words_like(text: &str, parts: &[(Range<usize>, Part)], [a, b]: Caret) -> 
     if name.starts_with(|it: char| it.is_ascii_digit()) || !is_name(word.start) {
         return Vec::new();
     }
-    let found = text.match_indices(name).map(|(at, it)| at..at + it.len());
+    let found = text[within.clone()].match_indices(name);
+    let found = found.map(|(at, it)| within.start + at..within.start + at + it.len());
     let is_whole = |it: &Range<usize>| {
         !text[..it.start].ends_with(is_word) && !text[it.end..].starts_with(is_word)
     };
@@ -192,10 +198,14 @@ mod tests {
     fn the_same_names_are_found() {
         let text = "let hero = 1; // hero\nheroes(hero, \"hero\"); let if1 = 11;";
         let parts = parts(text);
-        assert_eq!(words_like(text, &parts, [6, 6]), [4..8, 29..33]);
-        assert_eq!(words_like(text, &parts, [4, 8]), [4..8, 29..33]);
-        assert!(words_like(text, &parts, [4, 6]).is_empty());
-        assert!(words_like(text, &parts, [1, 1]).is_empty(), "a word of the language");
-        assert!(words_like(text, &parts, [11, 12]).is_empty(), "a number");
+        assert_eq!(words_like(text, &parts, [6, 6], 0..text.len()), [4..8, 29..33]);
+        assert_eq!(words_like(text, &parts, [4, 8], 0..text.len()), [4..8, 29..33]);
+        assert_eq!(words_like(text, &parts, [6, 6], 20..text.len()), vec![29..33]);
+        assert!(words_like(text, &parts, [4, 6], 0..text.len()).is_empty());
+        assert!(
+            words_like(text, &parts, [1, 1], 0..text.len()).is_empty(),
+            "a word of the language"
+        );
+        assert!(words_like(text, &parts, [11, 12], 0..text.len()).is_empty(), "a number");
     }
 }

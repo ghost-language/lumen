@@ -1,0 +1,10 @@
+<!-- The mark of Ghost: `src/components/micro/wisp.jsx` in ghost-language/ghostlang.org. Never change it here. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 96 96"
+  fill="currentColor"
+>
+  <path fill-rule="evenodd" d="M53 7.25C76 7.25 88.75 25 88.75 47C88.75 75 68 91.75 42 91.75C27 91.75 13.5 90.7 3.4 86.65A1.75 1.75 0 0 1 2.9 83.65C10.4 77 13.3 67.5 14.8 57.8C15.5 53 16.25 49 16.25 45C16.25 24 31 7.25 53 7.25ZM48 32.5A5 5 0 0 0 43 37.5V46.5A5 5 0 0 0 53 46.5V37.5A5 5 0 0 0 48 32.5ZM70 32.5A5 5 0 0 0 65 37.5V46.5A5 5 0 0 0 75 46.5V37.5A5 5 0 0 0 70 32.5Z" />
+</svg>
