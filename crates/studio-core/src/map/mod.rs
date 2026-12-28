@@ -8,6 +8,7 @@ mod draw;
 mod history;
 mod model;
 mod object;
+mod paint;
 mod patch;
 mod paths;
 mod set;
@@ -25,7 +26,8 @@ pub use model::{
     Stamp, Turn,
 };
 pub use object::{MOST_POINTS, MapObject, MapValue};
-pub use patch::{Layout, Sides, fit};
+pub use paint::CELLS;
+pub use patch::{Sides, fit};
 pub use paths::{path_from, path_in};
 pub use set::TileDocument;
 pub use shape::{Blocker, MOST_CORNERS, Ready, TileShape};

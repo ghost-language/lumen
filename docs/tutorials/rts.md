@@ -313,8 +313,14 @@ Look at the grass in the top left corner. It is a block of 3 by 3 tiles with an 
 tiles for the corners that go inwards. That is all somebody has to draw. An **auto tile** picks the right one of them by
 looking at what is around it.
 
-Press 3 for *Auto Tiles*, click *New Auto Tiles*, and name it `Land`. Choose the layout **5 × 3**, and click the first
-tile of the block, in the very top left.
+Press 3 for *Auto Tiles*, click *New Auto Tiles*, and name it `Land`. Now paint over the grass, and leave out its
+edges. So Studio knows on which sides of a tile the grass goes on, and where it ends. Each tile has 3 by 3 cells for
+that, which you see under the pointer. Zoom in, and:
+
+1. Press U for the **Rectangle**. Drag from the center of the first tile, in the very top left, to the center of the last
+   one of the block. All nine tiles are painted, and what is left out is their edge.
+2. Drag over all of the four tiles beside it, from corner to corner.
+3. In the middle of those four is a hole. Drag over its four cells with the **right button** to erase them.
 
 ![The first auto tile](rts/3-auto.png)
 
@@ -328,20 +334,20 @@ Try it in the **Test Area** on the right: draw with the auto tile, and every edg
 
 Now the others, all in the same way:
 
-| Name | Layout | First tile, counted from 0 | |
+| Name | Paint | First tile, counted from 0 | |
 | --- | --- | --- | --- |
-| `Land` | 5 × 3 | column 0, row 0 | done |
-| `Hill` | 5 × 3 | column 5, row 0 | and *Generate the Other 34* |
-| `Path` | 5 × 3 | column 10, row 0 | and *Generate the Other 34* |
-| `Lake` | 5 × 3 | column 0, row 3 | and *Generate the Other 34* |
-| `Fog` | 5 × 3 | column 5, row 3 | and *Generate the Other 34* |
-| `Slab` | 3 × 3 | column 0, row 9 | the floor under buildings, which are never one tile wide |
-| `Sea` | Middle | columns 0, 1 and 5 of row 7 | it has no edges, as the land has them |
+| `Land` | the block and its four corners | column 0, row 0 | done |
+| `Hill` | the block and its four corners | column 5, row 0 | and *Generate the Other 34* |
+| `Path` | the block and its four corners | column 10, row 0 | and *Generate the Other 34* |
+| `Lake` | the block and its four corners | column 0, row 3 | and *Generate the Other 34* |
+| `Fog` | the block and its four corners | column 5, row 3 | and *Generate the Other 34* |
+| `Slab` | only the block | column 0, row 9 | the floor under buildings, which are never one tile wide |
+| `Sea` | whole tiles, with **Fill Tile** (G) | columns 0, 1 and 5 of row 7 | it has no edges, as the land has them |
 
 Grass that is the same everywhere looks like a carpet. In row 6, the first six tiles are the same grass with a tuft or a
-flower on it. Choose `Land` again, and with the layout **Middle** click these six. Now seven tiles have the same shape,
-and Studio picks one at random. Plain grass should be the usual one, so give the middle of the block a **Probability**
-of 40. Do the same for the sea, with 12 for its first tile.
+flower on it. Choose `Land` again, and drag over these six with **Fill Tile**. Now seven tiles have the same shape, and
+Studio picks one at random. Plain grass should be the usual one, so click the middle of the block and give it a
+**Probability** of 40. Do the same for the sea, with 12 for its first tile.
 
 ![Forty times grass for one tuft](rts/3-probability.png)
 
@@ -4004,14 +4010,16 @@ Open `resources/walls.png`. There are three blocks of 4 by 4 tiles: a blue wall,
 Make a tileset from it, like you did with the ground:
 
 1. ⌘K, *New Tileset from Image*. Set the height of a tile to 32.
-2. *Auto Tiles*: add `Blue wall` with the layout **4 × 4** and click the first tile. Then add `Red wall`, which begins
-   at column 4, and `Sandbags`, at column 8.
+2. *Auto Tiles*: add `Blue wall`. With the Rectangle, drag from the center of its first tile to the center of the third
+   one in the third row. The column on the right and the row at the bottom are walls that are one tile wide: drag from
+   center to center of each, and click the center of the post in the corner. Then add `Red wall`, which begins at
+   column 4, and `Sandbags`, at column 8.
 3. *Depth*: drag over each of the four rows, one at a time. So every tile stands on its own bottom edge, and a wall is
    drawn among the units.
 
 ![Auto tiles for walls](rts/11-walls.png)
 
-4 × 4 has a tile for a single post, for the ends, and for each corner and crossing. So that is all: a wall that finds
+These 16 have a tile for a single post, for the ends, and for each corner and crossing. So that is all: a wall that finds
 its own corners is the same thing as a coast that does.
 
 In the map, click the + beside *Layers*, choose `walls.tiles`, name the layer `Walls`, and drag it between `Trees` and

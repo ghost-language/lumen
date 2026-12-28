@@ -1,11 +1,11 @@
 //! Makes maps and marks tiles in a window.
 
-use studio_core::map::{Collision, Content as Tiles, Layout, Map, MapTool, MapValue, TileSet};
+use studio_core::map::{Collision, Content as Tiles, Map, MapTool, MapValue, TileSet};
 use studio_core::sprite::Area;
 
 use super::*;
 use crate::map_act::{self, MapAct};
-use crate::tiles::Mark;
+use crate::tiles::{Mark, Painter};
 
 /// A game with a sheet of eight tiles, four beside each other.
 fn game(name: &str) -> Game {
@@ -68,6 +68,22 @@ fn pull_at(window: &mut Runtime<App>, (x, y): (f32, f32), (to_x, to_y): (f32, f3
 fn tiles(window: &mut Runtime<App>, from: [i32; 2], to: [i32; 2]) {
     let middle = |it: [i32; 2]| it.map(|it| it as f32 * 16.0 + 8.0);
     pull(window, middle(from), middle(to));
+}
+
+/// Paints an auto tile from one cell of a sheet to another, of which each tile has 3 by 3.
+fn paint(window: &mut Runtime<App>, with: Painter, from: [i32; 2], to: [i32; 2]) {
+    window.update(|app, _| app.map_art.painter = with);
+    let middle = |it: [i32; 2]| it.map(|it| (it as f32 + 0.5) * 16.0 / 3.0);
+    pull(window, middle(from), middle(to));
+}
+
+/// The four corners that go inwards, at a tile.
+fn paint_corners(window: &mut Runtime<App>, [x, y]: [i32; 2]) {
+    let [x, y] = [x * 3, y * 3];
+    paint(window, Painter::Fill, [x, y], [x + 5, y + 5]);
+    for it in [[2, 2], [3, 2], [2, 3], [3, 3]].map(|it| [x + it[0], y + it[1]]) {
+        paint(window, Painter::Eraser, it, it);
+    }
 }
 
 /// Takes a block of tiles from the sheet under the map.
@@ -275,8 +291,9 @@ fn what_is_known_of_tiles_is_marked_and_the_map_has_it() {
     open(&mut window, "resources/land.tiles");
     type_key(&mut window, Key::Text("3".to_owned()));
     assert_eq!(window.state.map_art.mark, Mark::Terrain);
-    press(&mut window, "layout Corners");
-    tiles(&mut window, [0, 0], [1, 1]);
+    type_key(&mut window, Key::Text("u".to_owned()));
+    assert_eq!(window.state.map_art.painter, Painter::Rectangle);
+    paint(&mut window, Painter::Rectangle, [1, 1], [4, 4]);
     type_key(&mut window, Key::Text("4".to_owned()));
     tiles(&mut window, [2, 0], [3, 0]);
     // One press chooses what moves, and any of its pictures will do.
@@ -482,13 +499,12 @@ fn a_sheet_is_made_to_be_drawn_on() {
 }
 
 #[test]
-fn inner_corners_and_tiles_that_move_together_are_marked_at_once() {
+fn inner_corners_and_tiles_that_move_together_are_marked() {
     let game = game("map-together");
     let mut window = with_map(&game);
     press(&mut window, "open-tiles");
     type_key(&mut window, Key::Text("3".to_owned()));
-    window.update(|app, _| app.map_art.layout = Layout::Corners);
-    tiles(&mut window, [0, 0], [1, 1]);
+    paint_corners(&mut window, [0, 0]);
     type_key(&mut window, Key::Text("4".to_owned()));
     window.update(|app, _| app.map_art.together = [2, 2]);
     tiles(&mut window, [0, 0], [3, 1]);
@@ -533,11 +549,38 @@ fn make(window: &mut Runtime<App>) {
     press(window, "make-tiles");
 }
 
-fn press_layout(window: &mut Runtime<App>, key: &str) {
-    let (x, _) = window.find("make-tiles").unwrap();
-    window.wheel(x, 400.0, 2_000.0);
-    settle(window);
-    press(window, key);
+#[test]
+fn a_brush_paints_all_that_it_goes_over() {
+    let game = game("map-brush");
+    let mut window = with_map(&game);
+    press(&mut window, "open-tiles");
+    type_key(&mut window, Key::Text("3".to_owned()));
+    let names = |window: &Runtime<App>| -> Vec<(u32, String)> {
+        let set = window.state.tiles().unwrap().document.set();
+        set.terrains[0].tiles.iter().map(|it| (*it.0, it.1.name())).collect()
+    };
+    let named = |it: &[(u32, &str)]| -> Vec<(u32, String)> {
+        it.iter().map(|it| (it.0, it.1.to_owned())).collect()
+    };
+    // From one tile through the next, whose other end isn't reached.
+    paint(&mut window, Painter::Brush, [1, 1], [4, 1]);
+    assert_eq!(names(&window), named(&[(0, "e"), (1, "w")]));
+    // What is painted already can be gone over again.
+    paint(&mut window, Painter::Brush, [1, 1], [1, 2]);
+    assert_eq!(names(&window), named(&[(0, "e s"), (1, "w")]));
+
+    // The other button erases, and all of a stroke is undone at once.
+    window.update(|app, _| app.map_art.painter = Painter::Fill);
+    tiles(&mut window, [0, 0], [3, 1]);
+    assert_eq!(names(&window).len(), 8);
+    let (x, y) = place(&window, [8.0, 8.0]);
+    window.secondary_down(x, y);
+    window.secondary_up(x, y);
+    settle(&mut window);
+    assert_eq!(names(&window).len(), 7);
+    type_key(&mut window, Key::Command('z'));
+    type_key(&mut window, Key::Command('z'));
+    assert_eq!(names(&window), named(&[(0, "e s"), (1, "w")]));
 }
 
 #[test]
@@ -552,15 +595,12 @@ fn the_missing_tiles_are_drawn_into_the_picture() {
     let mut window = window_of(&game);
     open(&mut window, "resources/pond.tiles");
     type_key(&mut window, Key::Text("3".to_owned()));
-    press(&mut window, "layout 3 × 3");
-    tiles(&mut window, [0, 0], [0, 0]);
+    paint(&mut window, Painter::Rectangle, [1, 1], [7, 7]);
     let tiles_now = |window: &Runtime<App>| window.state.tiles().unwrap().document.set().clone();
-    assert_eq!(tiles_now(&window).terrains[0].tiles.len(), 9, "one press marks all of it");
-    make(&mut window);
-    assert_eq!(window.state.art.note.as_deref(), Some("Mark the four inner corners too."));
+    assert_eq!(tiles_now(&window).terrains[0].tiles.len(), 9, "one drag paints all of it");
+    assert!(window.find("make-tiles").is_none(), "it says what is still to be painted");
 
-    press_layout(&mut window, "layout Corners");
-    tiles(&mut window, [3, 0], [3, 0]);
+    paint_corners(&mut window, [3, 0]);
     make(&mut window);
     assert_eq!(window.state.art.note, None);
     assert_eq!(opened(&window), "resources/pond.tiles");
@@ -596,7 +636,7 @@ fn the_missing_tiles_are_drawn_into_the_picture() {
     press(&mut window, "choose-face");
     tiles(&mut window, [1, 0], [1, 0]);
     assert_eq!(tiles_now(&window).terrains[0].shown, Some(1));
-    assert_eq!(tiles_now(&window).terrains[0].tiles, set.terrains[0].tiles, "nothing is marked");
+    assert_eq!(tiles_now(&window).terrains[0].tiles, set.terrains[0].tiles, "nothing is painted");
     press(&mut window, "middle-face");
     assert_eq!(tiles_now(&window), set);
 

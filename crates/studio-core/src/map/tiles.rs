@@ -59,7 +59,8 @@ pub struct Terrain {
     pub joins: Vec<String>,
     /// Those that were made from quarters of the others.
     pub made: BTreeSet<u32>,
-    /// The first of RPG Maker's tiles, if it was made from such.
+    /// The first of RPG Maker's tiles, in files of Lumen 1.0. They are painted like all others once
+    /// it is known where they are: see [`TileSet::paint_makers`].
     pub maker: Option<u32>,
     /// The tile that stands for all of them where they are chosen, if somebody said which.
     pub shown: Option<u32>,

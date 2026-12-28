@@ -2,7 +2,7 @@
 //!
 //! Whether a border goes through the corner of a tile, and how, only depends on the three tiles
 //! beside that corner. There are five ways, so that a border, its middle and the four corners that
-//! go inwards have the quarters of all 47 tiles. RPG Maker's sheets have only those quarters.
+//! go inwards have the quarters of all 47 tiles. RPG Maker's sheets have little more than those.
 //!
 //! Where a border takes up more than its half of a tile, two of them leave nothing between them.
 //! There they are moved outwards, by as much as leaves room, wherever a terrain is only one tile
@@ -53,18 +53,6 @@ impl Way {
             Way::Through => true,
         })
     }
-
-    /// Which quarter has it in RPG Maker's 2 by 3 tiles, counted in quarters.
-    fn in_maker(self, corner: usize) -> [i32; 2] {
-        let all = match self {
-            Way::Outer => [[0, 2], [3, 2], [0, 5], [3, 5]],
-            Way::Upright => [[0, 4], [3, 4], [0, 3], [3, 3]],
-            Way::Level => [[2, 2], [1, 2], [2, 5], [1, 5]],
-            Way::Inner => [[2, 0], [3, 0], [2, 1], [3, 1]],
-            Way::Through => [[2, 4], [1, 4], [2, 3], [1, 3]],
-        };
-        all[corner]
-    }
 }
 
 /// Tiles that were made for a terrain, and where they go in the picture of its sheet.
@@ -79,14 +67,8 @@ pub struct Made {
     moving: Vec<Moving>,
 }
 
-/// Where a quarter of a tile comes from.
-#[derive(Clone, Copy)]
-struct Quarter {
-    /// The tile, which can be one that moves.
-    tile: u32,
-    /// The quarter of it, which is another one than it becomes in RPG Maker's sheets.
-    corner: usize,
-}
+/// The tiles that the quarters of one come from. Each is the same quarter of its own.
+type Quarters = [u32; 4];
 
 /// What is known of borders that are too wide for two of them to be in a tile.
 struct Wide {
@@ -198,7 +180,7 @@ impl TileSet {
         if size[0] < 2 || size[1] < 2 {
             return Err("The tiles are too small to split into quarters.".to_owned());
         }
-        let quarters = self.quarters(terrain, columns, rows)?;
+        let quarters = self.quarters(terrain).map_err(|it| format!("Paint {it} first."))?;
         let wide = self.wide(terrain, columns, picture);
 
         let is_free =
@@ -219,12 +201,9 @@ impl TileSet {
         for (sides, mut of_it) in quarters {
             if let Some(wide) = &wide {
                 // They are looked at all over, and not only in their quarter.
-                for it in &mut of_it {
-                    let to = CORNERS[it.corner];
-                    it.tile = wide.only[&Way::of(sides, to).only(to)];
-                }
+                of_it = CORNERS.map(|to| wide.only[&Way::of(sides, to).only(to)]);
             }
-            let animation = |it: &Quarter| self.moving.get(&it.tile);
+            let animation = |it: &u32| self.moving.get(it);
             let frames = of_it.iter().filter_map(animation).map(|it| it.frames.len()).max();
             let time = of_it.iter().filter_map(animation).map(|it| it.time).max().unwrap_or(100);
             let images: Vec<Image> = (0..frames.unwrap_or(1))
@@ -242,13 +221,8 @@ impl TileSet {
                             });
                         }
                         let corner = (0..4).find(|it| part(size, *it).has(to)).unwrap_or_default();
-                        let Quarter { tile, corner: from } = of_it[corner];
-                        let place = self.place(shown(tile), columns);
-                        let (from, here) = (part(size, from), part(size, corner));
-                        picture.get([
-                            place.x + from.x + (to[0] - here.x).min(from.w - 1),
-                            place.y + from.y + (to[1] - here.y).min(from.h - 1),
-                        ])
+                        let place = self.place(shown(of_it[corner]), columns);
+                        picture.get([place.x + to[0], place.y + to[1]])
                     })
                 })
                 .collect();
@@ -288,7 +262,7 @@ impl TileSet {
         let of = &self.terrains[terrain];
         let drawn = |sides: Sides| {
             let mut all = of.tiles.iter().filter(|it| !of.made.contains(it.0));
-            all.find(|it| it.1.plain() == sides).map(|it| *it.0).filter(|_| of.maker.is_none())
+            all.find(|it| it.1.plain() == sides).map(|it| *it.0)
         };
         let part = |tile: u32| picture.part(self.place(tile, columns));
         let ways = [Way::Outer, Way::Upright, Way::Level, Way::Inner, Way::Through];
@@ -344,27 +318,14 @@ impl TileSet {
             || self.terrains.iter().any(|it| it.tiles.contains_key(&tile))
     }
 
+    /// What has to be painted before the missing tiles can be made, such as `the four inner corners`.
+    pub fn lacking(&self, terrain: usize) -> Option<&'static str> {
+        self.quarters(terrain).err()
+    }
+
     /// For each shape that is missing, where its quarters come from.
-    fn quarters(
-        &self,
-        terrain: usize,
-        columns: i32,
-        rows: i32,
-    ) -> Result<Vec<(Sides, [Quarter; 4])>, String> {
-        let of = &self.terrains[terrain];
-        if let Some(first) = of.maker {
-            let at = [first as i32 % columns, first as i32 / columns];
-            if at[0] + 2 > columns || at[1] + 3 > rows {
-                return Err("RPG Maker auto tiles are 2 wide and 3 high.".to_owned());
-            }
-            let from = |sides: Sides, corner: usize| {
-                let [x, y] = Way::of(sides, CORNERS[corner]).in_maker(corner);
-                let tile = (at[1] + y / 2) * columns + at[0] + x / 2;
-                Quarter { tile: tile as u32, corner: (y % 2 * 2 + x % 2) as usize }
-            };
-            let all = self.missing(terrain).into_iter();
-            return Ok(all.map(|it| (it, [0, 1, 2, 3].map(|corner| from(it, corner)))).collect());
-        }
+    fn quarters(&self, terrain: usize) -> Result<Vec<(Sides, Quarters)>, &'static str> {
+        let Some(of) = self.terrains.get(terrain) else { return Ok(Vec::new()) };
         let drawn: Vec<_> = of.tiles.iter().filter(|it| !of.made.contains(it.0)).collect();
         let mut lacks = BTreeSet::new();
         let mut from = |sides: Sides, corner: usize| {
@@ -376,7 +337,7 @@ impl TileSet {
             if best.is_none() {
                 lacks.insert(way);
             }
-            Quarter { tile: best.map_or(0, |it| *it.0), corner }
+            best.map_or(0, |it| *it.0)
         };
         let missing = self.missing(terrain).into_iter();
         let all = missing.map(|it| (it, [0, 1, 2, 3].map(|corner| from(it, corner)))).collect();
@@ -384,11 +345,10 @@ impl TileSet {
             return Ok(all);
         }
         Err(match lacks.into_iter().collect::<Vec<_>>()[..] {
-            _ if drawn.is_empty() => "Mark the tiles that are already drawn.",
-            [Way::Inner] => "Mark the four inner corners too.",
-            _ => "Mark a whole border with its middle, and the four inner corners.",
-        }
-        .to_owned())
+            _ if drawn.is_empty() => "the tiles that are already drawn",
+            [Way::Inner] => "the four inner corners",
+            _ => "a whole border with its middle and the four inner corners",
+        })
     }
 
     /// Has a terrain have the tiles that were made for it. They are in the way, and have the
@@ -401,11 +361,7 @@ impl TileSet {
             self.solid.remove(&tile);
             self.flags.iter_mut().for_each(|it| _ = it.tiles.remove(&tile));
         }
-        let mut drawn: Vec<u32> = of.tiles.keys().copied().collect();
-        if let (true, Some(first)) = (drawn.is_empty(), of.maker) {
-            // Which of RPG Maker's tiles count as marked can only be said of the first.
-            drawn.push(first);
-        }
+        let drawn: Vec<u32> = of.tiles.keys().copied().collect();
         for (tile, sides) in &made.shapes {
             of.tiles.insert(*tile, *sides);
             of.made.insert(*tile);
@@ -428,7 +384,7 @@ impl TileSet {
 
 #[cfg(test)]
 mod tests {
-    use super::super::patch::Layout;
+    use super::super::paint::often::{border, corners};
     use super::*;
     use crate::sprite::CLEAR;
 
@@ -441,12 +397,11 @@ mod tests {
         if is_edge { [20, 90, 40, 255] } else { [200, 160, 90, 255] }
     }
 
-    /// A sheet that is 8 tiles wide, with the tiles of a layout at a place.
-    fn sheet(layout: Layout, at: [i32; 2], rows: i32) -> (TileSet, Image) {
+    /// A sheet that is 8 tiles wide, whose tiles are painted and look like it.
+    fn sheet(rows: i32, paint: impl FnOnce(&mut TileSet, [i32; 2])) -> (TileSet, Image) {
         let mut set = TileSet::new("a.png", [8, 8]);
         set.terrains.push(super::super::Terrain::new("path", [0; 4]));
-        let [w, h] = layout.size().unwrap();
-        set.set_layout(0, layout, Area::new(at[0], at[1], w, h), [8, rows], false);
+        paint(&mut set, [8, rows]);
         let of = set.terrains[0].tiles.clone();
         let picture = Image::from_fn(64, rows * 8, |[x, y]| {
             let sides = of.get(&((y / 8 * 8 + x / 8) as u32));
@@ -455,9 +410,17 @@ mod tests {
         (set, picture)
     }
 
+    /// A border, with the corners that go inwards on the right of it.
+    fn full([x, y]: [i32; 2]) -> impl FnOnce(&mut TileSet, [i32; 2]) {
+        move |set, grid| {
+            border(set, [x, y], grid);
+            corners(set, [x + 3, y], grid);
+        }
+    }
+
     #[test]
     fn the_rest_is_made_from_a_border_and_its_corners() {
-        let (mut set, picture) = sheet(Layout::Full, [1, 0], 4);
+        let (mut set, picture) = sheet(4, full([1, 0]));
         assert_eq!(set.missing(0).len(), 47 - 13);
         set.solid.extend(set.terrains[0].tiles.keys().copied().collect::<Vec<_>>());
         let made = set.make_missing(0, &picture).unwrap();
@@ -488,7 +451,7 @@ mod tests {
         assert!(again.tiles.iter().all(|it| made.shapes.contains_key(&it.0)));
 
         // After an undo, the tiles that are in the picture still are found.
-        let (mut set, _) = sheet(Layout::Full, [1, 0], 4);
+        let (mut set, _) = sheet(4, full([1, 0]));
         set.terrains[0].made.clear();
         let again = set.make_missing(0, &higher).unwrap();
         assert!(again.tiles.iter().all(|it| it.0 < 56), "nothing is added");
@@ -496,19 +459,22 @@ mod tests {
 
     #[test]
     fn says_what_is_still_to_be_drawn() {
-        let (set, picture) = sheet(Layout::Border, [0, 0], 4);
-        assert_eq!(set.make_missing(0, &picture).unwrap_err(), "Mark the four inner corners too.");
-        let (mut set, picture) = sheet(Layout::Corners, [0, 0], 4);
+        let (set, picture) = sheet(4, |set, grid| border(set, [0, 0], grid));
+        assert_eq!(
+            set.make_missing(0, &picture).unwrap_err(),
+            "Paint the four inner corners first."
+        );
+        let (mut set, picture) = sheet(4, |set, grid| corners(set, [0, 0], grid));
         let why = set.make_missing(0, &picture).unwrap_err();
-        assert_eq!(why, "Mark a whole border with its middle, and the four inner corners.");
+        assert_eq!(why, "Paint a whole border with its middle and the four inner corners first.");
         set.terrains[0].tiles.clear();
         let why = set.make_missing(0, &picture).unwrap_err();
-        assert_eq!(why, "Mark the tiles that are already drawn.");
+        assert_eq!(why, "Paint the tiles that are already drawn first.");
     }
 
     #[test]
     fn what_moves_is_made_moving() {
-        let (mut set, mut picture) = sheet(Layout::Full, [0, 0], 8);
+        let (mut set, mut picture) = sheet(8, full([0, 0]));
         // One of the corners has a second picture, and all others stand still.
         set.moving.insert(3, Moving { frames: vec![3, 30], time: 200 });
         picture.change(set.place(30, 8), |_, _| [9, 9, 9, 255]);
@@ -546,14 +512,13 @@ mod tests {
             }
         });
         set.terrains[0].maker = Some(0);
+        assert!(set.paint_makers(2));
         let made = set.make_missing(0, &picture).unwrap();
-        assert_eq!(made.tiles.len(), 47);
+        assert_eq!(made.tiles.len(), 42);
         for (tile, image) in &made.tiles {
             let sides = made.shapes[tile];
             assert_eq!(*image, Image::from_fn(8, 8, |at| drawn(sides, at)), "{}", sides.name());
         }
-        set.terrains[0].maker = Some(3);
-        assert!(set.make_missing(0, &picture).is_err());
     }
 
     #[test]
@@ -561,7 +526,7 @@ mod tests {
         // Grass takes up 10 of the 16 pixels on each side, as in many a drawn sheet.
         const GRASS: Rgba = [40, 160, 60, 255];
         const EARTH: Rgba = [140, 110, 80, 255];
-        let (mut set, _) = sheet(Layout::Full, [0, 0], 3);
+        let (mut set, _) = sheet(3, full([0, 0]));
         set.tile = [16, 16];
         let tiles = set.terrains[0].tiles.clone();
         let columns = 8;

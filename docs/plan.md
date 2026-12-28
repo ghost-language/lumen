@@ -181,7 +181,8 @@ terrains, and objects: points and boxes with a name and values, for where a play
 or a door leads.
 
 Built, with a page for the tiles of a sheet: what part of each is in the way, with corners that
-are pulled, platforms, flags with names, auto tiles, animations, depth and values. The sheet itself is drawn in
+are pulled, platforms, flags with names, auto tiles whose insides are painted over, as in Godot, animations, depth and
+values. The sheet itself is drawn in
 the editor for sprites, which keeps to its tiles and shows how one repeats.
 [maps.md](maps.md) has all of it.
 

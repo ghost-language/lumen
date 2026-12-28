@@ -1,44 +1,22 @@
-//! The part of the page of a sheet that is about tiles that find their own edges: how they are
-//! placed in the picture, which shapes there are, and a place to try them.
+//! The part of the page of a sheet that is about tiles that find their own edges: what they are
+//! painted with, which shapes there are, and a place to try them.
 
 use rune::{
-    Color, Cursor, Drag, El, ImageFilter, Phase, PointerButton, Shape, Tx, col, el, row, text,
+    Color, Cursor, Drag, El, Icon, ImageFilter, Phase, PointerButton, Shape, Tx, col, el, row, text,
 };
-use studio_core::map::{Layout, Sides, Terrain};
+use studio_core::map::{CELLS, Sides, Terrain};
+use studio_core::sprite::Area;
 
 use super::marks::over;
-use super::sprite::{Number, number, srgb};
+use super::sprite::{Number, number, srgb, toggle};
 use super::tiles::{Named, adds, named, part, tile_picture, words};
 use crate::app::App;
 use crate::parts::line;
 use crate::theme::*;
-use crate::tiles::{TRIAL, TilesEditor, trial_cell};
-
-/// How the tiles can be placed, with what that is called and what one does then.
-const LAYOUTS: [(Layout, &str, &str); 9] = [
-    (Layout::Full, "5 × 3", "A 3 × 3 border, with the four inner corners to its right."),
-    (Layout::Border, "3 × 3", "A 3 × 3 border, such as a pond."),
-    (Layout::Corners, "Corners", "The four inner corners, such as those around an island."),
-    (Layout::Lines, "4 × 4", "A 3 × 3 border, plus single rows and columns."),
-    (Layout::Blob, "12 × 4", "All 47 shapes, as in Godot's template."),
-    (Layout::Loop, "7 × 7", "All 47 shapes, each continuing into the next."),
-    (Layout::Maker, "RPG Maker", "2 × 3 tiles, whose quarters are combined into all 47 shapes."),
-    (Layout::Middle, "Middle", "Drag over tiles that fill the middle. One is picked at random."),
-    (
-        Layout::Sides,
-        "Manual",
-        "Click the center of a tile to add it, then the sides and corners that connect.",
-    ),
-];
+use crate::tiles::{Painter, TRIAL, TilesEditor, trial_cell};
 
 /// Draws a shape: what goes on, and a border where it ends. `strong` is how much it is seen.
-pub fn sketch(
-    shape: Shape,
-    [x, y, w, h]: [f32; 4],
-    sides: Sides,
-    color: Color,
-    strong: f32,
-) -> Shape {
+fn sketch(shape: Shape, [x, y, w, h]: [f32; 4], sides: Sides, color: Color, strong: f32) -> Shape {
     let deep = [(w * 0.24).max(1.5), (h * 0.24).max(1.5)];
     let mut shape = shape.rect([x, y, w, h], color.alpha(0.3 * strong));
     let edge = color.alpha(0.85 * strong);
@@ -67,66 +45,74 @@ pub fn sketch(
     shape
 }
 
-/// What a layout looks like, as large as it can be in a square.
-fn picture(layout: Layout, side: f32, color: Color, strong: f32) -> El {
-    let [wide, tall] = layout.size().unwrap_or([2, 2]);
-    let one = side / wide.max(tall) as f32;
-    let gap = if one > 8.0 { 1.0 } else { 0.5 };
-    let from = [(side - one * wide as f32) / 2.0, (side - one * tall as f32) / 2.0];
+/// How large a tile is in the picture of what to paint.
+const EXAMPLE: f32 = 32.0;
+
+/// What to paint: a pond with its edges, and beside it the four corners that go inwards.
+fn example(color: Color, look: &Look) -> El {
+    // Which cells are painted, 3 for each tile.
+    const PAINTED: [&str; 9] = [
+        ".........######",
+        ".#######.######",
+        ".#######.##..##",
+        ".#######.##..##",
+        ".#######.######",
+        ".#######.######",
+        ".#######.......",
+        ".#######.......",
+        "...............",
+    ];
+    let one = EXAMPLE / CELLS as f32;
+    let is_on = |[x, y]: [i32; 2]| PAINTED[y as usize].as_bytes()[x as usize] == b'#';
     let mut shape = Shape::new();
-    for y in 0..tall {
-        for x in 0..wide {
-            let sides = match (layout, [x, y]) {
-                (Layout::Maker, [0, 0]) => Some(Sides::default()),
-                (Layout::Maker, [1, 0]) => Some(Sides::named("n e s w")),
-                (Layout::Maker, _) => {
-                    let to = [if x == 0 { 1 } else { -1 }, if y == 1 { 1 } else { -1 }];
-                    let is_on = |it: [i32; 2]| (0..2).all(|at| it[at] == 0 || it[at] == to[at]);
-                    Some(Sides::from_fn(is_on))
-                }
-                (Layout::Sides, [x, y]) => Some(
-                    [Sides::named("e se s"), Sides::ALL, Sides::named("n s"), Sides::named("w")]
-                        [(y * 2 + x) as usize],
-                ),
-                _ => layout.sides([x, y]),
-            };
-            let Some(sides) = sides else { continue };
-            let at = [from[0] + x as f32 * one, from[1] + y as f32 * one];
-            let size = one - gap;
-            shape = sketch(shape, [at[0], at[1], size, size], sides, color, strong);
+    for tile in Area::new(0, 0, 5, 3).pixels().filter(|it| it[0] < 3 || it[1] < 2) {
+        let from = tile.map(|it| it * CELLS);
+        let sides = Sides::from_fn(|to| is_on([from[0] + 1 + to[0], from[1] + 1 + to[1]]));
+        let [x, y] = tile.map(|it| it as f32 * EXAMPLE);
+        shape = sketch(shape, [x, y, EXAMPLE - 1.0, EXAMPLE - 1.0], sides, look.ink, 0.35);
+        for cell in Area::new(from[0], from[1], CELLS, CELLS).pixels().filter(|it| is_on(*it)) {
+            let [x, y] = cell.map(|it| it as f32 * one);
+            shape = shape.rect([x, y, one, one], color.alpha(0.6));
         }
     }
-    el().size(side, side).child(over(shape))
+    let picture = el()
+        .key("paint-example")
+        .role("image")
+        .label("A border and its four inner corners, painted inside their edges")
+        .size(5.0 * EXAMPLE, 3.0 * EXAMPLE)
+        .child(over(shape));
+    row().w_full().justify_center().py(3.0).child(picture)
 }
 
-/// How large the picture of a layout is.
-const PICTURE: f32 = 30.0;
-
-fn layouts(app: &App, color: Color, look: &Look) -> El {
-    let taken = app.map_art.layout;
-    let entry = |(layout, name, _): &(Layout, &'static str, &'static str)| {
-        let (layout, is_taken) = (*layout, *layout == taken);
-        let (color, strong) = if is_taken { (color, 1.0) } else { (look.ink, 0.45) };
-        let it = row()
-            .key(format!("layout {name}"))
-            .role("radio")
-            .label(*name)
-            .help(*name)
-            .checked(is_taken)
-            .grow(1.0)
-            .w(0.0)
-            .h(41.0)
-            .center()
-            .radius(CONTROL)
-            .child(picture(layout, PICTURE, color, strong))
-            .on_press(move |app: &mut App| app.map_art.layout = layout);
-        if is_taken { look.raise(it, CONTROL) } else { it.hover(look.hover) }
+/// What a terrain is painted with, and what is to be painted while that isn't enough.
+fn paint(app: &App, terrain: Option<&Terrain>, lacks: bool, look: &Look) -> El {
+    let tool = |(it, name, image, key): &(Painter, &'static str, &'static Icon, char)| {
+        let it = *it;
+        toggle(look, name, image, name, app.map_art.painter == it, move |app, _| {
+            app.map_art.painter = it;
+        })
+        .help_keys([key.to_uppercase().to_string()])
     };
-    let rows = LAYOUTS.chunks(5).map(|all| {
-        let empty = (all.len()..5).map(|_| el().grow(1.0).w(0.0));
-        row().w_full().gap(2.0).children(all.iter().map(entry)).children(empty)
-    });
-    col().key("layouts").role("radiogroup").label("Layout").w_full().gap(2.0).children(rows)
+    let how = match app.map_art.painter {
+        Painter::Brush => {
+            "Paint over the tiles in the image and leave out their edges. Each tile needs its \
+             center painted. Right-click to erase."
+        }
+        Painter::Eraser => "Erase the sides and corners where a tile has an edge.",
+        Painter::Rectangle => {
+            "Drag over the tiles in the image and leave out their edges. Each tile needs its \
+             center painted. Right-click to erase."
+        }
+        Painter::Fill => {
+            "Click tiles that have no edges. If there are several, they are used at random. \
+             Right-click to erase."
+        }
+    };
+    let color = terrain.map_or(look.blue.ink, |it| srgb(it.color));
+    part(look, "Paint")
+        .child(row().key("painters").gap(3.0).children(Painter::ALL.iter().map(tool)))
+        .child(words(look, how))
+        .children(lacks.then(|| example(color, look)))
 }
 
 /// Which of the 47 shapes there are, and what makes the others.
@@ -136,7 +122,7 @@ fn shapes(editor: &TilesEditor, at: usize, terrain: &Terrain, look: &Look) -> El
     let size = [INNER, INNER / 3.0];
     let one = INNER / 12.0;
     let mut marks = Shape::new();
-    for (at, sides) in crate::tiles::chart() {
+    for (at, sides) in Sides::chart() {
         let place = at.map(|it| it as f32 * one);
         if terrain.with_shape(sides).is_none() {
             let place = [place[0] + 0.5, place[1] + 0.5, one - 1.0, one - 1.0];
@@ -155,10 +141,16 @@ fn shapes(editor: &TilesEditor, at: usize, terrain: &Terrain, look: &Look) -> El
         .clip_rounded(4.0)
         .children(seen)
         .child(over(marks));
-    let how = match (missing, count) {
-        (0, _) => "All 47 shapes are drawn.".to_owned(),
-        (_, 0) => format!(
-            "{} of 47 shapes are drawn. The others use the closest one, or can be generated from \
+    let lacks = editor.document.set().lacking(at);
+    let how = match (missing, count, lacks) {
+        (0, ..) => "All 47 shapes are painted.".to_owned(),
+        (_, _, Some(lacks)) => format!(
+            "{} of 47 shapes are painted, and the others use the closest one. To generate them, \
+             paint {lacks} too.",
+            47 - missing
+        ),
+        (_, 0, _) => format!(
+            "{} of 47 shapes are painted. The others use the closest one, or can be generated from \
              these and added to the image.",
             47 - missing
         ),
@@ -167,8 +159,8 @@ fn shapes(editor: &TilesEditor, at: usize, terrain: &Terrain, look: &Look) -> El
         }
     };
     let name = match (missing, count) {
+        _ if lacks.is_some() => None,
         (0, _) => None,
-        (47, 0) => Some("Generate All 47".to_owned()),
         (_, 0) => Some(format!("Generate the Other {missing}")),
         _ => Some("Regenerate".to_owned()),
     };
@@ -337,14 +329,6 @@ pub fn terrains(app: &App, editor: &TilesEditor, look: &Look) -> El {
         )
     };
     let terrain = set.terrains.get(editor.terrain);
-    let color = terrain.map_or(look.blue.ink, |it| srgb(it.color));
-    let (name, how) =
-        LAYOUTS.iter().find(|it| it.0 == app.map_art.layout).map_or(("", ""), |it| (it.1, it.2));
-    let begin = if app.map_art.layout.size().is_some() {
-        "Click its first tile in the image. "
-    } else {
-        ""
-    };
     let list = part(look, "Auto tiles")
         .child(words(look, "Tiles that pick their own edges, such as water or a path."))
         .child(col().w_full().gap(1.0).children(set.terrains.iter().enumerate().map(entry)))
@@ -352,14 +336,10 @@ pub fn terrains(app: &App, editor: &TilesEditor, look: &Look) -> El {
             it.terrain = it.document.add_terrain();
             (it.terrain, it.document.set().terrains[it.terrain].name.clone())
         }));
-    let layout = part(look, "Layout")
-        .child(layouts(app, color, look))
-        .child(line(name, SMALL, look.ink).pl(2.0))
-        .child(words(look, format!("{how} {begin}")));
-    let all = col().w_full().child(list).child(layout);
-    let Some(terrain) = terrain.filter(|it| !it.tiles.is_empty() || it.maker.is_some()) else {
-        return all;
-    };
+    let lacks = terrain.is_none() || set.lacking(editor.terrain).is_some();
+    let paint = paint(app, terrain, lacks, look);
+    let all = col().w_full().child(list).child(paint);
+    let Some(terrain) = terrain.filter(|it| !it.tiles.is_empty()) else { return all };
     let like = editor.chosen.map(|it| (it, terrain.like(it))).filter(|it| it.1.len() > 1);
     let often = like.map(|(tile, like)| {
         let it = Number {
