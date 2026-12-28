@@ -242,7 +242,7 @@ fn it_says_who_is_signed_in_and_which_models_it_has() {
     let why = meet(&out, &never).unwrap_err();
     fs::remove_file(&out).unwrap();
     assert_eq!(why.kind, Kind::Key);
-    assert!(why.text.contains("Run `claude` in a terminal"), "{}", why.text);
+    assert!(why.text.contains("Run `claude auth login` in a terminal"), "{}", why.text);
 
     let why = program("/nowhere/claude").unwrap_err();
     assert_eq!(why.text, "there is no program `/nowhere/claude`");

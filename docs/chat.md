@@ -34,11 +34,11 @@ on your computer and starts it in the folder of your game. If it is somewhere un
 
 It is your own Claude Code, with its models, settings, skills and MCP servers, and it also gets the
 [tools of Lumen](mcp.md) to check, play and draw your game. It uses the plan or key that you use in the terminal,
-and counts toward the same limits. Lumen Studio never sees your login. If you aren't signed in, run `claude` in a
-terminal first:
+and counts toward the same limits. Lumen Studio never sees your login. If you aren't signed in, or your
+login has expired, sign in with a terminal first:
 
 ```bash
-claude
+claude auth login
 ```
 
 A few things are different from the other providers:
