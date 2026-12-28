@@ -1,0 +1,20 @@
+[32mada@studio[0m [34m~/Games/moss-garden[0m [35m(main)[0m $ git status --short
+ [31mM[0m scenes/garden.gs
+ [31mM[0m resources/moss.sprite
+[31m??[0m resources/rain.sound
+[32mada@studio[0m [34m~/Games/moss-garden[0m [35m(main)[0m $ ghost test
+[1;30;42m PASS [0m garden.test.gs [2m12 tests, 38ms[0m
+[1;30;41m FAIL [0m weather.test.gs [2m7 tests, 21ms[0m
+
+  [31m✗[0m [1mrain waters every plant[0m
+    [4mweather.test.gs:24[0m
+
+  [36m╭───────────┬──────────┬────────╮[0m
+  [36m│[0m plant     [36m│[0m expected [36m│[0m actual [36m│[0m
+  [36m├───────────┼──────────┼────────┤[0m
+  [36m│[0m fern      [36m│[0m       10 [36m│[0m     10 [36m│[0m
+  [36m│[0m 苔 (moss) [36m│[0m       10 [36m│[0m      [31m4[0m [36m│[0m
+  [36m╰───────────┴──────────┴────────╯[0m
+
+  [32m████████████████████[90m░░░░░░░░░░░[0m  18 of 19 passed
+[32mada@studio[0m [34m~/Games/moss-garden[0m [35m(main)[0m $ 

@@ -11,6 +11,7 @@ repository.workspace = true
 name = "studio_core"
 
 [dependencies]
+alacritty_terminal.workspace = true
 ghost-lang.workspace = true
 regex.workspace = true
 rune-codecs.workspace = true

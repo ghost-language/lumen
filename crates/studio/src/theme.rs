@@ -133,7 +133,7 @@ thread_local! {
 
 /// How strong a scroll bar is, of the color of the text, and how strong while somebody uses it.
 pub const BAR_AT_REST: f32 = 0.24;
-const BAR_IN_USE: f32 = 0.45;
+pub const BAR_IN_USE: f32 = 0.45;
 
 impl Look {
     /// How scroll bars look: seen on every ground, whatever the theme.
@@ -227,6 +227,30 @@ impl Look {
         look.kit = look.make_kit();
         look.syntax = look.make_syntax();
         look
+    }
+
+    /// The letters of a terminal: those of what a game prints, with lines as close as pictures need
+    /// that are made of letters.
+    pub fn terminal_text(&self) -> TextStyle {
+        self.output.lh((self.output.size * 1.4).round())
+    }
+
+    /// The colours that a terminal has names for: black, red, green, yellow, blue, magenta, cyan and
+    /// white, and the same again for what is to stand out.
+    pub fn terminal(&self) -> [u32; 16] {
+        let theme = self.theme;
+        let page = theme.grounds[1];
+        let [red, amber, green, blue, purple, cyan] = theme.tints;
+        let grey = |part| mix(page, theme.ink, part);
+        let plain = [red, green, amber, blue, purple, cyan].map(|it| readable(it, page));
+        let mut all = [0; 16];
+        all[0] = if self.is_dark { grey(0.16) } else { theme.ink };
+        all[8] = grey(0.5);
+        // White has to be read on a light page as well.
+        (all[7], all[15]) = (grey(0.78), theme.ink);
+        all[1..7].copy_from_slice(&plain);
+        all[9..15].copy_from_slice(&plain.map(|it| mix(it, theme.ink, 0.25)));
+        all
     }
 
     /// The shadow and the thin line of what stands out from a page.

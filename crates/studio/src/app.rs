@@ -63,6 +63,7 @@ use crate::sound::Sound;
 use crate::specimen::{self, FontView, Specimen};
 use crate::suggesting::Suggesting;
 use crate::tabs::{Shown, Tabs, To};
+use crate::terminal::Shell;
 use crate::text::TextEditor;
 use crate::text_act;
 use crate::themes::Theme;
@@ -202,6 +203,8 @@ pub struct App {
     /// The game that runs, what it printed, and how the last one ended.
     run: Option<Run>,
     pub printed: Output,
+    /// The shell in the folder of the game.
+    pub terminal: Shell,
     pub end: Option<End>,
     /// What is known of the game that runs, and what was changed in it.
     pub live: Option<Live>,
@@ -349,6 +352,7 @@ impl App {
             clip: None,
             run: None,
             printed: Output::default(),
+            terminal: Shell::default(),
             end: None,
             live: None,
             screen: None,
@@ -433,6 +437,7 @@ impl App {
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
             | self.follow_arrows(tx)
+            | self.follow_terminal(tx)
             | self.follow_suggesting(tx);
         self.save_alone(tx);
         self.follow_page(tx);
@@ -471,6 +476,7 @@ impl App {
         self.leave_build();
         self.run = None;
         self.live = None;
+        self.terminal = Shell::default();
         self.end_chats();
         self.put_all_aside();
         self.keep_settings();
@@ -511,6 +517,8 @@ impl App {
                 self.live = None;
                 self.end = None;
                 self.printed.clear();
+                // The next one has a shell in its own folder.
+                self.terminal.end();
                 self.is_output_open = false;
                 // The last game has its files open again, if they are still there.
                 let was = std::mem::take(&mut self.settings.tabs);
@@ -2333,6 +2341,7 @@ pub const SCENES: &[Scene] = &[
         app.over = Some(Over::Settings);
         app.page = Page::About;
     }),
+    ("terminal", |app| app.sample_terminal(include_str!("terminal.txt"))),
     ("output", |app| {
         app.show("main.gs");
         app.end = Some(End::Failed);

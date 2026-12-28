@@ -47,6 +47,8 @@ mod pixel_fonts;
 mod scrolling;
 mod songs;
 mod specimens;
+#[cfg(unix)]
+mod terminal;
 mod texts;
 
 /// A small game, which is there for one test.
@@ -93,6 +95,8 @@ fn window(game: Option<&Game>) -> Runtime<App> {
 /// None of these reads or writes the settings of whoever runs the tests.
 fn window_with(settings: Settings, file: Option<PathBuf>, game: Option<&Game>) -> Runtime<App> {
     let mut app = App::new(settings, file);
+    // Nor do they start the shell that somebody has, with all that it does.
+    app.terminal.program = cfg!(unix).then_some(&["/bin/sh"]);
     if let Some(game) = game {
         app.open_project(&game.0);
     }

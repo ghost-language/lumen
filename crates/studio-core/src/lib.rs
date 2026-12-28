@@ -19,6 +19,7 @@ mod project;
 mod run;
 mod settings;
 pub mod sprite;
+pub mod terminal;
 mod tree;
 pub mod wave;
 pub mod zip;

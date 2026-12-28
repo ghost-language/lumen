@@ -88,6 +88,10 @@ what it has to look like.
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
+- `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its
+  screen is `studio_core::terminal`'s to know, the only place that uses `alacritty_terminal`. `view/panels/terminal.rs`
+  draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A
+  test only ever starts `/bin/sh`, and `terminal.txt` is what is on the screen in a picture.
 - `new_tab.rs` is the page of a new tab, which stands in `Tabs` under a path that no file can have (`is_own`).
 - `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.

@@ -49,6 +49,7 @@ mod specimen;
 mod sprites;
 mod suggesting;
 mod tabs;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -106,6 +107,7 @@ fn main() {
         .chrome(chrome)
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
+        .on_ime(App::compose_in_terminal)
         // What is opened with the app in the Finder.
         .on_open_files(App::open_dropped)
         .on_focus(|app, has_focus, _| {

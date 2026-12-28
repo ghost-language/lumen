@@ -266,12 +266,23 @@ the open file, what is selected and the current errors, and shows each change to
 - Hugging Face and GitHub Copilot would allow a login too, once an app is registered with them.
 - Not in 1.0: images and music that are generated, and completions while somebody types.
 
+**A terminal in Lumen Studio. Built** ([panels.md](panels.md)): a panel beside the output, with the shell somebody has, in
+the folder of the game.
+
+- **What a terminal is comes from `alacritty_terminal`**, the crate that Alacritty and Zed stand on: it starts the shell
+  on all three systems, and knows what is on its screen. Doing that ourselves needs `unsafe`, which is forbidden here.
+  libghostty was looked at too. It needs Zig to build it and has no stable interface yet.
+- `studio_core::terminal` is the only place that uses it. It gives out a `Screen`, which is plain lines, colours and a
+  cursor, so another crate can take its place.
+- There is one terminal, and it ends with its game. Several of them, with tabs, can come later.
+
 ## 5. How it is put together
 
 ```
 the app               windows, panels, the Kit, input           → Rune
-  └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, and four of Rune's
-                                                                   small crates: PNG, JPEG, ZIP and JSON
+  └ studio-core       documents, tools, undo, commands, files   → std, ghost-lang, four of Rune's
+                                                                   small crates: PNG, JPEG, ZIP and JSON,
+                                                                   and alacritty_terminal for the terminal
   └ studio-chat       providers, keys, conversations and what they change → lumen-tools, and Rune's HTTP and JSON
   └ lumen-tools       what an AI can do with a game           → lumen, studio-core
   └ lumen             runs and draws the game, in a process of its own

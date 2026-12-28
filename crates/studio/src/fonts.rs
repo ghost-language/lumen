@@ -115,6 +115,12 @@ pub fn weights(family: &str) -> Vec<u16> {
     weights.filter(|it| !it.is_empty()).unwrap_or_else(|| vec![400])
 }
 
+/// Whether a font has bold letters. Those that come with the app have none.
+pub fn has_bold(family: &str) -> bool {
+    let is_own = [FAMILIES.0, FAMILIES.1].contains(&family);
+    !is_own && weights(family).iter().any(|it| *it >= 600)
+}
+
 /// What a weight is called.
 pub fn weight_name(weight: u16) -> &'static str {
     match weight {

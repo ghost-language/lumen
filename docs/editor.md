@@ -44,6 +44,7 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘B | Toggle the left sidebar |
 | ⌘I | Toggle the right sidebar |
 | ⌘J | Toggle the bottom panel |
+| ⌃` | Show or hide the [terminal](panels.md) |
 | ⌘E | Toggle between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
