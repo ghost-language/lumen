@@ -6,7 +6,8 @@ use std::ops::Range;
 
 use rune::text::measure;
 use rune::{
-    Color, Cursor, El, GrowthSpec, Icon, ScrollSpec, Span, TextStyle, Tx, col, el, icon, row, text,
+    Align, Color, Cursor, El, GrowthSpec, Icon, PointerEvent, ScrollSpec, Side, Span, TextStyle,
+    Tx, col, el, icon, row, text,
 };
 use rune_kit::{Markdown, MarkdownStyle, ScrollBar};
 use studio_core::code::{self, Meaning, Sort};
@@ -34,6 +35,8 @@ const CARD_LEAST: f32 = 200.0;
 /// How far what is in a card is from its edge.
 const INSIDE: f32 = 12.0;
 const GAP: f32 = 6.0;
+/// How far a card stays from the edges of the window.
+const MARGIN: f32 = 8.0;
 /// How tall what is said is under the list.
 const WITHIN: f32 = 150.0;
 /// How tall what is said of a name is at most.
@@ -94,58 +97,105 @@ fn floats(it: El, look: &Look) -> El {
     shadows.into_iter().fold(it, El::box_shadow)
 }
 
+/// The key of the layer that such a card is in. It is over the whole window, so no panel cuts it off.
+pub const OVER_ALL: &str = "over-all";
+
+/// The layer itself.
+pub fn layer() -> El {
+    el().key(OVER_ALL).absolute(0.0, 0.0).size(0.0, 0.0).overlay_target(OVER_ALL)
+}
+
 /// Where something goes that is about a place in the text: under its line, or over it if there
 /// is more room.
 struct Spot {
-    x: f32,
-    /// Where the line begins and ends.
-    line: [f32; 2],
+    /// Where the place is in the text.
+    place: [f32; 2],
+    tall: f32,
+    /// Where the left side of the card is in the window.
+    left: f32,
     is_over: bool,
+    /// Whether the line is seen. Nothing is said about one that was scrolled away.
+    is_seen: bool,
+    page: String,
+    pane: u32,
 }
 
 impl Spot {
-    fn hold(&self, key: &str, wide: f32, it: El) -> El {
-        let edge = if self.is_over { self.line[0] - GAP } else { self.line[1] + GAP };
-        let (top, bottom) = if self.is_over { (None, Some(0.0)) } else { (Some(0.0), None) };
+    /// Marks the place, and has the card go with it.
+    fn hold(&self, key: &str, it: El) -> El {
+        if !self.is_seen {
+            return el();
+        }
+        let key = format!("{key} of {}", self.page);
+        let side = if self.is_over { Side::Top } else { Side::Bottom };
+        let pane = self.pane;
         // It comes and goes while somebody types, so it never lags behind the letters.
-        let it = at_once(it).instant_changes().pin(Some(0.0), top, None, bottom);
-        // Nothing is as tall as this, and what is in it goes up or down from here.
-        let room = el().key(key).pin(Some(self.x), Some(edge), None, None).size(wide, 0.0);
-        at_once(room).instant_changes().child(it)
+        let it = at_once(it)
+            .instant_changes()
+            .anchored(key.clone(), side, Align::Start, GAP)
+            .anchored_flip(false)
+            .anchored_flip_align(false)
+            .anchored_margin(MARGIN)
+            // It isn't over its page alone, but a press on it is one on that page.
+            .on_any_press(move |app: &mut App, _, at: PointerEvent, tx: &mut Tx| {
+                if (0.0..at.w).contains(&at.x) && (0.0..at.h).contains(&at.y) {
+                    app.press_page(pane, tx);
+                }
+            });
+        let [x, y] = self.place;
+        let mark = el().key(key).pin(Some(x), Some(y), None, None).size(0.0, self.tall);
+        at_once(mark).instant_changes().portal(OVER_ALL, it)
     }
 }
 
-/// The room there is, and what is seen of the text.
+/// Where the text is in the window, and how much of it is seen.
 pub struct Room {
-    pub wide: f32,
+    pub window: [f32; 2],
+    /// Where the text begins in the window, if it isn't scrolled.
+    pub from: [f32; 2],
     pub tall: f32,
+    /// How tall a line of it is.
+    pub line: f32,
+    /// How far it is scrolled sideways.
+    pub across: f32,
+}
+
+impl Room {
+    /// How wide something can be.
+    fn wide(&self) -> f32 {
+        self.window[0] - 2.0 * MARGIN
+    }
 }
 
 fn spot(
+    app: &App,
     editor: &TextEditor,
     layout: &Layout,
     at: usize,
     room: &Room,
     [wide, tall]: [f32; 2],
     is_over_first: bool,
-    look: &Look,
 ) -> Spot {
     let [x, y] = layout.position_for_byte(at.min(editor.text().len()));
-    let (x, top) = (PAD[0] + x, PAD[1] + y);
-    let height = look.code.line_height;
-    // Where the line is in what is seen.
-    let seen = top - editor.top.get() as f32 * height;
-    let (over, under) = (seen - GAP, room.tall - seen - height - GAP);
+    let (x, y) = ((PAD[0] + x).max(room.across), PAD[1] + y);
+    let height = room.line;
+    // Where the line is in what is seen, and in the window.
+    let seen = y - editor.top.get() as f32 * height;
+    let line = room.from[1] + seen;
+    let over = line - GAP - MARGIN;
+    let under = room.window[1] - line - height - GAP - MARGIN;
     let is_over =
         if is_over_first { over >= tall || over > under } else { under < tall && over > under };
-    let x = if x + wide <= room.wide {
-        x
-    } else if x < room.wide {
-        (room.wide - wide).max(PAD[0])
-    } else {
-        (x - wide).max(PAD[0])
-    };
-    Spot { x, line: [top, top + height], is_over }
+    let most = room.window[0] - wide - MARGIN;
+    Spot {
+        place: [x, y],
+        tall: height,
+        left: (room.from[0] + x - room.across).min(most).max(MARGIN),
+        is_over,
+        is_seen: seen > -height && seen < room.tall,
+        page: app.tabs.scope(),
+        pane: app.tabs.here(),
+    }
 }
 
 /// Everything there is to be seen now.
@@ -159,23 +209,23 @@ pub fn all(
 ) -> Vec<El> {
     let mut found = Vec::new();
     if let Some(it) = app.renaming_card() {
-        let wide = renaming::WIDE.min(room.wide);
-        let spot = spot(editor, layout, it.from, room, [wide, renaming::TALL], false, look);
-        found.push(spot.hold("rename-spot", wide, floats(renaming::card(app, it, look), look)));
+        let wide = renaming::WIDE.min(room.wide());
+        let spot = spot(app, editor, layout, it.from, room, [wide, renaming::TALL], false);
+        found.push(spot.hold("rename-spot", floats(renaming::card(app, it, look), look)));
         return found;
     }
     if let Some((it, colored)) = app.picking_now() {
-        let size = [picking::WIDE.min(room.wide), picking::TALL];
-        let spot = spot(editor, layout, colored.range.start, room, size, false, look);
+        let size = [picking::WIDE.min(room.wide()), picking::TALL];
+        let spot = spot(app, editor, layout, colored.range.start, room, size, false);
         let card = floats(picking::card(it, colored.color, look), look);
-        found.push(spot.hold("picking-spot", size[0], card));
+        found.push(spot.hold("picking-spot", card));
         return found;
     }
     if let Some((at, chosen)) = app.fix_menu() {
-        let size = [fixing::WIDE.min(room.wide), fixing::tall(app.fixes_of(at).len())];
-        let spot = spot(editor, layout, at, room, size, false, look);
+        let size = [fixing::WIDE.min(room.wide()), fixing::tall(app.fixes_of(at).len())];
+        let spot = spot(app, editor, layout, at, room, size, false);
         let menu = fixing::menu(app, at, chosen, size[0], look);
-        found.push(spot.hold("fixes-spot", size[0], floats(menu, look)));
+        found.push(spot.hold("fixes-spot", floats(menu, look)));
         return found;
     }
     let names = app.names();
@@ -183,7 +233,7 @@ pub fn all(
         found.push(list(app, editor, it, layout, room, look));
     }
     if let Some(it) = app.call() {
-        let spot = spot(editor, layout, it.at, room, [CARD_WIDE, 60.0], true, look);
+        let spot = spot(app, editor, layout, it.at, room, [CARD_WIDE, 60.0], true);
         // They are never on each other: the list is under the line, unless there is no room.
         if names.is_none() || spot.is_over {
             found.push(call(&it.meaning, it.argument, &spot, look));
@@ -202,8 +252,8 @@ pub fn all(
             wide = wide.max(wide_of(&declared(it), CODE)).max(wide_of(&it.about, ABOUT));
             wide = wide.max(it.import.as_ref().map_or(0.0, |it| wide_of(it, SMALL) + 18.0));
         }
-        let wide = (wide + 2.0 * INSIDE + 2.0).clamp(CARD_LEAST, CARD_WIDE).min(room.wide);
-        let spot = spot(editor, layout, from, room, [wide, 120.0], true, look);
+        let wide = (wide + 2.0 * INSIDE + 2.0).clamp(CARD_LEAST, CARD_WIDE).min(room.wide());
+        let spot = spot(app, editor, layout, from, room, [wide, 120.0], true);
         let wrong = wrong.map(|it| {
             row()
                 .key("wrong")
@@ -235,7 +285,7 @@ pub fn all(
             .children(it.meaning.as_ref().and_then(|it| leads(app, it, look)))
             .on_hover_change(|app: &mut App, is_on, tx| app.point_at_card(is_on, tx))
             .scroll_bar_styled(look.bar());
-        found.push(spot.hold("card-spot", wide, floats(card, look)));
+        found.push(spot.hold("card-spot", floats(card, look)));
     }
     found
 }
@@ -376,9 +426,10 @@ fn list(
 ) -> El {
     let shown = names.found.len().min(ROWS);
     let tall = shown as f32 * ROW + 2.0 * INSET;
-    let spot = spot(editor, layout, names.from, room, [LIST, tall], false, look);
-    let is_right = spot.x + LIST + GAP + MORE <= room.wide;
-    let has_room = is_right || spot.x >= MORE + GAP;
+    let wide = LIST.min(room.wide());
+    let spot = spot(app, editor, layout, names.from, room, [wide, tall], false);
+    let is_right = spot.left + wide + GAP + MORE + MARGIN <= room.window[0];
+    let has_room = is_right || spot.left >= MORE + GAP + MARGIN;
     let (again, count) = (Look::of(look.is_dark), names.found.len());
     let rows = col()
         .key("name-rows")
@@ -400,7 +451,7 @@ fn list(
         );
     let list = col()
         .key("names")
-        .w(LIST)
+        .w(wide)
         .h(tall)
         .scroll(ScrollSpec::default())
         .scroll_margin(INSET)
@@ -420,7 +471,7 @@ fn list(
             .children(leads(app, it, look))
             .scroll_bar_styled(look.bar());
         // It is on the side that has the room.
-        let left = if is_right { LIST + GAP } else { -(MORE + GAP) };
+        let left = if is_right { wide + GAP } else { -(MORE + GAP) };
         let (top, bottom) = if spot.is_over { (None, Some(0.0)) } else { (Some(0.0), None) };
         floats(card, look).pin(Some(left), top, None, bottom)
     });
@@ -437,11 +488,11 @@ fn list(
     });
     let rule = within.is_some().then(|| look.rule());
     let card = if spot.is_over {
-        col().w(LIST).children(within).children(rule).child(list)
+        col().w(wide).children(within).children(rule).child(list)
     } else {
-        col().w(LIST).child(list).children(rule).children(within)
+        col().w(wide).child(list).children(rule).children(within)
     };
-    spot.hold("names-spot", LIST, floats(card, look).children(more))
+    spot.hold("names-spot", floats(card, look).children(more))
 }
 
 fn entry(names: &Names, at: usize, look: &Look) -> El {
@@ -517,5 +568,5 @@ fn call(meaning: &Meaning, argument: usize, spot: &Spot, look: &Look) -> El {
         .gap(4.0)
         .child(text(words).font(CODE).color(look.soft).spans(spans))
         .children(about);
-    spot.hold("call-spot", CARD_WIDE, floats(card, look))
+    spot.hold("call-spot", floats(card, look))
 }

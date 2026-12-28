@@ -4,6 +4,8 @@ Edit programs, shaders, data and the source of Markdown files. Press ⌘E to swi
 file's preview and its source. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥, unless the
 table below says otherwise.
 
+Files up to 50 MB can be opened. Those over 1 MB are shown without syntax highlighting.
+
 ## Problems
 
 Ghost checks your code as you type, without saving or running it.
@@ -102,6 +104,9 @@ If several lines are selected, the search is limited to them. The dotted button 
 
 Press ⇧⌘F to search the code, Markdown and data files of the game. Unsaved changes are included.
 Sprites, images, sounds, maps and tilesets aren't searched.
+
+To search one folder, right-click it in the *Files* panel and choose *Find in Folder…*. The folder is shown below the
+field. Click its **×** to search the whole game again.
 
 Click a result to open it, or press Enter and ⇧Enter to step through them. Click a file to collapse its
 results.

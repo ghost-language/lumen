@@ -124,8 +124,7 @@ pub struct App {
     pub tab_menu: Option<(String, PointerPress)>,
     /// The pictures of the page of Markdown that is open.
     pub pictures: Pictures,
-    pub is_order_open: bool,
-    pub is_new_open: bool,
+    pub is_more_open: bool,
     /// The file that is to be seen in the list of files.
     reveal: Option<String>,
     /// The folders that are open in the tree.
@@ -254,8 +253,7 @@ impl App {
     /// Closes the menus that commands are in, as nothing but the app knows that one was chosen.
     pub fn close_menus(&mut self) {
         self.is_menu_open = false;
-        self.is_new_open = false;
-        self.is_order_open = false;
+        self.is_more_open = false;
         self.tab_menu = None;
         self.explorer.menu = None;
         self.moving.menu = None;
@@ -301,8 +299,7 @@ impl App {
             field_menu: None,
             tab_menu: None,
             pictures: Pictures::new(),
-            is_order_open: false,
-            is_new_open: false,
+            is_more_open: false,
             reveal: None,
             folders: HashSet::new(),
             is_menu_open: false,
@@ -1816,6 +1813,24 @@ pub const SCENES: &[Scene] = &[
         let spot = explorer::Spot::file(&first.unwrap_or_default());
         app.explorer.menu = Some((spot, PointerPress { x: 90.0, y: 150.0 }));
     }),
+    ("files-menu-folder", |app| {
+        app.sample_text(|_| {});
+        app.explorer.menu =
+            Some((explorer::Spot::folder("resources"), PointerPress { x: 90.0, y: 128.0 }));
+    }),
+    ("files-menu-new", |app| {
+        app.sample_text(|_| {});
+        app.explorer.menu =
+            Some((explorer::Spot::folder("resources"), PointerPress { x: 90.0, y: 128.0 }));
+        app.explorer.is_new_open = true;
+    }),
+    ("files-menu-empty", |app| {
+        app.sample_text(|_| {});
+        app.explorer.menu = Some((explorer::Spot::folder(""), PointerPress { x: 90.0, y: 580.0 }));
+    }),
+    ("files-kinds", |app| {
+        app.folders = app.project.iter().flat_map(|it| it.folders.clone()).collect();
+    }),
     ("files-chosen", |app| {
         app.sample_text(|_| {});
         app.sample_chosen();
@@ -1828,6 +1843,12 @@ pub const SCENES: &[Scene] = &[
     ("files-new", |app| {
         app.sample_text(|_| {});
         app.sample_naming("enemies/slime");
+    }),
+    ("files-new-empty", |app| {
+        app.sample_text(|_| {});
+        app.explorer.choice.at = app.listed().first().cloned();
+        app.explorer.choice.has_keys = true;
+        app.sample_naming("");
     }),
     ("files-taken", |app| {
         app.sample_text(|_| {});
@@ -1915,6 +1936,27 @@ pub const SCENES: &[Scene] = &[
         });
     }),
     ("text-names", |app| app.sample_suggesting("let step = ", "    this.wa", Ask::Names)),
+    ("text-names-last", |app| {
+        app.sample_text(|it| {
+            it.set_text("let stories = [];\n\nfor (let story in st)\n");
+            let at = it.text().len() - 2;
+            it.set_carets(&[[at, at]]);
+            it.edit.focused = true;
+        });
+        app.suggest_now(Ask::Names);
+    }),
+    // At the right edge of the page, over what is beside it.
+    ("text-names-over", |app| {
+        app.sample_text(|it| {
+            it.set_text(
+                "import \"lumen:canvas\";\n\nlet title = \"The one with the long name\" + canvas.g\n",
+            );
+            let at = it.text().len() - 1;
+            it.set_carets(&[[at, at]]);
+            it.edit.focused = true;
+        });
+        app.suggest_now(Ask::Names);
+    }),
     ("text-module", |app| app.sample_suggesting("let step = ", "    canvas.", Ask::Names)),
     ("text-import", |app| {
         app.sample_suggesting("let step = ", "    let town = new Ma", Ask::Names);
@@ -2154,6 +2196,11 @@ pub const SCENES: &[Scene] = &[
         }
         app.show("player.gs");
     }),
+    ("tab-menu", |app| {
+        app.sample_text(|_| {});
+        let path = app.opened().map(|it| it.file.path.clone()).unwrap_or_default();
+        app.tab_menu = Some((path, PointerPress { x: 290.0, y: 60.0 }));
+    }),
     ("split-docs", |app| {
         app.show("player.gs");
         app.show_beside("README.md", Edge::Right);
@@ -2185,6 +2232,10 @@ pub const SCENES: &[Scene] = &[
     }),
     ("search", |app| app.search_for("player", None)),
     ("search-replace", |app| app.search_for("sheet", Some("picture"))),
+    ("search-folder", |app| {
+        app.searching.folder = Some("resources".to_owned());
+        app.search_for("tile", None);
+    }),
     ("search-done", |app| {
         app.search_for("picture", Some("sheet"));
         app.searching.done =
@@ -2216,7 +2267,7 @@ pub const SCENES: &[Scene] = &[
         app.settings.is_by_type = true;
         app.show(".png");
     }),
-    ("order", |app| app.is_order_open = true),
+    ("files-more", |app| app.is_more_open = true),
     ("sound", |app| app.show(".wav")),
     ("menu", |app| app.is_menu_open = true),
     ("welcome", |app| {

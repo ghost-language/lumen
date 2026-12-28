@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rune::{ClipboardContent, Key, KeyEvent, Tx};
+use rune::{Chord, ClipboardContent, Key, KeyEvent, Tx};
 use studio_core::{Move, Panel, Row, folders_of};
 
 use crate::app::App;
@@ -284,7 +284,16 @@ impl App {
         // What was pressed to see it goes on hearing its own keys: Space plays the sound.
         let is_seen = self.seen_file().as_ref() == Some(spot) && self.text().is_none();
         let hears = is_seen && !self.explorer.choice.is_passed;
+        let is = |keys: &str| Chord::parse(keys).is_ok_and(|it| it.matches_tx(key, tx));
+        let reveal = if is_mac { "mod+alt+r" } else { "alt+shift+r" };
         let act = match &key.key {
+            _ if is("ctrl+enter") => FileAct::Beside,
+            _ if is(reveal) => FileAct::Reveal,
+            _ if is("alt+shift+f") => {
+                let folder = Spot::folder(spot.inside());
+                FileAct::FindIn.run(self, &[folder], tx);
+                return true;
+            }
             Key::Down if held && is_mac => {
                 self.open_row(spot, tx);
                 return true;

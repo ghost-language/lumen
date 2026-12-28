@@ -10,12 +10,13 @@ use studio_core::code::{Entry, fit};
 use studio_core::docs::Spot;
 use studio_core::{File, rank};
 
-use super::panels::files::{icon_of, name_of};
+use super::panels::files::name_of;
 use super::{docs as pages, suggesting};
 use crate::app::{App, Over};
 use crate::commands::Command;
 use crate::docs::SOUGHT;
 use crate::icons;
+use crate::kinds;
 use crate::new_tab;
 use crate::parts::line;
 use crate::tabs::Shown;
@@ -471,10 +472,14 @@ fn themed(theme: &'static Theme, is_chosen: bool, app: &App, look: &Look) -> El 
 }
 
 pub fn entry(app: &App, found: &Found, is_chosen: bool, look: &Look) -> El {
-    let (image, name, more, keys) = match found {
-        Found::Command(it) => (it.icon(), it.name(app).to_owned(), String::new(), it.keys()),
-        Found::File(it) => (icon_of(it), it.name().to_owned(), it.folder().to_owned(), None),
-        Found::Game(it) => (&icons::GAME, name_of(it), "Game".to_owned(), None),
+    let tile = |image| look.tile(icon(image, 13.0).color(look.soft));
+    let (tile, name, more, keys) = match found {
+        Found::Command(it) => (tile(it.icon()), it.name(app).to_owned(), String::new(), it.keys()),
+        Found::File(it) => {
+            let tile = look.tile(kinds::of(it).drawn(13.0, look));
+            (tile, it.name().to_owned(), it.folder().to_owned(), None)
+        }
+        Found::Game(it) => (tile(&icons::GAME), name_of(it), "Game".to_owned(), None),
         Found::Doc(spot) => return said(*spot, is_chosen, app, look),
         Found::Theme(theme) => return themed(theme, is_chosen, app, look),
         Found::Name(at, all) => return declared(app, found, &all[*at], is_chosen, look),
@@ -490,7 +495,7 @@ pub fn entry(app: &App, found: &Found, is_chosen: bool, look: &Look) -> El {
         .gap(10.0)
         .radius(CONTROL)
         .items_center()
-        .child(look.tile(image))
+        .child(tile)
         .child(line(&name, BODY, look.ink))
         .child(el().grow(1.0).min_w(8.0))
         .child(line(&more, SMALL, look.faint));

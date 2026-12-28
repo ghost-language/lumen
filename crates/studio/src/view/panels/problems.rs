@@ -6,9 +6,9 @@ use studio_core::code::Problem;
 use studio_core::print::{Part, Place};
 
 use super::Inside;
-use super::files::icon_at;
 use crate::app::App;
 use crate::icons;
+use crate::kinds;
 use crate::parts::line;
 use crate::theme::*;
 
@@ -48,14 +48,13 @@ pub fn problems(app: &App, look: &Look) -> Inside {
 
 /// The file that those under it are in.
 fn file(app: &App, path: &str, count: usize, look: &Look) -> El {
-    let image = icon_at(app, path);
     row()
         .w_full()
         .h(26.0)
         .px(8.0)
         .gap(8.0)
         .items_center()
-        .child(icon(image, 14.0).color(look.soft).a11y_hidden())
+        .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(path, TITLE, look.ink))
         .child(text(count.to_string()).font(SMALL).color(look.faint))
 }

@@ -39,6 +39,7 @@ use crate::windows::Beside;
 mod chat;
 mod docs;
 mod explorer;
+mod large;
 mod maps;
 mod motion;
 mod panels;

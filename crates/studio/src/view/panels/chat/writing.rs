@@ -15,9 +15,10 @@ use super::{IN, models};
 use crate::app::App;
 use crate::chatting::{Attached, FIELD, Menu as Shown, Offer, path_of};
 use crate::icons;
+use crate::kinds;
 use crate::parts::line;
 use crate::theme::*;
-use crate::view::panels::files::{Carried, icon_at};
+use crate::view::panels::files::Carried;
 use crate::view::tabs::Held;
 
 pub fn writing(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
@@ -276,14 +277,15 @@ fn add(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
 fn attached(app: &App, look: &Look) -> Option<El> {
     let chat = &app.chatting;
     let mut chips = Vec::new();
+    let mark = |image| icon(image, 12.0).color(look.muted).a11y_hidden();
     if let Some(open) = app.open_for_chat() {
         let is_out = chat.leaves_open_out;
         let color = if is_out { look.faint } else { look.soft };
         let name = open.name();
         let (image, help) = if is_out {
-            (&icons::EYE_OFF, "Not included. Click to include the open file")
+            (mark(&icons::EYE_OFF), "Not included. Click to include the open file")
         } else {
-            (icon_at(app, &open.path), "Open file. Click to leave it out")
+            (kinds::at(app, &open.path).drawn(12.0, look), "Open file. Click to leave it out")
         };
         chips.push(
             chip(image, &name, color, look)
@@ -300,10 +302,11 @@ fn attached(app: &App, look: &Look) -> Option<El> {
     }
     for (at, it) in chat.attached.iter().enumerate() {
         let image = match it {
-            Attached::File(path) | Attached::Lines { path, .. } => icon_at(app, path),
-            Attached::Problems => &icons::PROBLEM,
-            Attached::Report(_) => &icons::PROBLEM,
-            Attached::Picture(..) => &icons::PICTURE,
+            Attached::File(path) | Attached::Lines { path, .. } => {
+                kinds::at(app, path).drawn(12.0, look)
+            }
+            Attached::Problems | Attached::Report(_) => mark(&icons::PROBLEM),
+            Attached::Picture(..) => mark(&icons::PICTURE),
         };
         let name = it.name();
         let remove = row()
@@ -327,7 +330,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
     is_any.then(|| row.children(chips))
 }
 
-fn chip(image: &'static rune::Icon, name: &str, color: rune::Color, look: &Look) -> El {
+fn chip(image: El, name: &str, color: rune::Color, look: &Look) -> El {
     row()
         .h(22.0)
         .px(6.0)
@@ -336,7 +339,7 @@ fn chip(image: &'static rune::Icon, name: &str, color: rune::Color, look: &Look)
         .max_w(220.0)
         .radius(ROUND)
         .border(1.0, look.line)
-        .child(icon(image, 12.0).color(look.muted).a11y_hidden())
+        .child(image)
         .child(line(name, SMALL, color))
 }
 
@@ -344,12 +347,13 @@ fn chip(image: &'static rune::Icon, name: &str, color: rune::Color, look: &Look)
 fn offered(app: &App, offers: &[Offer], look: &Look) -> El {
     let chosen = app.chatting.offered.min(offers.len() - 1);
     let rows = offers.iter().enumerate().map(|(at, it)| {
+        let mark = |image| icon(image, 13.0).color(look.muted).a11y_hidden();
         let image = match it {
-            Offer::File(path) => icon_at(app, path),
-            Offer::Selection => &icons::WITHIN,
-            Offer::Problems => &icons::PROBLEM,
-            Offer::Clear => &icons::NEW_CHAT,
-            Offer::Compact => &icons::FOLD_ALL,
+            Offer::File(path) => kinds::at(app, path).drawn(13.0, look),
+            Offer::Selection => mark(&icons::WITHIN),
+            Offer::Problems => mark(&icons::PROBLEM),
+            Offer::Clear => mark(&icons::NEW_CHAT),
+            Offer::Compact => mark(&icons::FOLD_ALL),
         };
         let is_it = at == chosen;
         let taken = it.clone();
@@ -366,7 +370,7 @@ fn offered(app: &App, offers: &[Offer], look: &Look) -> El {
             .radius(ROUND)
             .fill(if is_it { look.select } else { rune::Color::TRANSPARENT })
             .hover(look.hover)
-            .child(icon(image, 13.0).color(look.muted).a11y_hidden())
+            .child(image)
             .child(text(it.name().to_owned()).font(BODY).color(look.ink))
             .child(row().grow(1.0).w(0.0).child(line(it.about(), SMALL, look.muted)))
             .on_press(move |app: &mut App, tx: &mut Tx| app.take_offer(&taken, tx))
@@ -474,7 +478,7 @@ fn file(app: &App, it: &FileDiff, is_idle: bool, look: &Look) -> El {
         .hover(look.hover)
         .hover_group_pointer()
         .on_press(move |app: &mut App, tx: &mut Tx| app.show_changes(Some(&shown), tx))
-        .child(icon(icon_at(app, &path), 13.0).color(look.muted).a11y_hidden())
+        .child(kinds::at(app, &path).drawn(13.0, look))
         .child(row().shrink().min_w(0.0).child(line(&path, SMALL, look.ink)))
         .child(counts(it.additions(), it.deletions(), look))
         .child(el().grow(1.0))

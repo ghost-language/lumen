@@ -1,5 +1,6 @@
-//! The icons, which are Lucide's. The logos of systems are from Simple Icons. `sun` is the logo of
-//! Lumen, and is used for nothing else.
+//! The icons, which are Lucide's. The logos of systems and of Markdown are from Simple Icons. `sun` is
+//! the logo of Lumen, and is used for nothing else. `ghost-mark` is that of Ghost, as it is drawn
+//! everywhere, and stands for its code.
 
 use rune::Icon;
 
@@ -23,6 +24,7 @@ icons! {
     BOOKMARK = "bookmark";
     BOTH = "squares-intersect";
     BOX = "box";
+    BRACES = "braces";
     BRACKETS = "brackets";
     BRUSH = "paintbrush";
     BUCKET = "paint-bucket";
@@ -42,6 +44,7 @@ icons! {
     CLEAR = "eraser";
     CLOSE = "x";
     CODE = "file-text";
+    COLLAPSE = "copy-minus";
     COLORS = "palette";
     COLUMNS = "columns-2";
     COME_BACK = "corner-up-left";
@@ -54,7 +57,6 @@ icons! {
     CROP = "crop";
     CURVE = "spline";
     CUT = "scissors";
-    DATA = "file-braces";
     DELETE = "trash-2";
     DIAMOND = "diamond";
     DOWN = "arrow-down";
@@ -81,6 +83,8 @@ icons! {
     FUNCTION = "square-function";
     GAME = "gamepad-2";
     GENERAL = "sliders-horizontal";
+    GHOST = "ghost-mark";
+    GIT = "git-branch";
     GO_ON = "corner-up-right";
     GRADIENT = "blend";
     GRID = "grid-3x3";
@@ -99,6 +103,7 @@ icons! {
     LASSO = "lasso";
     LAST = "skip-forward";
     LEFT = "arrow-left";
+    LICENSE = "scale";
     LINE = "slash";
     LINUX = "brand-linux";
     LIST = "list-filter";
@@ -108,6 +113,7 @@ icons! {
     LOGO = "sun";
     LOOP = "repeat";
     MAP = "map";
+    MARKDOWN = "brand-markdown";
     MERGE = "arrow-down-to-line";
     MINUS = "minus";
     MIRROR = "flip-horizontal";
@@ -160,6 +166,7 @@ icons! {
     SELECT_ONE = "square-dashed-mouse-pointer";
     SELECT_POLYGON = "lasso-select";
     SETTINGS = "settings";
+    SHADER = "blend";
     SHAPES = "shapes";
     SIDE_BOTTOM = "panel-bottom";
     SIDE_LEFT = "panel-left";
@@ -171,12 +178,14 @@ icons! {
     SOUND = "audio-lines";
     SOURCE = "code";
     SPRAY = "spray-can";
+    SPRITE = "chess-queen";
     SQUARE = "square";
     STAMP = "stamp";
     STEP_BACK = "step-back";
     STEP_ON = "step-forward";
     STOP = "square";
     SWAP = "arrow-left-right";
+    TABLE = "table";
     TAG = "tag";
     TAKE = "squares-subtract";
     TEXT_SEARCH = "text-search";
@@ -188,6 +197,7 @@ icons! {
     UP_DOWN = "chevrons-up-down";
     VARIABLE = "variable";
     WAND = "wand-sparkles";
+    WAVE = "audio-waveform";
     WHOLE_WORD = "whole-word";
     WINDOWS = "brand-windows";
     WITHIN = "text-select";

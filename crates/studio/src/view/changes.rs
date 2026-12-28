@@ -5,10 +5,10 @@ use rune_kit::diff::{DiffLook, DiffView, FileStatus};
 use rune_kit::{Button, ButtonVariant};
 
 use super::panels::chat::counts;
-use super::panels::files::icon_at;
 use crate::app::App;
 use crate::chatting::path_of;
 use crate::icons;
+use crate::kinds;
 use crate::parts::line;
 use crate::theme::*;
 
@@ -86,7 +86,7 @@ fn file(app: &App, at: usize, is_folded: bool, look: &Look) -> El {
         .gap(8.0)
         .items_center()
         .child(icon(image, 12.0).color(look.muted).a11y_hidden())
-        .child(icon(icon_at(app, path), 14.0).color(look.soft).a11y_hidden())
+        .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(path, TITLE, look.ink))
         .children(state)
         .child(counts(it.additions(), it.deletions(), look))

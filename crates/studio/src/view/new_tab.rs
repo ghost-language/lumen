@@ -5,10 +5,10 @@ use rune::{El, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row
 use rune_kit::{FieldMetrics, Kit, Palette, ScrollBar, TextInput};
 
 use super::palette::{Found, choose, entry, found};
-use super::panels::files::icon_of;
 use crate::app::App;
 use crate::commands::Command;
 use crate::icons;
+use crate::kinds;
 use crate::new_tab::FIND;
 use crate::parts::line;
 use crate::theme::*;
@@ -26,7 +26,7 @@ const MOST: usize = 12;
 /// What can be made, with the colour of its tile.
 const MADE: [(Command, &str, &Icon, Solid); 8] = [
     (Command::NewFile, "File", &icons::CODE, BLUE),
-    (Command::NewSprite, "Sprite", &icons::PENCIL, ORANGE),
+    (Command::NewSprite, "Sprite", &icons::SPRITE, ORANGE),
     (Command::NewTiles, "Tileset", &icons::TILES, GREEN),
     (Command::NewMap, "Map", &icons::MAP, TEAL),
     (Command::NewSound, "Sound", &icons::SOUND, PURPLE),
@@ -177,7 +177,7 @@ fn offered(app: &App, look: &Look) -> El {
                 .gap(11.0)
                 .items_center()
                 .hover(look.hover)
-                .child(icon(icon_of(file), 15.0).color(look.soft).a11y_hidden())
+                .child(kinds::of(file).drawn(15.0, look))
                 .child(line(file.name(), BODY, look.ink))
                 .child(el().grow(1.0).min_w(8.0))
                 .child(line(file.folder(), SMALL, look.faint))

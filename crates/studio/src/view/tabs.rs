@@ -1,18 +1,16 @@
 //! The tabs of the files that are open, and what can be done with the one that is seen. They are
 //! at the top of the page and no wider than it: what has no room is scrolled to.
 
-use rune::{
-    El, Icon, PayloadDragOutcome, PointerPress, ScrollFade, TextStyle, Tx, col, el, icon, row,
-};
+use rune::{El, PayloadDragOutcome, PointerPress, ScrollFade, TextStyle, Tx, col, el, row};
 use rune_kit::{MenuItem, SegmentedControl, context_menu};
 use studio_core::Edge;
 
-use super::panels::files::icon_of;
 use super::{docs, preview};
 use crate::app::App;
 use crate::commands::Command;
 use crate::explorer::{FileAct, Spot};
 use crate::icons;
+use crate::kinds::{self, FileIcon};
 use crate::new_tab;
 use crate::parts::{AFTER_CLOSE, CLOSE, at_once, line};
 use crate::playing::PLACE;
@@ -105,14 +103,12 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         })
     };
     let here = app.tabs.here();
-    let beside = |name: &str, image, edge| {
+    let beside = |name: &str, edge| {
         let (path, to) = (path.clone(), To::Own { pane: here, edge });
-        MenuItem::new(name).icon(image).disabled(!app.can_put(&path, to)).on_select(
-            move |app: &mut App| {
-                app.tab_menu = None;
-                app.put_at(&path, to);
-            },
-        )
+        MenuItem::new(name).disabled(!app.can_put(&path, to)).on_select(move |app: &mut App| {
+            app.tab_menu = None;
+            app.put_at(&path, to);
+        })
     };
     let at = all.iter().position(|it| it.path() == path).unwrap_or_default();
     let is_seen = at == app.tabs.at();
@@ -136,15 +132,13 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .separator()
         .item(act("Keep Open", |app, path, _| app.tabs.keep(path)).disabled(is_kept))
         .separator()
-        .item(beside("Move Right", &icons::COLUMNS, Edge::Right))
-        .item(beside("Move Down", &icons::ROWS, Edge::Bottom));
+        .item(beside("Move Right", Edge::Right))
+        .item(beside("Move Down", Edge::Bottom));
     if path == PLACE {
-        menu = menu.item(
-            act("Move into New Window", |app, _, _| app.take_out_game(None)).icon(&icons::APP),
-        );
+        menu = menu.item(act("Move into New Window", |app, _, _| app.take_out_game(None)));
     }
     if app.tabs.is_split() {
-        menu = menu.item(Command::JoinPages.item(app));
+        menu = menu.item(Command::JoinPages.plain(app));
     }
     if !is_own {
         let spot = [Spot::file(&path)];
@@ -155,8 +149,8 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
                 move |app: &mut App, tx: &mut Tx| app.add_to_chat(std::slice::from_ref(&path), tx)
             }))
             .separator()
-            .item(FileAct::CopyPath.item(&spot))
             .item(FileAct::CopyWholePath.item(&spot))
+            .item(FileAct::CopyPath.item(&spot))
             .separator()
             .item(FileAct::Rename.item(&spot))
             .item(FileAct::Reveal.item(&spot))
@@ -199,8 +193,9 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
         dot.key("unsaved").label("Unsaved").group_opacity(1.0, 0.0)
     });
     let close = el().size(CLOSE, CLOSE).children(dot).child(close);
+    let file_icon = kinds::of(file);
     let mut it = look
-        .tab(icon_of(file), name, color, is_seen, at == 0)
+        .tab(file_icon.image, name, file_icon.color_or(look, color), is_seen, at == 0)
         .key(key(&file.path))
         .label(path.to_owned())
         .help(format!("{path}{more}"))
@@ -217,7 +212,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
     }
     let is_game = file.path == PLACE;
     let [show, keep, shut, menu] = std::array::from_fn(|_| file.path.clone());
-    let (image, title, ghost) = (icon_of(file), title.to_owned(), Look::of(look.is_dark));
+    let (title, ghost) = (title.to_owned(), Look::of(look.is_dark));
     it.on_press(move |app: &mut App| app.go_to_tab(&show))
         .on_double_press(move |app: &mut App| app.tabs.keep(&keep))
         .on_middle_press(move |app: &mut App| app.close_file(&shut))
@@ -225,7 +220,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
             app.tab_menu = Some((menu.clone(), point));
         })
         .drag_payload(Held(file.path.clone()))
-        .drag_preview(move |_: &App| held(image, &title, &ghost))
+        .drag_preview(move |_: &App| held(file_icon, &title, &ghost))
         .on_payload_drag_end(move |app: &mut App, end, _| {
             app.moving.page = None;
             if let (true, PayloadDragOutcome::ReleasedOutside { screen }) = (is_game, end) {
@@ -235,9 +230,9 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
 }
 
 /// The tab that is held, as it follows the pointer.
-fn held(image: &'static Icon, name: &str, look: &Look) -> El {
+fn held(image: FileIcon, name: &str, look: &Look) -> El {
     let it = row().h(30.0).pl(10.0).pr(12.0).gap(7.0).items_center();
-    let it = it.child(icon(image, 14.0).color(look.ink));
+    let it = it.child(image.drawn(14.0, look));
     look.raise(it.child(line(name, BODY, look.ink)), CONTROL)
 }
 

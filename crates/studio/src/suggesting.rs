@@ -89,6 +89,12 @@ impl Names {
         // What fits as well stays in the order that Ghost gave it, the nearest first.
         found.sort_by_key(|it| (it.0, it.1));
         self.found = found.into_iter().map(|it| (it.1, it.2)).collect();
+        // Nobody needs to be told of a word that is there already, if nothing else fits.
+        if let [(only, _)] = self.found[..]
+            && adds_nothing(typed, &self.all[only])
+        {
+            self.found.clear();
+        }
         typed.clone_into(&mut self.typed);
         self.at = 0;
     }
@@ -750,6 +756,12 @@ impl App {
         });
         texts.collect()
     }
+}
+
+/// Whether choosing something would write only what is typed already.
+fn adds_nothing(typed: &str, meaning: &Meaning) -> bool {
+    let is_called = matches!(meaning.sort, Sort::Function | Sort::Method);
+    meaning.name == typed && meaning.import.is_none() && !is_called
 }
 
 /// Where what is typed begins: a name, or the path of an import.

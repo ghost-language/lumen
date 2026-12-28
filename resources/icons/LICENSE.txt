@@ -46,4 +46,8 @@ SOFTWARE.
 
 The logos whose names begin with `brand-` are from Simple Icons (https://simpleicons.org), which
 gives them to the public domain (CC0 1.0). They are trademarks of their owners, and only say
-which system a game is built for.
+which system a game is built for, or what is in a file.
+
+---
+
+`ghost-mark.svg` is the mark of Ghost, the language, from its own website. It is not a part of Lucide.

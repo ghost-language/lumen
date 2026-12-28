@@ -282,6 +282,63 @@ fn what_could_be_written_is_suggested() {
     wait_until(&mut window, "it was asked for", |app| app.names().is_some());
 }
 
+/// The list is all there under the last line too, where nothing else is, and can be pressed. A word
+/// that is there already isn't suggested.
+#[test]
+fn what_is_suggested_on_the_last_line_is_all_there() {
+    let (_game, mut window) = editing("suggested-last");
+    put_caret(&mut window, "new Player();");
+    type_words(&mut window, "\n\ns");
+    wait_until(&mut window, "there are names", |app| app.names().is_some());
+    let (last, name) = (4, names(&window)[4].clone());
+    press(&mut window, &format!("name {last}"));
+    assert!(window.state.names().is_none());
+    let text_now = text(&window).text();
+    assert!(text_now.trim_end().contains(&format!("\n\n{name}")), "{name}: {text_now}");
+
+    window.update(|app, _| app.text_mut().unwrap().set_text(PLAYER));
+    put_caret(&mut window, "new Player();");
+    type_words(&mut window, "\nne");
+    wait_until(&mut window, "there are names", |app| app.names().is_some());
+    assert_eq!(names(&window)[0], "new");
+    type_words(&mut window, "w");
+    assert!(names(&window).is_empty(), "{:?}", names(&window));
+}
+
+/// What is suggested at the right edge of a page goes over what is beside it, and is never beyond
+/// the window.
+#[test]
+fn what_is_suggested_goes_over_the_panels() {
+    let (_game, mut window) = editing("suggested-over");
+    let page = rect(&window, "code-room");
+    let right = page[0] + page[2];
+    assert!(right < 1200.0 - 100.0, "there is no side on the right: {page:?}");
+    put_caret(&mut window, "new Player();");
+    // As long as the page is wide, but for a few letters.
+    let editor = text(&window);
+    let layout = editor.layout.snapshot().unwrap();
+    let letter = layout.position_for_byte(1)[0] - layout.position_for_byte(0)[0];
+    let long = "a".repeat(((page[2] - 200.0) / letter) as usize - 12);
+    type_words(&mut window, &format!("\nlet b = '{long}"));
+    type_key(&mut window, Key::Right);
+    type_words(&mut window, " + p");
+    wait_until(&mut window, "there are names", |app| app.names().is_some());
+    settle(&mut window);
+    let list = rect(&window, "names");
+    assert!(list[0] + list[2] > right, "it ends before the page does: {list:?} in {page:?}");
+    assert!(list[0] + list[2] <= 1200.0 && list[1] + list[3] <= 760.0, "{list:?}");
+    // What sticks out is pressed like the rest of it.
+    let name = names(&window)[0].clone();
+    let [x, y, wide, tall] = rect(&window, "name 0");
+    let at = (x + wide - 10.0, y + tall / 2.0);
+    assert!(at.0 > right);
+    window.pointer_down(at.0, at.1);
+    window.pointer_up(at.0, at.1);
+    settle(&mut window);
+    assert!(window.state.names().is_none());
+    assert!(text(&window).text().contains(&format!(" + {name}")), "{}", text(&window).text());
+}
+
 /// A call says what it takes until it is left.
 #[test]
 fn a_call_says_what_it_takes() {
