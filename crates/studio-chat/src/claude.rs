@@ -59,8 +59,8 @@ const SHARED: [&str; 3] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 const NOT_THERE: &str = "can't find Claude Code on this computer. Get it at claude.com/claude-code, \
                          or say where the program is";
 /// What helps when nobody is signed in. It has its own page for that, and nobody else may ask.
-const NOT_IN: &str = "Claude Code isn't signed in. Run `claude` in a terminal, sign in there, and \
-                      try again";
+const NOT_IN: &str =
+    "Claude Code isn't signed in. Run `claude auth login` in a terminal, and try again";
 
 fn home() -> Option<PathBuf> {
     std::env::home_dir().filter(|it| !it.as_os_str().is_empty())
