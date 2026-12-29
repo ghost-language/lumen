@@ -32,7 +32,7 @@ fn command(window: &mut Runtime<App>, key: char, shift: bool) {
 }
 
 /// Makes a song or a sound through the dialog.
-fn made(game: &Game, what: Command, name: &str) -> Runtime<App> {
+pub(super) fn made(game: &Game, what: Command, name: &str) -> Runtime<App> {
     let settings = game.0.join(".settings/settings");
     let mut window = window_with(Settings::default(), Some(settings), Some(game));
     window.update(|app, tx| what.run(app, tx));
@@ -201,13 +201,11 @@ fn a_song_is_written() {
     type_key(&mut window, Key::Backspace);
     assert_eq!(notes(&window), []);
 
-    // The wheel goes to the lower keys, and back.
+    // Two fingers go to the lower keys, and back.
     window.pointer_move(at.0, at.1);
     let was = editor(&window).roll.at;
     let turn = |window: &mut Runtime<App>, dy: f32| {
-        let mut wheel = rune::WheelEvent::default();
-        (wheel.x, wheel.y, wheel.dy) = (at.0, at.1, dy);
-        window.wheel_event(wheel);
+        window.wheel_event(WheelEvent::new(0.0, dy).at(at.0, at.1).precise(true));
         settle(window);
     };
     turn(&mut window, -28.0);
@@ -291,7 +289,7 @@ fn clips_are_moved_and_come_again() {
         let clips = &editor(window).track().unwrap().clips;
         clips.iter().map(|it| (it.at, it.length)).collect()
     };
-    let size = editor(&window).lanes.size[0];
+    let size = editor(&window).lanes.size;
     let bar = BAR as f32 * size;
     let [left, top, ..] = rect(&window, "lanes");
     // The bass goes on to begin with the third bar.

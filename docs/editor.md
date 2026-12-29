@@ -48,10 +48,9 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘E | Toggle between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
-| ⌘+ and ⌘−, or + and − | Zoom an image, or change the size of code |
-| ⌘0, or 0 | Fit an image, or reset the size of code |
-| 1 | Show an image at its actual size |
-| Arrow keys | Pan an image |
+| ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
+| ⌘0 | Zoom to fit, or reset the size of code |
+| ⌥⌘0 | Actual size |
 
 ## Running a game
 

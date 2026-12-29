@@ -161,7 +161,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         }
         Content::Picture { pixels, .. } => match &shown.camera {
             Some(camera) => {
-                let picture = preview::picture(pixels, camera, look);
+                let picture = preview::picture(app, pixels, camera, look);
                 el().key(opened.file.path.clone()).w_full().h_full().child(picture)
             }
             None => el(),

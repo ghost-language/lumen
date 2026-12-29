@@ -13,13 +13,14 @@ use rune::{Color, Cx, Drag, El, Icon, Phase, Shape, Tx, col, el, icon, row, text
 use rune_kit::{Menu, MenuItem};
 
 use super::sprite::{FIELD, Number, bar, divider, number};
+use super::viewport::{self, Sight};
 use crate::app::App;
 use crate::icons;
 use crate::parts::line;
 use crate::song::make::{self, Sort};
 use crate::song::{Lower, SongEditor, Turned};
 use crate::theme::*;
-pub use arrange::HeldClip;
+pub use arrange::{HeldClip, LANE, tracks_key};
 use knob::knob;
 pub use roll::Held;
 
@@ -33,6 +34,8 @@ pub fn color_of(color: u8) -> Color {
 
 /// The least that is left of the arrangement when the lower part is pulled up.
 const LEAST: f32 = 96.0;
+/// A page that is less wide than this has fewer buttons over the notes.
+const NARROW: f32 = 720.0;
 
 /// A menu that opens from something, until something else is pressed.
 fn popup(app: &App, key: String, trigger: El) -> Menu {
@@ -97,8 +100,8 @@ pub fn page(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &m
     } else {
         let most = (room - 40.0 - LEAST - FIELD).max(150.0);
         let tall = app.song_art.tall.unwrap_or(room * 0.5).clamp(150.0, most);
-        page.child(arrange::arrangement(app, editor, look, layer))
-            .child(lower(app, editor, look, layer).h(tall))
+        page.child(arrange::arrangement(app, editor, look, cx, layer))
+            .child(lower(app, editor, look, cx, layer).h(tall))
     };
     page.child(status(app, editor, look))
 }
@@ -148,7 +151,7 @@ fn whole(editor: &SongEditor, look: &Look, accent: Color) -> El {
 }
 
 /// What is under the arrangement, with its two tabs.
-fn lower(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> El {
+fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
     let art = &app.song_art;
     let tab = |lower: Lower, name: &'static str, image: &'static Icon| {
         let is_it = art.lower == lower;
@@ -184,7 +187,11 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> El
         .child(line(name, SMALL, look.soft))
         .child(el().grow(1.0));
     let head = match art.lower {
-        Lower::Notes => head.children(roll::tools(app, editor, look, layer)),
+        Lower::Notes => {
+            let is_narrow = app.page_width() < NARROW;
+            let zoom = viewport::controls(&editor.roll, Sight::Notes, is_narrow, look);
+            head.children(roll::tools(app, editor, look, layer)).child(divider(look)).child(zoom)
+        }
         Lower::Instrument => head.children(device::head(app, editor, look, layer)),
     };
     let grip = el()
@@ -204,7 +211,7 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> El
             }
         });
     let inside = match art.lower {
-        Lower::Notes => roll::roll(app, editor, look),
+        Lower::Notes => roll::roll(app, editor, look, cx),
         Lower::Instrument => device::device(app, editor, look, color),
     };
     col().key("lower").w_full().min_h(0.0).child(grip).child(head).child(inside)

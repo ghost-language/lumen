@@ -102,9 +102,10 @@ what it has to look like.
   `song_act.rs` everything that can be done to one, with its keys and the piano of letters.
   `view/song.rs` draws it. Each part of an instrument is one picture (`view/song/screen.rs`) and exactly
   four knobs. That is on purpose: a new part has four as well, and a mixer or automation is too much.
-- `camera.rs` is how large a preview is drawn and which part of it is seen. It knows nothing
-  of Rune, and every editor that has something to zoom uses it. `view/preview.rs` gives it
-  the wheel, the drags, the keys and the buttons.
+- `camera.rs` is how large a preview is drawn and which part of it is seen, and `timeline.rs` the same for what goes by
+  in time, as notes do. Both are a `View`, and know nothing of Rune. `view/viewport.rs` gives every `View` the wheel, the
+  trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
+  is a `Sight` there, and hears nothing of a wheel by itself.
 - The colours of code come from `studio_core::code` for Ghost, which uses Ghost's own scanner,
   and from Rune's highlighter for the rest.
 - `text.rs` is a text that is open, a `TextEditor`: Rune's `TextEdit` holds the text, the carets and what

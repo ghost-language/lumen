@@ -68,10 +68,11 @@ use crate::terminal::Shell;
 use crate::text::TextEditor;
 use crate::text_act;
 use crate::themes::Theme;
+use crate::view;
 use crate::view::palette;
 use crate::view::panels::output;
 use crate::view::settings::Page;
-use crate::view::{self, preview};
+use crate::view::viewport::Sight;
 use crate::windows::{Beside, Windows};
 
 /// How wide the sides are to begin with, and how tall what is under the page is.
@@ -170,6 +171,9 @@ pub struct App {
     pub no_game: Option<String>,
     /// The files that are to be closed once it is said what becomes of their changes.
     pub closing: Option<Vec<String>>,
+    /// What the pointer is over that can be moved and drawn larger, beside what the page itself
+    /// shows, and the path of the file that was seen then.
+    pub pointed: Option<(Sight, String)>,
     /// How the tools for sprites are set, and those for maps.
     pub art: Art,
     pub map_art: MapArt,
@@ -335,6 +339,7 @@ impl App {
             start: Start::Player,
             no_game: None,
             closing: None,
+            pointed: None,
             art: Art::default(),
             map_art: MapArt::default(),
             song_art: SongArt::default(),
@@ -1388,7 +1393,7 @@ impl App {
         if self.tiles().is_some() && map_act::on_tiles_key(self, key, tx) {
             return true;
         }
-        self.camera_mut().is_some_and(|camera| preview::on_key(camera, key))
+        self.view_key(key, tx)
     }
 
     /// Shows the first file whose path ends so, for a picture of the window.

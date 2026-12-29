@@ -89,5 +89,5 @@ The preview depends on the open file:
 - **Markdown** is shown as a formatted page next to its source.
 - **Code** shows the image, sprite or map that is named closest to the cursor.
 
-Scroll to zoom and drag to pan. Click the zoom level to fit. The round button switches between a checkered, dark or
-light background.
+Drag to pan, or use the [controls that all views share](files.md#zoom-and-pan). The round button switches between a
+checkered, dark or light background.

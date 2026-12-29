@@ -43,6 +43,7 @@ mod suggesting;
 mod tabs;
 mod tiles;
 mod toolbar;
+pub mod viewport;
 
 use std::rc::Rc;
 

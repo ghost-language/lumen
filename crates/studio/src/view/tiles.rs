@@ -16,8 +16,8 @@ use super::field::field;
 use super::map::grip;
 use super::map::{act_button, values};
 use super::marks::{blocker, over, seen_line};
-use super::preview;
 use super::sprite::{FIELD, Number, bar, divider, number, srgb};
+use super::viewport::{self, Sight};
 use crate::app::App;
 use crate::camera::Camera;
 use crate::commands::Command;
@@ -818,11 +818,10 @@ fn canvas(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &Cx
                 app.change_tiles(|it, _, _| it.hover = None);
             }
         }))
-        .on_wheel(on_page(app, preview::wheel))
-        .on_magnify(on_page(app, preview::magnify))
         .child(ground.image_filter(ImageFilter::Nearest).key("picture"))
         .children(picture)
         .child(over(marks));
+    let stage = viewport::listen(stage, app, Sight::Page);
     el().key(format!("canvas {}", app.shown_path())).w_full().h_full().child(stage)
 }
 
@@ -974,23 +973,11 @@ fn painted(mut shape: Shape, editor: &TilesEditor, place: &impl Fn(u32) -> [f32;
 }
 
 fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
-    let button = tx.button();
-    let is_space = app.art.is_space;
-    let Some(camera) = app.camera_mut() else { return };
-    if matches!(drag.phase, Phase::Down) {
-        drag.data = f32::from(u8::from(button == PointerButton::Middle || is_space));
-    }
-    if drag.data > 0.0 {
-        match drag.phase {
-            Phase::Down => camera.hold(),
-            Phase::Up => {
-                camera.pull(if drag.cancelled() { [0.0; 2] } else { [drag.dx, drag.dy] });
-                camera.let_go();
-            }
-            _ => camera.pull([drag.dx, drag.dy]),
-        }
+    if viewport::pan(app, Sight::Page, drag, tx) {
         return;
     }
+    let button = tx.button();
+    let Some(camera) = app.camera() else { return };
     let to = at(camera, [drag.x, drag.y]);
     app.change_tiles(|editor, tools, _| {
         editor.hover = Some(to);

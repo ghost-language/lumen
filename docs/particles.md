@@ -9,7 +9,7 @@ The effect plays while you edit it, drawn the way a game draws it. The buttons a
 ## The preview
 
 Drag the circle to move the emitter, which shows how the effect looks when it follows something. Drag anywhere else to
-pan, and scroll or pinch to zoom. The button at the top right changes the background.
+pan. Zooming works [as everywhere](files.md#zoom-and-pan). The button at the top right changes the background.
 
 If *Rate* is 0, the effect is a single burst, and the preview repeats it.
 

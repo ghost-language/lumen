@@ -16,7 +16,7 @@ use crate::camera::Camera;
 use crate::pages::on_page;
 use crate::theme::*;
 use crate::view::marks::{Seen, ants, grid, over, seen_line};
-use crate::view::preview;
+use crate::view::viewport::{self, Sight};
 
 /// From when on the pixels have lines between them.
 const GRID_FROM: f32 = 8.0;
@@ -61,9 +61,8 @@ pub fn canvas(app: &App, editor: &Editor, camera: &Camera, look: &Look, cx: &Cx<
             if let Some(editor) = app.sprite_mut().filter(|_| !is_over) {
                 editor.hover = None;
             }
-        }))
-        .on_wheel(on_page(app, preview::wheel))
-        .on_magnify(on_page(app, preview::magnify));
+        }));
+    stage = viewport::listen(stage, app, Sight::Page);
     // The tiles around it are the same picture.
     let again = &art.tools.again;
     // In a sheet each tile goes on by itself, which is seen in the corner.
@@ -182,7 +181,7 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
         let is_picking = tool == Tool::Picker
             || mods.alt && (tool.has_brush() || matches!(tool, Tool::Fill | Tool::Gradient));
         drag.data = match tool {
-            _ if button == PointerButton::Middle || art.is_space => PANS,
+            _ if viewport::is_pan(art.is_space, tx) => PANS,
             Tool::Hand => PANS,
             _ if art.asking == Some(Asking::Reference) => SHIFTS,
             Tool::Text => WRITES,
@@ -193,15 +192,7 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
     }
     let is_back = button == PointerButton::Secondary;
     if drag.data == PANS {
-        match drag.phase {
-            Phase::Down => camera.hold(),
-            Phase::Up => {
-                camera.pull(if drag.cancelled() { [0.0; 2] } else { [drag.dx, drag.dy] });
-                camera.let_go();
-            }
-            _ => camera.pull([drag.dx, drag.dy]),
-        }
-        return;
+        return viewport::pull(camera, drag);
     }
     if drag.data == ZOOMS {
         if matches!(drag.phase, Phase::Up) && !drag.cancelled() {

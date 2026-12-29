@@ -117,7 +117,7 @@ impl Page {
             Page::Appearance => {
                 "theme color system light dark app icon wisp ghost dock interface font letters"
             }
-            Page::Shortcuts => "keyboard keys commands",
+            Page::Shortcuts => "keyboard keys commands mouse trackpad zoom pan scroll",
             Page::Editor => {
                 "text font letters size weight line height word wrap format on save brackets quotes indentation tabs spaces guides sticky scroll minimap problems errors suggestions hints import hover documentation color swatches whitespace newline"
             }
@@ -1125,7 +1125,7 @@ fn games(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
 
 fn shortcuts(look: &Look) -> Vec<El> {
     use Command::*;
-    let groups: [(&str, &[Command]); 4] = [
+    let groups: [(&str, &[Command]); 5] = [
         ("Game", &[Play, Stop, New, Open, Build, ReadAgain]),
         (
             "Files",
@@ -1139,6 +1139,7 @@ fn shortcuts(look: &Look) -> Vec<El> {
                 Smaller, UsualSize, Settings,
             ],
         ),
+        ("Zoom", &[ZoomIn, ZoomOut, ZoomToFit, ActualSize]),
     ];
     // What has no keys is in the menus, and in the palette.
     let group = |(name, commands): (&str, &[Command])| -> El {
@@ -1167,16 +1168,18 @@ fn shortcuts(look: &Look) -> Vec<El> {
     let of_particles: Vec<Command> =
         particle_act::ALL.iter().map(|it| Command::Particles(it.0)).collect();
     parts.push(group(("Particles", &of_particles)));
-    let other = [
-        ("Play or Pause Sound", "Space"),
-        ("Seek", "← →"),
-        ("Zoom Image", "+ −"),
-        ("Zoom to Fit", "0"),
+    let zoomed = format!("{} Scroll", if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" });
+    let pointed = [
+        ("Zoom with Mouse", "Scroll"),
+        ("Zoom with Mouse or Trackpad", &*zoomed),
+        ("Pan Sideways with Mouse", "Shift Scroll"),
+        ("Pan", "Space Drag"),
+        ("Pan with Middle Button", "Drag"),
+        ("Pan in Steps", "← → ↑ ↓"),
     ];
-    parts.push(part(
-        "Images and Sounds",
-        look,
-        look.group(other.map(|(name, keys)| {
+    let sounds = [("Play or Pause Sound", "Space"), ("Seek", "← →")];
+    let written = |name: &str, all: &[(&'static str, &str)]| {
+        let row_of = |&(name, keys): &(&'static str, &str)| {
             row()
                 .w_full()
                 .h(36.0)
@@ -1185,8 +1188,11 @@ fn shortcuts(look: &Look) -> Vec<El> {
                 .child(text(name).font(BODY).color(look.ink))
                 .child(el().grow(1.0))
                 .child(look.key_in(keys, look.soft))
-        })),
-    ));
+        };
+        part(name, look, look.group(all.iter().map(row_of)))
+    };
+    parts.push(written("Mouse and Trackpad", &pointed));
+    parts.push(written("Sounds", &sounds));
     parts
 }
 

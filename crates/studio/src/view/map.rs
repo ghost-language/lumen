@@ -41,7 +41,7 @@ pub fn page(
     let has_layers = wide == 0.0 || wide > NARROW;
     let has_room = tall == 0.0 || tall > LEAST + 200.0;
     let tiles = (app.map_art.is_tiles_open && has_room)
-        .then(|| sheet::sheet(app, editor, look, (tall - LEAST - 60.0).max(110.0), layer));
+        .then(|| sheet::sheet(app, editor, look, cx, (tall - LEAST - 60.0).max(110.0), layer));
     let stage = el()
         .key("canvas-room")
         .grow(1.0)

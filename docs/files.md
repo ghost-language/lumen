@@ -118,3 +118,19 @@ and the center adds it to the tabs there.
 
 Files open in the split you used last. Drag the divider to resize. A split closes with its last tab, and
 *Join All Splits* in the *View* menu merges them. A map next to a sprite updates as you draw.
+
+## Zoom and pan
+
+Images, sprites, maps, tilesets, particles, songs and the preview all use the same controls:
+
+| | Zoom | Pan |
+|---|---|---|
+| **Trackpad** | Pinch, or hold ⌘ and scroll | Scroll with two fingers |
+| **Mouse** | Scroll | Drag with the middle button, or hold ⇧ and scroll to go sideways |
+| **Keyboard** | ⌘+, ⌘−, ⌘0 to fit, ⌥⌘0 for the actual size | Hold Space and drag, or press the arrow keys |
+
+Pinching and scrolling zoom at the pointer. The shortcuts apply to what the pointer is over, such as the preview or the
+tiles below a map, and otherwise to the open file. The buttons beside the zoom level do the same.
+
+Some keys have another use in some editors. Space plays songs and particles, and the arrow keys move selected pixels, objects
+and notes. In an image, +, −, 0 and 1 also work without ⌘.

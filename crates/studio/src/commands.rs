@@ -74,6 +74,11 @@ pub enum Command {
     Build,
     /// Closes every folder in the list of files.
     CloseFolders,
+    /// How large what is looked at is drawn.
+    ZoomIn,
+    ZoomOut,
+    ZoomToFit,
+    ActualSize,
     /// How large the letters of code are.
     Larger,
     Smaller,
@@ -148,7 +153,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 55] = [
+    const OWN: [Command; 59] = [
         Play,
         Stop,
         Save,
@@ -190,6 +195,10 @@ impl Command {
         ReadAgain,
         Build,
         CloseFolders,
+        ZoomIn,
+        ZoomOut,
+        ZoomToFit,
+        ActualSize,
         Larger,
         Smaller,
         UsualSize,
@@ -255,6 +264,7 @@ impl Command {
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
             SplitRight | SplitDown | NextPage | LastPage | JoinPages => self.title(),
             Larger | Smaller | UsualSize => self.title(),
+            ZoomIn | ZoomOut | ZoomToFit | ActualSize => self.title(),
             NewFile => "New File…",
             NewFolder => "New Folder…",
             Command::File(act) => act.title(),
@@ -332,6 +342,10 @@ impl Command {
             Commands => "Command Palette",
             Search => "Find in Files",
             CloseFolders => "Collapse All Folders",
+            ZoomIn => "Zoom In",
+            ZoomOut => "Zoom Out",
+            ZoomToFit => "Zoom to Fit",
+            ActualSize => "Actual Size",
             Larger => "Increase Font Size",
             Smaller => "Decrease Font Size",
             UsualSize => "Reset Font Size",
@@ -383,6 +397,9 @@ impl Command {
             Commands => &icons::COMMAND,
             Search => &icons::FILE_SEARCH,
             CloseFolders => &icons::COLLAPSE,
+            ZoomIn => &icons::PLUS,
+            ZoomOut => &icons::MINUS,
+            ZoomToFit | ActualSize => &icons::FIT,
             Larger => &icons::LARGER,
             Smaller => &icons::SMALLER,
             UsualSize => &icons::FIT,
@@ -468,9 +485,10 @@ impl Command {
             SaveAll => &["mod+alt+s"],
             NewSprite => &["mod+shift+n"],
             NewMap => &["mod+shift+m"],
-            Larger => &["mod+=", "mod++"],
-            Smaller => &["mod+-"],
-            UsualSize => &["mod+0"],
+            ZoomIn | Larger => &["mod+=", "mod++"],
+            ZoomOut | Smaller => &["mod+-"],
+            ZoomToFit | UsualSize => &["mod+0"],
+            ActualSize => &["mod+alt+0"],
             // Its keys are in the list of what can be done to one.
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
@@ -522,6 +540,10 @@ impl Command {
                 | SaveAll
                 | Keep
                 | ReadAgain
+                | ZoomIn
+                | ZoomOut
+                | ZoomToFit
+                | ActualSize
                 | Larger
                 | Smaller
                 | UsualSize
@@ -552,8 +574,9 @@ impl Command {
             return None;
         }
         let one = if first.can(app) { Some(first) } else { those.find(|it| it.can(app)) };
-        // Those keys do something else where there are no letters.
-        one.or(Some(first)).filter(|it| !matches!(it, Larger | Smaller | UsualSize) || it.can(app))
+        // Those keys do something else where there is nothing to draw larger.
+        let is_shared = matches!(first, ZoomIn | ZoomOut | ZoomToFit | ActualSize);
+        one.or((!is_shared).then_some(first))
     }
 
     /// Whether it does anything now.
@@ -568,6 +591,7 @@ impl Command {
             SaveAll => app.tabs.every().any(Shown::is_changed),
             SplitRight | SplitDown => app.opened().is_some(),
             NextPage | LastPage | JoinPages => app.tabs.is_split(),
+            ZoomIn | ZoomOut | ZoomToFit | ActualSize => app.viewed().is_some(),
             Larger | Smaller | UsualSize => app.text().is_some(),
             Command::File(act) => act.can(&app.meant_files()),
             FromTiled => app.is_tiled(),
@@ -622,6 +646,15 @@ impl Command {
             Commands => app.find_command(tx),
             Search => app.begin_searching(false, tx),
             CloseFolders => app.folders.clear(),
+            ZoomIn | ZoomOut | ZoomToFit | ActualSize => {
+                let Some(place) = app.viewed() else { return };
+                app.look(place, tx, |view| match self {
+                    ZoomIn => view.closer(None),
+                    ZoomOut => view.further(None),
+                    ZoomToFit => view.fit(),
+                    _ => view.usual(),
+                });
+            }
             Larger => app.change_size(1, tx),
             Smaller => app.change_size(-1, tx),
             UsualSize => app.change_size(0, tx),

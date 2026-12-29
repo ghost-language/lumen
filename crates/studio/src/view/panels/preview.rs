@@ -3,8 +3,7 @@
 //! it is what the program names.
 
 use rune::{
-    Align, Color, Cursor, Cx, Drag, El, ImageFilter, MagnifyEvent, Phase, Tx, WheelEvent, col, el,
-    row, text,
+    Align, Color, Cursor, Cx, Drag, El, ImageFilter, Phase, PointerButton, Tx, col, el, row, text,
 };
 use studio_core::Panel;
 use studio_core::sprite::Area;
@@ -22,6 +21,7 @@ use crate::previewing::Ground;
 use crate::theme::*;
 use crate::tiles::{Mark, TilesEditor};
 use crate::view::sprite::act_button;
+use crate::view::viewport::{self, Sight};
 use crate::view::{auto, document, tiles};
 
 /// What it is seen through.
@@ -95,50 +95,24 @@ fn stage(
             .clip_rounded(3.0)
             .child(ground)
             .children(drawn(camera.zoom()));
-        el().key(STAGE)
+        let stage = el()
+            .key(STAGE)
             .w_full()
             .grow(1.0)
             .min_h(0.0)
             .clip_rounded(0.0)
             .cursor(if camera.is_held() { Cursor::Grabbing } else { Cursor::Grab })
-            .on_drag(pan)
-            .on_wheel(wheel)
-            .on_magnify(magnify)
-            .child(shown)
+            .pointer_buttons([PointerButton::Middle])
+            .on_drag(viewport::drag(Sight::Preview))
+            .child(shown);
+        viewport::listen(stage, app, Sight::Preview)
     })
-}
-
-fn pan(app: &mut App, drag: &mut Drag, _: &mut Tx) {
-    app.previewing.change(|camera| crate::view::preview::pull(camera, drag));
-}
-
-fn wheel(app: &mut App, wheel: WheelEvent, _: &mut Tx) -> bool {
-    app.previewing.change(|camera| crate::view::preview::turn(camera, wheel)).is_some()
-}
-
-fn magnify(app: &mut App, pinch: MagnifyEvent, _: &mut Tx) -> bool {
-    app.previewing.change(|camera| crate::view::preview::pinch(camera, pinch)).is_some()
 }
 
 /// What is seen, and how large. The buttons for that are what the page has in the toolbar.
 fn foot(app: &App, key: &str, size: [i32; 2], words: El, look: &Look) -> El {
-    let zoom = app.previewing.look_at(key, size, |camera| camera.zoom()) * 100.0;
-    let zoom = if zoom < 10.0 { format!("{zoom:.1}%") } else { format!("{zoom:.0}%") };
-    let button = |key: &'static str, image, name: &str, act: fn(&mut Camera)| {
-        look.icon_button(key, image, name, move |app, _| _ = app.previewing.change(act))
-    };
-    let fit = row()
-        .key("preview-fit")
-        .role("button")
-        .label("Zoom to Fit")
-        .help("Fit")
-        .min_w(40.0)
-        .h(24.0)
-        .center()
-        .radius(CONTROL)
-        .hover(look.hover)
-        .child(text(zoom).font(SMALL).color(look.muted))
-        .on_press(|app: &mut App| _ = app.previewing.change(Camera::fit));
+    let buttons = |camera: &Camera| viewport::controls(camera, Sight::Preview, false, look);
+    let buttons = app.previewing.look_at(key, size, buttons);
     row()
         .w_full()
         .h(34.0)
@@ -147,9 +121,7 @@ fn foot(app: &App, key: &str, size: [i32; 2], words: El, look: &Look) -> El {
         .items_center()
         .border_sides([1.0, 0.0, 0.0, 0.0], look.line)
         .child(row().grow(1.0).w(0.0).gap(7.0).items_center().child(words))
-        .child(button("preview-further", &icons::MINUS, "Zoom Out", |it| it.further(None)))
-        .child(fit)
-        .child(button("preview-closer", &icons::PLUS, "Zoom In", |it| it.closer(None)))
+        .child(buttons)
 }
 
 fn whole(stage: El, foot: El) -> El {
@@ -256,7 +228,10 @@ fn map(
         [Some(picture), sight].into_iter().flatten().collect()
     });
     let stage = if is_open {
-        stage.cursor(Cursor::Crosshair).on_drag(|app: &mut App, drag: &mut Drag, _: &mut Tx| {
+        stage.cursor(Cursor::Crosshair).on_drag(|app: &mut App, drag: &mut Drag, tx: &mut Tx| {
+            if viewport::pan(app, Sight::Preview, drag, tx) {
+                return;
+            }
             let at = app.previewing.change(|it| {
                 let ([left, top, ..], zoom) = (it.place(), it.zoom());
                 [(drag.x - left) / zoom, (drag.y - top) / zoom]

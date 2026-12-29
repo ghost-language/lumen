@@ -88,7 +88,9 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     view.push(More("Panels", Panel::ALL.map(panel).to_vec()));
     view.push(More("Move into New Window", acts(&Panel::ALL.map(TakeOut))));
     view.extend([Gap, act(SplitRight), act(SplitDown), act(JoinPages), Gap]);
-    view.extend([act(ResetPanels), Gap, act(Larger), act(Smaller), act(UsualSize), Gap]);
+    view.extend([act(ResetPanels), Gap]);
+    view.extend(acts(&[ZoomIn, ZoomOut, ZoomToFit, ActualSize]));
+    view.extend([Gap, act(Larger), act(Smaller), act(UsualSize), Gap]);
     view.extend([act(Source), text(TextAct::Wrap), act(Theme), act(Themes)]);
     let mut go = acts(&[Find, Commands, GoToFiles]);
     go.push(Gap);

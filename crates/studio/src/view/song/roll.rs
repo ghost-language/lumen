@@ -4,17 +4,19 @@
 use std::collections::BTreeSet;
 
 use lumen::synth::{BAR, BEAT, Note};
-use rune::{Color, Drag, El, Phase, Shape, Tx, WheelEvent, el, text};
+use rune::{Color, Cursor, Cx, Drag, El, Phase, PointerButton, Shape, Tx, el, text};
 use rune_kit::MenuItem;
 
 use super::knob::TINY;
 use super::screen::{Pen, mixed};
 use super::{color_of, popup, small_button, toggle};
 use crate::app::App;
+use crate::camera::View;
 use crate::icons;
-use crate::pages::on_page;
 use crate::song::{SongEditor, is_black};
 use crate::theme::*;
+use crate::timeline::Frame;
+use crate::view::viewport::{self, Sight};
 
 /// How wide the keys are at the left, and how tall what is over and under the notes is.
 const KEYS: f32 = 58.0;
@@ -59,7 +61,7 @@ fn side(editor: &SongEditor) -> f32 {
 }
 
 fn row_tall(editor: &SongEditor) -> f32 {
-    if editor.pads().is_some() { 24.0 } else { editor.roll.size[1] }
+    if editor.pads().is_some() { 24.0 } else { 14.0 }
 }
 
 /// The buttons over the notes.
@@ -147,7 +149,7 @@ struct Row {
     is_in: bool,
 }
 
-pub fn roll(app: &App, editor: &SongEditor, look: &Look) -> El {
+pub fn roll(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>) -> El {
     let song = editor.song();
     let rows = editor.rows();
     let is_drums = editor.pads().is_some();
@@ -166,7 +168,18 @@ pub fn roll(app: &App, editor: &SongEditor, look: &Look) -> El {
             track?.playing(seen.tick as u32).filter(|it| it.0.pattern == editor.pattern)?;
         Some(place as f32 + seen.tick.fract() as f32)
     });
-    let (at, size, side) = (editor.roll.at, [editor.roll.size[0], row_tall(editor)], side(editor));
+    let (at, size, side) = (editor.roll.at, [editor.roll.size, row_tall(editor)], side(editor));
+    if let Some(room) = cx.layout_size_in(&app.tabs.scope(), "roll") {
+        // A few rows always stay in sight.
+        let down = rows.len() as f32 - 4.0;
+        editor.roll.set_frame(Frame {
+            room,
+            side,
+            long: pattern.length as f32,
+            down,
+            tall: size[1],
+        });
+    }
     let frame = match &editor.held_notes {
         Held::Frame { from, to, .. } => Some([
             from[0].min(to[0]),
@@ -225,7 +238,9 @@ pub fn roll(app: &App, editor: &SongEditor, look: &Look) -> El {
     });
     let names =
         el().pin(Some(0.0), Some(0.0), Some(0.0), Some(TOUCH)).clip_rounded(0.0).children(names);
-    el().key("roll")
+    let is_held = editor.roll.is_held();
+    let roll = el()
+        .key("roll")
         .role("grid")
         .label("Piano roll")
         .focusable(true)
@@ -233,12 +248,13 @@ pub fn roll(app: &App, editor: &SongEditor, look: &Look) -> El {
         .grow(1.0)
         .min_h(0.0)
         .clip_rounded(0.0)
-        .cursor(rune::Cursor::Default)
+        .cursor(if is_held { Cursor::Grabbing } else { Cursor::Default })
+        .pointer_buttons([PointerButton::Middle])
         .shape_with(move |size, _| draw(&picture, size))
         .on_drag(drag)
-        .on_wheel(on_page(app, wheel))
         .child(names)
-        .children(marks)
+        .children(marks);
+    viewport::listen(roll, app, Sight::Notes)
 }
 
 fn draw(it: &Picture, [w, h]: [f32; 2]) -> Shape {
@@ -391,27 +407,6 @@ pub fn outline(pen: Pen, [x, y, w, h]: [f32; 4], width: f32, color: Color) -> Pe
         .rect([x + w - width, y, width, h], color)
 }
 
-fn wheel(app: &mut App, wheel: WheelEvent, _: &mut Tx) -> bool {
-    let rows = app.song().map_or(0, |it| it.rows().len()) as f32;
-    let Some(editor) = app.song_mut() else { return false };
-    let side = side(editor);
-    let tall = row_tall(editor);
-    let long = editor.pattern().map_or(0, |it| it.length) as f32;
-    let roll = &mut editor.roll;
-    if wheel.mods.cmd || wheel.mods.ctrl {
-        let under = roll.at[0] + (wheel.x - side).max(0.0) / roll.size[0];
-        let size = (roll.size[0] * (wheel.dy * 0.004).exp()).clamp(0.05, 4.0);
-        roll.size[0] = size;
-        roll.at[0] = (under - (wheel.x - side).max(0.0) / size).max(0.0);
-        return true;
-    }
-    let (dx, dy) =
-        if wheel.mods.shift && wheel.dx == 0.0 { (wheel.dy, 0.0) } else { (wheel.dx, wheel.dy) };
-    roll.at[0] = (roll.at[0] - dx / roll.size[0]).clamp(0.0, long);
-    roll.at[1] = (roll.at[1] - dy / tall).clamp(0.0, (rows - 4.0).max(0.0));
-    true
-}
-
 /// To where notes go, at a tick.
 fn snapped(tick: f32, snap: u32, is_round: bool) -> u32 {
     if snap == 0 {
@@ -422,6 +417,9 @@ fn snapped(tick: f32, snap: u32, is_round: bool) -> u32 {
 }
 
 fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
+    if viewport::pan(app, Sight::Notes, drag, tx) {
+        return;
+    }
     let mods = tx.mods();
     let art = &app.song_art;
     let snap = if mods.alt { 0 } else { art.snap };
@@ -429,7 +427,7 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
     let Some(editor) = app.song_mut() else { return };
     let (side, tall) = (side(editor), row_tall(editor));
     let rows: Vec<u8> = editor.rows().into_iter().map(|it| it.0).collect();
-    let (at, size) = (editor.roll.at, editor.roll.size[0]);
+    let (at, size) = (editor.roll.at, editor.roll.size);
     let tick = at[0] + (drag.x - side) / size;
     let row = ((drag.y - RULER) / tall + at[1]).floor() as i64;
     let key = usize::try_from(row).ok().and_then(|row| rows.get(row)).copied();

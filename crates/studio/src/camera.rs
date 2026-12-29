@@ -1,6 +1,6 @@
 //! Where a preview is looked at from: how large it is drawn, and which part of it is seen.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 /// How large a preview can be drawn. Whole numbers keep every pixel of a picture the same size.
 const STEPS: [f32; 21] = [
@@ -14,6 +14,82 @@ const FREE: f32 = 8.0;
 /// How much of a preview always stays in sight.
 const IN_SIGHT: f32 = 48.0;
 
+/// What can be moved and drawn larger. Everything that can has the same controls, which are in
+/// `view/viewport.rs`. All places are in points from the opening's top left corner.
+pub trait View {
+    /// How large it is drawn: 1 for its own size.
+    fn zoom(&self) -> f32;
+    /// Whether all of it is seen, as large as it can be.
+    fn is_fitting(&self) -> bool;
+    /// Draws it so many times larger than it is. What is at a place stays there.
+    fn zoom_by(&mut self, times: f32, at: [f32; 2]);
+    /// Goes a step for each notch that a wheel turns. Some wheels turn by parts of one.
+    fn turn(&mut self, notches: f32, at: [f32; 2]);
+    fn closer(&mut self, at: Option<[f32; 2]>);
+    fn further(&mut self, at: Option<[f32; 2]>);
+    fn fit(&mut self);
+    /// Draws it in its own size.
+    fn usual(&mut self);
+    fn move_by(&mut self, by: [f32; 2]);
+    /// Takes hold of it.
+    fn hold(&mut self);
+    /// Moves it so far from where somebody took hold of it.
+    fn pull(&mut self, by: [f32; 2]);
+    fn let_go(&mut self);
+    fn is_held(&self) -> bool;
+}
+
+/// The camera of a place that shows one thing after another, with what it looks at.
+#[derive(Default)]
+pub struct Looking(RefCell<Option<(String, Camera)>>);
+
+impl Looking {
+    /// Has the camera look at something, from where it did if it is the same as before. A new
+    /// one is made with how large the last was seen.
+    pub fn at<T>(
+        &self,
+        key: &str,
+        size: [i32; 2],
+        new: impl FnOnce([u32; 2], Option<f32>) -> Camera,
+        see: impl FnOnce(&Camera) -> T,
+    ) -> T {
+        let mut looking = self.0.borrow_mut();
+        let size = size.map(|it| it.max(1) as u32);
+        match &mut *looking {
+            Some((is, camera)) if is == key => camera.resize(size[0], size[1]),
+            it => {
+                let last = it.as_ref().map(|it| it.1.zoom());
+                *it = Some((key.to_owned(), new(size, last)));
+            }
+        }
+        see(&looking.as_ref().expect("it was just put there").1)
+    }
+
+    pub fn camera_mut(&mut self) -> Option<&mut Camera> {
+        self.0.get_mut().as_mut().map(|it| &mut it.1)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.borrow().is_none()
+    }
+}
+
+/// Adds up how far a wheel turns, and says how many whole steps that is.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Turned(f32);
+
+impl Turned {
+    pub fn by(&mut self, notches: f32) -> i32 {
+        if self.0 * notches < 0.0 {
+            self.0 = 0.0;
+        }
+        self.0 += notches;
+        let steps = (self.0 + 0.01 * self.0.signum()).trunc();
+        self.0 = if (self.0 - steps) * steps < 0.0 { 0.0 } else { self.0 - steps };
+        steps as i32
+    }
+}
+
 /// Looks at something that is `size` large through an opening that is `room` large. All places
 /// are in points from the opening's top left corner.
 pub struct Camera {
@@ -26,8 +102,10 @@ pub struct Camera {
     away: [f32; 2],
     /// What `away` was when somebody took hold of it.
     held: Option<[f32; 2]>,
-    /// How far a wheel has turned since the last step.
-    turned: f32,
+    turned: Turned,
+    /// Whether it begins at the top left with some room around it, and never shows more than
+    /// that room beside it, as a list does.
+    is_list: bool,
 }
 
 impl Camera {
@@ -38,8 +116,14 @@ impl Camera {
             zoom: None,
             away: [0.0; 2],
             held: None,
-            turned: 0.0,
+            turned: Turned::default(),
+            is_list: false,
         }
+    }
+
+    /// One that begins at the top left, so many times its size.
+    pub fn list(width: u32, height: u32, zoom: f32) -> Camera {
+        Camera { zoom: Some(zoom), is_list: true, ..Camera::new(width, height) }
     }
 
     /// Takes another size, and looks from where it did.
@@ -81,21 +165,29 @@ impl Camera {
 
     /// Where it is drawn: left, top, width and height.
     pub fn place(&self) -> [f32; 4] {
-        let (room, zoom) = (self.room.get(), self.zoom());
+        let zoom = self.zoom();
         let away = self.kept_in_sight(self.away, zoom);
         let [width, height] = self.size.map(|side| side * zoom);
+        let rest = self.rest(zoom);
         // On whole points, so that the pixels of a picture are sharp.
-        [
-            ((room[0] - width) / 2.0 + away[0]).round(),
-            ((room[1] - height) / 2.0 + away[1]).round(),
-            width,
-            height,
-        ]
+        [(rest[0] + away[0]).round(), (rest[1] + away[1]).round(), width, height]
+    }
+
+    /// Where its top left corner is before it is moved.
+    fn rest(&self, zoom: f32) -> [f32; 2] {
+        let room = self.room.get();
+        [0, 1].map(
+            |side| if self.is_list { FREE } else { (room[side] - self.size[side] * zoom) / 2.0 },
+        )
     }
 
     fn kept_in_sight(&self, away: [f32; 2], zoom: f32) -> [f32; 2] {
         let room = self.room.get();
         std::array::from_fn(|side| {
+            if self.is_list {
+                let least = (room[side] - 2.0 * FREE - self.size[side] * zoom).min(0.0);
+                return away[side].clamp(least, 0.0);
+            }
             let most = ((self.size[side] * zoom + room[side]) / 2.0 - IN_SIGHT).max(0.0);
             away[side].clamp(-most, most)
         })
@@ -118,9 +210,10 @@ impl Camera {
         let least = STEPS[0].min(self.zoom_to_fit());
         let (before, zoom) = (self.zoom(), zoom.clamp(least, STEPS[STEPS.len() - 1]));
         let (room, away) = (self.room.get(), self.kept_in_sight(self.away, before));
+        let (was, rest) = (self.rest(before), self.rest(zoom));
         let moved = std::array::from_fn(|side| {
-            let at = at.map_or(0.0, |at| at[side] - room[side] / 2.0);
-            at - (at - away[side]) * zoom / before
+            let at = at.map_or(room[side] / 2.0, |at| at[side]);
+            at - (at - was[side] - away[side]) * zoom / before - rest[side]
         });
         self.away = self.kept_in_sight(moved, zoom);
         self.zoom = Some(zoom);
@@ -144,24 +237,17 @@ impl Camera {
 
     /// Goes a step for each notch that a wheel turns. Some wheels turn by parts of one.
     pub fn turn(&mut self, notches: f32, at: [f32; 2]) {
-        if self.turned * notches < 0.0 {
-            self.turned = 0.0;
-        }
-        self.turned += notches;
-        while self.turned >= 0.99 {
-            self.turned = (self.turned - 1.0).max(0.0);
-            self.closer(Some(at));
-        }
-        while self.turned <= -0.99 {
-            self.turned = (self.turned + 1.0).min(0.0);
-            self.further(Some(at));
+        let steps = self.turned.by(notches);
+        for _ in 0..steps.abs() {
+            if steps > 0 { self.closer(Some(at)) } else { self.further(Some(at)) }
         }
     }
 
     /// Brings a place on what it looks at into the middle.
     pub fn look_at(&mut self, at: [f32; 2]) {
-        let zoom = self.zoom();
-        let away = [0, 1].map(|side| (self.size[side] / 2.0 - at[side]) * zoom);
+        let (zoom, room) = (self.zoom(), self.room.get());
+        let rest = self.rest(zoom);
+        let away = [0, 1].map(|side| room[side] / 2.0 - at[side] * zoom - rest[side]);
         self.move_from(away, [0.0; 2]);
     }
 
@@ -191,6 +277,60 @@ impl Camera {
 
     pub fn let_go(&mut self) {
         self.held = None;
+    }
+}
+
+impl View for Camera {
+    fn zoom(&self) -> f32 {
+        self.zoom()
+    }
+
+    fn is_fitting(&self) -> bool {
+        self.is_fitting()
+    }
+
+    fn zoom_by(&mut self, times: f32, at: [f32; 2]) {
+        self.zoom_to(self.zoom() * times, Some(at));
+    }
+
+    fn turn(&mut self, notches: f32, at: [f32; 2]) {
+        self.turn(notches, at);
+    }
+
+    fn closer(&mut self, at: Option<[f32; 2]>) {
+        self.closer(at);
+    }
+
+    fn further(&mut self, at: Option<[f32; 2]>) {
+        self.further(at);
+    }
+
+    fn fit(&mut self) {
+        self.fit();
+    }
+
+    fn usual(&mut self) {
+        self.zoom_to(1.0, None);
+    }
+
+    fn move_by(&mut self, by: [f32; 2]) {
+        self.move_by(by);
+    }
+
+    fn hold(&mut self) {
+        self.hold();
+    }
+
+    fn pull(&mut self, by: [f32; 2]) {
+        self.pull(by);
+    }
+
+    fn let_go(&mut self) {
+        self.let_go();
+    }
+
+    fn is_held(&self) -> bool {
+        self.is_held()
     }
 }
 
@@ -264,6 +404,22 @@ mod tests {
         assert_eq!(camera.zoom(), 3.0);
         camera.turn(-2.0, [0.0; 2]);
         assert_eq!(camera.zoom(), 1.0);
+    }
+
+    #[test]
+    fn a_list_begins_at_the_top_left_and_ends_at_its_end() {
+        let mut camera = Camera::list(100, 100, 2.0);
+        camera.set_room([400.0, 116.0]);
+        assert_eq!(camera.place(), [FREE, FREE, 200.0, 200.0]);
+        camera.move_by([50.0, 50.0]);
+        assert_eq!(camera.place()[..2], [FREE, FREE], "there is nothing before it");
+        camera.move_by([-50.0, -900.0]);
+        assert_eq!(camera.place()[..2], [FREE, 116.0 - FREE - 200.0]);
+        let (at, before) = ([60.0, 40.0], seen(&camera, [60.0, 40.0]));
+        camera.closer(Some(at));
+        assert_eq!(seen(&camera, at)[1].round(), before[1].round());
+        camera.fit();
+        assert_eq!(camera.place(), [FREE, FREE, 100.0, 100.0]);
     }
 
     #[test]

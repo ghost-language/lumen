@@ -2,9 +2,11 @@
 
 use lumen::synth::song::TRACKS;
 use lumen::synth::{BAR, BEAT, Clip};
+use std::rc::Rc;
+
 use rune::{
-    Color, Drag, El, Phase, PointerEvent, PointerPress, Shape, Tx, WheelEvent, col, el, icon, row,
-    text,
+    Color, Cursor, Cx, Drag, El, Phase, PointerButton, PointerEvent, PointerPress, Shape, Tx, col,
+    el, icon, row, text,
 };
 use rune_kit::{MenuItem, ScrollBar, context_menu};
 
@@ -13,18 +15,20 @@ use super::roll::outline;
 use super::screen::{Pen, mixed};
 use super::{color_of, popup};
 use crate::app::App;
+use crate::camera::View;
 use crate::icons;
-use crate::pages::on_page;
 use crate::parts::line;
 use crate::song::{Lower, SongEditor, Turned, presets};
 use crate::song_act::SongAct;
 use crate::theme::*;
+use crate::timeline::Frame;
 use crate::view::field::field;
+use crate::view::viewport::{self, Sight};
 
 /// How wide what a track is called is, how tall the bars over them are, and a lane.
 const HEAD: f32 = 188.0;
 const RULER: f32 = 22.0;
-const LANE: f32 = 46.0;
+pub const LANE: f32 = 46.0;
 const EDGE: f32 = 7.0;
 
 /// What the pointer holds.
@@ -38,7 +42,18 @@ pub enum HeldClip {
     End(Clip),
 }
 
-pub fn arrangement(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> El {
+/// The key of what the tracks are scrolled in.
+pub fn tracks_key(path: &str) -> String {
+    format!("tracks {path}")
+}
+
+pub fn arrangement(
+    app: &App,
+    editor: &SongEditor,
+    look: &Look,
+    cx: &Cx<App>,
+    layer: &mut Vec<El>,
+) -> El {
     let song = editor.song();
     let heads = (0..song.tracks.len()).map(|at| head(app, editor, at, look));
     let heads = col().w(HEAD).children(heads);
@@ -46,11 +61,20 @@ pub fn arrangement(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<
     let heads =
         if song.tracks.len() < TRACKS { heads.child(adds(app, look, layer)) } else { heads };
     let tall = song.tracks.len() as f32 * LANE;
+    let key = tracks_key(app.shown_path());
+    let scope = app.tabs.scope();
+    let sizes = [&*key, "lanes", "tracks-body"].map(|it| cx.layout_size_in(&scope, it));
+    if let [Some(seen), Some([wide, _]), Some([_, all])] = sizes {
+        let (room, down) = ([wide, seen[1]], (all - seen[1]) / LANE);
+        let long = song.length() as f32;
+        editor.lanes.set_frame(Frame { room, side: 0.0, long, down, tall: LANE });
+    }
+    let scrolled = Rc::clone(&editor.scrolled);
     let lanes = lanes(app, editor, look).h(tall);
-    let body = row()
-        .w_full()
-        .child(heads)
-        .child(col().grow(1.0).w(0.0).border_sides([0.0, 0.0, 0.0, 1.0], look.line).child(lanes));
+    let body =
+        row().key("tracks-body").w_full().child(heads).child(
+            col().grow(1.0).w(0.0).border_sides([0.0, 0.0, 0.0, 1.0], look.line).child(lanes),
+        );
     col()
         .key("arrangement")
         .w_full()
@@ -66,11 +90,12 @@ pub fn arrangement(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<
         )
         .child(
             col()
-                .key("tracks")
+                .key(key)
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(rune::ScrollSpec::default())
+                .on_scroll_offset(move |place| scrolled.set(place.offset[1]))
                 .child(body)
                 .scroll_bar_styled(look.bar()),
         )
@@ -221,7 +246,7 @@ fn adds(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
 
 fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
     let song = editor.song();
-    let (at, size) = (editor.lanes.at[0], editor.lanes.size[0]);
+    let (at, size) = (editor.lanes.at[0], editor.lanes.size);
     let bar = BAR as f32;
     // As many bars apart as there is room for their numbers.
     let every =
@@ -236,7 +261,8 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
     let repeats = song.repeats;
     let here = editor.desk.seen.tick as f32;
     let (edge, ink, amber) = (look.edge, look.ink, look.amber.ink);
-    el().key("song-ruler")
+    let ruler = el()
+        .key("song-ruler")
         .role("slider")
         .label("Click to move the playhead. Shift-drag to set the loop")
         .grow(1.0)
@@ -259,10 +285,14 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
             let x = x_of(here);
             shape.fill(vec![[x - 5.0, h - 9.0], [x + 6.0, h - 9.0], [x + 0.5, h - 1.0]], ink)
         })
+        .pointer_buttons([PointerButton::Middle])
         .on_drag(|app: &mut App, drag: &mut Drag, tx: &mut Tx| {
+            if viewport::pan(app, Sight::Clips, drag, tx) {
+                return;
+            }
             let is_part = tx.mods().shift;
             app.change_song(|editor| {
-                let tick = |x: f32| editor.lanes.at[0] + x / editor.lanes.size[0];
+                let tick = |x: f32| editor.lanes.at[0] + x / editor.lanes.size;
                 let bar = BAR as f32;
                 let (from, to) = (tick(drag.start_x), tick(drag.x));
                 if is_part {
@@ -280,8 +310,8 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
                 }
             });
         })
-        .on_wheel(on_page(app, wheel))
-        .children(numbers)
+        .children(numbers);
+    viewport::listen(ruler, app, Sight::Clips)
 }
 
 struct Picture {
@@ -341,7 +371,7 @@ fn picture(editor: &SongEditor, look: &Look) -> Picture {
     Picture {
         lanes: song.tracks.iter().enumerate().map(lane).collect(),
         at: editor.lanes.at[0],
-        size: editor.lanes.size[0],
+        size: editor.lanes.size,
         bar: BAR as f32,
         here: seen.tick as f32,
         ink: [look.ink, look.line, look.edge, look.hover, look.page],
@@ -413,15 +443,18 @@ fn draw(it: &Picture, [w, h]: [f32; 2]) -> Shape {
 
 fn lanes(app: &App, editor: &SongEditor, look: &Look) -> El {
     let picture = picture(editor, look);
-    el().key("lanes")
+    let cursor = if editor.lanes.is_held() { Cursor::Grabbing } else { Cursor::Default };
+    let lanes = el()
+        .key("lanes")
         .role("grid")
         .label("Arrangement")
         .focusable(true)
         .w_full()
         .clip_rounded(0.0)
         .shape_with(move |size, _| draw(&picture, size))
+        .cursor(cursor)
+        .pointer_buttons([PointerButton::Middle])
         .on_drag(drag)
-        .on_wheel(on_page(app, wheel))
         .on_secondary_press_local(|app: &mut App, at: PointerEvent, _: &mut Tx| {
             // Another press takes out what is under it, as with an eraser.
             app.change_song(|editor| {
@@ -431,7 +464,8 @@ fn lanes(app: &App, editor: &SongEditor, look: &Look) -> El {
                     editor.delete_clip();
                 }
             });
-        })
+        });
+    viewport::listen(lanes, app, Sight::Clips)
 }
 
 impl SongEditor {
@@ -439,35 +473,20 @@ impl SongEditor {
     fn clip_at(&self, x: f32, y: f32) -> Option<(usize, Option<usize>)> {
         let track = (y / LANE).max(0.0) as usize;
         let clips = &self.song().tracks.get(track)?.clips;
-        let tick = self.lanes.at[0] + x / self.lanes.size[0];
+        let tick = self.lanes.at[0] + x / self.lanes.size;
         let is_it = |it: &Clip| it.at as f32 <= tick && tick < it.end() as f32;
         Some((track, clips.iter().rposition(is_it)))
     }
 }
 
-fn wheel(app: &mut App, wheel: WheelEvent, _: &mut Tx) -> bool {
-    let Some(editor) = app.song_mut() else { return false };
-    let long = editor.song().length() as f32;
-    let lanes = &mut editor.lanes;
-    if wheel.mods.cmd || wheel.mods.ctrl {
-        let under = lanes.at[0] + wheel.x / lanes.size[0];
-        lanes.size[0] = (lanes.size[0] * (wheel.dy * 0.004).exp()).clamp(0.008, 1.5);
-        lanes.at[0] = (under - wheel.x / lanes.size[0]).max(0.0);
-        return true;
-    }
-    let by = if wheel.mods.shift { wheel.dx + wheel.dy } else { wheel.dx };
-    if by.abs() < 0.01 {
-        return false;
-    }
-    lanes.at[0] = (lanes.at[0] - by / lanes.size[0]).clamp(0.0, long);
-    wheel.mods.shift || wheel.dx.abs() > wheel.dy.abs()
-}
-
 fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
+    if viewport::pan(app, Sight::Clips, drag, tx) {
+        return;
+    }
     let mods = tx.mods();
     let mut opens = false;
     app.change_song(|editor| {
-        let tick = editor.lanes.at[0] + drag.x / editor.lanes.size[0];
+        let tick = editor.lanes.at[0] + drag.x / editor.lanes.size;
         let bar = BAR;
         let step = if mods.alt { BEAT } else { bar } as i64;
         match drag.phase {
@@ -488,7 +507,7 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
                 let clip = editor.song().tracks[track].clips[number];
                 editor.choose_pattern(clip.pattern);
                 opens = drag.clicks >= 2;
-                let end = (clip.end() as f32 - tick) * editor.lanes.size[0];
+                let end = (clip.end() as f32 - tick) * editor.lanes.size;
                 editor.held_clip = if end < EDGE {
                     HeldClip::End(clip)
                 } else {
