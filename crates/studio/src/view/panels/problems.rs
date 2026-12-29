@@ -56,7 +56,7 @@ fn file(app: &App, path: &str, count: usize, look: &Look) -> El {
         .items_center()
         .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(path, TITLE, look.ink))
-        .child(text(count.to_string()).font(SMALL).color(look.faint))
+        .child(text(count.to_string()).font(SMALL).color(look.muted))
 }
 
 /// Where a problem is.
@@ -93,7 +93,7 @@ fn problem(path: &str, at: usize, it: &Problem, look: &Look) -> El {
         .child(
             el().grow(1.0).w(0.0).child(text(it.said.clone()).font(BODY).color(look.prose).wrap()),
         )
-        .child(text(number).font(CODE).color(look.faint))
+        .child(text(number).font(CODE).color(look.muted))
         .on_press(move |app: &mut App, tx: &mut Tx| {
             app.go_and_remember(&to, range.clone(), tx);
         })

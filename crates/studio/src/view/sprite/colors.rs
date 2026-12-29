@@ -11,6 +11,7 @@ use crate::app::App;
 use crate::art::{Editor, Popup};
 use crate::icons;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// How wide the colours are, and what is beside them.
 pub const WIDE: f32 = 168.0;
@@ -22,7 +23,10 @@ pub fn colors(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> E
     let all = editor.colors();
     let side = (WIDE - 1.0 - 2.0 * PAD) / ACROSS as f32;
     let front = app.art.tools.front;
-    let mut rows = col().key("palette-rows").w_full();
+    let mut rows = roams(col().key("palette-rows").w_full());
+    if let Some(at) = all.iter().position(|it| *it == front) {
+        rows = rows.focus_group_active(format!("color {at}"));
+    }
     for (row_at, part) in all.chunks(ACROSS).enumerate() {
         let swatch = |(at, color): (usize, &Rgba)| {
             let at = row_at * ACROSS + at;
@@ -84,12 +88,14 @@ fn swatch(app: &App, look: &Look, at: usize, it: Rgba, is_front: bool, side: f32
     }
     el().key(format!("color {at}"))
         .role("button")
+        .focusable(true)
         .label(hex(it))
         .help(format!(
             "{}\nRight-click to set the background color, Shift-click to select.",
             hex(it)
         ))
         .size(side, side)
+        .radius(4.0)
         .padding(1.0)
         .child(inside)
         .pointer_buttons([PointerButton::Secondary])
@@ -170,6 +176,7 @@ fn chosen(app: &App, look: &Look) -> El {
         let name = if is_back { "Background color" } else { "Foreground color" };
         el().key(if is_back { "back" } else { "front" })
             .role("button")
+            .focusable(true)
             .label(name)
             .help(name)
             .size(26.0, 26.0)
@@ -210,6 +217,7 @@ fn chosen(app: &App, look: &Look) -> El {
         _ => row()
             .key("hex")
             .role("button")
+            .focusable(true)
             .label("Hex color")
             .help("Hex color")
             .w(78.0)

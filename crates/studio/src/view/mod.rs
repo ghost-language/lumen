@@ -11,6 +11,7 @@ mod field;
 mod finding;
 mod fixing;
 mod font;
+pub mod keys;
 mod making;
 mod map;
 mod marks;
@@ -52,7 +53,7 @@ use rune::{Color, Cx, El, Key, KeyEvent, col, el, row};
 use rune_kit::shell::{PaneMotion, SplitView};
 use rune_kit::{Kit, Palette};
 
-use studio_core::Dock;
+use studio_core::{Dock, INTERFACE_SIZES};
 
 use crate::app::{App, Over};
 use crate::fonts::Use;
@@ -68,12 +69,61 @@ pub use panels::alone as panel_alone;
 pub use panels::window as panel_window;
 pub use playing::window as play_window;
 
-/// The look that a window has now.
-fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {
+/// The smallest that the window can be made, and the least room that there is in it.
+pub const LEAST: (f32, f32) = (640.0, 420.0);
+
+/// How many times as large as usual the window is drawn.
+#[derive(Clone, Copy, Default)]
+pub struct Zoom {
+    /// What was asked for the last time.
+    pub asked: f32,
+    /// What the window was drawn at the last time, which may be what was asked for before that.
+    was: f32,
+    /// How many pixels of the screen a point of the window has if it isn't zoomed.
+    scale: f32,
+}
+
+impl Zoom {
+    /// As much as is wanted, but in a small window not more than leaves room for everything.
+    ///
+    /// Rune says how large the window is in points that are zoomed already, and how many pixels one
+    /// of those has. So it has to be found out first how many it would have without.
+    fn fits(&mut self, wanted: f32, [wide, tall]: [f32; 2], scale: f32) -> f32 {
+        let is = |zoom: f32| (self.scale * zoom - scale).abs() < 0.001 * scale;
+        if self.scale == 0.0 {
+            // Nothing was zoomed yet.
+            (self.scale, self.was) = (scale, 1.0);
+        } else if is(self.asked) {
+            self.was = self.asked;
+        } else if !is(self.was) {
+            // It is on another screen.
+            (self.scale, self.was) = (scale / self.asked, self.asked);
+        }
+        let most = (wide * self.was / LEAST.0).min(tall * self.was / LEAST.1);
+        self.asked = wanted.min(most.max(1.0));
+        self.asked
+    }
+}
+
+/// How large the interface is to be: as the settings say, or else the system. There are only the
+/// sizes of the settings, as that is what is looked at.
+pub fn interface_size(app: &App, system: f32) -> u16 {
+    let nearest = || {
+        let far = |it: &u16| (i32::from(*it) - (system * 100.0).round() as i32).abs();
+        INTERFACE_SIZES.into_iter().min_by_key(far).unwrap_or(100)
+    };
+    app.settings.interface_size.unwrap_or_else(nearest)
+}
+
+/// The look that a window has now, drawn as large as the interface is to be.
+fn look_of(app: &App, cx: &mut Cx<App>) -> Rc<Look> {
+    let size = f32::from(interface_size(app, cx.system_text_scale())) / 100.0;
+    app.interface.set(size);
+    cx.zoom(size);
     let letters = [Use::Code, Use::Output, Use::Terminal].map(|it| it.style(&app.settings));
     let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
     let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    Look::with(theme, letters)
+    Look::with(theme, cx.system_increased_contrast(), letters)
 }
 
 /// The whole window.
@@ -83,8 +133,12 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     cx.keyboard_focus_only();
     let look = look_of(app, cx);
     app.theme.set(look.theme);
-    app.width.set(cx.window_width());
-    app.height.set(cx.window_height());
+    let (wide, tall) = (cx.window_width(), cx.window_height());
+    app.width.set(wide);
+    app.height.set(tall);
+    let mut zoom = app.zoom.get();
+    cx.zoom(zoom.fits(app.interface.get(), [wide, tall], cx.env().scale));
+    app.zoom.set(zoom);
     let mut layer = Vec::new();
     // The page draws its own card, so the one of the split view is not to be seen.
     let split = Kit {
@@ -172,7 +226,6 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         None => {}
     }
     new_sprite::closing(app, &look, &mut layer);
-    new_sprite::throwing(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

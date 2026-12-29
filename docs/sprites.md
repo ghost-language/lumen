@@ -62,7 +62,7 @@ opacity, and can be hidden, locked and grouped.
 | F2 | New animation from the selected frames |
 | F3 | Onion skin, with previous frames in red and next frames in blue |
 | F7 | Toggle the preview |
-| Tab | Toggle the timeline |
+| ⇧⌘J | Toggle the timeline |
 
 ⇧M turns on horizontal symmetry, ⇧T tiled mode and ⌘' the pixel grid. C changes the canvas size.
 

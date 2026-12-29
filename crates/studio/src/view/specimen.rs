@@ -152,7 +152,7 @@ pub fn title(name: &str, more: String, look: &Look) -> El {
         .pt(10.0)
         .items_center()
         .child(text(name).font(HEADING).color(look.soft))
-        .child(text(more).font(SMALL).color(look.faint))
+        .child(text(more).font(SMALL).color(look.muted))
 }
 
 /// The same text at every size that is listed, on one line each.
@@ -176,7 +176,7 @@ fn sizes(app: &App, font: &FontView, room: f32, look: &Look) -> El {
             .child(row().w(34.0).child(text(size.to_string()).font(SMALL).color(if is_it {
                 look.ink
             } else {
-                look.faint
+                look.muted
             })))
             .child(
                 el().grow(1.0)
@@ -230,8 +230,11 @@ fn characters(font: &FontView, room: f32, look: &Look) -> El {
     let keys = Rc::clone(&rows);
     let list = col()
         .key("font-characters")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("listbox")
         .label("Characters")
+        // The arrows go through them wherever the keys are.
+        .focusable(true)
         .w_full()
         .growth(GrowthSpec::default())
         .instant_changes()

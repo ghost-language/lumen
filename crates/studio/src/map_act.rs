@@ -68,7 +68,7 @@ pub const ALL: &[Row] = &[
     (MapAct::Grid, "Toggle Grid", &icons::GRID, cmd('\'')),
     (MapAct::Solid, "Show Collision", &icons::SOLID, shift('s')),
     (MapAct::Moving, "Play Tile Animations", &icons::PLAY, None),
-    (MapAct::Tiles, "Toggle Tileset", &icons::SIDE_BOTTOM, named("Tab")),
+    (MapAct::Tiles, "Toggle Tileset", &icons::SIDE_BOTTOM, cmd_shift('j')),
     (MapAct::OpenTiles, "Edit Tileset", &icons::EDIT_TILES, None),
     (MapAct::Size, "Map Size…", &icons::CROP, key('c')),
     (MapAct::Export, "Export as Image…", &icons::PICTURE, None),

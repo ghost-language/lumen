@@ -7,10 +7,10 @@ use studio_core::sprite::{ENDING, MOST_SIDE};
 
 use super::sprite::{Number, number};
 use crate::app::App;
-use crate::explorer::{FileAct, Spot, THROW};
 use crate::icons;
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// The sizes that are offered.
 const SIZES: [i32; 6] = [8, 16, 24, 32, 48, 64];
@@ -88,7 +88,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
     if is_tiles {
         let [tile, count] = app.art.new_tiles;
         let size = format!("{} × {} px", tile[0] * count[0], tile[1] * count[1]);
-        let size = text(size).font(SMALL).color(look.faint);
+        let size = text(size).font(SMALL).color(look.muted);
         fields.push(entry("Tile size").child(of_tiles(0, 0)).child(times()).child(of_tiles(0, 1)));
         let count = entry("Tiles").child(of_tiles(1, 0)).child(times()).child(of_tiles(1, 1));
         fields.push(count.child(el().grow(1.0)).child(size));
@@ -106,6 +106,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         let it = col()
             .key(name.clone())
             .role("radio")
+            .focusable(true)
             .label(name.clone())
             .checked(is_it)
             .grow(1.0)
@@ -125,8 +126,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
             });
         if is_it { look.raise(it, CONTROL) } else { it.hover(look.hover) }
     };
-    let sizes = row()
-        .key("sizes")
+    let sizes = roams(row().key("sizes"))
         .role("radiogroup")
         .label("Size")
         .w_full()
@@ -177,18 +177,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         .fit()
         .width(480.0)
         .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
-        .child(
-            col()
-                .w_full()
-                .px(24.0)
-                .pt(28.0)
-                .pb(20.0)
-                .gap(20.0)
-                .child(hero)
-                .child(fields)
-                .child(sizes)
-                .child(foot),
-        )
+        .child(look.asking(col().w_full().gap(20.0).child(hero).child(fields).child(sizes), foot))
         .build(&look.kit, layer);
 }
 
@@ -219,9 +208,13 @@ pub fn closing(app: &App, look: &Look, layer: &mut Vec<El>) {
         .child(button("Cancel", ButtonVariant::Neutral, look, |app, _| {
             app.answer_closing(None);
         }))
-        .child(button("Save", ButtonVariant::Contrast, look, |app, _| {
-            app.answer_closing(Some(true));
-        }));
+        .child(
+            button("Save", ButtonVariant::Contrast, look, |app, _| {
+                app.answer_closing(Some(true));
+            })
+            // Return presses it, wherever the keys are.
+            .default_button(),
+        );
     Dialog::new("closing", title.clone())
         .open(true)
         .header(false)
@@ -236,64 +229,6 @@ pub fn closing(app: &App, look: &Look, layer: &mut Vec<El>) {
                 .pb(18.0)
                 .gap(22.0)
                 .child(look.hero(&icons::SAVE, ORANGE, &title, &about))
-                .child(foot),
-        )
-        .build(&look.kit, layer);
-}
-
-/// Asks whether files are to be moved to the trash.
-pub fn throwing(app: &App, look: &Look, layer: &mut Vec<El>) {
-    let spots = &*app.explorer.throwing;
-    let title = match spots {
-        [] => return,
-        [one] if one.is_folder => {
-            format!("Are you sure you want to delete {} and its contents?", one.name())
-        }
-        [one] => format!("Are you sure you want to delete {}?", one.name()),
-        all => format!("Are you sure you want to delete these {} items?", all.len()),
-    };
-    let trash = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
-    let about = match spots {
-        [_] => format!("You can restore it from the {trash}."),
-        all => {
-            // As many names as there is room for.
-            let mut names: Vec<&str> = all.iter().take(4).map(Spot::name).collect();
-            let more = format!("{} more", all.len() - names.len());
-            if all.len() > names.len() {
-                names.push(&more);
-            }
-            format!("{}. You can restore them from the {trash}.", names.join(", "))
-        }
-    };
-    let foot = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(el().grow(1.0))
-        .child(button("Cancel", ButtonVariant::Neutral, look, |app, tx| {
-            app.answer_throwing(false, tx);
-        }))
-        .child(
-            button(FileAct::Trash.title(), ButtonVariant::Contrast, look, |app, tx| {
-                app.answer_throwing(true, tx);
-            })
-            .key(THROW)
-            .press_on_return(),
-        );
-    Dialog::new("throwing", title.clone())
-        .open(true)
-        .header(false)
-        .fit()
-        .width(400.0)
-        .on_close(|app: &mut App| app.explorer.throwing.clear())
-        .child(
-            col()
-                .w_full()
-                .px(20.0)
-                .pt(26.0)
-                .pb(18.0)
-                .gap(22.0)
-                .child(look.hero(&icons::DELETE, RED, &title, &about))
                 .child(foot),
         )
         .build(&look.kit, layer);

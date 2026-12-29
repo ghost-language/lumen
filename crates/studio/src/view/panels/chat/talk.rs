@@ -81,6 +81,7 @@ fn beginning(app: &App, look: &Look) -> El {
         row()
             .key(idea)
             .role("button")
+            .focusable(true)
             .label(idea)
             .h(28.0)
             .px(12.0)
@@ -279,6 +280,7 @@ fn fold(name: &str, is_open: bool, look: &Look) -> El {
     let image = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     row()
         .role("button")
+        .focusable(true)
         .label(name.to_owned())
         .expanded(is_open)
         .w_full()
@@ -308,8 +310,12 @@ fn step(app: &App, at: usize, number: usize, it: &Step, look: &Look) -> El {
         let mut what = row().shrink().min_w(0.0).child(line(&it.what, SMALL, look.soft));
         if let Some(path) = it.path.clone() {
             let has_changed = it.counts.is_some();
-            what =
-                what.key("what").role("link").label(it.what.clone()).cursor(rune::Cursor::Pointer);
+            what = what
+                .key("what")
+                .role("link")
+                .focusable(true)
+                .label(it.what.clone())
+                .cursor(rune::Cursor::Pointer);
             what = what.on_press(move |app: &mut App, tx: &mut Tx| {
                 let is_open = app.chatting.diff.file_index(&path).is_some();
                 if has_changed && is_open {
@@ -328,6 +334,7 @@ fn step(app: &App, at: usize, number: usize, it: &Step, look: &Look) -> El {
         let image = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
         head = head
             .role("button")
+            .focusable(true)
             .label(format!("{} {}", it.done, it.what))
             .expanded(is_open)
             .child(icon(image, 12.0).color(look.faint).a11y_hidden())
@@ -382,7 +389,7 @@ fn answering(app: &App, running: &Running, look: &Look, layer: &mut Vec<El>) -> 
         let from = thoughts.char_indices().rev().nth(240).map_or(0, |it| it.0);
         let from = thoughts[from..].find(' ').filter(|_| from > 0).map_or(from, |it| from + it + 1);
         let thinks = (!thoughts.is_empty() && doing == Some("Thinking")).then(|| {
-            let words = text(thoughts[from..].to_owned()).font(SMALL).color(look.faint).wrap();
+            let words = text(thoughts[from..].to_owned()).font(SMALL).color(look.muted).wrap();
             el().w_full().pl(20.0).child(words.w_full())
         });
         if let Some(doing) = doing {

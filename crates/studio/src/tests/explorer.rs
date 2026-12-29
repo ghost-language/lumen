@@ -326,10 +326,119 @@ fn several_files_are_chosen_and_moved_together() {
     window.secondary_up(x, y);
     settle(&mut window);
     choose(&mut window, FileAct::Trash.title());
-    assert_eq!(window.state.explorer.throwing.len(), 2);
-    press(&mut window, "Cancel");
-    assert!(window.state.explorer.throwing.is_empty());
-    assert!(game.0.join("resources/a-2.gs").is_file());
+    let asked = window.take_trash_requests();
+    let names: Vec<_> = asked[0].paths.iter().filter_map(|it| it.file_name()).collect();
+    assert_eq!((asked.len(), names), (1, vec!["a-2.gs".as_ref(), "b-2.gs".as_ref()]));
+}
+
+/// Does what the system does with its trash, but for keeping what is in it.
+fn empty_trash(window: &mut Runtime<App>) {
+    for asked in window.take_trash_requests() {
+        for path in &asked.paths {
+            if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }.unwrap();
+        }
+        assert!(window.complete_trash(asked.id, Ok(())));
+    }
+    settle(window);
+}
+
+/// Undoes with the keys, or does it again.
+fn step(window: &mut Runtime<App>, is_back: bool) {
+    type_with(window, Key::Command('z'), Mods { shift: !is_back, ..CMD });
+    settle(window);
+    empty_trash(window);
+    assert_eq!(window.state.problem, None);
+}
+
+#[test]
+fn what_is_done_to_files_can_be_undone() {
+    let game = Game::new("undone");
+    fs::write(game.0.join("hero.gs"), "class Hero {}\n").unwrap();
+    fs::write(game.0.join("main.gs"), "import { Hero } from \"hero\";\n").unwrap();
+    let mut window = window(Some(&game));
+    let is_there = |path: &str| game.0.join(path).exists();
+    let undone = |window: &Runtime<App>| window.state.explorer.steps.title(true);
+    assert_eq!(undone(&window), None);
+
+    // A name goes back, and with it what names the file.
+    ask(&mut window, "hero.gs", FileAct::Rename.title());
+    words(&mut window, "player");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(read(&game, "main.gs"), "import { Hero } from \"player\";\n");
+    assert_eq!(undone(&window).as_deref(), Some("Undo Rename"));
+    step(&mut window, true);
+    assert_eq!(read(&game, "main.gs"), "import { Hero } from \"hero\";\n");
+    assert_eq!((is_there("hero.gs"), chosen(&window)), (true, "hero.gs".to_owned()));
+    step(&mut window, false);
+    assert!(is_there("player.gs") && !is_there("hero.gs"));
+
+    // Nobody is asked before something is thrown away, as it is there again at once. A folder comes
+    // back with all that is in it.
+    let before = read(&game, "player.gs");
+    window.update(|app, tx| {
+        app.put_all_into(&[Spot::file("player.gs")], "resources");
+        FileAct::Trash.run(app, &[Spot::folder("resources")], tx);
+    });
+    settle(&mut window);
+    empty_trash(&mut window);
+    assert!(!is_there("resources"));
+    assert_eq!(undone(&window), Some(format!("Undo {}", FileAct::Trash.title())));
+    step(&mut window, true);
+    assert_eq!(read(&game, "resources/player.gs"), before);
+    assert!(is_there("resources/hit.wav") && chosen(&window) == "resources");
+    step(&mut window, true);
+    assert!(is_there("player.gs") && !is_there("resources/player.gs"));
+    step(&mut window, false);
+    step(&mut window, false);
+    assert!(!is_there("resources"));
+    step(&mut window, true);
+    assert!(is_there("resources/player.gs"));
+
+    // What is made is thrown away, and something new leaves nothing to do again.
+    window.update(|app, tx| app.begin_new(Some(String::new()), true, tx));
+    settle(&mut window);
+    words(&mut window, "levels");
+    type_key(&mut window, Key::Enter);
+    assert!(is_there("levels") && window.state.explorer.steps.title(false).is_none());
+    step(&mut window, true);
+    assert!(!is_there("levels"));
+    step(&mut window, false);
+    assert!(is_there("levels"));
+
+    // Another game begins with nothing to undo.
+    let other = Game::new("undone-other");
+    window.update(|app, _| app.open_project(&other.0));
+    assert_eq!(undone(&window), None);
+}
+
+#[test]
+fn undo_says_when_it_cannot_and_leaves_newer_changes_of_a_page_first() {
+    let game = Game::new("undone-not");
+    let mut window = sprite(&game);
+    window.update(|app, _| app.put_all_into(&[Spot::file("resources/hit.wav")], ""));
+    settle(&mut window);
+    assert!(game.0.join("hit.wav").is_file());
+    // Something else has the old name by now, and is left as it is.
+    fs::write(game.0.join("resources/hit.wav"), "other").unwrap();
+    window.update(|app, tx| assert!(app.step_files(true, tx)));
+    settle(&mut window);
+    assert!(window.state.problem.as_ref().unwrap().contains("already exists"));
+    window.update(|app, _| app.problem = None);
+    assert_eq!(read(&game, "resources/hit.wav"), "other");
+    fs::remove_file(game.0.join("resources/hit.wav")).unwrap();
+
+    // What was drawn after that is undone first, though the list still has the keys.
+    press(&mut window, "resources/hero.png");
+    let was = color_at(&window, [0, 0]);
+    window.update(|app, _| app.art.set_color(BLACK, false));
+    drag(&mut window, [0, 0], [0, 0]);
+    assert_eq!(color_at(&window, [0, 0]), BLACK);
+    step(&mut window, true);
+    assert_eq!(color_at(&window, [0, 0]), was);
+    assert!(game.0.join("hit.wav").is_file());
+    window.update(|app, tx| assert!(app.step_files(true, tx)));
+    settle(&mut window);
+    assert!(game.0.join("resources/hit.wav").is_file() && !game.0.join("hit.wav").exists());
 }
 
 #[test]

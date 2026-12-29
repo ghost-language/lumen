@@ -18,6 +18,7 @@ use crate::maps::{MapEditor, MapPopup};
 use crate::parts::line;
 use crate::theme::*;
 use crate::view::field::{field, field_before};
+use crate::view::keys::roams;
 use crate::view::sprite::{FIELD, Number, drop_down, number, srgb};
 
 /// How wide they are, and how tall one is.
@@ -34,6 +35,7 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
         text(words).font(SMALL).color(look.muted).wrap().px(PAD).py(8.0)
     });
     let list = col().key("layer-list").w_full().px(5.0).py(5.0).gap(1.0).children(rows);
+    let list = roams(list).focus_group_active(format!("map-layer {}", editor.document.layer()));
     let list = menu(app, look, list.children(none), layer);
     let about = editor.document.at_layer().map(|it| match &it.content {
         Content::Tiles { collision, .. } => of_tiles(app, editor, look, it, *collision, layer),
@@ -108,6 +110,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         row()
             .key(key)
             .role("button")
+            .focusable(true)
             .label(name)
             .help(name)
             .size(20.0, 20.0)
@@ -138,7 +141,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         });
     });
     let color = match (it.is_visible, is_here) {
-        (false, _) => look.faint,
+        (false, _) => look.muted,
         (_, true) => look.ink,
         _ => look.soft,
     };
@@ -174,6 +177,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
     row()
         .key(key)
         .role("button")
+        .focusable(true)
         .label(format!("Layer {}", it.name))
         .w_full()
         .h(ROW)
@@ -279,6 +283,7 @@ fn tint(app: &App, look: &Look, tint: Rgba, layer: &mut Vec<El>) -> El {
     let trigger = row()
         .key("tint")
         .role("button")
+        .focusable(true)
         .label("Tint")
         .help("Tint")
         .h(FIELD)
@@ -434,6 +439,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
         row()
             .key(format!("object {at}"))
             .role("button")
+            .focusable(true)
             .label(format!("Object {name}"))
             .w_full()
             .h(24.0)
@@ -450,7 +456,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
             })
             .on_double_press(move |app: &mut App, _: &mut Tx| app.go_to_object(at))
     };
-    let list = col().w_full().gap(1.0).children(objects.iter().enumerate().map(entry));
+    let list = roams(col().w_full().gap(1.0)).children(objects.iter().enumerate().map(entry));
     let hint = objects.is_empty().then(|| {
         let words = "Named places for the game to find, such as a start point or a door. Drag \
             with the Object tool to add one.";
@@ -659,6 +665,7 @@ pub fn values(
         let close = row()
             .key(format!("value-gone {at}"))
             .role("button")
+            .focusable(true)
             .label("Remove Value")
             .help("Remove Value")
             .size(18.0, 24.0)
@@ -684,6 +691,7 @@ pub fn values(
         row()
             .key(key)
             .role("button")
+            .focusable(true)
             .label(label)
             .h(24.0)
             .px(6.0)
@@ -741,6 +749,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
         row()
             .key(format!("spot {x} {y}"))
             .role("radio")
+            .focusable(true)
             .label(format!("{} {}", rows[y as usize], columns[x as usize]))
             .checked(is_it)
             .size(26.0, 20.0)
@@ -764,9 +773,9 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
             col()
                 .grow(1.0)
                 .child(text("Anchor").font(SMALL).color(look.soft))
-                .child(text(more).font(SMALL).color(look.faint)),
+                .child(text(more).font(SMALL).color(look.muted)),
         )
-        .child(col().children(spots));
+        .child(roams(col()).children(spots));
     let button = |name: &'static str, variant, act: fn(&mut App)| {
         Button::new(name)
             .variant(variant)

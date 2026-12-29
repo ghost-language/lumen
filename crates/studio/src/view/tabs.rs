@@ -183,7 +183,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
     let mut name = row().gap(6.0).items_center();
     name = name.child(col().max_w(NAME).child(line(title, font, color)));
     if is_told && !shown.is_doc() && !file.folder().is_empty() {
-        name = name.child(col().max_w(NAME).child(line(file.folder(), SMALL, look.faint)));
+        name = name.child(col().max_w(NAME).child(line(file.folder(), SMALL, look.muted)));
     }
     let closed = file.path.clone();
     // A dot is there instead while something isn't saved, until the pointer comes.

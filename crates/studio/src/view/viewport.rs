@@ -245,6 +245,7 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
     let actual = row()
         .key(usual)
         .role("button")
+        .focusable(true)
         .label(Command::ActualSize.title())
         .help(Command::ActualSize.title())
         .help_keys(Command::ActualSize.keys())

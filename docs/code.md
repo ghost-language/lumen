@@ -137,6 +137,7 @@ All of these are also in the command palette and in *Settings → Shortcuts*.
 | Go to Line | ⌃G | Ctrl G |
 | Next or Previous Problem | F8 ⇧F8 | F8, Shift F8 |
 | Quick Fix | ⌘. | Ctrl . |
+| Edit Color | – | – |
 | Trigger Suggest | ⌃Space | Ctrl Space |
 | Trigger Parameter Hints | ⇧⌘Space | Ctrl Shift Space |
 | Show Hover | ⇧⌘I | Ctrl Shift I |
@@ -154,7 +155,8 @@ Click a line number to select the line, or drag over several.
 
 ## Color swatches
 
-Lines with a color in them show a swatch at the end. Click it to pick another color. The code updates in
+Lines with a color in them show a swatch at the end. Click it to pick another color, or choose *Edit Color…* with the
+cursor in that line. The code updates in
 the form it was written in. This works for `color.rgb()`, `color.rgba()` and `color.hsl()` with numbers, for strings
 such as `"#ff8800"`, and for names such as `color.orange`, which become `color.hex("…")`.
 

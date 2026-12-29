@@ -279,6 +279,9 @@ impl App {
 
     /// The keys of a row in the list.
     pub fn on_files_key(&mut self, spot: &Spot, key: &KeyEvent, tx: &mut Tx) -> bool {
+        if self.step_files_on(key, tx) {
+            return true;
+        }
         let is_mac = cfg!(target_os = "macos");
         let (shift, held) = (key.mods.shift, key.mods.primary());
         // What was pressed to see it goes on hearing its own keys: Space plays the sound.

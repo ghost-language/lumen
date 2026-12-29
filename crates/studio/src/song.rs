@@ -1001,6 +1001,7 @@ impl App {
         self.catch_up();
         self.open_file(&crate::saving::file_at(&folder, &path));
         self.tabs.keep(&path);
+        self.note_made(&[path], if is_sound { "New Sound" } else { "New Song" });
     }
 
     /// Writes the sound that is seen as a WAV beside it.

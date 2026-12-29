@@ -86,7 +86,7 @@ What to paint in common images:
 | H | Hand | Hold Space, or drag with the middle button, to pan with any tool. The tiles below the map [zoom and pan](files.md#zoom-and-pan) in the same way. |
 
 X, Y and Z flip and rotate the brush, and R draws random tiles from it. ⌘' toggles the grid, ⇧S shows
-collision, and Tab toggles the tileset.
+collision, and ⇧⌘J toggles the tileset.
 
 **Brushes**: click the bookmark above the map to save the current brush, such as a house. Saved brushes are to the
 right of the tiles, and are stored in the map.

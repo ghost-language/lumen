@@ -8,14 +8,16 @@ use crate::act::about;
 use crate::app::App;
 use crate::art::{GROUPS, Popup};
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// How wide the strip is, and how large a tool in it.
 const WIDE: f32 = 40.0;
 const TOOL: f32 = 28.0;
 
 pub fn strip(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let mut strip = col()
-        .key("tools")
+    let here = GROUPS.iter().position(|it| it.contains(&app.art.tools.tool)).unwrap_or(0);
+    let mut strip = roams(col().key("tools"))
+        .focus_group_active(format!("tool {here}"))
         .role("toolbar")
         .label("Tools")
         .w(WIDE)
@@ -47,6 +49,7 @@ fn tool(app: &App, look: &Look, at: usize, group: &[Tool], layer: &mut Vec<El>) 
     let mut it = row()
         .key(format!("tool {at}"))
         .role("button")
+        .focusable(true)
         .label(name)
         .checked(is_taken)
         .help(format!("{name}{more}"))

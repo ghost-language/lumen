@@ -34,7 +34,7 @@ Drag a knob up or down, hold ⇧ for fine control, and double-click to reset it.
 ## Songs
 
 The top half is the arrangement, with up to eight tracks. Each has a volume and a mute button. The bottom
-half shows the notes of the selected pattern, or its instrument. Press Tab to switch between them.
+half shows the notes of the selected pattern, or its instrument. Press ⇧⌘J to switch between them.
 
 - **Double-click an empty space** in a track to create a pattern. Double-click a pattern to edit its notes.
 - **Drag a pattern** to move it, or hold ⌘ to copy it. Drag its end to repeat it.
@@ -65,7 +65,7 @@ The rows from Z and Q play notes like a piano. Drums are on Z, X, C and so on.
 | Home | Go to the start |
 | ⌘L | Loop |
 | - and = | Octave down or up |
-| Tab | Switch between notes and instrument |
+| ⇧⌘J | Switch between notes and instrument |
 | ← → ↑ ↓ | Move the selected notes. Hold ⇧ to move by a bar or an octave. |
 | ⌘D | Duplicate |
 | ⌘A | Select all notes |

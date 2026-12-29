@@ -22,14 +22,11 @@ pub fn provider(app: &App, look: &Look, layer: &mut Vec<El>) {
     };
     let body = col()
         .w_full()
-        .px(24.0)
-        .pt(28.0)
-        .pb(20.0)
         .gap(18.0)
         .child(look.hero(&icons::CHAT, PURPLE, &title, maker.about))
         .children(signs_in(adding, look))
-        .children(fields(adding, look))
-        .child(foot(adding, look));
+        .children(fields(adding, look));
+    let body = look.asking(body, foot(adding, look));
     Dialog::new("provider", title)
         .open(true)
         .header(false)
@@ -186,6 +183,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
             .color(look.blue.ink)
             .key("get-key")
             .role("link")
+            .focusable(true)
             .cursor(rune::Cursor::Pointer)
             .on_press(move |app: &mut App, tx: &mut Tx| app.follow_from_chat(page, tx))
     } else {

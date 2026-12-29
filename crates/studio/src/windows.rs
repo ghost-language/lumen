@@ -116,7 +116,10 @@ impl Beside {
             Some(false) => ColorScheme::Light,
             None => ColorScheme::System,
         };
-        let spec = SharedWindowSpec::new(self.key(), self.title(), self.size(), self.view())
+        // As much is in it, however large that is.
+        let (size, large) = (self.size(), app.interface.get());
+        let size = (size.0 * large, size.1 * large);
+        let spec = SharedWindowSpec::new(self.key(), self.title(), size, self.view())
             .color_scheme(scheme)
             .on_key(on_key)
             .on_ime(App::compose_in_terminal)

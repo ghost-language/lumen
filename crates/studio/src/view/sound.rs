@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::icons;
 use crate::sound::Sound;
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 
 /// How wide a bar of the shape is, and what is between two.
 const BAR: f32 = 2.0;
@@ -22,7 +23,7 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
         Some(Err(why)) => {
             return page.child(look.empty(&icons::SOUND, "Can't play this file", why));
         }
-        None => return page.child(text("Loading…").font(BODY).color(look.faint)),
+        None => return page.child(text("Loading…").font(BODY).color(look.muted)),
     };
     let width = cx.layout_size_in(&app.tabs.scope(), "shape").map_or(0.0, |size| size[0]);
     let count = ((width + GAP) / (BAR + GAP)) as usize;
@@ -36,6 +37,7 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
     };
     let shape = row()
         .key("shape")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Playback position")
         .w_full()
@@ -49,13 +51,24 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
                 sound.go_to(f64::from(drag.x / drag.w.max(1.0)));
             }
         });
+    let shape = turns(shape, |app, turn| {
+        if let Some(sound) = app.sound_mut() {
+            let now = sound.place() / sound.length().max(f64::MIN_POSITIVE);
+            sound.go_to(match turn {
+                Turn::By(steps) => now + f64::from(steps) * 0.05,
+                Turn::Other(steps) => now + f64::from(steps) * 0.01,
+                Turn::Start | Turn::Reset => 0.0,
+                Turn::End => 1.0,
+            });
+        }
+    });
     let buttons = row()
         .w_full()
         .gap(12.0)
         .items_center()
         .child(play(sound, look))
         .child(text(wave::time(sound.place())).font(CODE).color(look.ink).key("place"))
-        .child(text(wave::time(sound.length())).font(CODE).color(look.faint))
+        .child(text(wave::time(sound.length())).font(CODE).color(look.muted))
         .child(el().grow(1.0))
         .child(repeat(sound, look));
     let mut inside = col().w_full().max_w(760.0).px(32.0).gap(22.0).child(shape).child(buttons);

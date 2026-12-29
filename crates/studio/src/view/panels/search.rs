@@ -238,7 +238,7 @@ fn list(app: &App, look: &Look) -> El {
     if app.searching.search.words.is_empty() && app.searching.uses.is_none() {
         let of = app.searching.folder.as_ref().map_or("this game", |_| "this folder");
         let words = format!("Searches the code, Markdown and data files in {of}.");
-        let words = text(words).font(BODY).color(look.faint).wrap();
+        let words = text(words).font(BODY).color(look.muted).wrap();
         return place.child(el().w_full().px(14.0).pt(12.0).child(words));
     }
     let rows = Rc::new(app.searching.rows());
@@ -291,7 +291,7 @@ fn is_replacing(app: &App) -> bool {
 /// A number at the end of a row. Under the pointer the button that replaces what the row is about
 /// is in its place.
 fn end(app: &App, it: Row, number: usize, help: &str, look: &Look) -> El {
-    let number = text(number.to_string()).font(SMALL).color(look.faint);
+    let number = text(number.to_string()).font(SMALL).color(look.muted);
     if !is_replacing(app) {
         return number;
     }
@@ -332,7 +332,7 @@ fn file_row(app: &App, at: usize, look: &Look) -> El {
         .child(icon(arrow, 12.0).color(look.faint).a11y_hidden())
         .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(name, BODY, look.ink))
-        .child(el().grow(1.0).w(0.0).child(line(folder, SMALL, look.faint)))
+        .child(el().grow(1.0).w(0.0).child(line(folder, SMALL, look.muted)))
         .child(end(app, Row::File(at), all.len(), "Replace All in File", look))
         .on_press(move |app: &mut App| {
             if !app.searching.closed.remove(&toggled) {

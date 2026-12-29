@@ -13,6 +13,7 @@ use crate::lettering::{Lettering, MOST_SIZE};
 use crate::parts::line;
 use crate::sprites::LETTERS;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// How wide the card is.
 const WIDE: f32 = 236.0;
@@ -384,6 +385,7 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
         row()
             .key(format!("spot {x} {y}"))
             .role("radio")
+            .focusable(true)
             .label(format!(
                 "{} {}",
                 ["Top", "Middle", "Bottom"][y as usize],
@@ -414,11 +416,11 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
                     col().child(text("Anchor").font(SMALL).color(look.soft)).child(
                         text(format!("{} × {}", signed(more), signed(tall)))
                             .font(SMALL)
-                            .color(look.faint),
+                            .color(look.muted),
                     ),
                 )
                 .child(el().grow(1.0))
-                .child(col().children(spots)),
+                .child(roams(col()).children(spots)),
         )
 }
 
@@ -431,6 +433,7 @@ fn scale(app: &App, editor: &Editor, size: [i32; 2], look: &Look) -> El {
         let it = row()
             .key(name.clone())
             .role("radio")
+            .focusable(true)
             .label(name.clone())
             .checked(is_it)
             .h(24.0)

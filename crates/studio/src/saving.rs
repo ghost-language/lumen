@@ -553,6 +553,8 @@ impl App {
                 self.catch_up();
                 self.open_file(&file);
                 self.tabs.keep(&path);
+                let png = path.replace(&format!(".{ENDING}"), ".png");
+                self.note_made(&[path, png], "New Sprite");
             }
             Err(why) => self.no_game = Some(why),
         }

@@ -45,7 +45,7 @@ pub fn outline(app: &App, look: &Look) -> El {
     };
     if rows.is_empty() {
         let nothing = if editor.is_ghost() { "No symbols" } else { "No headings" };
-        return col().px(super::ROW).child(text(nothing).font(BODY).color(look.faint).wrap());
+        return col().px(super::ROW).child(text(nothing).font(BODY).color(look.muted).wrap());
     }
     col().key("outline").role("tree").label("Outline").focus_group().w_full().children(rows)
 }
@@ -75,7 +75,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
     let mut rows = Vec::new();
     for (at, layer) in map.layers.iter().enumerate().rev().filter(|it| !it.1.has_tiles()) {
         let is_here = document.layer() == at;
-        let ink = if layer.is_visible { look.ink } else { look.faint };
+        let ink = if layer.is_visible { look.ink } else { look.muted };
         let (eye, name) = if layer.is_visible {
             (icon(&icons::EYE, 14.0).color(look.muted), "Hide Layer")
         } else {
@@ -84,6 +84,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
         let eye = row()
             .key("eye")
             .role("button")
+            .focusable(true)
             .label(name)
             .help(name)
             .size(20.0, 20.0)
@@ -113,9 +114,9 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
         );
         for (object, it) in layer.objects().iter().enumerate() {
             let is_it = is_here && document.object() == Some(object);
-            let ink = if layer.is_visible { look.soft } else { look.faint };
+            let ink = if layer.is_visible { look.soft } else { look.muted };
             let has_both = !it.name.is_empty() && !it.kind.is_empty();
-            let kind = has_both.then(|| line(&it.kind, SMALL, look.faint));
+            let kind = has_both.then(|| line(&it.kind, SMALL, look.muted));
             rows.push(
                 entry(format!("outline object {at} {object}"), called(it), 1, is_it, look)
                     .child(row().w(14.0).center().child(dot(it, look)))
@@ -153,7 +154,7 @@ fn declared(at: usize, it: &Entry, is_here: bool, look: &Look) -> El {
                 .grow(1.0)
                 .w(0.0)
                 .child(text(meaning.name.clone()).font(CODE).color(ink))
-                .child(line(rest, small, look.faint)),
+                .child(line(rest, small, look.muted)),
         )
         .on_press(move |app: &mut App, tx: &mut Tx| {
             app.go_and_remember(&path, range.clone(), tx);

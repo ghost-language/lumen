@@ -8,6 +8,7 @@ use crate::icons;
 use crate::parts::line;
 use crate::song::make::Sort;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
     let example = if is_sound { "coin" } else { "meadow" };
@@ -51,6 +52,7 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
             let chip = row()
                 .key(it.name())
                 .role("radio")
+                .focusable(true)
                 .label(it.name())
                 .checked(is_it)
                 .h(26.0)
@@ -69,7 +71,7 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
             entry("Template")
                 .py(11.0)
                 .items_start()
-                .child(col().grow(1.0).w(0.0).gap(6.0).children(rows)),
+                .child(roams(col().grow(1.0).w(0.0).gap(6.0)).children(rows)),
         );
     }
     let ending = if is_sound { "sound" } else { "song" };
@@ -121,16 +123,6 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
         .fit()
         .width(480.0)
         .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
-        .child(
-            col()
-                .w_full()
-                .px(24.0)
-                .pt(28.0)
-                .pb(20.0)
-                .gap(20.0)
-                .child(hero)
-                .child(look.group(fields))
-                .child(foot),
-        )
+        .child(look.asking(col().w_full().gap(20.0).child(hero).child(look.group(fields)), foot))
         .build(&look.kit, layer);
 }

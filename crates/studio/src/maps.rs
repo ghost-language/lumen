@@ -605,6 +605,7 @@ impl App {
         write_file(&folder.join(path), map.write().as_bytes())
             .map_err(|why| format!("can't write `{path}`: {why}"))?;
         self.catch_up();
+        self.note_made(&[path.to_owned()], "New Map");
         Ok(file_at(&folder, path))
     }
 

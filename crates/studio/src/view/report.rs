@@ -203,7 +203,7 @@ fn code_block(place: Option<&Place>, rows: &[CodeRow], look: &Look) -> El {
         let line = row().w_full().pl(12.0).pr(14.0).gap(14.0);
         let (number, words, line) = match it {
             CodeRow::Line { number, is_culprit, code: words } => {
-                let color = if *is_culprit { look.red.ink } else { look.faint };
+                let color = if *is_culprit { look.red.ink } else { look.muted };
                 let number = text(number.to_string()).font(look.output).color(color);
                 let line = line.h(look.output.line_height);
                 let line = if *is_culprit { line.fill(look.red.back.alpha(0.55)) } else { line };
@@ -220,7 +220,7 @@ fn code_block(place: Option<&Place>, rows: &[CodeRow], look: &Look) -> El {
                 (el(), marks, line.h(tall))
             }
             CodeRow::Gap => (
-                text("⋮").font(look.output).color(look.faint),
+                text("⋮").font(look.output).color(look.muted),
                 el(),
                 line.h(look.output.line_height),
             ),

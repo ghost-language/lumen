@@ -29,6 +29,7 @@ use crate::parts::line;
 use crate::saving::Work;
 use crate::theme::*;
 use crate::tiles::{Mark, Marking, Painter, TilesEditor};
+use crate::view::keys::roams;
 
 const PAD: f32 = 10.0;
 const WIDE: f32 = auto::INNER + 2.0 * PAD + 1.0;
@@ -67,6 +68,7 @@ fn options(app: &App, look: &Look) -> El {
         let it = row()
             .key(format!("mark {name}"))
             .role("tab")
+            .focusable(true)
             .label(*name)
             .a11y_selected(is_it)
             .help(*name)
@@ -79,8 +81,7 @@ fn options(app: &App, look: &Look) -> El {
             .on_press(move |app: &mut App| app.map_art.mark = mark);
         if is_it { look.raise(it, 6.0) } else { it.hover(look.hover) }
     };
-    let marks = row()
-        .key("marks")
+    let marks = roams(row().key("marks"))
         .role("tablist")
         .label("Tile properties")
         .gap(2.0)
@@ -219,6 +220,7 @@ pub fn named(
     let gone = row()
         .key(format!("{kind}-gone"))
         .role("button")
+        .focusable(true)
         .label(format!("Delete {}", it.name))
         .help(format!("Delete {}", it.name))
         .size(20.0, 24.0)
@@ -227,10 +229,11 @@ pub fn named(
         .on_press(move |app: &mut App| {
             app.change_tiles(|it, _, _| delete(it, at));
         });
-    let count = text(it.count.to_string()).font(SMALL).color(look.faint).px(4.0);
+    let count = text(it.count.to_string()).font(SMALL).color(look.muted).px(4.0);
     row()
         .key(format!("{kind} {at}"))
         .role("button")
+        .focusable(true)
         .label(format!("Mark {}", it.name))
         .checked(is_taken)
         .w_full()
@@ -264,6 +267,7 @@ pub fn adds(
     let button = row()
         .key(format!("add-{kind}"))
         .role("button")
+        .focusable(true)
         .label(name)
         .h(26.0)
         .px(8.0)
@@ -340,6 +344,7 @@ fn collision(app: &App, editor: &TilesEditor, look: &Look) -> El {
             .fill(outline.into_iter().map(on).collect::<Vec<_>>(), color);
         el().key(format!("ready {it:?}"))
             .role("radio")
+            .focusable(true)
             .label(it.title())
             .help(it.title())
             .a11y_selected(is_it)
@@ -618,6 +623,7 @@ fn moving(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let gone = row()
         .key("moving-gone")
         .role("button")
+        .focusable(true)
         .label("Stop Animation")
         .h(24.0)
         .px(6.0)

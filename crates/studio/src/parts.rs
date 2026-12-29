@@ -1,9 +1,10 @@
 //! The small things that the window is made of, as Lumen's error window has them.
 
 use rune::{
-    Align, Color, El, Icon, Shadow, Shape, TextStyle, Transition, Tx, col, el, icon, row, text,
+    Align, Color, El, Icon, ScrollSpec, Shadow, Shape, TextStyle, Transition, Tx, col, el, icon,
+    row, text,
 };
-use rune_kit::{IconButton, IconButtonVariant, Switch};
+use rune_kit::{IconButton, IconButtonVariant, ScrollBar, Switch};
 
 use crate::app::App;
 use crate::commands::Command;
@@ -148,6 +149,21 @@ impl Look {
             .child(text(about).font(BODY).color(self.muted).wrap().align(Align::Center).mt(3.0))
     }
 
+    /// What is in a dialog that asks for something. Where it is taller than the window, that is
+    /// scrolled, and the buttons are always seen.
+    pub fn asking(&self, asked: El, foot: El) -> El {
+        let asked = col()
+            .key("asked")
+            .w_full()
+            .shrink()
+            .min_h(0.0)
+            .scroll(ScrollSpec::default())
+            .child(asked.px(24.0).pt(28.0).pb(8.0))
+            .scroll_bar_styled(self.bar());
+        let foot = el().w_full().px(24.0).pt(12.0).pb(20.0).child(foot);
+        col().w_full().shrink().min_h(0.0).child(asked).child(foot)
+    }
+
     /// One of a few things to choose from that are easier shown than said.
     pub fn choice(&self, name: &str, picture: El, is_chosen: bool) -> El {
         let ring = if is_chosen { self.blue.ink } else { Color::TRANSPARENT };
@@ -205,7 +221,7 @@ impl Look {
 
     /// The key that does the same as what it is on.
     pub fn keycap(&self, keys: &str) -> El {
-        self.key_in(keys, self.faint)
+        self.key_in(keys, self.muted)
     }
 
     /// A key that is told about, and not only on the side.

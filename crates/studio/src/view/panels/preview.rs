@@ -51,7 +51,7 @@ pub fn preview(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
 
 /// Says why there is nothing.
 fn nothing(words: &str, look: &Look) -> Inside {
-    let words = text(words.to_owned()).font(BODY).color(look.faint).wrap().align(Align::Center);
+    let words = text(words.to_owned()).font(BODY).color(look.muted).wrap().align(Align::Center);
     Inside::new(col().key("no-preview").w_full().h_full().center().px(24.0).child(words))
 }
 
@@ -314,6 +314,7 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
             let chip = row()
                 .key(format!("named {to}"))
                 .role("tab")
+                .focusable(true)
                 .label(name.clone())
                 .checked(is_it)
                 .h(22.0)

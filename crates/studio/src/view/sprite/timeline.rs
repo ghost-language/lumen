@@ -17,6 +17,7 @@ use crate::icons;
 use crate::pages::on_page;
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::{presses, roams};
 
 /// How tall a layer is, how wide a frame is, and how wide the names are.
 const ROW: f32 = 26.0;
@@ -35,7 +36,9 @@ const BLOCK: usize = 8;
 pub fn timeline(app: &App, editor: &Editor, look: &Look, most: f32, layer: &mut Vec<El>) -> El {
     let (document, sprite) = (&editor.document, editor.sprite());
     let wide = (NAMES + sprite.frames.len() as f32 * FRAME + 20.0).max(app.page_width() - 2.0);
-    let mut table = col().key("timeline-table").w(wide);
+    let mut table = roams(col().key("timeline-table").w(wide));
+    let here = format!("cel {} {}", document.layer(), document.frame());
+    table = table.focus_group_active(here);
     if !sprite.animations.is_empty() {
         table = table.child(tags(app, editor, look));
     }
@@ -247,6 +250,7 @@ fn tags(app: &App, editor: &Editor, look: &Look) -> El {
         row()
             .key(format!("tag {at}"))
             .role("button")
+            .focusable(true)
             .label(format!("Animation {name}"))
             .help(format!("{name}\nDouble-click to edit"))
             .absolute(NAMES + *from as f32 * FRAME + 1.0, 3.0)
@@ -283,16 +287,18 @@ fn numbers(editor: &Editor, look: &Look) -> El {
     let picked = document.frames();
     let frames = in_sight(editor.sight[0], sprite.frames.len());
     let number = |at: usize| {
+        let go = move |app: &mut App, _: &mut Tx| pick(app, (at, at as i32), None, true);
         let is_seen = document.frame() == at;
         let is_picked = document.picked().is_some() && picked.contains(&at);
-        let color = if is_seen { look.ink } else { look.faint };
+        let color = if is_seen { look.ink } else { look.muted };
         let fill = match (is_seen, is_picked) {
             (true, _) => look.select,
             (_, true) => look.hover,
             _ => Color::TRANSPARENT,
         };
-        row()
+        let it = row()
             .key(format!("frame {at}"))
+            .focus_ring(RING, -RING, look.blue.ink)
             .role("button")
             .label(format!("Frame {}", at + 1))
             .w(FRAME)
@@ -312,7 +318,8 @@ fn numbers(editor: &Editor, look: &Look) -> El {
                     }
                 });
                 app.art.menu = Some((Listed::Frame, point));
-            })
+            });
+        presses(it, go)
     };
     row()
         .key("numbers")
@@ -391,6 +398,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         row()
             .key(key.to_owned())
             .role("button")
+            .focusable(true)
             .label(names[usize::from(!is_on)].to_owned())
             .help(names[usize::from(!is_on)].to_owned())
             .size(20.0, 20.0)
@@ -423,7 +431,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         });
     });
     let color = if !is_seen {
-        look.faint
+        look.muted
     } else if is_here {
         look.ink
     } else {
@@ -463,6 +471,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
             row()
                 .key("fold")
                 .role("button")
+                .focusable(true)
                 .label("Expand or Collapse Group")
                 .size(16.0, 20.0)
                 .center()
@@ -480,7 +489,9 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
     let id = it.id;
     corner(look, ROW)
         .key(key.clone())
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("button")
+        .focusable(true)
         .label(format!("Layer {}", it.name))
         .pl(5.0)
         .pr(5.0)
@@ -584,7 +595,10 @@ fn cell(editor: &Editor, look: &Look, at: usize, frame: usize) -> El {
         _ if document.frame() == frame => look.hover,
         _ => Color::TRANSPARENT,
     };
-    el().key(format!("cel {at} {frame}"))
+    let it = el()
+        .key(format!("cel {at} {frame}"))
+        // The one that is chosen is as blue as a ring.
+        .focus_ring(RING, -RING, if is_here { look.ink } else { look.blue.ink })
         .role("gridcell")
         .label(format!("{}, frame {}", sprite.layers[at].name, frame + 1))
         .a11y_selected(is_here)
@@ -620,7 +634,8 @@ fn cell(editor: &Editor, look: &Look, at: usize, frame: usize) -> El {
                 }
             });
             app.art.menu = Some((Listed::Cel, point));
-        })
+        });
+    presses(it, move |app, _| pick(app, (frame, frame as i32), Some((at, 0)), true))
 }
 
 fn move_cel(app: &mut App, layer: usize, from: usize, to: i32, is_copy: bool) {
@@ -691,6 +706,7 @@ fn asked(app: &App, look: &Look, scroll: El) -> El {
         let button = row()
             .key(way.name())
             .role("radio")
+            .focusable(true)
             .label(way.title())
             .checked(is_it)
             .h(FIELD)

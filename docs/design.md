@@ -57,8 +57,11 @@ Apple: [Keyboards](https://developer.apple.com/design/human-interface-guidelines
 - ⌘ is the first modifier to use, then ⇧, then ⌥. Avoid ⌃, which the system and the terminal need. Write them
   in the order ⌃⌥⇧⌘.
 - A single letter is only for tools, and only while the canvas has the keys.
-- **Everything can be reached with Tab and used with the keyboard.** What can be pressed is `.focusable(true)`. Return or Space
-  presses it, the arrow keys move a slider or a knob, and a ring shows where the keys go.
+- **Everything can be reached with Tab and used with the keyboard.** What can be pressed is `.focusable(true)`. Space
+  presses it, the arrow keys move a slider or a knob, and a ring shows where the keys go. `view/keys.rs` has what does this:
+  `turns` for whatever is turned or pulled, `presses` for what hears drags instead of presses, and `roams` for many that belong
+  together, which are one stop, with the arrow keys from one to the next. A test finds whatever can't be reached.
+- **Tab is never a shortcut**, or nobody gets out of the page with it. Escape goes from a control back to the file.
 - Return does what the main button of a dialog says, and Escape cancels.
 
 ## Pointer, trackpad and zoom
@@ -76,6 +79,8 @@ Apple: [Gestures](https://developer.apple.com/design/human-interface-guidelines/
   | Keyboard | ⌘+, ⌘−, ⌘0, ⌥⌘0 | Space and drag, or the arrow keys |
 
 - A gesture is never the only way to do something.
+- **Everything still works at 200 %.** The interface grows with the size in the settings or the system's, and the window
+  then has room for as little as 640 × 420 points.
 - **What can be pressed is at least 20 × 20 points**, and 28 × 28 if there is room. A small mark can have a larger area
   around it that is pressed.
 - The pointer says what a press will do: a hand to pan, arrows to resize, a bar for text.
@@ -182,7 +187,8 @@ Apple: [Color](https://developer.apple.com/design/human-interface-guidelines/col
 
 - **Color is never the only sign.** A problem has an icon, a change a + or −, what is on another shape.
 - One color has one meaning: blue is chosen, red is wrong or destroys, green is right or running, orange asks for attention.
-- Look at everything in light and in dark. With *Increase Contrast* on, text and lines are stronger.
+- Look at everything in light and in dark. With *Increase Contrast* on, text and lines are stronger: at least 7:1 for every word,
+  which `theme.rs` sees to by itself. Its tests hold every theme to both.
 
 ## Text and typography
 

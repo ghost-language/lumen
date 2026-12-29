@@ -160,7 +160,7 @@ pub fn details(app: &App, look: &Look) -> El {
                     .child(el().grow(1.0))
                     .child(switch),
             )
-            .child(text(about).font(SMALL).color(look.faint).wrap());
+            .child(text(about).font(SMALL).color(look.muted).wrap());
     }
     let used = app.used.iter().filter(|it| it.0 == file.path).flat_map(|it| &it.1);
     let used: Vec<El> = used.map(|(by, at)| use_of(by, *at, look)).collect();
@@ -176,7 +176,7 @@ pub fn details(app: &App, look: &Look) -> El {
 fn use_of(by: &File, at: usize, look: &Look) -> El {
     let place = Place { words: 0..0, path: by.path.clone(), line: at };
     let is_text = by.kind == Kind::Code;
-    let number = is_text.then(|| text(at.to_string()).font(CODE).color(look.faint));
+    let number = is_text.then(|| text(at.to_string()).font(CODE).color(look.muted));
     let by = by.clone();
     row()
         .key(format!("used {}", by.path))

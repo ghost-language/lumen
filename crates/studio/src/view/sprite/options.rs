@@ -256,6 +256,7 @@ fn brush(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let it = row()
         .key("brush")
         .role("button")
+        .focusable(true)
         .label("Brush")
         .help("Brush")
         .h(FIELD)
@@ -316,6 +317,7 @@ fn brush_page(app: &App, brush: &Brush, look: &Look) -> El {
         let it = col()
             .key(name)
             .role("radio")
+            .focusable(true)
             .label(name)
             .checked(is_it)
             .size(66.0, 52.0)
@@ -367,7 +369,7 @@ fn brush_page(app: &App, brush: &Brush, look: &Look) -> El {
         .child(
             text("Select an area and press Shift+B to use it as a brush.")
                 .font(SMALL)
-                .color(look.faint)
+                .color(look.muted)
                 .wrap(),
         )
 }

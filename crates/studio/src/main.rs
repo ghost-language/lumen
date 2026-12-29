@@ -60,6 +60,7 @@ mod theme;
 mod themes;
 mod tiles;
 mod timeline;
+mod undoing;
 mod view;
 mod windows;
 
@@ -88,7 +89,7 @@ fn main() {
         std::process::exit(chatting::offer_tools(arguments));
     }
     let spec = AppSpec {
-        min_size: Some((640.0, 420.0)),
+        min_size: Some(view::LEAST),
         fonts: theme::FONTS,
         families: theme::FAMILIES,
         setup: Some(App::set_up),

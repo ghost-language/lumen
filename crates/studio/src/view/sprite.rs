@@ -288,6 +288,7 @@ fn popup_menu(app: &App, key: &'static str, popup: Popup, trigger: El) -> Menu {
 pub fn drop_down(look: &Look, words: &str, label: &str) -> El {
     row()
         .role("button")
+        .focusable(true)
         .label(label.to_owned())
         .help(label.to_owned())
         .h(FIELD)

@@ -121,7 +121,7 @@ fn first_found(app: &App) -> Vec<Found> {
 fn listed(app: &App, look: &Look) -> El {
     let found = first_found(app);
     if found.is_empty() {
-        return text("No results").font(BODY).color(look.faint).px(10.0);
+        return text("No results").font(BODY).color(look.muted).px(10.0);
     }
     let chosen = app.new_tab.chosen.min(found.len() - 1);
     let row = |(at, it): (usize, &Found)| entry(app, it, at == chosen, look).key(it.key(app));
@@ -180,7 +180,7 @@ fn offered(app: &App, look: &Look) -> El {
                 .child(kinds::of(file).drawn(15.0, look))
                 .child(line(file.name(), BODY, look.ink))
                 .child(el().grow(1.0).min_w(8.0))
-                .child(line(file.folder(), SMALL, look.faint))
+                .child(line(file.folder(), SMALL, look.muted))
                 .on_press(move |app: &mut App| app.open_file(&it))
         };
         let list = look.group(files.iter().map(file)).key("lately");

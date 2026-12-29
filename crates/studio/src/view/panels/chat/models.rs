@@ -47,7 +47,7 @@ pub fn picker(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .label(format!("Model: {name}"))
         .help("Choose Model")
         .shrink()
-        .children(effort.map(|it| text(title(it)).font(SMALL).color(look.faint)))
+        .children(effort.map(|it| text(title(it)).font(SMALL).color(look.muted)))
         .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
         .on_press(|app: &mut App, tx: &mut Tx| {
             app.chatting.menu = Some(Menu::Models);
@@ -126,6 +126,7 @@ fn list(app: &App, look: &Look) -> El {
     let manage = row()
         .key("manage-models")
         .role("button")
+        .focusable(true)
         .label("Manage Models…")
         .w_full()
         .h(32.0)
@@ -180,7 +181,7 @@ fn one(app: &App, chosen: &Chosen, model: &Model, look: &Look) -> El {
         .hover(look.hover)
         .child(mark.a11y_hidden())
         .child(row().grow(1.0).w(0.0).child(line(&model.name, BODY, look.ink)))
-        .children(room.map(|it| text(it).font(SMALL).color(look.faint)))
+        .children(room.map(|it| text(it).font(SMALL).color(look.muted)))
         .on_press(move |app: &mut App, tx: &mut Tx| choose(app, chosen.clone(), tx))
 }
 
@@ -198,6 +199,7 @@ fn efforts(app: &App, look: &Look) -> Option<El> {
         row()
             .key(name.clone())
             .role("radio")
+            .focusable(true)
             .label(name.clone())
             .checked(is_it)
             .h(23.0)

@@ -92,7 +92,7 @@ what it has to look like.
 - `view/settings.rs` has a page for each thing. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
-  away. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
+  away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its
   screen is `studio_core::terminal`'s to know, the only place that uses `alacritty_terminal`. `view/panels/terminal.rs`
   draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A
@@ -111,6 +111,8 @@ what it has to look like.
   in time, as notes do. Both are a `View`, and know nothing of Rune. `view/viewport.rs` gives every `View` the wheel, the
   trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
   is a `Sight` there, and hears nothing of a wheel by itself.
+- `view/keys.rs` is what makes something work without a pointer: `turns`, `presses` and `roams`. Whatever can be pressed is
+  `.focusable(true)`, and `tests/keyboard.rs` finds what isn't. Tab is never a shortcut.
 - The colours of code come from `studio_core::code` for Ghost, which uses Ghost's own scanner,
   and from Rune's highlighter for the rest.
 - `text.rs` is a text that is open, a `TextEditor`: Rune's `TextEdit` holds the text, the carets and what
@@ -133,6 +135,8 @@ what it has to look like.
   others. A page is open in a tab like a file, as `docs:` and its place.
 - `view/document.rs` sets a page of Markdown, in the manner of Tailwind's typography.
   `pictures.rs` has the pictures in it.
+- `Zoom` in `view/mod.rs` is how large the interface is drawn, as the settings or the system say. Everything else is in points
+  that know nothing of it.
 - `theme.rs` has every colour, letter size and radius, taken from Lumen's error window. It
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
   but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.

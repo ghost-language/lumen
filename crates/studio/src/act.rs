@@ -121,7 +121,6 @@ impl Keys {
             (On::Named(it), key) => {
                 let is_it = match key {
                     Key::Enter => it == "Enter",
-                    Key::Tab => it == "Tab",
                     Key::Home => it == "Home",
                     Key::End => it == "End",
                     Key::Delete | Key::Backspace => it == "Delete",
@@ -241,7 +240,7 @@ pub const ALL: &[Row] = &[
     (Act::ToEnd, "Last Frame", &icons::LAST, named("End")),
     (Act::Onion, "Onion Skin", &icons::ONION, function(3)),
     (Act::Preview, "Toggle Preview", &icons::PREVIEW, function(7)),
-    (Act::Timeline, "Toggle Timeline", &icons::SIDE_BOTTOM, named("Tab")),
+    (Act::Timeline, "Toggle Timeline", &icons::SIDE_BOTTOM, cmd_shift('j')),
     (Act::Grid, "Toggle Pixel Grid", &icons::GRID, cmd('\'')),
     (Act::Mirror, "Horizontal Symmetry", &icons::MIRROR, shift('m')),
     (Act::MirrorDown, "Vertical Symmetry", &icons::MIRROR_DOWN, None),

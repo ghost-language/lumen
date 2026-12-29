@@ -41,6 +41,7 @@ use crate::windows::Beside;
 mod chat;
 mod docs;
 mod explorer;
+mod keyboard;
 mod large;
 mod maps;
 mod motion;
@@ -848,6 +849,44 @@ fn a_color_theme_is_seen_before_it_is_chosen() {
     // The button goes between the two that were chosen.
     press(&mut window, "theme");
     assert_eq!(seen(&window), names[1]);
+}
+
+#[test]
+fn the_interface_is_as_large_as_somebody_wants() {
+    let game = Game::new("interface-size");
+    let mut window = window(Some(&game));
+    let wide = window.state.width.get();
+    let shown = |window: &Runtime<App>| {
+        assert!((window.zoom() - window.state.zoom.get().asked).abs() < 0.001);
+        (window.state.interface.get(), window.zoom())
+    };
+    assert_eq!(shown(&window), (1.0, 1.0));
+    // It begins as the system says, with the nearest size that there is.
+    window.set_system_text_scale(1.22);
+    settle(&mut window);
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.25, 1.25), None));
+    assert!((window.state.width.get() - wide / 1.25).abs() < 0.5);
+
+    type_key(&mut window, Key::Command(','));
+    press(&mut window, &Page::Appearance.key());
+    press(&mut window, "Smaller interface");
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.1, 1.1), Some(110)));
+    press(&mut window, "Use System Size");
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.25, 1.25), None));
+
+    // Everything still has its room in a window that is too small for that.
+    window.update(|app, _| app.settings.interface_size = Some(200));
+    settle(&mut window);
+    let (large, zoom) = shown(&window);
+    let (wide_now, tall_now) = (window.state.width.get(), window.state.height.get());
+    assert!(large == 2.0 && zoom < 2.0 && zoom > 1.0, "{zoom}");
+    assert!(wide_now >= view::LEAST.0 - 0.5 && tall_now >= view::LEAST.1 - 0.5);
+    // It is the same at every drawing, and on another screen.
+    for scale in [1.0, 2.0, 1.5] {
+        window.set_viewport(window.window_viewport(), scale);
+        (0..5).for_each(|_| settle(&mut window));
+        assert_eq!(shown(&window), (large, zoom));
+    }
 }
 
 #[test]
@@ -1742,6 +1781,15 @@ fn asks_before_changes_are_lost() {
     assert!(window.state.sprite().is_none());
     press(&mut window, "resources/hero.png");
     assert_eq!(color_at(&window, [0, 0]), BLACK);
+
+    // Return saves, as it does in any app on a Mac.
+    window.update(|app, _| app.art.set_color([0, 0, 255, 255], false));
+    drag(&mut window, [0, 0], [0, 0]);
+    type_key(&mut window, Key::Command('w'));
+    type_key(&mut window, Key::Enter);
+    assert!(window.state.closing.is_none() && window.state.sprite().is_none());
+    press(&mut window, "resources/hero.png");
+    assert_eq!(color_at(&window, [0, 0]), [0, 0, 255, 255]);
 }
 
 #[test]
@@ -1886,9 +1934,14 @@ fn the_keys_take_tools_and_do_things() {
     assert!(!document(&window));
     type_key(&mut window, Key::Text("]".to_owned()));
     assert_eq!(window.state.art.tools.brush.size, 2);
-    // Tab hides the timeline, and a number typed into a field takes no tool.
+    // The timeline can be hidden, and a number typed into a field takes no tool.
     assert!(window.find("timeline").is_some());
-    type_key(&mut window, Key::Tab);
+    let key = KeyEvent {
+        key: Key::Command('j'),
+        mods: Mods { cmd: true, shift: true, ..Mods::default() },
+    };
+    window.key(key);
+    settle(&mut window);
     assert!(window.find("timeline").is_none());
     press(&mut window, "size");
     type_key(&mut window, Key::Text("5".to_owned()));

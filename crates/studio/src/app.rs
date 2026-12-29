@@ -151,6 +151,9 @@ pub struct App {
     pub before_game: Option<Panel>,
     /// How large the window was when it was drawn last, and whether it was dark.
     pub width: Cell<f32>,
+    /// How many times as large as usual the window is drawn, and how large it should be.
+    pub zoom: Cell<view::Zoom>,
+    pub interface: Cell<f32>,
     pub height: Cell<f32>,
     pub theme: Cell<&'static Theme>,
     /// How its sides were then.
@@ -329,6 +332,8 @@ impl App {
             is_output_open: false,
             output: output.size,
             width: Cell::new(f32::INFINITY),
+            zoom: Cell::default(),
+            interface: Cell::new(1.0),
             height: Cell::new(f32::INFINITY),
             theme: Cell::new(Theme::named(None, false)),
             sides: RefCell::default(),
@@ -545,6 +550,7 @@ impl App {
                 let pages = std::mem::take(&mut self.settings.pages);
                 self.tabs = if is_last { Tabs::beside(pages) } else { Tabs::default() };
                 self.folders.clear();
+                self.forget_steps();
                 let files = project.files.clone();
                 self.project = Some(project);
                 self.read_game_docs();
@@ -1323,8 +1329,24 @@ impl App {
 
     /// The keys that work everywhere.
     pub fn on_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
+        if self.hears(key, tx) {
+            return true;
+        }
+        // Whoever went to a button with Tab is back at the file with Escape, once that has nothing
+        // else to end.
+        let is_done = key.key == Key::Escape
+            && self.over.is_none()
+            && self.closing.is_none()
+            && tx.focused().is_some();
+        if is_done {
+            tx.blur();
+        }
+        is_done
+    }
+
+    fn hears(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() || !self.explorer.throwing.is_empty() {
+        if self.closing.is_some() {
             return false;
         }
         // Nobody has to close the splash first, but it hears the keys that a file would take.
@@ -1883,11 +1905,6 @@ pub const SCENES: &[Scene] = &[
     ("files-chosen", |app| {
         app.sample_text(|_| {});
         app.sample_chosen();
-    }),
-    ("files-throwing", |app| {
-        app.sample_text(|_| {});
-        app.sample_chosen();
-        app.explorer.throwing = app.all_chosen();
     }),
     ("files-new", |app| {
         app.sample_text(|_| {});

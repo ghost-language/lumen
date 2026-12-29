@@ -696,6 +696,7 @@ impl App {
         self.catch_up();
         self.open_file(&file_at(&folder, &path));
         self.tabs.keep(&path);
+        self.note_made(&[path], "New Particles");
     }
 }
 

@@ -12,31 +12,32 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 
 ## First: it stops somebody, or can lose something
 
-- [ ] **1. Much can't be reached with the keyboard.** About 140 controls in the scenes can be pressed but not reached with Tab.
+- [x] **1. Much can't be reached with the keyboard.** About 140 controls in the scenes can be pressed but not reached with Tab.
   Most are in the editors: knobs, mutes, tabs and lamps of a song (`view/song/knob.rs`, `device.rs`), tools, colors,
   frames and layers of a sprite (`view/sprite/`), marks of a tile (`view/tiles.rs`), curves and menus of particles, and the
   providers, *Send*, model and mode in the chat. Tools have letters as shortcuts, the others have nothing. The files, tabs and
-  dialogs are fine.
-  *Do:* `.focusable(true)`, Return and Space to press, arrows for each `slider`, and a test that finds whatever has a role and no focus.
+  dialogs are fine. And in a sprite, a map and a song Tab itself was a shortcut, so it went nowhere.
+  *Do:* `.focusable(true)`, Space to press, as on a Mac (Return is for the main button), arrows for each `slider`, and a test that finds whatever has a role and no focus.
+  *Left:* what opens the hidden lines of a comparison in the chat is drawn by Rune, which has no keys for it.
   ([Focus](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection),
   [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
-- [ ] **2. Grey text has too little contrast.** Apple wants 4.5:1. `muted` only promises 3.3 and `faint` 1.9 (`theme.rs`). *Lumen Dark*
+- [x] **2. Grey text has too little contrast.** Apple wants 4.5:1. `muted` only promises 3.3 and `faint` 1.9 (`theme.rs`). *Lumen Dark*
   has 4.5 for `muted`, *Lumen Light* 3.4, and every other theme between 3.3 and 4.3. `faint` is 1.9 to 2.5 everywhere, and about 30 places write
   words with it: *No results*, *Loading…*, counts, line numbers of results, the shortcuts in menus.
   *Do:* 4.5 for `muted`, move words from `faint` to `muted`, and comments and punctuation of *Lumen Light* from 3.4 to 4.5. A test can hold every theme to it.
   ([Color contrast](https://developer.apple.com/design/human-interface-guidelines/accessibility),
   [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode))
-- [ ] **3. *Increase Contrast* does nothing.** The picture with it is the same to the last pixel. Rune says when it is on
+- [x] **3. *Increase Contrast* does nothing.** The picture with it is the same to the last pixel. Rune says when it is on
   (`system_increased_contrast()`), and nothing asks.
   *Do:* with it, 7:1 for `soft` and `muted`, and lines that can be seen well.
-- [ ] **4. The interface can't be made larger.** Only code can. The size of text that Windows and Linux are set to does nothing either. macOS has
+- [x] **4. The interface can't be made larger.** Only code can. The size of text that Windows and Linux are set to does nothing either. macOS has
   no such setting for apps, so it needs one here.
   *Do:* a size for the interface under *Appearance*, up to 200 %, which begins as what the system says.
   ([Typography](https://developer.apple.com/design/human-interface-guidelines/typography))
-- [ ] **5. Return doesn't save.** In *Do you want to save the changes to …?* Return does nothing (tried). In *Move to Trash* it works.
+- [x] **5. Return doesn't save.** In *Do you want to save the changes to …?* Return does nothing (tried). In *Move to Trash* it works.
   *Do:* `.press_on_return()` for *Save* in `view/new_sprite.rs`, as the other dialog has.
   ([Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts))
-- [ ] **6. What is done to files can't be undone.** Moving, renaming and throwing away in *Files* have no undo. That is why
+- [x] **6. What is done to files can't be undone.** Moving, renaming and throwing away in *Files* have no undo. That is why
   the app has to ask before it moves something to the Trash, which Apple advises against for what is common and can come back.
   *Do:* ⌘Z in the list for each of them. Then don't ask any more, and drop the setting *Confirm before deleting*.
   ([Undo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo))
@@ -88,7 +89,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 ## Then: polish
 
 - [ ] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
-- [ ] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
+- [x] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
 - [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
   *Do:* keep how they look, and make what is pressed 20.

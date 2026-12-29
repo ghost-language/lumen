@@ -91,7 +91,7 @@ pub fn writing(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .child(foot);
     let card = if changes.is_some() { card.mt(-BLOCK) } else { card };
     let plan = uses_plan(app).then(|| {
-        let said = text("Using ChatGPT plan").font(SMALL).color(look.faint);
+        let said = text("Using ChatGPT plan").font(SMALL).color(look.muted);
         row().key("plan").w_full().justify_center().child(said)
     });
     col()
@@ -124,6 +124,7 @@ fn paste(tx: &mut Tx) {
 pub fn choice(name: &str, is_open: bool, look: &Look) -> El {
     row()
         .role("button")
+        .focusable(true)
         .h(26.0)
         .px(7.0)
         .gap(5.0)
@@ -156,6 +157,7 @@ fn send(app: &App, look: &Look) -> El {
     row()
         .key("send")
         .role("button")
+        .focusable(true)
         .label(name)
         .help(name)
         .help_keys([keys])
@@ -280,7 +282,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
     let mark = |image| icon(image, 12.0).color(look.muted).a11y_hidden();
     if let Some(open) = app.open_for_chat() {
         let is_out = chat.leaves_open_out;
-        let color = if is_out { look.faint } else { look.soft };
+        let color = if is_out { look.muted } else { look.soft };
         let name = open.name();
         let (image, help) = if is_out {
             (mark(&icons::EYE_OFF), "Not included. Click to include the open file")
@@ -291,6 +293,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
             chip(image, &name, color, look)
                 .key("open-file")
                 .role("switch")
+                .focusable(true)
                 .label(format!("Open file: {name}"))
                 .checked(!is_out)
                 .help(help)
@@ -312,6 +315,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
         let remove = row()
             .key("remove")
             .role("button")
+            .focusable(true)
             .label(format!("Remove {name}"))
             .size(15.0, 15.0)
             .center()
@@ -402,6 +406,7 @@ fn changed(
     let title = row()
         .key("changed-title")
         .role("button")
+        .focusable(true)
         .label(name.clone())
         .expanded(is_open)
         .grow(1.0)
@@ -467,6 +472,7 @@ fn file(app: &App, it: &FileDiff, is_idle: bool, look: &Look) -> El {
     row()
         .key(path.clone())
         .role("button")
+        .focusable(true)
         .label(path.clone())
         .w_full()
         .h(26.0)

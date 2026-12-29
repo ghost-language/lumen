@@ -49,7 +49,7 @@ pub fn game(app: &App, look: &Look, layer: &mut Vec<El>) -> (El, Option<El>) {
         } else {
             "Starting…"
         };
-        let words = text(words).font(BODY).color(look.faint).wrap();
+        let words = text(words).font(BODY).color(look.muted).wrap();
         return (col().key("waiting").py(4.0).child(words), None);
     }
     let mut inside = col().key("game").w_full();
@@ -68,7 +68,7 @@ pub fn game(app: &App, look: &Look, layer: &mut Vec<El>) -> (El, Option<El>) {
     let rows = tree.into_iter().skip(usize::from(live.is_one_file()));
     inside = inside.child(title("Variables", look));
     if is_empty {
-        let words = text("No variables").font(BODY).color(look.faint);
+        let words = text("No variables").font(BODY).color(look.muted);
         inside = inside.child(words);
     }
     let rows = rows.map(|shown| variable(app, live, shown, look));
@@ -129,7 +129,7 @@ fn difference(change: Unkept, look: &Look) -> El {
     let values = row()
         .gap(6.0)
         .items_center()
-        .child(line(&change.from, VALUE, look.faint))
+        .child(line(&change.from, VALUE, look.muted))
         .child(icon(&icons::RIGHT, 11.0).color(look.faint).a11y_hidden())
         .child(line(&change.to, VALUE, look.ink));
     let words = format!("Write {} to the code", change.to);
@@ -157,7 +157,7 @@ fn variable(app: &App, live: &Live, shown: Shown, look: &Look) -> El {
         ShownKind::File => (place.file.clone(), true),
         ShownKind::Variable(it) => (it.name.clone(), it.has_parts),
         ShownKind::More(more) => {
-            let words = text(format!("and {more} more")).font(SMALL).color(look.faint);
+            let words = text(format!("and {more} more")).font(SMALL).color(look.muted);
             let key = format!("{} more", key(&place));
             return row().key(key).h(ROW).pl(STEP * (depth + 1) as f32).items_center().child(words);
         }
@@ -341,7 +341,7 @@ fn typed(
             .key("value");
     }
     let (shown, color) = if words.is_empty() {
-        ("empty".to_owned(), look.faint)
+        ("empty".to_owned(), look.muted)
     } else {
         (words.to_owned(), look.syntax.color(rune_kit::syntax::Syntax::String))
     };
