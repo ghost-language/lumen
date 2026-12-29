@@ -486,7 +486,7 @@ impl App {
     }
 
     fn copy_beside(&self, spot: &Spot) -> Result<String, String> {
-        let Some(project) = &self.project else { return Err("there is no game".to_owned()) };
+        let Some(project) = &self.project else { return Err("no game is open".to_owned()) };
         let path = project.free_path(&spot.path);
         project.copy(&spot.path, &path)?;
         own_picture(&project.folder, &path)?;

@@ -17,7 +17,7 @@ use crate::icons;
 use crate::particle_act::ParticleAct;
 use crate::particles::ParticleEditor;
 use crate::particles::templates::Template;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::previewing::Ground;
 use crate::saving::Work;
 use crate::theme::*;
@@ -209,7 +209,7 @@ fn status(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     let left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     let trouble = app.art.note.clone().or_else(|| editor.trouble());
     let left = if let Some(why) = trouble {
-        left.child(line(&why, SMALL, look.red.ink).key("note").role("alert"))
+        left.child(line(&told(&why), SMALL, look.red.ink).key("note").role("alert"))
     } else if let Some(said) = &app.art.said {
         left.child(line(said, SMALL, look.soft).key("said").role("status"))
     } else {

@@ -121,7 +121,7 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
     let art = &app.art;
     let button = |key, act| act_button(app, look, key, act, false);
     let is_playing = editor.play.is_some();
-    let name = if is_playing { "Stop" } else { "Play" };
+    let name = if is_playing { "Pause" } else { "Play" };
     let image = if is_playing { &icons::PAUSE } else { &icons::PLAY };
     let play = look
         .icon_button("play-frames", image, name, |app, tx| Act::Play.run(app, tx))
@@ -473,7 +473,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
                 .key("fold")
                 .role("button")
                 .focusable(true)
-                .label("Expand or Collapse Group")
+                .label(if it.is_open { "Collapse Group" } else { "Expand Group" })
                 .size(16.0, 20.0)
                 .center()
                 .child(icon(image, 12.0).color(look.muted))
@@ -493,7 +493,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         .focus_ring(RING, -RING, look.blue.ink)
         .role("button")
         .focusable(true)
-        .label(format!("Layer {}", it.name))
+        .label(it.name.clone())
         .pl(5.0)
         .pr(5.0)
         .gap(3.0)

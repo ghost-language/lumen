@@ -262,7 +262,7 @@ impl Written {
                 return Err(Trouble::new(Kind::Refused, why));
             }
             "model_context_window_exceeded" => {
-                return Err(Trouble::new(Kind::TooLong, "the conversation is too long"));
+                return Err(Trouble::new(Kind::TooLong, "the chat is too long"));
             }
             "schema_enforcement_failed" => {
                 return Err(Trouble::new(Kind::Busy, "the model made a mistake. Try again"));

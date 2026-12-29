@@ -8,7 +8,13 @@ on every system. This page has the parts of them that matter to an app like this
 here. Where this page says nothing, Apple's page decides. Where the two differ, the reason is under
 [Where Lumen differs](#where-lumen-differs), and nowhere else.
 
-[design-audit.md](design-audit.md) lists where the app doesn't follow this page yet.
+Three pages have the details:
+
+- [style-guide.md](style-guide.md): colors, letters, sizes, distances, pictures and motion.
+- [component-guide.md](component-guide.md): the parts of the interface, when to take which, and how each one behaves.
+- [copy-guide.md](copy-guide.md): every word, and the names of things.
+
+[design-audit.md](design-audit.md) lists where the app doesn't follow these pages yet.
 
 ## Principles
 
@@ -63,7 +69,7 @@ Apple: [Keyboards](https://developer.apple.com/design/human-interface-guidelines
   `turns` for whatever is turned or pulled, `presses` for what hears drags instead of presses, and `roams` for many that belong
   together, which are one stop, with the arrow keys from one to the next. A test finds whatever can't be reached.
 - **Tab is never a shortcut**, or nobody gets out of the page with it. Escape goes from a control back to the file.
-- Return does what the main button of a dialog says, and Escape cancels.
+- Enter does what the main button of a dialog says, and Escape cancels.
 
 ## Pointer, trackpad and zoom
 
@@ -80,7 +86,7 @@ Apple: [Gestures](https://developer.apple.com/design/human-interface-guidelines/
   | Keyboard | ⌘+, ⌘−, ⌘0, ⌥⌘0 | Space and drag, or the arrow keys |
 
 - A gesture is never the only way to do something.
-- **Everything still works at 200 %.** The interface grows with the size in the settings or the system's, and the window
+- **Everything still works at 200%.** The interface grows with the size in the settings or the system's, and the window
   then has room for as little as 640 × 420 points.
 - **What can be pressed is at least 20 × 20 points**, and 28 × 28 if there is room. A small mark can have a larger area
   around it that is pressed.
@@ -165,7 +171,7 @@ Apple: [Buttons](https://developer.apple.com/design/human-interface-guidelines/b
 
 - One main button in a view at most. It has the strong color.
 - Use the parts of the app (`parts.rs`) and Rune's. Don't draw a control anew.
-- A field has a label that stays, not only a grey word inside. A wrong value is told at the field, as soon as it is known.
+- A field has a label that stays, not only a gray word inside. A wrong value is told at the field, as soon as it is known.
 - Something that takes longer than a moment shows progress: a bar if its length is known. It can be stopped,
   and the app can be used meanwhile.
 

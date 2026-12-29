@@ -357,7 +357,7 @@ fn a_layer_says_what_is_in_the_way() {
     tiles(&mut window, [4, 4], [4, 4]);
     press(&mut window, "collision");
     let name = Collision::All.title();
-    let [x, y, w, h] = window.find_by_role("menuitemcheckbox", name).unwrap().rect;
+    let [x, y, w, h] = window.find_by_role("menuitemradio", name).unwrap().rect;
     window.pointer_down(x + w / 2.0, y + h / 2.0);
     window.pointer_up(x + w / 2.0, y + h / 2.0);
     settle(&mut window);

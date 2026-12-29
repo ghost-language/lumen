@@ -169,11 +169,10 @@ impl List<'_> {
                 }
             });
         for (words, is_it, set) in all {
-            menu =
-                menu.item(MenuItem::new(words).checked(is_it).on_select(move |app: &mut App| {
-                    app.particle_art.popup = None;
-                    app.change_particles(&set);
-                }));
+            menu = menu.item(MenuItem::new(words).radio(is_it).on_select(move |app: &mut App| {
+                app.particle_art.popup = None;
+                app.change_particles(&set);
+            }));
         }
         menu.build(&self.look.kit, self.layer)
     }
@@ -266,7 +265,7 @@ fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<E
         let set = step("Blend Mode", to, |it, to| it.blend = to);
         (name.to_owned(), settings.blend == to, set)
     });
-    let blends = list.build("particle-blend", "Blend Mode", now, blends);
+    let blends = list.build("particle-blend", "Blend mode", now, blends);
     let less = Value {
         key: "size-variation",
         name: "How much smaller a particle can be",
@@ -385,7 +384,7 @@ fn sub_emitter(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<
     });
     let wide = if chosen.is_some() { ROOM - GAP - 24.0 } else { ROOM };
     let mut list = List { app, look, layer };
-    let list = list.build_wide(KEY, "Sub-Emitter", now, wide, std::iter::once(none).chain(others));
+    let list = list.build_wide(KEY, "Sub-emitter", now, wide, std::iter::once(none).chain(others));
     let open = chosen.map(|_| {
         look.icon_button("open-below", &icons::PENCIL, "Edit Sub-Emitter", |app, _| {
             app.open_sub_emitter();

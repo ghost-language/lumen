@@ -17,7 +17,7 @@ use super::{color_of, popup};
 use crate::app::App;
 use crate::camera::View;
 use crate::icons;
-use crate::parts::{grouped, line};
+use crate::parts::{grouped, is_harmful, line};
 use crate::song::{Lower, SongEditor, Turned, presets};
 use crate::song_act::SongAct;
 use crate::theme::*;
@@ -169,7 +169,7 @@ fn menu(app: &App, look: &Look, heads: El, layer: &mut Vec<El>) -> El {
             tx.focus_when_shown("typed-field", true);
         });
     let act = |act: SongAct| {
-        let item = MenuItem::new(act.name(app)).icon(act.icon());
+        let item = MenuItem::new(act.name(app)).icon(act.icon()).danger(is_harmful(act.icon()));
         let item = item.on_select_tx(move |app: &mut App, tx: &mut Tx| {
             app.song_art.menu = None;
             act.run(app, tx);

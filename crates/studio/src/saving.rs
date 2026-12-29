@@ -310,7 +310,7 @@ impl App {
                 picture.is_none_or(|it| self.save(&it))
             }
             Err(why) => {
-                self.art.note = Some(format!("Couldn't save: {why}"));
+                self.art.note = Some(format!("can't save: {why}"));
                 false
             }
         }

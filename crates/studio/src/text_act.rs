@@ -85,7 +85,7 @@ pub const ALL: &[Row] = &[
     (NextSame, "Add Next Occurrence", &icons::SELECT_ONE, "mod+d", ""),
     (AllSame, "Select All Occurrences", &icons::SELECT, "mod+shift+l", ""),
     (Grow, "Expand Selection", &icons::SELECT, "ctrl+shift+mod+right", "alt+shift+right"),
-    (Shrink, "Shrink Selection", &icons::SELECT, "ctrl+shift+mod+left", "alt+shift+left"),
+    (Shrink, "Contract Selection", &icons::SELECT, "ctrl+shift+mod+left", "alt+shift+left"),
     (ToBracket, "Go to Bracket", &icons::BRACKETS, "mod+shift+\\", ""),
     (Fold, "Fold", &icons::CHEVRON_RIGHT, "mod+alt+[", "ctrl+shift+["),
     (Unfold, "Unfold", &icons::CHEVRON_DOWN, "mod+alt+]", "ctrl+shift+]"),

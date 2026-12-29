@@ -258,7 +258,7 @@ fn of_sheet(app: &App, editor: &TilesEditor, key: &str, look: &Look, cx: &Cx<App
     if mark == Mark::Terrain {
         let has_some = set.terrains.get(editor.terrain).is_some_and(|it| !it.tiles.is_empty());
         if !has_some {
-            return nothing("Add tiles to an auto tile set to test it here.", look);
+            return nothing("Add tiles to the auto tiles to test them here.", look);
         }
         let wide = app.panel_width(Panel::Preview) - 2.0 * (PAD + crate::view::EDGE + 1.0);
         let tried = auto::tried(editor, wide.min(420.0), look);

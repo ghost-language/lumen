@@ -20,7 +20,7 @@ use crate::app::App;
 use crate::font_act::FontAct;
 use crate::icons;
 use crate::pages::on_page;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::pixel_fonts::{FontEditor, pixels_of};
 use crate::saving::Work;
 use crate::specimen::{BLOCKS, SAMPLE};
@@ -565,14 +565,14 @@ fn pair(look: &Look, [first, next]: [char; 2], by: i32) -> El {
             row().grow(1.0).center().child(text(format!("{by} px")).font(SMALL).color(look.soft)),
         )
         .child(button("further", &icons::PLUS, "Move Apart", |it| it.map(|it| it + 1)))
-        .child(button("remove-pair", &icons::CLOSE, "Remove Pair", |_| None))
+        .child(button("remove-pair", &icons::CLOSE, "Delete Pair", |_| None))
 }
 
 /// The line at the very bottom.
 fn status(app: &App, editor: &FontEditor, look: &Look) -> El {
     let left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     let left = if let Some(why) = &app.art.note {
-        left.child(line(why, SMALL, look.red.ink).key("note").role("alert"))
+        left.child(line(&told(why), SMALL, look.red.ink).key("note").role("alert"))
     } else if let Some(said) = &app.art.said {
         left.child(line(said, SMALL, look.soft).key("said").role("status"))
     } else {

@@ -3,11 +3,11 @@
 Ask a language model about your game, or have it write code, find bugs and play the game. You choose the
 provider, and you review every change. On Windows and Linux, use Ctrl instead of ⌘.
 
-Open the chat with ⌃⌘I (Ctrl+Alt+I on Windows and Linux) or the button in the toolbar.
+Open the chat with ⌃⌘I (Ctrl Alt I on Windows and Linux) or the button in the toolbar.
 
 ## Add a provider
 
-Choose a provider in the Chat panel, or in *Settings* under *Chat*. You can add as many as you like and
+Choose a provider in the Chat panel, or in *Settings → Chat*. You can add as many as you like and
 switch between their models at any time.
 
 | Provider | How to connect |
@@ -56,7 +56,7 @@ A few things are different from the other providers:
 
 ## Ask something
 
-Type a message and press Return. Use ⇧Return for a new line. While the model works, you can send more: it
+Type a message and press Enter. Use ⇧Enter for a new line. While the model works, you can send more: it
 reads them before its next step. Press Escape or click *Stop* to stop it.
 
 The model always knows your game and the open file. To add more context:
@@ -75,11 +75,11 @@ Three modes decide what the model can do:
 | Ask | Answers questions without changing anything |
 
 The model asks before it plays your game or deletes a file. You can allow this for one chat, or for all of
-them in *Settings* under *Chat*.
+them in *Settings → Chat*.
 
 ## Review the changes
 
-Changed files are listed above the message box. Click one, or *View Changes*, to compare it with what it was.
+Changed files are listed above the message box. Click one, or *Review Changes*, to compare it with what it was.
 *Keep* accepts the changes and *Undo* reverts them, for one file or for all.
 
 To go back further, move the pointer over one of your messages and click *Restore Checkpoint*. The messages

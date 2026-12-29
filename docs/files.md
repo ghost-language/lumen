@@ -11,7 +11,7 @@ Press ⌘N, or click **New File** above the list, then type a name:
 - A `/` creates folders: `enemies/slime` creates `slime.gs` in `enemies`.
 - `hero.sprite`, `town.map` or `coin.sound` opens the dialog for that type.
 
-Press Enter to create it or Esc to cancel. The buttons above the list are:
+Press Enter to create it or Escape to cancel. The buttons above the list are:
 
 | | |
 |---|---|
@@ -40,14 +40,14 @@ Space plays the selected sound. The arrow keys → and ← then seek.
 ## Undo file changes
 
 Press ⌘Z (Ctrl Z) in the list of files to undo the last thing you did to a file: move, rename, create, duplicate, paste or
-move to the Trash. ⇧⌘Z (Ctrl Shift Z) does it again. *More Actions…* at the top of the list says what it is, as in
+move to the Trash. ⇧⌘Z (Ctrl Shift Z) does it again. *More Actions* at the top of the list says what it is, as in
 *Undo Rename*. Imports and paths that changed with a file change back too. You can undo up to 50 steps, until you open
 another game or quit.
 
 ## Select several files
 
 ⌘-click a file to add it to the selection. ⇧-click selects everything in between, and so does ⇧ with an
-arrow key. ⌘A selects all, and Esc returns to one. The actions below then apply to all selected files.
+arrow key. ⌘A selects all, and Escape returns to one. The actions below then apply to all selected files.
 
 ## File actions
 

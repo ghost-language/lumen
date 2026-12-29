@@ -513,7 +513,8 @@ fn turn(app: &App, look: &Look, key: &'static str, act: Act) -> El {
 
 /// Everything else that can be done to the sprite.
 fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let trigger = look.icon_button("more", &icons::MORE, "More", |_: &mut App, _: &mut Tx| {});
+    let trigger =
+        look.icon_button("more", &icons::MORE, "More Actions", |_: &mut App, _: &mut Tx| {});
     let mut menu = popup_menu(app, "more-menu", Popup::More, trigger)
         .label("Canvas")
         .placement(Placement::BottomEnd)

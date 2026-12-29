@@ -38,7 +38,7 @@ impl Offer {
             Offer::Selection => "The selected code",
             Offer::Problems => "All problems in the game",
             Offer::Clear => "Start a new chat",
-            Offer::Compact => "Summarize the conversation to free up space",
+            Offer::Compact => "Summarize the chat to free up space",
         }
     }
 }

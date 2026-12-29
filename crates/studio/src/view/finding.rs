@@ -76,13 +76,13 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
             look,
             "pattern",
             &icons::PATTERN,
-            "A pattern",
+            "Use Regular Expression",
             search.is_pattern,
             |it, tx| it.change_search(|it| it.is_pattern = !it.is_pattern, tx),
         ));
     let count = found.all.len();
     let (said, color) = match (&found.why, found.at) {
-        (Some(_), _) => ("Invalid regular expression".to_owned(), look.red.ink),
+        (Some(_), _) => ("Can't read this regular expression".to_owned(), look.red.ink),
         _ if search.words.is_empty() => (String::new(), look.muted),
         _ if count == 0 => ("No results".to_owned(), look.red.ink),
         (_, Some(at)) => (format!("{} of {count}", at + 1), look.muted),

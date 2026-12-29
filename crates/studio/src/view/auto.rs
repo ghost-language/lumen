@@ -311,7 +311,7 @@ fn joins(all: &[Terrain], at: usize, look: &Look) -> El {
         if is_on { look.raise(chip, 6.0) } else { chip.hover(look.hover) }
     };
     let others = all.iter().enumerate().filter(|it| it.0 != at).map(|it| chip(it.1));
-    part(look, "Connects To")
+    part(look, "Connects to")
         .child(words(look, "Draws no edge where it meets these, such as a path and its bridge."))
         .child(row().w_full().flex_wrap().gap(3.0).children(others))
 }

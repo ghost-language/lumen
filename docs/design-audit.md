@@ -93,7 +93,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
 - [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
   *Do:* keep how they look, and make what is pressed 20.
-- [ ] **24. Letters under 10 points.** 9.5 under the knobs of a song (`TINY` in `knob.rs`).
+- [x] **24. Letters under 10 points.** 9.5 under the knobs of a song (`TINY` in `knob.rs`).
 - [ ] **25. Long tooltips.** That of a file seen for a moment has 85 letters, and those of colors say the same two things on each.
   *Do:* say it once, in the bar below.
 - [ ] **26. On and off by color alone.** The bar under *Wave*, *Drive* and the other parts of an instrument is blue or grey.
@@ -101,14 +101,36 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 - [ ] **27. Too many distances.** The views use 20 different ones from 1 to 28 points, with 5, 7, 9, 10, 11 and 14 among them, and at least
   a dozen sizes of text outside `theme.rs`.
   *Do:* the ones in the guidelines, one view at a time, with pictures of before and after.
-- [ ] **28. The chat doesn't say that it can be wrong.** It says well where messages go and where keys are.
+- [x] **28. The chat doesn't say that it can be wrong.** It says well where messages go and where keys are.
   *Do:* one line where a chat begins.
   ([Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai))
 - [ ] **29. Nobody hears that a long build or a chat is done** while they are in another app.
-  *Do:* a bounce of the icon in the Dock (`request_attention`), and nothing more.
+  *Do:* a bounce of the icon in the Dock (`request_attention`), and nothing more. It needs the handle of the main window, and a Mac to try it on.
 - [ ] **30. *Undo* doesn't say what it undoes**, as in *Undo Move Layer*. The editors know it already.
 - [ ] **31. The app icon has one look.** macOS now also has dark, clear and tinted icons, made of layers in Icon Composer.
   ([App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons))
+
+## Then: one way for one thing
+
+These came up while the [style](style-guide.md), [component](component-guide.md) and [copy](copy-guide.md) guides were written.
+
+- [x] **32. One kind of file, two colors.** A sprite was orange in a new tab and purple in its dialog; so were a map, a sound, a song, a game and a package.
+- [x] **33. Enter doesn't press the main button** in most dialogs, and what deletes isn't red in most menus.
+- [x] **34. A chat is deleted at once**, with no question and no way back.
+- [x] **35. Two names for one thing**, and reasons that begin small and end without a full stop.
+- [ ] **36. Heights.** Rows are 22 to 30 tall in 39 places that aren't 24, 28 or 32, and heads and bars of a panel have six heights.
+  *Do:* the heights in the style guide, one view at a time.
+- [ ] **37. Sides of a panel.** Words begin 10, 12 or 14 from its edge. *Do:* 12.
+- [ ] **38. Headings in two strengths.** 13 are `muted` and 6 `soft`; names of values are both as well. *Do:* `soft`.
+- [ ] **39. A chosen tool looks two ways.** It is raised for sprites and maps, and filled for fonts, songs and instruments. *Do:* raised.
+- [ ] **40. Pop-up buttons have four looks**, and choosing one of a few has seven. *Do:* `drop_down` in `view/sprite.rs`, and a segmented control for words.
+- [ ] **41. Empty views** are written anew in about ten places, and `look.empty` has no room for a button.
+- [ ] **42. VoiceOver doesn't hear what is chosen** among layers, tracks, chats and swatches, nor whether *Zoom to Fit* and *Loop* are on.
+  Nine groups to choose from have no `radiogroup`, and five grips have no role and no label.
+- [ ] **43. Corners and icons as bare numbers.** About 100 corners of 3 to 6, and icons of 13. *Do:* the names in `theme.rs`.
+- [ ] **44. *Increase Contrast* leaves `hover` and `select` as they are.**
+- [ ] **45. Rune's motion.** Its controls and menus take 0.25 to 0.3 seconds, longer than `SLIDE`.
+- [ ] **46. Built more than once:** the frame of a dialog, the stepper with − and +, the name before a control, the eye and the lock, the 3 × 3 of an anchor.
 
 ## What follows already
 

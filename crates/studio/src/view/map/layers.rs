@@ -266,8 +266,8 @@ fn named(look: &Look, name: &str, it: El) -> El {
 /// What a layer says about where a player can go, in a word.
 fn short(it: Collision) -> &'static str {
     match it {
-        Collision::Tiles => "From tileset",
-        Collision::All => "All tiles",
+        Collision::Tiles => "From Tileset",
+        Collision::All => "All Tiles",
         Collision::Nothing => "None",
         Collision::Open => "Walkable",
     }
@@ -374,7 +374,7 @@ fn of_tiles(
         .max_w(116.0);
     let mut menu = popup_menu(app, "collision", MapPopup::Collision, trigger).min_width(250.0);
     for one in Collision::ALL {
-        let item = MenuItem::new(one.title()).checked(one == collision);
+        let item = MenuItem::new(one.title()).radio(one == collision);
         menu = menu.item(item.on_select(move |app: &mut App| {
             app.map_art.popup = None;
             app.change_map(|it| {
@@ -592,7 +592,7 @@ fn link(
     let mut menu = popup_menu(app, "link-menu", popup, trigger).min_width(170.0);
     for name in others {
         let (set, name, is_it) = (set.clone(), name.clone(), *name == to);
-        menu = menu.item(MenuItem::new(&*name.clone()).checked(is_it).on_select(
+        menu = menu.item(MenuItem::new(&*name.clone()).radio(is_it).on_select(
             move |app: &mut App| {
                 app.map_art.popup = None;
                 let to = MapValue::Object(name.clone());
@@ -661,8 +661,8 @@ pub fn values(
             .key(format!("value-gone {at}"))
             .role("button")
             .focusable(true)
-            .label("Remove Value")
-            .help("Remove Value")
+            .label("Delete Value")
+            .help("Delete Value")
             .size(18.0, 24.0)
             .center()
             .child(icon(&icons::CLOSE, 11.0).color(look.faint))
@@ -739,7 +739,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
     };
     let spot = |x: i32, y: i32| {
         let is_it = at == [x, y];
-        let rows = ["Top", "Middle", "Bottom"];
+        let rows = ["Top", "Center", "Bottom"];
         let columns = ["left", "middle", "right"];
         row()
             .key(format!("spot {x} {y}"))

@@ -4,10 +4,10 @@ use rune::{El, Key, KeyEvent, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Loader, SegmentedControl, TextInput};
 use studio_chat::{Opened, Speaks};
 
-use super::panels::chat::capital;
 use crate::app::App;
 use crate::chatting::{Adding, FIRST};
 use crate::icons;
+use crate::parts::told;
 use crate::theme::*;
 
 /// Where one gets Claude Code.
@@ -145,7 +145,7 @@ fn fields(adding: &Adding, look: &Look) -> Option<El> {
                 }
             })
             .build(&look.kit);
-        all.push(entry("API Type", kinds, look));
+        all.push(entry("API type", kinds, look));
     }
     if adding.is_claude_code() {
         let example = "Found automatically";
@@ -158,7 +158,7 @@ fn fields(adding: &Adding, look: &Look) -> Option<El> {
             (_, true) => "Optional",
             _ => "Paste your key",
         };
-        all.push(field("API Key", key(), example, &adding.key, |it| &mut it.key, true, look));
+        all.push(field("API key", key(), example, &adding.key, |it| &mut it.key, true, look));
     }
     (!all.is_empty()).then(|| look.group(all))
 }
@@ -168,7 +168,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
     let page = page.or(adding.is_claude_code().then_some(("Get Claude Code", CLAUDE_CODE)));
     let is_looking = adding.busy.as_ref().is_some_and(|it| !it.is_signing_in);
     let said = if let Some(why) = &adding.why {
-        text(capital(why)).font(SMALL).color(look.red.ink).wrap().w_full().role("alert").key("why")
+        text(told(why)).font(SMALL).color(look.red.ink).wrap().w_full().role("alert").key("why")
     } else if is_looking {
         row()
             .key("looking")
@@ -176,7 +176,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
             .gap(8.0)
             .items_center()
             .child(Loader::new().size(13.0).color(look.muted).build(&look.kit))
-            .child(text("Connecting").font(SMALL).color(look.muted))
+            .child(text("Connecting…").font(SMALL).color(look.muted))
     } else if let Some((name, page)) = page {
         text(name)
             .font(SMALL)
@@ -207,6 +207,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
                 .on_press(|app: &mut App| app.add_typed())
                 .build(&look.kit)
                 .key("Add")
-                .disabled(!adding.can()),
+                .disabled(!adding.can())
+                .default_button(),
         )
 }

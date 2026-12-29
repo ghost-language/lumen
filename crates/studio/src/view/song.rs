@@ -16,7 +16,7 @@ use super::sprite::{FIELD, Number, bar, divider, number};
 use super::viewport::{self, Sight};
 use crate::app::App;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::song::make::{self, Sort};
 use crate::song::{Lower, SongEditor, Turned};
 use crate::theme::*;
@@ -360,7 +360,7 @@ fn scales(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> E
     let root = small_button(keys[usize::from(song.root) % 12], "Key", look);
     let mut roots = popup(app, "song-root".to_owned(), root);
     for (at, key) in keys.iter().enumerate() {
-        roots = roots.item(MenuItem::new(*key).checked(at == usize::from(song.root)).on_select(
+        roots = roots.item(MenuItem::new(*key).radio(at == usize::from(song.root)).on_select(
             move |app: &mut App| {
                 app.song_art.popup = None;
                 app.change_song(|it| it.edit("Key", |song| song.root = at as u8));
@@ -370,13 +370,12 @@ fn scales(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> E
     let name = SCALES.get(usize::from(song.scale)).map_or("", |it| it.0);
     let mut scales = popup(app, "song-scale".to_owned(), small_button(name, "Scale", look));
     for (at, (name, _)) in SCALES.iter().enumerate() {
-        scales =
-            scales.item(MenuItem::new(*name).checked(at == usize::from(song.scale)).on_select(
-                move |app: &mut App| {
-                    app.song_art.popup = None;
-                    app.change_song(|it| it.edit("Scale", |song| song.scale = at as u8));
-                },
-            ));
+        scales = scales.item(MenuItem::new(*name).radio(at == usize::from(song.scale)).on_select(
+            move |app: &mut App| {
+                app.song_art.popup = None;
+                app.change_song(|it| it.edit("Scale", |song| song.scale = at as u8));
+            },
+        ));
     }
     let roots = roots.build(&look.kit, layer);
     let scales = scales.build(&look.kit, layer);
@@ -389,7 +388,7 @@ fn status(app: &App, editor: &SongEditor, look: &Look) -> El {
     let mut left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     let trouble = editor.desk.trouble.as_ref();
     if let Some(note) = app.art.note.as_ref().or(trouble) {
-        left = left.child(line(note, SMALL, look.red.ink).key("note").role("alert"));
+        left = left.child(line(&told(note), SMALL, look.red.ink).key("note").role("alert"));
     } else if let Some(said) = &app.art.said {
         left = left.child(line(said, SMALL, look.soft).key("said").role("status"));
     } else {

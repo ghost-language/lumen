@@ -207,7 +207,7 @@ impl Gpu {
                 let (width, height) = (size.width.max(1), size.height.max(1));
                 let mut config = surface
                     .get_default_config(&adapter, width, height)
-                    .ok_or("the window cannot be drawn into with this GPU")?;
+                    .ok_or("the window can't be drawn into with this GPU")?;
                 // Lumen's colours are the ones a display expects, so nothing may
                 // convert them on the way.
                 let formats = surface.get_capabilities(&adapter).formats;

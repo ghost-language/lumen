@@ -13,7 +13,7 @@ Ghost checks your code as you type, without saving or running it.
 - Problems are underlined, with the message at the end of the line.
 - Mistakes are red. Imports and variables that are never used are amber, as they do no harm.
 - Press F8 to go to the next problem and see the full report, with a suggested fix. Click a message to do
-  the same. Press Esc to close it.
+  the same. Press Escape to close it.
 - The status bar shows the number of problems, and the scroll bar marks where they are.
 - Press ⌘. for the quick fixes of a problem: add a missing import, correct a misspelled name or declare a
   variable. *Add all missing imports* does the whole file at once. The fixes are also in the report and on
@@ -24,7 +24,7 @@ When a running game stops with an error, the line that failed is highlighted unt
 ## Suggestions
 
 Suggestions appear as you type a name, a `.` or an import path. Press ↑ and ↓ to choose one, Tab or
-Enter to accept it and Esc to dismiss the list. You can skip letters: `gob` finds `getObject`. Press
+Enter to accept it and Escape to dismiss the list. You can skip letters: `gob` finds `getObject`. Press
 ⌃Space to open the list at any time.
 
 - Suggestions include the fields and methods of your classes, symbols from other files, and everything in
@@ -131,7 +131,7 @@ All of these are also in the command palette and in *Settings → Shortcuts*.
 | Select All Occurrences | ⇧⌘L | Ctrl Shift L |
 | Add Cursor Above or Below | ⌥⌘↑ ⌥⌘↓ | Ctrl Alt ↑ ↓ |
 | Add a cursor | ⌥ click | Alt click |
-| Expand or Shrink Selection | ⌃⇧⌘→ ⌃⇧⌘← | Alt Shift → ← |
+| Expand or Contract Selection | ⌃⇧⌘→ ⌃⇧⌘← | Alt Shift → ← |
 | Go to Bracket | ⇧⌘\ | Ctrl Shift \ |
 | Fold or Unfold | ⌥⌘[ ⌥⌘] | Ctrl Shift [ ] |
 | Use Selection for Find | ⌘E | Ctrl E |

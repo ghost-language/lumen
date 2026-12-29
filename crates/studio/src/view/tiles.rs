@@ -25,7 +25,7 @@ use crate::icons;
 use crate::map_act::MapAct;
 use crate::maps::MapArt;
 use crate::pages::on_page;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::saving::Work;
 use crate::theme::*;
 use crate::tiles::{Mark, Marking, Painter, TilesEditor};
@@ -360,7 +360,7 @@ fn collision(app: &App, editor: &TilesEditor, look: &Look) -> El {
                 });
             })
     };
-    let platform = look.switch(shape.is_platform, "One Way", |app| {
+    let platform = look.switch(shape.is_platform, "One way", |app| {
         app.change_tiles(|editor, tools, _| {
             reshape(editor, tools, |it, _| it.is_platform = !it.is_platform);
         });
@@ -369,7 +369,7 @@ fn collision(app: &App, editor: &TilesEditor, look: &Look) -> El {
         .w_full()
         .items_center()
         .help("Can be jumped through from below")
-        .child(text("One Way").font(SMALL).color(look.soft).pl(2.0).grow(1.0))
+        .child(text("One way").font(SMALL).color(look.soft).pl(2.0).grow(1.0))
         .child(platform.key("platform"));
     let count = match set.solid.len() {
         0 => "No tiles have collision.".to_owned(),
@@ -1003,7 +1003,7 @@ fn status(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let word = |words: String| text(words).font(SMALL).color(look.muted);
     let mut left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     if let Some(note) = &app.art.note {
-        left = left.child(line(note, SMALL, look.red.ink).key("note").role("alert"));
+        left = left.child(line(&told(note), SMALL, look.red.ink).key("note").role("alert"));
     } else if let Some(tile) = editor.hovered() {
         left = left.child(word(format!("Tile {tile}")));
         if set.solid.contains(&tile) {

@@ -20,7 +20,7 @@ use crate::commands::Command;
 use crate::explorer::{FileAct, NAMING, Naming, Spot, as_file};
 use crate::icons;
 use crate::kinds::{self, FileIcon};
-use crate::parts::{grouped, line};
+use crate::parts::{grouped, line, told};
 use crate::theme::*;
 use crate::view::toolbar::{TALL, after_button, behind};
 
@@ -234,7 +234,7 @@ fn changing(all: &[Spot]) -> [Vec<Option<MenuItem>>; 2] {
 
 /// What is done less often: what has a dialog of its own, and how the files are listed.
 fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let trigger = head_button("files-more", &icons::MORE, "More Actions…", look);
+    let trigger = head_button("files-more", &icons::MORE, "More Actions", look);
     let item = |label: &str, is_by_type| {
         MenuItem::new(label).radio(app.settings.is_by_type == is_by_type).on_select(
             move |app: &mut App| {
@@ -444,7 +444,7 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
                     let it =
                         row().w_full().h(ROW).items_center().role("alert").help(why.to_owned());
                     let left = if is_tree { *depth as f32 * STEP + 45.0 } else { 34.0 };
-                    it.pl(left).child(line(why, SMALL, rows_look.red.ink))
+                    it.pl(left).child(line(&told(why), SMALL, rows_look.red.ink))
                 }
                 Entry::New(is_folder, depth) => {
                     let image =

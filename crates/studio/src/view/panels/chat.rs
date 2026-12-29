@@ -6,17 +6,17 @@ mod talk;
 mod writing;
 
 use rune::{El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Menu, MenuItem, Placement, ScrollBar, TextInput};
+use rune_kit::{Button, ButtonVariant, Dialog, Menu, MenuItem, Placement, ScrollBar, TextInput};
 use studio_chat::{Listed, MAKERS, Maker};
 
 use super::Inside;
 use crate::app::App;
-use crate::chatting::Menu as Shown;
+use crate::chatting::{Menu as Shown, STORE};
 use crate::commands::Command;
 use crate::icons;
 use crate::parts::line;
 use crate::theme::*;
-pub use talk::{capital, counts};
+pub use talk::counts;
 
 /// How far what is in the panel is from its edge.
 const IN: f32 = 12.0;
@@ -71,21 +71,54 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .on_close(|app: &mut App| app.chatting.menu = None)
         .item(Command::ChatChanges.item(app))
         .item(
-            MenuItem::new("Compact Conversation")
+            MenuItem::new("Compact Chat")
                 .disabled(!is_idle)
                 .on_select(|app: &mut App| app.shorten_chat()),
         )
         .separator()
         .item(Command::ManageModels.item(app))
         .separator()
-        .item(MenuItem::new("Delete Chat").disabled(id.is_none()).on_select(
+        .item(MenuItem::new("Delete Chat…").danger(true).disabled(id.is_none()).on_select(
             move |app: &mut App| {
                 if let Some(id) = &delete {
-                    app.delete_chat(id);
+                    app.ask_to_delete_chat(id);
                 }
             },
         ))
         .build(&look.kit, layer)
+}
+
+/// Asks whether a chat may go.
+pub fn deleting(app: &App, look: &Look, layer: &mut Vec<El>) {
+    let Some(id) = &app.chatting.deleting else { return };
+    let name = app.chatting.listed.iter().find(|it| it.id == *id).map(|it| &*it.title);
+    let title = match name {
+        Some(name) => format!("Do you want to delete “{name}”?"),
+        None => "Do you want to delete this chat?".to_owned(),
+    };
+    let button = |name: &'static str, variant, is_sure| {
+        Button::new(name)
+            .variant(variant)
+            .on_press(move |app: &mut App| app.answer_deleting(is_sure))
+            .build(&look.kit)
+            .key(name)
+    };
+    let foot = row()
+        .w_full()
+        .gap(8.0)
+        .child(el().grow(1.0))
+        .child(button("Cancel", ButtonVariant::Neutral, false))
+        .child(button("Delete", ButtonVariant::Danger, true));
+    let about = "You can't undo this. Your game's files stay as they are.";
+    let inside = col().w_full().px(20.0).pt(26.0).pb(18.0).gap(22.0);
+    Dialog::new("deleting-chat", title.clone())
+        .open(true)
+        .header(false)
+        .fit()
+        .width(400.0)
+        .on_close(|app: &mut App| app.answer_deleting(false))
+        .child(inside.child(look.hero(&icons::CHAT, PURPLE, &title, about)).child(foot))
+        .build(&look.kit, layer);
 }
 
 /// Who can be talked to, before somebody was added.
@@ -106,7 +139,7 @@ fn makers(app: &App, look: &Look) -> El {
                 .max_w(270.0),
         );
     let rows = MAKERS.iter().map(|it| maker(it, app, look));
-    let foot = text("Keys are stored in your keychain. Messages go straight to the provider.")
+    let foot = text(format!("Keys are stored in {STORE}. Messages go straight to the provider."))
         .font(SMALL)
         .color(look.muted)
         .align(rune::Align::Center)
@@ -238,7 +271,7 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
         app.begin_renaming_chat(&rename, tx);
     });
     let delete = look.icon_button("delete-chat", &icons::DELETE, "Delete", move |app, _| {
-        app.delete_chat(&delete);
+        app.ask_to_delete_chat(&delete);
     });
     row.role("button")
         .focusable(true)

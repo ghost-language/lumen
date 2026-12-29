@@ -81,7 +81,7 @@ fn head(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) ->
         .pr(8.0)
         .gap(6.0)
         .items_center()
-        .child(text("Over Lifetime").font(HEADING).color(look.soft))
+        .child(text("Over lifetime").font(HEADING).color(look.soft))
         .child(el().grow(1.0));
     let it = match editor.point {
         Point::Size(at) => {

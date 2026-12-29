@@ -144,7 +144,7 @@ fn held(app: &App, editor: &MapEditor, look: &Look) -> El {
 }
 
 fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let trigger = look.icon_button("map-more", &icons::MORE, "More", |_, _| {});
+    let trigger = look.icon_button("map-more", &icons::MORE, "More Actions", |_, _| {});
     let mut menu = popup_menu(app, "map-more", MapPopup::More, trigger).min_width(240.0);
     let groups: [&[MapAct]; 4] = [
         &[MapAct::Cut, MapAct::Copy, MapAct::Paste, MapAct::Delete],

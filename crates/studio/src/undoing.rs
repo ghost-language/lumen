@@ -201,7 +201,7 @@ impl App {
                 let (there, gone): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(has);
                 if there.is_empty() {
                     let name = gone.first().map_or("", Spot::name);
-                    self.problem = Some(format!("`{name}` doesn't exist any more"));
+                    self.problem = Some(format!("`{name}` no longer exists"));
                 } else if !self.throw_away(&there, name, way, tx) {
                     self.note(Step { what: What::ThrowAway(there), name }, other);
                 }

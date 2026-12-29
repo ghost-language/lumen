@@ -41,7 +41,7 @@ impl Mark {
     pub const ALL: [(Mark, &'static str, char); 6] = [
         (Mark::Solid, "Collision", '1'),
         (Mark::Flags, "Flags", '2'),
-        (Mark::Terrain, "Auto tiles", '3'),
+        (Mark::Terrain, "Auto Tiles", '3'),
         (Mark::Moving, "Animations", '4'),
         (Mark::Depth, "Depth", '5'),
         (Mark::Values, "Values", '6'),

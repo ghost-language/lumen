@@ -17,6 +17,8 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
   decided, the order to build in, and how far it is. Read it first, and keep it true.
 - `docs/design.md` has the design guidelines: Apple's, and what they mean here. Read it before you change anything that is seen,
   and go through the list at its end when you are done. `docs/design-audit.md` has what doesn't follow them yet.
+  `docs/style-guide.md` has the exact colors, sizes and distances, `docs/component-guide.md` the parts to build with, and
+  `docs/copy-guide.md` the words. Look there before you make a new one of anything.
 - `docs/` has what people read, `examples/` games to look at and to test with.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.

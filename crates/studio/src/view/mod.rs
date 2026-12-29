@@ -244,6 +244,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         Some(Over::Provider) | None => {}
     }
     new_sprite::closing(app, &look, &mut layer);
+    panels::chat::deleting(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

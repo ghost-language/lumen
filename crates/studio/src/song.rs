@@ -138,9 +138,12 @@ pub enum Turned {
     Whole,
 }
 
-const VOLUME: Dial =
-    Dial::new("volume", "Volume", [-60.0, 0.0, 6.0], Unit::Decibels, "The volume of the song.")
-        .bent(0.4);
+const VOLUME: Dial = volume("The volume of the song.");
+const OF_TRACK: Dial = volume("The volume of the track.");
+
+const fn volume(does: &'static str) -> Dial {
+    Dial::new("volume", "Volume", [-60.0, 0.0, 6.0], Unit::Decibels, does).bent(0.4)
+}
 
 /// A song or a sound that is open.
 pub struct SongEditor {
@@ -350,7 +353,8 @@ impl SongEditor {
     pub fn dial(&self, turned: Turned) -> Dial {
         match turned {
             Turned::Dial(part, dial) => part.dials()[dial],
-            Turned::Volume(_) | Turned::Whole => VOLUME,
+            Turned::Volume(_) => OF_TRACK,
+            Turned::Whole => VOLUME,
         }
     }
 

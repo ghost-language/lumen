@@ -26,7 +26,7 @@ const NARROW: f32 = 720.0;
 
 /// What is at the top is quieter in a window that isn't in front, as on a Mac.
 pub fn behind(app: &App, it: El) -> El {
-    it.opacity(if app.is_in_front.get() { 1.0 } else { 0.5 }).instant_changes()
+    it.opacity(if app.is_in_front.get() { 1.0 } else { 0.5 })
 }
 
 /// Where the button for the sidebar ends. On a Mac it is beside the buttons of the window.

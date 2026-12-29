@@ -324,7 +324,7 @@ fn summary(running: &mut Running<'_>) -> Result<Message, Trouble> {
             let text = "Go on with what is still to be done.".to_owned();
             Ok(Message::User { text, context, pictures: Vec::new() })
         }
-        _ => Err(Trouble::new(Kind::TooLong, "the conversation is too long. Start a new one")),
+        _ => Err(Trouble::new(Kind::TooLong, "the chat is too long. Start a new one")),
     }
 }
 

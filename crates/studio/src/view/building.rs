@@ -11,7 +11,7 @@ use crate::app::App;
 use crate::building::{Building, Made, Offer, Run, Shape};
 use crate::explorer::FileAct;
 use crate::icons;
-use crate::parts::{line, sentence};
+use crate::parts::{line, told};
 use crate::theme::*;
 
 /// How tall the row of a platform is, unless it has more to say.
@@ -53,7 +53,7 @@ fn inside(app: &App, building: &Building, look: &Look) -> El {
     let rows = building.offers.iter().map(|it| platform(it, is_running, look));
     let platforms = look.group(rows).key("platforms").role("group").label("Platforms");
     let problem = building.problem.as_ref().map(|why| {
-        let why = format!("{}.", sentence(why));
+        let why = told(why);
         text(why).font(SMALL).color(look.red.ink).wrap().w_full().key("problem").role("alert")
     });
     col()
@@ -82,7 +82,7 @@ fn head(building: &Building, look: &Look) -> El {
             .h(20.0)
             .gap(12.0)
             .items_center()
-            .child(el().grow(1.0).w(0.0).child(bar(Some(*part), "Compressing files", look)))
+            .child(el().grow(1.0).w(0.0).child(bar(Some(*part), "Compressing files…", look)))
             .child(row().w(150.0).child(line(
                 &format!("Compressing {}", file.rsplit('/').next().unwrap_or_default()),
                 SMALL,
@@ -94,7 +94,7 @@ fn head(building: &Building, look: &Look) -> El {
         .w_full()
         .gap(14.0)
         .items_center()
-        .child(look.solid(&icons::PACKAGE, BLUE, 44.0))
+        .child(look.solid(&icons::PACKAGE, ORANGE, 44.0))
         .child(
             col()
                 .grow(1.0)
@@ -123,18 +123,15 @@ fn platform(offer: &Offer, is_running: bool, look: &Look) -> El {
     let size = if shape == Shape::Game(System::Windows) { 18.0 } else { 22.0 };
     let image = icon(shape.icon(), size).color(look.ink).a11y_hidden();
     let said = match &offer.made {
-        Made::Failed(why) => text(format!("{}.", sentence(why)))
-            .font(SMALL)
-            .color(look.red.ink)
-            .wrap()
-            .w_full()
-            .role("alert"),
+        Made::Failed(why) => {
+            text(told(why)).font(SMALL).color(look.red.ink).wrap().w_full().role("alert")
+        }
         Made::Writes(part) => row().w_full().h(16.0).items_center().child(bar(
             Some(*part),
             &format!("Building for {}", shape.name()),
             look,
         )),
-        Made::Signs => row().w_full().h(16.0).items_center().child(bar(None, "Signing", look)),
+        Made::Signs => row().w_full().h(16.0).items_center().child(bar(None, "Signing…", look)),
         Made::Is { file, .. } => {
             line(&file.file_name().unwrap_or_default().to_string_lossy(), SMALL, look.muted)
         }
@@ -143,7 +140,7 @@ fn platform(offer: &Offer, is_running: bool, look: &Look) -> El {
     let words = |it: &str| Some(line(it, SMALL, look.muted));
     let end = match &offer.made {
         Made::Not => None,
-        Made::Waits => words("Waiting"),
+        Made::Waits => words("Waiting…"),
         Made::Writes(part) => words(&format!("{:.0}%", part * 100.0)),
         Made::Signs => words("Signing…"),
         Made::Is { size, .. } => words(&size_words(*size)),

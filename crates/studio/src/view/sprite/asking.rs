@@ -388,8 +388,8 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
             .focusable(true)
             .label(format!(
                 "{} {}",
-                ["Top", "Middle", "Bottom"][y as usize],
-                ["left", "middle", "right"][x as usize]
+                ["Top", "Center", "Bottom"][y as usize],
+                ["left", "center", "right"][x as usize]
             ))
             .checked(is_it)
             .size(26.0, 20.0)

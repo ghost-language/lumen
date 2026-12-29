@@ -306,9 +306,20 @@ pub fn line(words: &str, style: TextStyle, color: Color) -> El {
     text(words).font(style).color(color).truncate().shrink()
 }
 
+/// Why something failed, as it is shown: a sentence, however the reason was written.
+pub fn told(why: &str) -> String {
+    let end = if why.trim_end().ends_with(['.', '!', '?', '…']) { "" } else { "." };
+    format!("{}{end}", sentence(why))
+}
+
 /// Words that begin in lower case, as a sentence.
 pub fn sentence(words: &str) -> String {
     let mut letters = words.chars();
     let first: String = letters.next().map(|it| it.to_uppercase().collect()).unwrap_or_default();
     format!("{first}{}", letters.as_str())
+}
+
+/// Whether what has this sign takes something away, which is red in a menu.
+pub fn is_harmful(image: &'static Icon) -> bool {
+    std::ptr::eq(image, &icons::DELETE)
 }

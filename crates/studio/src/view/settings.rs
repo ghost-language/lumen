@@ -688,7 +688,7 @@ fn chat(app: &App, look: &Look) -> Vec<El> {
         let rows = choices.added.iter().map(|it| added(it, look));
         parts.push(part("Providers", look, look.group(rows)));
     }
-    let name = if choices.added.is_empty() { "Add a provider" } else { "Add another provider" };
+    let name = "Add a provider";
     let makers = look.group(MAKERS.iter().map(|it| maker(it, app, look)));
     parts.push(part(name, look, makers));
     let one = |name: &'static str, more: &str, is_on: bool, of: fn(&mut Choices) -> &mut bool| {

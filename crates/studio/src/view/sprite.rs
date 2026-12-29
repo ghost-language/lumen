@@ -18,7 +18,7 @@ use crate::art::{Editor, Popup};
 use crate::camera::Camera;
 use crate::commands::Command;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{is_harmful, line, told};
 use crate::pixel_fonts::FontEditor;
 use crate::saving::Bar;
 use crate::theme::*;
@@ -157,7 +157,7 @@ fn status(app: &App, editor: &Editor, look: &Look) -> El {
     let word = |words: String| text(words).font(SMALL).color(look.muted);
     let mut left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     if let Some(note) = &app.art.note {
-        left = left.child(line(note, SMALL, look.red.ink).key("note").role("alert"));
+        left = left.child(line(&told(note), SMALL, look.red.ink).key("note").role("alert"));
     } else if let Some(said) = &app.art.said {
         left = left.child(line(said, SMALL, look.soft).key("said").role("status"));
     } else {
@@ -267,12 +267,11 @@ fn offered(app: &App, act: Act) -> Option<MenuItem> {
 }
 
 fn bare(app: &App, act: Act) -> MenuItem {
-    let item = MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
-        move |app: &mut App, tx: &mut Tx| {
-            (app.art.popup, app.art.menu) = (None, None);
-            act.run(app, tx);
-        },
-    );
+    let item = MenuItem::new(act.name(app)).icon(act.icon()).danger(is_harmful(act.icon()));
+    let item = item.disabled(!act.can(app)).on_select_tx(move |app: &mut App, tx: &mut Tx| {
+        (app.art.popup, app.art.menu) = (None, None);
+        act.run(app, tx);
+    });
     act.is_on(app).into_iter().fold(item, MenuItem::checked)
 }
 

@@ -6,7 +6,7 @@ use studio_core::shown;
 
 use crate::app::App;
 use crate::icons;
-use crate::parts::{line, sentence};
+use crate::parts::{line, told};
 use crate::theme::*;
 
 pub fn open_package(app: &App, look: &Look, layer: &mut Vec<El>) {
@@ -49,7 +49,7 @@ pub fn open_package(app: &App, look: &Look, layer: &mut Vec<El>) {
             .child(button("Choose…", ButtonVariant::Neutral, App::ask_for_games_folder)),
     ]);
     let said = app.no_game.as_ref().map(|why| {
-        let why = format!("{}.", sentence(why));
+        let why = told(why);
         text(why).font(SMALL).color(look.red.ink).wrap().w_full().key("no-game").role("alert")
     });
     let foot = row()
@@ -58,12 +58,12 @@ pub fn open_package(app: &App, look: &Look, layer: &mut Vec<El>) {
         .items_center()
         .child(el().grow(1.0))
         .child(button("Cancel", ButtonVariant::Neutral, |app, tx| app.show_over(None, tx)))
-        .child(button("Open", ButtonVariant::Contrast, App::extract_package));
+        .child(button("Open", ButtonVariant::Contrast, App::extract_package).default_button());
     let file = app.package.as_ref().and_then(|it| it.file_name()).unwrap_or_default();
     let title = format!("Open {}", file.to_string_lossy());
     let hero = look.hero(
         &icons::PACKAGE,
-        PURPLE,
+        ORANGE,
         &title,
         "Extracts the game to a folder that you can edit.",
     );

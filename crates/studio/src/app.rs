@@ -1357,6 +1357,7 @@ impl App {
         let is_done = key.key == Key::Escape
             && self.over.is_none()
             && self.closing.is_none()
+            && self.chatting.deleting.is_none()
             && tx.focused().is_some();
         if is_done {
             tx.blur();
@@ -1366,7 +1367,7 @@ impl App {
 
     fn hears(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() {
+        if self.closing.is_some() || self.chatting.deleting.is_some() {
             return false;
         }
         // Nobody has to close the splash first, but it hears the keys that a file would take.
@@ -2397,6 +2398,11 @@ pub const SCENES: &[Scene] = &[
     ("chat-list", |app| {
         app.sample_talk();
         app.chatting.has_list = true;
+    }),
+    ("chat-delete", |app| {
+        app.sample_talk();
+        app.chatting.has_list = true;
+        app.chatting.deleting = app.chatting.listed.first().map(|it| it.id.clone());
     }),
     ("chat-models", |app| {
         app.sample_chat();

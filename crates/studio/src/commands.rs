@@ -144,7 +144,7 @@ const REVEAL_GAME: &str = if cfg!(target_os = "macos") {
 } else if cfg!(windows) {
     "Reveal Game in File Explorer"
 } else {
-    "Reveal Game in File Manager"
+    "Open Containing Folder"
 };
 
 /// How keys are written: as signs on a Mac, and elsewhere as words with room between them.
