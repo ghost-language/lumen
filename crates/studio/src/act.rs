@@ -224,7 +224,7 @@ pub const ALL: &[Row] = &[
     (Act::LayerByCut, "New Layer via Cut", &icons::CUT, None),
     (Act::MergeDown, "Merge Down", &icons::MERGE, None),
     (Act::DeleteLayer, "Delete Layer", &icons::DELETE, None),
-    (Act::HideLayer, "Toggle Layer Visibility", &icons::EYE_OFF, shift('x')),
+    (Act::HideLayer, "Show or Hide Layer", &icons::EYE_OFF, shift('x')),
     (Act::NewFrame, "New Frame", &icons::PLUS, alt('n')),
     (Act::EmptyFrame, "New Empty Frame", &icons::SELECT, alt('b')),
     (Act::LinkedFrame, "New Linked Frame", &icons::CEL_LINK, alt('m')),
@@ -239,9 +239,9 @@ pub const ALL: &[Row] = &[
     (Act::ToStart, "First Frame", &icons::FIRST, named("Home")),
     (Act::ToEnd, "Last Frame", &icons::LAST, named("End")),
     (Act::Onion, "Onion Skin", &icons::ONION, function(3)),
-    (Act::Preview, "Toggle Preview", &icons::PREVIEW, function(7)),
-    (Act::Timeline, "Toggle Timeline", &icons::SIDE_BOTTOM, cmd_shift('j')),
-    (Act::Grid, "Toggle Pixel Grid", &icons::GRID, cmd('\'')),
+    (Act::Preview, "Show or Hide Preview", &icons::PREVIEW, function(7)),
+    (Act::Timeline, "Show or Hide Timeline", &icons::SIDE_BOTTOM, cmd_shift('j')),
+    (Act::Grid, "Show or Hide Pixel Grid", &icons::GRID, cmd('\'')),
     (Act::Mirror, "Horizontal Symmetry", &icons::MIRROR, shift('m')),
     (Act::MirrorDown, "Vertical Symmetry", &icons::MIRROR_DOWN, None),
     (Act::Tiles, "Tiled Mode", &icons::TILES, shift('t')),
@@ -304,8 +304,44 @@ impl Act {
         ALL.iter().find(|it| it.0 == self).unwrap_or(&ALL[0])
     }
 
+    /// What it is called in a list of all: whatever it would do now.
     pub fn title(self) -> &'static str {
         self.row().1
+    }
+
+    /// What it would do now.
+    pub fn name(self, app: &App) -> &'static str {
+        let either = |is: bool, one, other| if is { one } else { other };
+        match (self, app.sprite()) {
+            (Act::Preview, _) => {
+                either(app.is_in_sight(Panel::Preview), "Hide Preview", "Show Preview")
+            }
+            (Act::Timeline, _) => {
+                either(app.art.is_timeline_open, "Hide Timeline", "Show Timeline")
+            }
+            (Act::Grid, _) => either(app.art.has_grid, "Hide Pixel Grid", "Show Pixel Grid"),
+            (Act::HideLayer, Some(editor)) => {
+                let layer = editor.sprite().layers.get(editor.document.layer());
+                either(layer.is_some_and(|it| it.is_visible), "Hide Layer", "Show Layer")
+            }
+            (Act::Play, Some(editor)) => {
+                either(editor.play.is_some(), "Stop Animation", "Play Animation")
+            }
+            _ => self.title(),
+        }
+    }
+
+    /// Whether it is on, if it is something that stays on.
+    pub fn is_on(self, app: &App) -> Option<bool> {
+        let again = &app.art.tools.again;
+        Some(match self {
+            Act::Onion => app.art.onion.is_some(),
+            Act::InTile => app.art.tools.is_in_tile,
+            Act::Mirror => again.across.is_some(),
+            Act::MirrorDown => again.down.is_some(),
+            Act::Tiles => again.tiles_across,
+            _ => return None,
+        })
     }
 
     pub fn icon(self) -> &'static Icon {
@@ -455,7 +491,8 @@ impl Act {
             Act::DeleteLayer => document.remove_layer(document.layer())?,
             Act::HideLayer => {
                 let at = document.layer();
-                document.edit("Toggle Visibility", |sprite| {
+                let is_seen = document.sprite().layers[at].is_visible;
+                document.edit(seen(!is_seen), |sprite| {
                     sprite.layers[at].is_visible = !sprite.layers[at].is_visible;
                 });
             }
@@ -552,6 +589,11 @@ impl Act {
         }
         Ok(())
     }
+}
+
+/// What it is called that a layer comes to be seen, or no longer is.
+pub fn seen(is_seen: bool) -> &'static str {
+    if is_seen { "Show Layer" } else { "Hide Layer" }
 }
 
 /// What animations are marked with, one after the other.

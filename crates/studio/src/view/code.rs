@@ -232,7 +232,7 @@ fn field(
                 || text_act::on_key(app, key, tx)
                 || app.next_page_on_key(key, tx)
         })
-        .field_menu(menus::of_text, menus::picked)
+        .field_menu(menus::of_field, menus::picked)
         .on_input_selection(|app: &mut App, _: &mut Tx| app.suggest_after_moving())
         .on_hover_offset(on_page(app, |app: &mut App, at, tx: &mut Tx| app.point_at(at, tx)))
         .on_input_press(|app: &mut App, press, _: &mut Tx| {

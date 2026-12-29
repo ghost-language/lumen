@@ -169,7 +169,7 @@ fn menu(app: &App, look: &Look, heads: El, layer: &mut Vec<El>) -> El {
             tx.focus_when_shown("typed-field", true);
         });
     let act = |act: SongAct| {
-        MenuItem::new(act.title()).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
+        MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
             move |app: &mut App, tx: &mut Tx| {
                 app.song_art.menu = None;
                 act.run(app, tx);

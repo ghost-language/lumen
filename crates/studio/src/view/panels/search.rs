@@ -72,8 +72,9 @@ fn input(
 fn fields(app: &App, look: &Look) -> El {
     let it = &app.searching;
     let more = if it.is_replacing { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+    let name = if it.is_replacing { "Hide Replace" } else { "Show Replace" };
     let more = look
-        .icon_button("search-and-replace", more, "Toggle Replace", |app, _| {
+        .icon_button("search-and-replace", more, name, |app, _| {
             app.searching.is_replacing = !app.searching.is_replacing;
         })
         .w(20.0);

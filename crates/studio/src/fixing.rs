@@ -110,7 +110,7 @@ impl App {
             self.fixing.chosen = None;
             return false;
         };
-        if matches!(key.key, Key::Modifier { .. }) || TextAct::Fix.is_on(key, tx) {
+        if matches!(key.key, Key::Modifier { .. }) || TextAct::Fix.is_key(key, tx) {
             return true;
         }
         let last = self.fixes_of(at).len() - 1;

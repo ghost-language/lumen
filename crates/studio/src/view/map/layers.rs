@@ -11,6 +11,7 @@ use studio_core::map::{
 use studio_core::sprite::{Rgba, color, hex};
 
 use super::{act_item, color_of, popup_menu, tile_items};
+use crate::act::seen;
 use crate::app::App;
 use crate::icons;
 use crate::map_act::{MapAct, resize};
@@ -124,10 +125,11 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
     } else {
         small("eye", &icons::EYE_OFF, "Show Layer", look.faint)
     };
+    let is_seen = it.is_visible;
     let eye = eye.on_press(move |app: &mut App| {
         app.change_map(|it| {
             let document = &mut it.editor.document;
-            document.edit_layer("Toggle Visibility", at, |it| it.is_visible = !it.is_visible);
+            document.edit_layer(seen(!is_seen), at, |it| it.is_visible = !is_seen);
         });
     });
     let lock = if it.is_locked {

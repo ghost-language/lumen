@@ -98,7 +98,8 @@ what it has to look like.
   draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A
   test only ever starts `/bin/sh`, and `terminal.txt` is what is on the screen in a picture.
 - `new_tab.rs` is the page of a new tab, which stands in `Tabs` under a path that no file can have (`is_own`).
-- `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus.
+- `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus,
+  which a test holds it to: what is done to the open file in *Editor*. A name says what will happen now (`name`), and never *Toggle*.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a

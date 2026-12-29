@@ -46,9 +46,9 @@ time you start Lumen Studio.
 
 | Shortcut | |
 |---|---|
-| ⌘B | Toggle Left Sidebar |
-| ⌘I | Toggle Right Sidebar |
-| ⌘J | Toggle Bottom Panel |
+| ⌘B | Show or hide the left sidebar |
+| ⌘I | Show or hide the right sidebar |
+| ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Terminal |
 | ⌃⌘I | Chat (Ctrl+Alt+I on Windows and Linux) |
 
@@ -81,7 +81,7 @@ If the shell ends, press Enter to start a new one. Opening another game ends the
 The preview depends on the open file:
 
 - **A sprite** plays the current animation as you draw. Click *Pause* to stay on the current frame. F7
-  toggles the preview.
+  shows or hides the preview.
 - **A tileset image** shows the tile you are drawing, animated if the tile is, and repeated 3 × 3 when *Tiled
   Mode* is on.
 - **A map** is shown as a whole. The frame marks the visible area. Click or drag to go somewhere else.

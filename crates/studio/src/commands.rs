@@ -43,6 +43,8 @@ pub enum Command {
     NewTiles,
     Open,
     OpenPackage,
+    /// Forgets the games that were open before.
+    ClearGames,
     Find,
     /// The same, with only what can be done.
     Commands,
@@ -85,7 +87,6 @@ pub enum Command {
     UsualSize,
     ShowFolder,
     OpenOutside,
-    Theme,
     Themes,
     Settings,
     /// Shows the documentation.
@@ -176,6 +177,7 @@ impl Command {
         MarkTiles,
         Open,
         OpenPackage,
+        ClearGames,
         Find,
         Commands,
         Search,
@@ -206,7 +208,6 @@ impl Command {
         UsualSize,
         ShowFolder,
         OpenOutside,
-        Theme,
         Themes,
         Settings,
         Docs,
@@ -271,12 +272,13 @@ impl Command {
             NewFile => "New File…",
             NewFolder => "New Folder…",
             Command::File(act) => act.title(),
-            Sprite(act) => act.title(),
-            Map(act) => act.title(),
-            Text(act) => act.title(),
-            Song(act) => act.title(),
-            Particles(act) => act.title(),
+            Sprite(act) => act.name(app),
+            Map(act) => act.name(app),
+            Text(act) => act.name(app),
+            Song(act) => act.name(app),
+            Particles(act) => act.name(app),
             Font(act) => act.title(),
+            ClearGames => self.title(),
             New => "New Game…",
             Open => "Open Game…",
             OpenPackage => "Open Package…",
@@ -299,13 +301,32 @@ impl Command {
             Build => "Build Game…",
             ShowFolder => REVEAL_GAME,
             OpenOutside => "Open in Default App",
-            Theme => either(app.theme.get().is_dark, "Use Light Theme", "Use Dark Theme"),
             Themes => "Color Theme…",
             Settings => "Settings…",
             CloseFile => "Close Tab",
             OpenClosed => "Reopen Closed Tab",
             NextFile => "Next Tab",
             LastFile => "Previous Tab",
+        }
+    }
+
+    /// Whether it is on, if it is something that stays on. A menu has a checkmark for it.
+    pub fn is_on(self, app: &App) -> Option<bool> {
+        match self {
+            Sprite(act) => act.is_on(app),
+            Map(act) => act.is_on(app),
+            Text(act) => act.is_on(app),
+            Song(act) => act.is_on(app),
+            _ => None,
+        }
+    }
+
+    /// What else it is found by in the palette, such as what another editor calls it.
+    pub fn known_as(self) -> &'static str {
+        match self {
+            Text(act) => act.known_as(),
+            Docs => "Help",
+            _ => "",
         }
     }
 
@@ -316,14 +337,14 @@ impl Command {
             New => "New Game",
             Open => "Open Game",
             OpenPackage => "Open Package",
-            Source => "Toggle Preview",
-            Left => "Toggle Left Sidebar",
-            Right => "Toggle Right Sidebar",
-            Bottom => "Toggle Bottom Panel",
+            ClearGames => "Clear Recent Games",
+            Source => "Show Preview or Source",
+            Left => "Show or Hide Left Sidebar",
+            Right => "Show or Hide Right Sidebar",
+            Bottom => "Show or Hide Bottom Panel",
             Command::Panel(panel) => docks::said(panel)[0],
             TakeOut(panel) => docks::taken_out(panel),
             ResetPanels => "Reset Panel Layout",
-            Theme => "Toggle Light or Dark Theme",
             Themes => "Color Theme",
             Settings => "Settings",
             CloseFile => "Close Tab",
@@ -425,6 +446,7 @@ impl Command {
             New => &icons::NEW,
             Open => &icons::FOLDER_OPEN,
             OpenPackage => &icons::PACKAGE,
+            ClearGames => &icons::CLEAR,
             Find => &icons::SEARCH,
             Source => &icons::SOURCE,
             Left => &icons::SIDE_LEFT,
@@ -437,7 +459,6 @@ impl Command {
             Build => &icons::PACKAGE,
             ShowFolder => &icons::FOLDER,
             OpenOutside => &icons::OPEN_OUTSIDE,
-            Theme => &icons::CONTRAST,
             Themes => &icons::COLORS,
             Settings => &icons::SETTINGS,
             Docs => &icons::PAGE,
@@ -467,14 +488,16 @@ impl Command {
             Open => &["mod+o"],
             Find => &["mod+k", "mod+p"],
             Commands => &["mod+shift+p"],
-            Source => &["mod+e"],
+            Source => &["mod+alt+p"],
             Left => &["mod+b"],
             Right => &["mod+i"],
-            Bottom => &["mod+j"],
+            // As the panel at the bottom of Xcode has it.
+            Bottom => &["mod+shift+y"],
             ReadAgain => &["mod+shift+r"],
             Build => &["mod+shift+b"],
             GoToFiles => &["mod+shift+e"],
             Settings => &["mod+,"],
+            Docs if cfg!(target_os = "macos") => &["mod+shift+/", "f1"],
             Docs => &["f1"],
             SearchDocs => &["shift+f1"],
             CloseFile => &["mod+w"],
@@ -502,14 +525,8 @@ impl Command {
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
             Welcome | NewChat | AddToChat | ChatChanges | ManageModels => &[],
-            ResetPanels
-            | Command::Panel(_)
-            | TakeOut(_)
-            | ShowFolder
-            | OpenOutside
-            | Theme
-            | Themes => &[],
-            OpenPackage | CloseFolders | Command::File(_) => &[],
+            ResetPanels | Command::Panel(_) | TakeOut(_) | ShowFolder | OpenOutside | Themes => &[],
+            OpenPackage | ClearGames | CloseFolders | Command::File(_) => &[],
         }
     }
 
@@ -552,8 +569,8 @@ impl Command {
                 | Larger
                 | Smaller
                 | UsualSize
-                | Theme
                 | Build
+                | ClearGames
                 | ShowFolder
                 | ResetPanels
                 | Command::Panel(_)
@@ -575,7 +592,8 @@ impl Command {
         let mut those = Command::OWN.into_iter().chain(panels).filter(is_it);
         let first = those.next()?;
         // In a program that key asks about what the caret is at.
-        if first == Docs && app.text().is_some_and(TextEditor::is_ghost) {
+        let is_asking = TextAct::Read.is_key(event, tx);
+        if first == Docs && is_asking && app.text().is_some_and(TextEditor::is_ghost) {
             return None;
         }
         let one = if first.can(app) { Some(first) } else { those.find(|it| it.can(app)) };
@@ -588,6 +606,7 @@ impl Command {
     pub fn can(self, app: &App) -> bool {
         match self {
             Build => app.project.is_some(),
+            ClearGames => app.other_games().next().is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
             | NewParticles | NewFont => app.project.is_some(),
             NewFile | NewFolder | NewTab | CloseFolders | Search | GoToFiles => {
@@ -626,8 +645,8 @@ impl Command {
             Command::Panel(panel) => app.has(panel),
             TakeOut(panel) => app.has(panel) && app.home(panel).is_none(),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
-            New | Open | OpenPackage | Find | Commands | Theme | Themes | Settings | Docs
-            | SearchDocs | ResetPanels => true,
+            New | Open | OpenPackage | Find | Commands | Themes | Settings | Docs | SearchDocs
+            | ResetPanels => true,
         }
     }
 
@@ -684,6 +703,7 @@ impl Command {
             New => app.show_over(Some(Over::NewGame), tx),
             Open => app.ask_for_project(tx),
             OpenPackage => app.ask_for_package(tx),
+            ClearGames => app.forget_games(),
             Find => app.show_over(Some(Over::Palette), tx),
             Source => app.show_source(!app.is_source()),
             CloseFile => app.close_shown(),
@@ -716,7 +736,6 @@ impl Command {
                     app.open_file_outside(&path, tx);
                 }
             }
-            Theme => app.change_theme(Some(!app.theme.get().is_dark), tx),
             Themes => app.show_over(Some(Over::Themes), tx),
             Settings => app.show_over(Some(Over::Settings), tx),
             Docs => app.show_docs(tx),

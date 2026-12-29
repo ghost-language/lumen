@@ -28,7 +28,7 @@ and appear behind the grid as a guide.
 - **Move**: drag to move the pixels. Shift and the arrow keys do the same, one pixel at a time.
 - **Flip Horizontal** and **Flip Vertical** mirror the character.
 - **Copy** and **Paste** copy the pixels from one character to another, for example from `e` to `é`.
-- **Clear Pixels** empties the character. *Delete Character*, in the *Font* menu, removes it from the font.
+- **Clear Pixels** empties the character. *Delete Character*, in the *Editor* menu, removes it from the font.
 
 The blue line is the baseline. Most letters stand on it, and letters such as `g` and `p` go below it.
 

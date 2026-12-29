@@ -41,8 +41,9 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
     };
     let is_replacing = finding.is_replacing;
     let more = if is_replacing { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+    let name = if is_replacing { "Hide Replace" } else { "Show Replace" };
     let more = look
-        .icon_button("replace-too", more, "Toggle Replace", |app, _| {
+        .icon_button("replace-too", more, name, |app, _| {
             app.finding.is_replacing = !app.finding.is_replacing;
         })
         .w(20.0);

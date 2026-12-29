@@ -4,6 +4,7 @@ use rune::{El, TextStyle, Tx, col, icon, row, text};
 use studio_core::code::Entry;
 use studio_core::{Heading, headings};
 
+use crate::act::seen;
 use crate::app::App;
 use crate::files::Content;
 use crate::icons;
@@ -81,6 +82,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
         } else {
             (icon(&icons::EYE_OFF, 14.0).color(look.faint), "Show Layer")
         };
+        let is_seen = layer.is_visible;
         let eye = row()
             .key("eye")
             .role("button")
@@ -95,8 +97,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
             .on_press(move |app: &mut App| {
                 app.change_map(|it| {
                     let document = &mut it.editor.document;
-                    document
-                        .edit_layer("Toggle Visibility", at, |it| it.is_visible = !it.is_visible);
+                    document.edit_layer(seen(!is_seen), at, |it| it.is_visible = !is_seen);
                 });
             });
         let is_it = is_here && document.object().is_none();

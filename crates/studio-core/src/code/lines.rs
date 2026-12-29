@@ -1,5 +1,6 @@
 //! What can be done to whole lines, wherever in them the carets are.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use super::{Change, moved};
@@ -49,7 +50,7 @@ pub fn indent_of(line: &str) -> &str {
 /// A text with its lines.
 struct Lines<'a> {
     text: &'a str,
-    starts: Vec<usize>,
+    starts: Cow<'a, [usize]>,
 }
 
 impl Lines<'_> {
@@ -106,7 +107,7 @@ pub fn act(
     mark: Option<&str>,
     unit: &str,
 ) -> Option<(Vec<Change>, Vec<Caret>)> {
-    let lines = Lines { text, starts: starts(text) };
+    let lines = Lines { text, starts: starts(text).into() };
     let blocks = lines.blocks(carets);
     let mut changes = Vec::new();
     // How far the carets of each block go, for what isn't told by the changes alone.
@@ -169,7 +170,7 @@ pub fn act(
                 }
             }
             let after = super::changed(text, &changes);
-            let after = Lines { text: &after, starts: starts(&after) };
+            let after = Lines { text: &after, starts: starts(&after).into() };
             let mut gone = 0;
             let carets = blocks.iter().map(|[first, last]| {
                 // The caret stays as far in as it was, in the line that is there now.
@@ -236,14 +237,28 @@ pub fn act(
     (!changes.is_empty()).then_some((changes, carets))
 }
 
-/// Makes comments of lines, or lines of comments if all of them are some.
-fn comment(lines: &Lines, blocks: &[[usize; 2]], mark: &str, changes: &mut Vec<Change>) {
+/// Whether the lines that the carets are in are all comments. `starts` is where each line begins,
+/// as this is asked often and a text can be long.
+pub fn is_commented(text: &str, starts: &[usize], carets: &[Caret], mark: &str) -> bool {
+    let lines = Lines { text, starts: starts.into() };
+    commented(&lines, &lines.blocks(carets), mark).1
+}
+
+/// The lines that a mark is put before, and whether all of them have one.
+fn commented(lines: &Lines, blocks: &[[usize; 2]], mark: &str) -> (Vec<usize>, bool) {
     let all = || blocks.iter().flat_map(|[first, last]| *first..=*last);
     let is_blank = |line: usize| lines.line(line).trim().is_empty();
     // A single empty line can become a comment that is yet to be written.
     let only_blank = all().all(is_blank);
     let those: Vec<usize> = all().filter(|it| only_blank || !is_blank(*it)).collect();
-    if those.iter().all(|it| lines.line(*it).trim_start().starts_with(mark)) {
+    let are_comments = those.iter().all(|it| lines.line(*it).trim_start().starts_with(mark));
+    (those, are_comments)
+}
+
+/// Makes comments of lines, or lines of comments if all of them are some.
+fn comment(lines: &Lines, blocks: &[[usize; 2]], mark: &str, changes: &mut Vec<Change>) {
+    let (those, are_comments) = commented(lines, blocks, mark);
+    if are_comments {
         for line in those {
             let start = lines.starts[line] + indent_of(lines.line(line)).len();
             let rest = &lines.text[start + mark.len()..lines.range(line).end];

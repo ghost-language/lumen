@@ -1,8 +1,8 @@
 # Code
 
-Edit programs, shaders, data and the source of Markdown files. Press ⌘E to switch between a Markdown
-file's preview and its source. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥, unless the
-table below says otherwise.
+Edit programs, shaders, data and the source of Markdown files. Press ⌥⌘P to switch between a
+Markdown file's preview and its source. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥,
+unless the table below says otherwise.
 
 Files up to 50 MB can be opened. Those over 1 MB are shown without syntax highlighting.
 
@@ -124,7 +124,7 @@ All of these are also in the command palette and in *Settings → Shortcuts*.
 | Move Line Up or Down | ⌥↑ ⌥↓ | Alt ↑ ↓ |
 | Copy Line Up or Down | ⌥⇧↑ ⌥⇧↓ | Alt Shift ↑ ↓ |
 | Delete Line | ⇧⌘K | Ctrl Shift K |
-| Toggle Line Comment | ⌘/ | Ctrl / |
+| Comment or Uncomment Line | ⌘/ | Ctrl / |
 | Insert Line Below or Above | ⌘↵ ⇧⌘↵ | Ctrl Enter, Ctrl Shift Enter |
 | Join Lines | ⌃J | – |
 | Add Next Occurrence | ⌘D | Ctrl D |
@@ -134,13 +134,15 @@ All of these are also in the command palette and in *Settings → Shortcuts*.
 | Expand or Shrink Selection | ⌃⇧⌘→ ⌃⇧⌘← | Alt Shift → ← |
 | Go to Bracket | ⇧⌘\ | Ctrl Shift \ |
 | Fold or Unfold | ⌥⌘[ ⌥⌘] | Ctrl Shift [ ] |
+| Use Selection for Find | ⌘E | Ctrl E |
+| Jump to Selection | ⌘J | Ctrl J |
 | Go to Line | ⌃G | Ctrl G |
 | Next or Previous Problem | F8 ⇧F8 | F8, Shift F8 |
 | Quick Fix | ⌘. | Ctrl . |
 | Edit Color | – | – |
-| Trigger Suggest | ⌃Space | Ctrl Space |
-| Trigger Parameter Hints | ⇧⌘Space | Ctrl Shift Space |
-| Show Hover | ⇧⌘I | Ctrl Shift I |
+| Show Suggestions | ⌥Esc, or ⌃Space | Ctrl Space |
+| Show Parameters | ⇧⌘Space | Ctrl Shift Space |
+| Show Documentation | ⇧⌘I | Ctrl Shift I |
 | Go to Definition | F12 | F12 |
 | Find All References | ⇧F12 | Shift F12 |
 | Rename Symbol | F2 | F2 |
@@ -148,7 +150,7 @@ All of these are also in the command palette and in *Settings → Shortcuts*.
 | Go to Symbol in File | ⇧⌘O | Ctrl Shift O |
 | Go Back or Forward | ⌃- ⌃⇧- | Alt ← → |
 | Format Document | ⇧⌥F | Shift Alt F |
-| Toggle Word Wrap | ⌥Z | Alt Z |
+| Wrap Lines | ⌥Z | Alt Z |
 | Change or Reset Font Size | ⌘+ ⌘- ⌘0 | Ctrl + - 0 |
 
 Click a line number to select the line, or drag over several.

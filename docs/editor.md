@@ -45,11 +45,11 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘1 to ⌘8, and ⌘9 | Go to that tab, or to the last tab |
 | ⌘\, ⌥⌘\ | Split right or down |
 | ⌥⌘→, ⌥⌘← | Next or previous split |
-| ⌘B | Toggle the left sidebar |
-| ⌘I | Toggle the right sidebar |
-| ⌘J | Toggle the bottom panel |
+| ⌘B | Show or hide the left sidebar |
+| ⌘I | Show or hide the right sidebar |
+| ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Show or hide the [terminal](panels.md) |
-| ⌘E | Toggle between a Markdown preview and its source |
+| ⌥⌘P | Switch between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
 | ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
@@ -151,8 +151,8 @@ it once, in System Settings under *Privacy & Security*.
 ## Documentation
 
 The documentation is built in and works offline: guides, the reference for Lumen and Ghost, and these
-pages. Open it with the book icon below the files. Press ⇧F1, or type `?` in the command palette, to
-search it. In code, press F1 for help on the symbol at the cursor.
+pages. Open it with the book icon below the files. Press F1 or, on a Mac, ⌘? to open it, and
+⇧F1, or type `?` in the command palette, to search it. In code, F1 opens the page for the symbol at the cursor.
 
 ## Appearance
 

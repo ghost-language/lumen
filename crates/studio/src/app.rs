@@ -505,6 +505,16 @@ impl App {
         self.keep_settings();
     }
 
+    /// The games that were open before, without the one that is open now.
+    pub fn other_games(&self) -> impl Iterator<Item = &PathBuf> {
+        self.settings.games.iter().skip(usize::from(self.project.is_some()))
+    }
+
+    pub fn forget_games(&mut self) {
+        self.settings.games.truncate(usize::from(self.project.is_some()));
+        self.keep_settings();
+    }
+
     /// Writes the settings, if they aren't what is written already.
     pub fn keep_settings(&mut self) {
         let side = |pane: PaneState| Some(Side { is_open: pane.is_open(), size: pane.width() });

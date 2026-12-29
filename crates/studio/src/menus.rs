@@ -50,36 +50,46 @@ pub fn use_bar(app: AppHandle<App>) {
 }
 
 /// Every menu, with what is in it. The first one is that of the app, which has no name of its own.
+/// They are the same whatever is open, and what can't be done is dimmed: only *Editor* has what can
+/// be done to the file that is seen, as it has in Xcode. Rune adds what every app has to *Edit* and
+/// *Window*.
 pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     use Line::{Gap, More};
-    let act = |it: Command| Line::Do(it, it.name(app), it.can(app), None);
+    let act = |it: Command| Line::Do(it, it.name(app), it.can(app), it.is_on(app));
     let acts = |all: &[Command]| all.iter().copied().map(act).collect::<Vec<Line>>();
     let text = |it: TextAct| act(Text(it));
-    let line = |it: LineAct| text(TextAct::Line(it));
+    // What it is called in this menu alone, as every app has it.
+    let called = |it: Command, name| Line::Do(it, name, it.can(app), None);
     let panel = |it: Panel| {
         let command = Command::Panel(it);
         Line::Do(command, docks::name(it), command.can(app), Some(app.is_in_sight(it)))
     };
-    let new = [NewFolder, NewSprite, NewTiles, NewMap, NewSound, NewSong, NewParticles, NewFont];
-    let games: Vec<Line> = app.settings.games.iter().take(GAMES).cloned().map(Line::Game).collect();
+    let new = [
+        NewFolder,
+        NewSprite,
+        NewTiles,
+        MarkTiles,
+        NewMap,
+        FromTiled,
+        NewSound,
+        NewSong,
+        NewParticles,
+        NewFont,
+    ];
+    let mut games: Vec<Line> = app.other_games().take(GAMES).cloned().map(Line::Game).collect();
+    games.extend((!games.is_empty()).then_some(Gap));
+    games.push(called(ClearGames, "Clear Menu"));
     let mut file = acts(&[NewFile, NewTab]);
     file.push(More("New", acts(&new)));
-    file.extend([Gap, act(New), act(Open), act(OpenPackage)]);
-    if !games.is_empty() {
-        file.push(More("Open Recent", games));
-    }
+    file.extend([Gap, act(New), act(Open), act(OpenPackage), More("Open Recent", games)]);
     file.extend([Gap, act(Save), act(SaveAll), Gap]);
-    file.extend(acts(&[FileAct::Rename, FileAct::Duplicate, FileAct::Reveal].map(Command::File)));
+    file.extend(acts(&[FileAct::Rename, FileAct::Duplicate, FileAct::Trash].map(Command::File)));
+    file.extend([Gap, act(Command::File(FileAct::Reveal)), act(OpenOutside)]);
+    file.extend(acts(&[FileAct::CopyWholePath, FileAct::CopyPath].map(Command::File)));
     file.extend([Gap, act(CloseFile), act(OpenClosed)]);
-    let mut edit = vec![Gap, text(TextAct::Find), text(TextAct::Replace), act(Search), Gap];
-    edit.extend([LineAct::Comment, LineAct::Up, LineAct::Down, LineAct::CopyDown].map(line));
-    edit.extend([
-        line(LineAct::Delete),
-        text(TextAct::NextSame),
-        text(TextAct::Rename),
-        Gap,
-        text(TextAct::Format),
-    ]);
+    let mut edit = vec![Gap];
+    edit.extend([TextAct::Find, TextAct::Replace, TextAct::Next, TextAct::Last].map(text));
+    edit.extend([text(TextAct::FindThis), text(TextAct::ToCaret), Gap, act(Search)]);
     let mut view = acts(&[Left, Right, Bottom]);
     view.push(More(
         "Chat",
@@ -87,74 +97,105 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     ));
     view.push(More("Panels", Panel::ALL.map(panel).to_vec()));
     view.push(More("Move into New Window", acts(&Panel::ALL.map(TakeOut))));
+    view.extend([act(ResetPanels), act(CloseFolders)]);
     view.extend([Gap, act(SplitRight), act(SplitDown), act(JoinPages), Gap]);
-    view.extend([act(ResetPanels), Gap]);
     view.extend(acts(&[ZoomIn, ZoomOut, ZoomToFit, ActualSize]));
     view.extend([Gap, act(Larger), act(Smaller), act(UsualSize), Gap]);
-    view.extend([act(Source), text(TextAct::Wrap), act(Theme), act(Themes)]);
+    view.extend([act(Source), act(Themes)]);
     let mut go = acts(&[Find, Commands, GoToFiles]);
     go.push(Gap);
     go.extend(
-        [TextAct::ToName, TextAct::ToMade, TextAct::Uses, TextAct::GoToLine, TextAct::NextProblem]
+        [TextAct::ToName, TextAct::ToMade, TextAct::Uses, TextAct::GoToLine, TextAct::ToBracket]
             .map(text),
     );
-    go.extend([Gap, text(TextAct::Back), text(TextAct::Forth), Gap]);
-    go.extend([act(NextFile), act(LastFile)]);
-    go.extend([act(NextPage), act(LastPage)]);
-    let game = vec![act(Play), act(Stop), Gap, act(Build), Gap, act(ReadAgain), act(ShowFolder)];
-    let mut all = vec![
+    go.extend([Gap, text(TextAct::NextProblem), text(TextAct::LastProblem)]);
+    go.extend([Gap, text(TextAct::Back), text(TextAct::Forth)]);
+    let mut game = acts(&[Play, Stop, Keep]);
+    game.extend([Gap, act(Build), Gap, act(ReadAgain), act(ShowFolder)]);
+    let mut window = vec![Gap];
+    window.extend(acts(&[NextFile, LastFile, NextPage, LastPage]));
+    vec![
         ("", vec![act(Settings)]),
         ("File", file),
         ("Edit", edit),
         ("View", view),
         ("Go", go),
         ("Game", game),
-    ];
-    // What is open has a menu of its own, if it can be drawn or played.
-    match app.opened().map(|it| &it.content) {
-        Some(Content::Sprite(_)) => all.push(("Sprite", of_sprite(act))),
-        Some(Content::Map(_)) => {
-            let own = map_act::ALL.iter().map(|it| it.0).filter(|it| !is_in_edit(it.title()));
-            let mut lines: Vec<Line> = own.map(|it| act(Map(it))).collect();
-            let place = |act: MapAct| lines.iter().position(|it| is(it, Map(act)));
-            let gaps = [MapAct::Size, MapAct::Grid, MapAct::Objects, MapAct::Across].map(place);
-            gaps.into_iter().flatten().for_each(|at| lines.insert(at, Gap));
-            all.push(("Map", lines));
-        }
-        Some(Content::Song(_)) => {
-            let own = song_act::ALL.iter().map(|it| it.0).filter(|it| !is_in_edit(it.title()));
-            let mut lines: Vec<Line> = own.map(|it| act(Song(it))).collect();
-            let place = |act: SongAct| lines.iter().position(|it| is(it, Song(act)));
-            let gaps = [SongAct::Export, SongAct::CopyPattern, SongAct::Again].map(place);
-            gaps.into_iter().flatten().for_each(|at| lines.insert(at, Gap));
-            all.push(("Song", lines));
-        }
-        Some(Content::PixelFont(_)) => {
-            let own = font_act::ALL.iter().map(|it| it.0).filter(|it| !is_in_edit(it.title()));
-            let mut lines: Vec<Line> = own.map(|it| act(Font(it))).collect();
-            let place = |act: FontAct| lines.iter().position(|it| is(it, Font(act)));
-            let gaps = [FontAct::Export, FontAct::Fit, FontAct::FlipAcross, FontAct::Pencil];
-            gaps.map(place).into_iter().flatten().for_each(|at| lines.insert(at, Gap));
-            all.push(("Font", lines));
-        }
-        Some(Content::Particles(_)) => {
-            let own = particle_act::ALL.iter().map(|it| it.0);
-            let own = own.filter(|it| !is_in_edit(it.title()));
-            let mut lines: Vec<Line> = own.map(|it| act(Particles(it))).collect();
-            let delete = Particles(ParticleAct::Delete);
-            if let Some(at) = lines.iter().position(|it| is(it, delete)) {
-                lines.insert(at, Gap);
-            }
-            all.push(("Particles", lines));
-        }
-        _ => {}
-    }
-    all.push(("Help", acts(&[Welcome, Docs, SearchDocs])));
-    all
+        ("Editor", of_open(app, act)),
+        ("Window", window),
+        ("Help", vec![called(Docs, "Lumen Studio Help"), act(SearchDocs), act(Welcome)]),
+    ]
 }
 
-fn is(line: &Line, command: Command) -> bool {
-    matches!(line, Line::Do(it, ..) if *it == command)
+/// What can be done to the file that is seen. If nothing can, it is what there is for a program.
+fn of_open(app: &App, act: impl Fn(Command) -> Line) -> Vec<Line> {
+    let some = |all: Vec<Command>, before: &[Command]| {
+        let mut lines = Vec::new();
+        for it in all.into_iter().filter(|it| !is_in_edit(it.title())) {
+            if before.contains(&it) {
+                lines.push(Line::Gap);
+            }
+            lines.push(act(it));
+        }
+        lines
+    };
+    if app.tiles().is_some() {
+        return vec![act(Map(MapAct::Grid))];
+    }
+    match app.opened().map(|it| &it.content) {
+        Some(Content::Sprite(_)) => of_sprite(act),
+        Some(Content::Map(_)) => {
+            let gaps = [MapAct::Size, MapAct::Grid, MapAct::Objects, MapAct::Across].map(Map);
+            some(map_act::ALL.iter().map(|it| Map(it.0)).collect(), &gaps)
+        }
+        Some(Content::Song(_)) => {
+            let gaps = [SongAct::Export, SongAct::CopyPattern, SongAct::Again].map(Song);
+            some(song_act::ALL.iter().map(|it| Song(it.0)).collect(), &gaps)
+        }
+        Some(Content::PixelFont(_)) => {
+            let gaps = [FontAct::Export, FontAct::Fit, FontAct::FlipAcross, FontAct::Pencil];
+            some(font_act::ALL.iter().map(|it| Font(it.0)).collect(), &gaps.map(Font))
+        }
+        Some(Content::Particles(_)) => {
+            let gaps = [Particles(ParticleAct::Delete)];
+            some(particle_act::ALL.iter().map(|it| Particles(it.0)).collect(), &gaps)
+        }
+        _ => of_text(act),
+    }
+}
+
+fn of_text(act: impl Fn(Command) -> Line) -> Vec<Line> {
+    let acts = |all: &[TextAct]| all.iter().map(|it| act(Text(*it))).collect::<Vec<Line>>();
+    let mut all = acts(&[TextAct::Suggest, TextAct::ShowCall, TextAct::Explain, TextAct::Read]);
+    all.push(Line::Gap);
+    all.extend(acts(&[TextAct::Fix, TextAct::Rename, TextAct::Color, TextAct::Format]));
+    all.push(Line::Gap);
+    let lines = [
+        LineAct::Comment,
+        LineAct::Up,
+        LineAct::Down,
+        LineAct::CopyUp,
+        LineAct::CopyDown,
+        LineAct::Above,
+        LineAct::Below,
+        LineAct::Join,
+        LineAct::Delete,
+    ];
+    all.push(Line::More("Lines", acts(&lines.map(TextAct::Line))));
+    let selection = [
+        TextAct::NextSame,
+        TextAct::AllSame,
+        TextAct::CaretAbove,
+        TextAct::CaretBelow,
+        TextAct::Grow,
+        TextAct::Shrink,
+    ];
+    all.push(Line::More("Selection", acts(&selection)));
+    let folding = [TextAct::Fold, TextAct::Unfold, TextAct::FoldAll, TextAct::UnfoldAll];
+    all.push(Line::More("Folding", acts(&folding)));
+    all.push(Line::More("Whitespace", acts(&[TextAct::ToSpaces, TextAct::ToTabs, TextAct::Trim])));
+    all.extend([Line::Gap, act(Text(TextAct::Wrap))]);
+    all
 }
 
 /// Whether the system has it in its own Edit menu, for everything that is open.
@@ -179,9 +220,11 @@ fn of_sprite(act: impl Fn(Command) -> Line) -> Vec<Line> {
         if let Some((name, _)) = menus.iter().find(|it| it.1 == *own) {
             all.push(Line::More(name, Vec::new()));
         }
-        // What is before the first of them is in the menu that every app has.
+        // Most of what is before the first of them is in the menu that every app has.
         if let Some(Line::More(_, lines)) = all.last_mut() {
             lines.push(act(Sprite(*own)));
+        } else if !is_in_edit(own.title()) {
+            all.push(act(Sprite(*own)));
         }
     }
     all
@@ -251,7 +294,7 @@ const AFTER: [TextAct; 4] =
 const TO_CHAT: &str = "Add to Chat";
 
 fn popup(app: &App, act: TextAct) -> PopupItem {
-    let item = PopupItem::new(act.title(), act.title()).enabled(act.can(app));
+    let item = PopupItem::new(act.title(), act.name(app)).enabled(act.can(app));
     match Text(act).shortcut() {
         Some(keys) => item.key_equivalent(keys),
         None => item,
@@ -259,7 +302,7 @@ fn popup(app: &App, act: TextAct) -> PopupItem {
 }
 
 /// The menu of a text that is open. The caret is where it was asked for.
-pub fn of_text(app: &mut App, _: &FieldMenuContext, own: PopupMenu) -> PopupMenu {
+pub fn of_field(app: &mut App, _: &FieldMenuContext, own: PopupMenu) -> PopupMenu {
     with_own(app, &own)
 }
 

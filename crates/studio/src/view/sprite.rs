@@ -239,21 +239,27 @@ pub fn toggle(
     if is_on { it.fill(look.select) } else { it }
 }
 
+/// What a button is called that stays pressed: only what it is, as it says itself whether it is on.
+pub fn kept(title: &'static str) -> &'static str {
+    title.trim_start_matches("Show or Hide ")
+}
+
 /// A button for something that can be done to the sprite.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: Act, is_on: bool) -> El {
-    toggle(look, key, act.icon(), act.title(), is_on, move |app, tx| act.run(app, tx))
+    toggle(look, key, act.icon(), kept(act.title()), is_on, move |app, tx| act.run(app, tx))
         .help_keys(act.keys())
         .disabled(!act.can(app))
 }
 
 /// Something that can be done, in a menu.
 fn act_item(app: &App, act: Act) -> MenuItem {
-    let item = MenuItem::new(act.title()).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
+    let item = MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
         move |app: &mut App, tx: &mut Tx| {
             (app.art.popup, app.art.menu) = (None, None);
             act.run(app, tx);
         },
     );
+    let item = act.is_on(app).into_iter().fold(item, MenuItem::checked);
     match act.keys() {
         Some(keys) => item.shortcut(keys),
         None => item,

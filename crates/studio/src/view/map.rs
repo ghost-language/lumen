@@ -172,16 +172,23 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
 
 /// A button for something that can be done to the map.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on: bool) -> El {
-    super::sprite::toggle(look, key, act.icon(), act.title(), is_on, move |app, tx| {
-        act.run(app, tx);
-    })
+    super::sprite::toggle(
+        look,
+        key,
+        act.icon(),
+        super::sprite::kept(act.title()),
+        is_on,
+        move |app, tx| {
+            act.run(app, tx);
+        },
+    )
     .help_keys(act.keys())
     .disabled(!act.can(app))
 }
 
 /// Something that can be done, in a menu.
 fn act_item(app: &App, act: MapAct) -> MenuItem {
-    let item = MenuItem::new(act.title()).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
+    let item = MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
         move |app: &mut App, tx: &mut rune::Tx| {
             (app.map_art.popup, app.map_art.menu) = (None, None);
             act.run(app, tx);

@@ -10,7 +10,7 @@ use rune_kit::{ScrollBar, TextInput, context_menu};
 use studio_core::sprite::{Animation, Blend, Picked, Spot, Way};
 
 use super::{FIELD, Number, act_button, act_item, divider, drop_down, number, popup_menu, srgb};
-use crate::act::Act;
+use crate::act::{self, Act};
 use crate::app::App;
 use crate::art::{Editor, Listed, Popup};
 use crate::icons;
@@ -411,8 +411,9 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         small("eye", it.is_visible, [&icons::EYE, &icons::EYE_OFF], ["Hide Layer", "Show Layer"])
             .on_press(move |app: &mut App| {
                 app.change_sprite(|editor, _| {
-                    editor.document.edit("Toggle Visibility", |sprite| {
-                        sprite.layers[at].is_visible = !sprite.layers[at].is_visible;
+                    let is_seen = editor.sprite().layers[at].is_visible;
+                    editor.document.edit(act::seen(!is_seen), |sprite| {
+                        sprite.layers[at].is_visible = !is_seen;
                     });
                 });
             });

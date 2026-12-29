@@ -27,8 +27,9 @@ Apple: [The menu bar](https://developer.apple.com/design/human-interface-guideli
 
 - **Every command is in the menu bar**, also those that have a button. The menu bar is where people look for what an
   app can do. `commands.rs` has the commands, and `menus.rs` puts them in menus.
-- The order is app, File, Edit, View, then Lumen's own menus, then Window and Help. A title is one word.
-- **Always show the same menus and items.** What can't be done now is dimmed, not gone.
+- The order is app, File, Edit, View, then Lumen's own menus Go, Game and Editor, then Window and Help. A title is one word.
+- **Always show the same menus and items.** What can't be done now is dimmed, not gone. Only what is in *Editor* depends on the
+  file that is open, as in Xcode.
 - An item that shows or hides something says which: *Show Grid* or *Hide Grid*, never *Toggle Grid*. If a name for both
   states isn't clear, keep one name and use a checkmark.
 - A name is a verb, or a verb and what it is done to, in Title Case: *Duplicate Layer*.

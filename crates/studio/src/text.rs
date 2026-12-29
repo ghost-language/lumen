@@ -460,6 +460,19 @@ impl TextEditor {
         self.mark().is_some()
     }
 
+    /// Whether the lines that are selected are comments, and would be none after.
+    pub fn is_commented(&self) -> bool {
+        let (carets, known) = (self.carets(), self.known());
+        self.mark().is_some_and(|it| code::is_commented(self.text(), &known.starts, &carets, it))
+    }
+
+    /// What is selected, if it is within one line.
+    pub fn chosen_words(&self) -> &str {
+        let (from, to) = self.edit.range();
+        let chosen = &self.text()[from..to];
+        if chosen.contains('\n') { "" } else { chosen }
+    }
+
     pub fn act(&mut self, act: LineAct) {
         let (carets, unit) = (self.carets(), self.unit());
         if let Some((changes, carets)) =

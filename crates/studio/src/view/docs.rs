@@ -77,7 +77,7 @@ pub fn on_key(app: &mut App, key: &KeyEvent, tx: &mut Tx) -> bool {
             true
         }
         _ => [TextAct::Back, TextAct::Forth].into_iter().any(|act| {
-            let is_it = act.is_on(key, tx);
+            let is_it = act.is_key(key, tx);
             if is_it {
                 app.go_back(act == TextAct::Back, tx);
             }

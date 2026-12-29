@@ -531,11 +531,7 @@ fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
             menu = menu.separator();
         }
         for act in group {
-            let mut item = act_item(app, *act);
-            if *act == Act::Preview {
-                item = item.checked(app.art.is_previewed);
-            }
-            menu = menu.item(item);
+            menu = menu.item(act_item(app, *act));
         }
     }
     menu.build(&look.kit, layer)

@@ -364,7 +364,7 @@ fn remembers_the_window_and_the_last_games() {
     let file = one.0.join("kept/settings");
     let mut window = window_with(Settings::default(), Some(file.clone()), Some(&one));
     window.update(|app, _| app.open_project(&two.0));
-    press(&mut window, "theme");
+    window.update(|app, tx| app.change_theme(Some(false), tx));
     type_key(&mut window, Key::Command('b'));
     window.state.close();
     let kept = Settings::read(&file);
@@ -846,8 +846,9 @@ fn a_color_theme_is_seen_before_it_is_chosen() {
     settle(&mut window);
     assert_eq!(seen(&window), "Catppuccin Latte");
     assert_eq!(window.state.settings.is_dark, Some(false));
-    // The button goes between the two that were chosen.
-    press(&mut window, "theme");
+    // It goes between the two that were chosen.
+    window.update(|app, tx| app.change_theme(Some(true), tx));
+    settle(&mut window);
     assert_eq!(seen(&window), names[1]);
 }
 
@@ -1457,10 +1458,13 @@ fn markdown_is_a_page_until_its_source_is_asked_for() {
     assert!(picture("resources/hero.png").is_some_and(|it| it.image.is_ready()));
     assert!(picture("../hero.png").is_none());
 
-    type_key(&mut window, Key::Command('e'));
+    let source = Mods { cmd: true, alt: true, ..Mods::default() };
+    window.key(KeyEvent { key: Key::Command('p'), mods: source });
+    settle(&mut window);
     assert!(window.find("page README.md").is_none());
     assert!(window.find("lines").is_some());
-    type_key(&mut window, Key::Command('e'));
+    window.key(KeyEvent { key: Key::Command('p'), mods: source });
+    settle(&mut window);
     assert!(window.find("page README.md").is_some());
 
     window.update(|app, tx| app.follow("no.png", tx));
@@ -1498,10 +1502,8 @@ fn says_why_a_folder_is_not_a_game_and_keeps_the_one_that_is_open() {
 
 #[test]
 fn asks_for_a_game_when_there_is_none() {
-    let mut window = window(None);
+    let window = window(None);
     assert!(window.find("welcome").is_some());
-    press(&mut window, "theme");
-    assert_eq!(window.state.settings.is_dark, Some(false));
 }
 
 #[test]

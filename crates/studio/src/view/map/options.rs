@@ -157,9 +157,7 @@ fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
             menu = menu.separator();
         }
         for act in group {
-            let item = act_item(app, *act);
-            let is_on = *act == MapAct::Moving && app.map_art.is_moving;
-            menu = menu.item(if is_on { item.checked(true) } else { item });
+            menu = menu.item(act_item(app, *act));
         }
     }
     menu.build(&look.kit, layer)

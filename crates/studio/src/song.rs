@@ -447,6 +447,10 @@ impl SongEditor {
 
     // Hearing it.
 
+    pub fn is_playing(&self) -> bool {
+        self.desk.player().is_playing()
+    }
+
     pub fn play_or_stop(&mut self) {
         if self.desk.player().is_playing() {
             self.desk.stop();

@@ -776,7 +776,7 @@ fn foot(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .item(Command::New.item(app))
         .item(Command::Open.item(app));
     // The one that is open is the first of them.
-    let others = app.settings.games.iter().skip(usize::from(app.project.is_some())).take(5);
+    let others = app.other_games().take(5);
     for (at, game) in others.enumerate() {
         if at == 0 {
             menu = menu.separator();
@@ -807,7 +807,6 @@ fn foot(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         // A long name makes way for the buttons.
         .child(row().grow(1.0).w(0.0).child(menu.shrink().min_w(0.0)))
         .child(look.command_button("docs", Command::Docs, app))
-        .child(look.command_button("theme", Command::Theme, app))
         .child(look.command_button("settings", Command::Settings, app))
 }
 

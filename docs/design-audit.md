@@ -47,17 +47,17 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 
 ## Next: it isn't what people know from a Mac
 
-- [ ] **8. A menu comes and goes.** Sprite, Map, Song, Font and Particles are only in the menu bar while such a file is open, so the menus after it move.
+- [x] **8. A menu comes and goes.** Sprite, Map, Song, Font and Particles are only in the menu bar while such a file is open, so the menus after it move.
   *Do:* one menu that is always there, or all five, dimmed.
   ([Menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar))
-- [ ] **9. Standard items are missing.** *Clear Menu* in *Open Recent*, which is gone when it is empty instead of dimmed; *Zoom* and *Bring All to Front* in *Window*;
+- [x] **9. Standard items are missing.** *Clear Menu* in *Open Recent*, which is gone when it is empty instead of dimmed; *Zoom* and *Bring All to Front* in *Window*;
   the tabs, which belong in *Window* rather than in *Go*. *Help* has *Documentation* on F1 and no *Lumen Studio Help* on ⌘?.
-- [ ] **10. "Toggle" in names.** *Toggle Grid*, *Toggle Pixel Grid*, *Toggle Timeline*, *Toggle Tileset*, *Toggle Preview*, *Toggle Layer Visibility*, *Toggle Word Wrap*. The
+- [x] **10. "Toggle" in names.** *Toggle Grid*, *Toggle Pixel Grid*, *Toggle Timeline*, *Toggle Tileset*, *Toggle Preview*, *Toggle Layer Visibility*, *Toggle Word Wrap*. The
   sides already say *Show* or *Hide*.
   *Do:* the same for these, and *Comment Line* or *Uncomment Line*.
-- [ ] **11. Names only a programmer of editors knows.** *Trigger Suggest*, *Trigger Parameter Hints*, *Show Hover*.
+- [x] **11. Names only a programmer of editors knows.** *Trigger Suggest*, *Trigger Parameter Hints*, *Show Hover*.
   *Do:* *Show Suggestions*, *Show Parameters*, *Show Documentation*, and keep the old names as words to search for.
-- [ ] **12. Shortcuts that already mean something.** ⌃Space changes the input source for everybody who writes in two languages, so
+- [x] **12. Shortcuts that already mean something.** ⌃Space changes the input source for everybody who writes in two languages, so
   suggestions never open. ⌘E is *Use Selection for Find* and ⌘J *Jump to Selection* in every Mac text editor. Here they
   show the source and the bottom panel.
   *Do:* add ⌥Escape for suggestions, as Xcode has, give ⌘E and ⌘J their own meaning in code, and find others for the two.
@@ -66,7 +66,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   beside them. Now the window behind is dimmed, also while a theme is chosen. The page seen last is there again until the app ends.
   *Do:* a window, as panels can have already (`windows.rs`), and remember the page.
   ([Settings](https://developer.apple.com/design/human-interface-guidelines/settings))
-- [ ] **14. The app's own light and dark.** Apple advises against such a setting. It begins with *System*, which is right, but a button at the bottom of
+- [x] **14. The app's own light and dark.** Apple advises against such a setting. It begins with *System*, which is right, but a button at the bottom of
   *Files* and a command in *View* change it for good with one press, and after that the app doesn't follow the system.
   *Do:* take away the button and the command, and keep the choice under *Appearance*, next to the themes.
   ([Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode))
