@@ -225,6 +225,25 @@ impl Project {
         Ok(path)
     }
 
+    /// Puts something back that was kept, at a path that is free. It isn't kept afterwards.
+    pub fn put_back(&self, kept: &Path, path: &str) -> Result<(), String> {
+        if self.has(path) {
+            return Err(format!("`{path}` already exists"));
+        }
+        let place = self.folder.join(path);
+        let why = |why| format!("can't restore `{path}`: {why}");
+        if let Some(folder) = place.parent() {
+            fs::create_dir_all(folder).map_err(why)?;
+        }
+        if fs::rename(kept, &place).is_ok() {
+            return Ok(());
+        }
+        // It is on another disk. What is left of it there does no harm.
+        keep(kept, &place).map_err(why)?;
+        _ = if kept.is_dir() { fs::remove_dir_all(kept) } else { fs::remove_file(kept) };
+        Ok(())
+    }
+
     /// Makes a file, and the folders that it is in. There is none at that path yet.
     pub fn make_file(&self, path: &str, text: &str) -> Result<(), String> {
         let place = self.folder.join(path);
@@ -246,6 +265,35 @@ impl Project {
         fs::create_dir_all(self.folder.join(path))
             .map_err(|why| format!("can't create `{path}`: {why}"))
     }
+}
+
+/// Keeps a file or a folder in another place, with everything in it, or fails. On the same disk that
+/// takes no room and no time, as it is the same file under a second name.
+pub fn keep(from: &Path, to: &Path) -> std::io::Result<()> {
+    let kind = from.symlink_metadata()?.file_type();
+    if kind.is_symlink() {
+        return link(from, to);
+    }
+    if !kind.is_dir() {
+        return fs::hard_link(from, to).or_else(|_| fs::copy(from, to).map(drop));
+    }
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        keep(&entry.path(), &to.join(entry.file_name()))?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn link(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(fs::read_link(from)?, to)
+}
+
+/// On Windows only an administrator makes links.
+#[cfg(not(unix))]
+fn link(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "it is a link"))
 }
 
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -378,6 +426,24 @@ mod tests {
         assert!(game.put_elsewhere(&into("art", "art/old/art")).is_err());
         assert!(game.put_elsewhere(&into("art", "foes")).is_err());
         assert_eq!(game.free_path(".gitignore"), ".gitignore");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_kept_is_put_back_whole() {
+        let folder = std::env::temp_dir().join(format!("lumen-kept-{}", std::process::id()));
+        _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("game/art/deep")).unwrap();
+        fs::write(folder.join("game/main.gs"), "").unwrap();
+        fs::write(folder.join("game/art/deep/hero.png"), "hero").unwrap();
+        let game = Project::open(&folder.join("game")).unwrap();
+        let (art, kept) = (folder.join("game/art"), folder.join("kept"));
+        keep(&art, &kept).unwrap();
+        assert_eq!(game.put_back(&kept, "art").unwrap_err(), "`art` already exists");
+        fs::remove_dir_all(&art).unwrap();
+        game.put_back(&kept, "art").unwrap();
+        assert_eq!(fs::read_to_string(art.join("deep/hero.png")).unwrap(), "hero");
+        assert!(!kept.exists() && keep(&folder.join("none"), &kept).is_err());
         fs::remove_dir_all(&folder).unwrap();
     }
 }

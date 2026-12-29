@@ -92,7 +92,7 @@ what it has to look like.
 - `view/settings.rs` has a page for each thing. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
-  away. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
+  away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its
   screen is `studio_core::terminal`'s to know, the only place that uses `alacritty_terminal`. `view/panels/terminal.rs`
   draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A

@@ -17,11 +17,10 @@ use crate::icons;
 use crate::new_tab;
 use crate::saving::{file_at, made_by, why_no_name};
 use crate::tabs::To;
+use crate::undoing::{Steps, Way};
 
 /// The field that a name is typed into.
 pub const NAMING: &str = "naming";
-/// The button that throws files away.
-pub const THROW: &str = "throw-away";
 
 /// A file or a folder of the game. The game's own folder has no path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,8 +90,8 @@ pub struct Explorer {
     pub new_in: Option<String>,
     /// What is chosen in the list.
     pub choice: Choice,
-    /// What is thrown away once somebody has said so.
-    pub throwing: Vec<Spot>,
+    /// What was done to files, and can be undone.
+    pub steps: Steps,
 }
 
 impl Explorer {
@@ -241,7 +240,9 @@ impl FileAct {
                 }
             }
             Outside => spots.iter().for_each(|it| app.open_outside(&whole(it), tx)),
-            Trash => app.ask_to_throw_away(spots, tx),
+            Trash => {
+                app.throw_away(spots, Trash.title(), Way::New, tx);
+            }
         }
     }
 
@@ -415,7 +416,10 @@ impl App {
             Naming::New { is_folder: true, .. } => self.make_folder(&path),
             Naming::New { .. } => self.make_file(&path, tx),
             Naming::Of(spot) if spot.path == path => Ok(()),
-            Naming::Of(spot) => self.put_elsewhere(Move { from: spot.path.clone(), to: path }),
+            Naming::Of(spot) => {
+                let it = Move { from: spot.path.clone(), to: path };
+                self.put_elsewhere(it.clone()).map(|()| self.note_moved(vec![it], "Rename"))
+            }
         });
         let is_made = done.is_ok();
         if let Err(why) = done {
@@ -432,6 +436,7 @@ impl App {
         self.project.as_ref().map_or(Ok(()), |it| it.make_folder(path))?;
         self.show_in_tree(&format!("{path}/"));
         self.catch_up();
+        self.note_made(&[path.to_owned()], "New Folder");
         self.choose_file(&Spot::folder(path), How::Alone);
         Ok(())
     }
@@ -468,6 +473,7 @@ impl App {
         self.catch_up();
         self.explorer.choice.keeps_keys = false;
         self.open_file(&file);
+        self.note_made(&[path.to_owned()], "New File");
         self.tabs.keep(path);
         // The field may still have been the one with the keys when the text was there.
         self.write_when_shown(tx);
@@ -490,6 +496,7 @@ impl App {
             return;
         }
         self.catch_up();
+        self.note_made(&copies, "Duplicate");
         self.choose_all(&copies);
         match (&*copies, spots) {
             ([path], [spot]) => {
@@ -510,19 +517,22 @@ impl App {
 
     /// Puts all of them into a folder that can go there.
     pub fn put_all_into(&mut self, spots: &[Spot], folder: &str) {
-        let mut moved = Vec::new();
+        let (mut moved, mut moves) = (Vec::new(), Vec::new());
         for spot in spots {
             if !self.can_go_into(spot, folder) {
                 continue;
             }
             let name = spot.name();
             let to = if folder.is_empty() { name.to_owned() } else { format!("{folder}/{name}") };
-            if let Err(why) = self.put_elsewhere(Move { from: spot.path.clone(), to: to.clone() }) {
+            let it = Move { from: spot.path.clone(), to: to.clone() };
+            if let Err(why) = self.put_elsewhere(it.clone()) {
                 self.problem = Some(why);
                 break;
             }
             moved.push(to);
+            moves.push(it);
         }
+        self.note_moved(moves, "Move");
         if !moved.is_empty() {
             self.show_in_tree(&format!("{folder}/"));
             self.choose_all(&moved);
@@ -551,6 +561,7 @@ impl App {
         self.catch_up();
         match named {
             Ok(all) => {
+                self.note_made(&all, "Copy");
                 self.choose_all(&all);
                 if let [path] = &*all
                     && root.join(path).is_file()
@@ -676,34 +687,33 @@ impl App {
         Ok(())
     }
 
-    /// Asks whether files are to be moved to the trash, unless nobody wants to be asked.
-    fn ask_to_throw_away(&mut self, spots: &[Spot], tx: &mut Tx) {
-        if self.settings.is_trashing_unasked {
-            return self.throw_away(spots, tx);
-        }
-        self.explorer.throwing = spots.to_vec();
-        self.in_main(tx, |tx| tx.focus_when_shown(THROW, false));
-    }
-
-    /// Says whether they are.
-    pub fn answer_throwing(&mut self, is_yes: bool, tx: &mut Tx) {
-        let spots = std::mem::take(&mut self.explorer.throwing);
-        if is_yes && !spots.is_empty() {
-            self.throw_away(&spots, tx);
-        }
-        self.go_to_files(tx);
-    }
-
-    /// Moves files to the system's trash, where they can be taken out of again.
-    fn throw_away(&mut self, spots: &[Spot], tx: &mut Tx) {
-        let Some(folder) = self.project.as_ref().map(|it| it.folder.clone()) else { return };
+    /// Moves files to the system's trash, where they can be taken out of again. Answers whether it
+    /// began.
+    pub fn throw_away(
+        &mut self,
+        spots: &[Spot],
+        name: &'static str,
+        way: Way,
+        tx: &mut Tx,
+    ) -> bool {
+        let Some(folder) = self.project.as_ref().map(|it| it.folder.clone()) else { return false };
         // What was done to them goes with them, rather than being lost.
         for path in spots.iter().flat_map(|it| self.open_in(&it.path)).collect::<Vec<_>>() {
             let is_changed = self.tabs.find_mut(&path).is_some_and(|it| it.is_changed());
             if is_changed && !self.save(&path) {
-                return;
+                return false;
             }
         }
+        let kept = match self.keep_for_later(spots) {
+            Ok(kept) => kept,
+            Err(why) => {
+                // They are still in the trash of the system, but an older step may need them.
+                self.forget_steps();
+                self.problem = Some(format!("{why}, so Undo can't restore it"));
+                Vec::new()
+            }
+        };
+        self.explorer.steps.is_busy = true;
         // The arrows go on from what comes after them.
         let is_gone = |it: &Spot| {
             let own = |gone: &Spot| Move { from: gone.path.clone(), to: String::new() };
@@ -715,9 +725,10 @@ impl App {
         let next = next.or_else(|| listed[..last].iter().rfind(|it| !is_gone(it))).cloned();
         let paths: Vec<String> = spots.iter().map(|it| it.path.clone()).collect();
         let places: Vec<PathBuf> = paths.iter().map(|it| folder.join(it)).collect();
-        let gone = paths.clone();
+        let (gone, copies) = (paths.clone(), kept.clone());
         let asked = tx.trash_paths(places, move |app: &mut App, done, tx: &mut Tx| {
             app.is_thrown_away(&gone, done.map_err(|why| why.to_string()));
+            app.note_gone(copies, name, way);
             if let Some(next) = next.filter(|_| app.explorer.choice.at.is_none()) {
                 app.choose_file(&next, How::Alone);
                 app.go_to_files(tx);
@@ -725,7 +736,9 @@ impl App {
         });
         if let Err(why) = asked {
             self.is_thrown_away(&paths, Err(why.to_string()));
+            self.note_gone(kept, name, way);
         }
+        true
     }
 
     pub fn is_thrown_away(&mut self, paths: &[String], done: Result<(), String>) {

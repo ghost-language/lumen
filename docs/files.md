@@ -37,6 +37,13 @@ Click a file or press ⇧⌘E to move the focus to the list.
 
 Space plays the selected sound. The arrow keys → and ← then seek.
 
+## Undo file changes
+
+Press ⌘Z (Ctrl Z) in the list of files to undo the last thing you did to a file: move, rename, create, duplicate, paste or
+move to the Trash. ⇧⌘Z (Ctrl Shift Z) does it again. *More Actions…* at the top of the list says what it is, as in
+*Undo Rename*. Imports and paths that changed with a file change back too. You can undo up to 50 steps, until you open
+another game or quit.
+
 ## Select several files
 
 ⌘-click a file to add it to the selection. ⇧-click selects everything in between, and so does ⇧ with an
@@ -57,7 +64,7 @@ Right-click a file or a folder:
 | Copy Relative Path | ⌥⇧⌘C | Ctrl Alt Shift C | The path inside the game |
 | Rename… | ↩ or F2 | F2 | Keeps the extension unless you type another |
 | Duplicate | | | Copies it to the same folder and asks for a name |
-| Move to Trash | ⌘⌫ | Delete | Asks first, unless you turn off *Confirm before deleting* under *Settings → General* |
+| Move to Trash | ⌘⌫ | Delete | You can undo it |
 
 A folder also has:
 

@@ -176,8 +176,6 @@ pub struct Settings {
     pub code: Coding,
     /// Whether files are saved a moment after they were changed.
     pub is_saving: bool,
-    /// Whether files are moved to the trash without asking.
-    pub is_trashing_unasked: bool,
     /// Whether it starts without the last game.
     pub is_starting_empty: bool,
     /// Whether it starts without the splash over the last game.
@@ -261,7 +259,6 @@ impl Settings {
                 "dark-theme" => settings.dark_theme = Some(value.to_owned()),
                 "app-icon" => settings.app_icon = Some(value.to_owned()),
                 "group-files" => settings.is_by_type = value == "type",
-                "confirm-delete" => settings.is_trashing_unasked = value == "off",
                 "code-tab-size" => {
                     let size = value.parse().ok().filter(|it| Indent::SIZES.contains(it));
                     settings.code.indent_size = size.unwrap_or(settings.code.indent_size);
@@ -394,9 +391,6 @@ impl Settings {
         }
         if self.is_saving {
             add("auto-save", "on");
-        }
-        if self.is_trashing_unasked {
-            add("confirm-delete", "off");
         }
         if self.is_starting_empty {
             add("start", "empty");
@@ -531,7 +525,6 @@ mod tests {
             is_saving: true,
             is_starting_empty: true,
             hides_splash: true,
-            is_trashing_unasked: true,
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),
             lumen: Some("/a folder/lumen".into()),

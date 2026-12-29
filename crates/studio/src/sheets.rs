@@ -307,6 +307,7 @@ impl App {
                 self.catch_up();
                 self.open_file(&file_at(&folder, &picture));
                 self.tabs.keep(&picture);
+                self.note_made(&[picture, tiles], "New Tileset");
             }
             Err(why) => self.no_game = Some(why),
         }

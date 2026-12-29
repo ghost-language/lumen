@@ -545,6 +545,7 @@ impl App {
                 let pages = std::mem::take(&mut self.settings.pages);
                 self.tabs = if is_last { Tabs::beside(pages) } else { Tabs::default() };
                 self.folders.clear();
+                self.forget_steps();
                 let files = project.files.clone();
                 self.project = Some(project);
                 self.read_game_docs();
@@ -1324,7 +1325,7 @@ impl App {
     /// The keys that work everywhere.
     pub fn on_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() || !self.explorer.throwing.is_empty() {
+        if self.closing.is_some() {
             return false;
         }
         // Nobody has to close the splash first, but it hears the keys that a file would take.
@@ -1883,11 +1884,6 @@ pub const SCENES: &[Scene] = &[
     ("files-chosen", |app| {
         app.sample_text(|_| {});
         app.sample_chosen();
-    }),
-    ("files-throwing", |app| {
-        app.sample_text(|_| {});
-        app.sample_chosen();
-        app.explorer.throwing = app.all_chosen();
     }),
     ("files-new", |app| {
         app.sample_text(|_| {});

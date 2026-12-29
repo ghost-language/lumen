@@ -27,7 +27,7 @@ pub mod zip;
 pub use changed::{Changed, Changes, changes};
 pub use edit::{Edit, write_edits, write_file};
 pub use find::rank;
-pub use moves::{Move, edits_of, written_from};
+pub use moves::{Move, edits_of, keep, written_from};
 pub use new_game::{Start, new_game, why_not};
 pub use page::{Heading, Pictured, headings, pictures_in_tables};
 pub use pages::{Edge, Gap, Pages};

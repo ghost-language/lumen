@@ -172,7 +172,6 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         None => {}
     }
     new_sprite::closing(app, &look, &mut layer);
-    new_sprite::throwing(app, &look, &mut layer);
     rune_kit::root(body, layer)
         .font(crate::theme::BODY)
         .color(look.ink)

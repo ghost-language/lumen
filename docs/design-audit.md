@@ -36,7 +36,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 - [x] **5. Return doesn't save.** In *Do you want to save the changes to …?* Return does nothing (tried). In *Move to Trash* it works.
   *Do:* `.press_on_return()` for *Save* in `view/new_sprite.rs`, as the other dialog has.
   ([Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts))
-- [ ] **6. What is done to files can't be undone.** Moving, renaming and throwing away in *Files* have no undo. That is why
+- [x] **6. What is done to files can't be undone.** Moving, renaming and throwing away in *Files* have no undo. That is why
   the app has to ask before it moves something to the Trash, which Apple advises against for what is common and can come back.
   *Do:* ⌘Z in the list for each of them. Then don't ask any more, and drop the setting *Confirm before deleting*.
   ([Undo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo))
@@ -88,7 +88,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 ## Then: polish
 
 - [ ] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
-- [ ] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
+- [x] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
 - [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
   *Do:* keep how they look, and make what is pressed 20.

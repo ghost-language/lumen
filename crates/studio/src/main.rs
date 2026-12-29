@@ -60,6 +60,7 @@ mod theme;
 mod themes;
 mod tiles;
 mod timeline;
+mod undoing;
 mod view;
 mod windows;
 

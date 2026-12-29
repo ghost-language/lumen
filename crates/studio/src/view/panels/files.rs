@@ -251,6 +251,24 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let made = MenuItem::new("New Asset")
         .submenu(made, app.explorer.is_new_open)
         .on_submenu(|app: &mut App, is_open| app.explorer.is_new_open = is_open);
+    // It says what it is that is undone.
+    let step = |is_back: bool| {
+        let title = app.explorer.steps.title(is_back);
+        let name = if is_back { "Undo" } else { "Redo" };
+        let keys = match (cfg!(target_os = "macos"), is_back) {
+            (true, true) => "⌘Z",
+            (true, false) => "⇧⌘Z",
+            (false, true) => "Ctrl Z",
+            (false, false) => "Ctrl Shift Z",
+        };
+        MenuItem::new(title.clone().unwrap_or_else(|| name.to_owned()))
+            .shortcut(keys)
+            .disabled(title.is_none())
+            .on_select_tx(move |app: &mut App, tx: &mut Tx| {
+                app.close_menus();
+                app.step_files(is_back, tx);
+            })
+    };
     Menu::new("files-more-menu")
         .label("More Actions")
         .trigger(trigger)
@@ -263,6 +281,9 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         })
         .on_close(|app: &mut App| app.is_more_open = false)
         .item(made)
+        .separator()
+        .item(step(true))
+        .item(step(false))
         .separator()
         .item(item("View as Tree", false))
         .item(item("Group by Type", true))

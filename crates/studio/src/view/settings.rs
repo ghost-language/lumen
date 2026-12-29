@@ -114,7 +114,7 @@ impl Page {
     fn words(self) -> &'static str {
         match self {
             Page::General => {
-                "startup reopen last game welcome screen splash auto save confirm delete trash files group folder type"
+                "startup reopen last game welcome screen splash auto save files group folder type"
             }
             Page::Appearance => {
                 "theme color system light dark app icon wisp ghost dock interface font letters"
@@ -365,10 +365,6 @@ fn general(app: &App, look: &Look) -> Vec<El> {
     let last = switch(starts, !app.settings.is_starting_empty, look, |app| {
         app.settings.is_starting_empty = !app.settings.is_starting_empty;
     });
-    let asks = "Confirm before deleting";
-    let asking = switch(asks, !app.settings.is_trashing_unasked, look, |app| {
-        app.settings.is_trashing_unasked = !app.settings.is_trashing_unasked;
-    });
     let saves = switch("Auto save", app.settings.is_saving, look, |app| {
         app.settings.is_saving = !app.settings.is_saving;
     });
@@ -395,7 +391,6 @@ fn general(app: &App, look: &Look) -> Vec<El> {
             look,
             look.group([
                 setting("Auto save", "Saves one second after your last change.", look, saves),
-                setting(asks, "Deleted files go to the Trash.", look, asking),
                 setting("Group files by", "", look, list),
             ]),
         ),

@@ -7,7 +7,6 @@ use studio_core::sprite::{ENDING, MOST_SIDE};
 
 use super::sprite::{Number, number};
 use crate::app::App;
-use crate::explorer::{FileAct, Spot, THROW};
 use crate::icons;
 use crate::parts::line;
 use crate::theme::*;
@@ -240,64 +239,6 @@ pub fn closing(app: &App, look: &Look, layer: &mut Vec<El>) {
                 .pb(18.0)
                 .gap(22.0)
                 .child(look.hero(&icons::SAVE, ORANGE, &title, &about))
-                .child(foot),
-        )
-        .build(&look.kit, layer);
-}
-
-/// Asks whether files are to be moved to the trash.
-pub fn throwing(app: &App, look: &Look, layer: &mut Vec<El>) {
-    let spots = &*app.explorer.throwing;
-    let title = match spots {
-        [] => return,
-        [one] if one.is_folder => {
-            format!("Are you sure you want to delete {} and its contents?", one.name())
-        }
-        [one] => format!("Are you sure you want to delete {}?", one.name()),
-        all => format!("Are you sure you want to delete these {} items?", all.len()),
-    };
-    let trash = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
-    let about = match spots {
-        [_] => format!("You can restore it from the {trash}."),
-        all => {
-            // As many names as there is room for.
-            let mut names: Vec<&str> = all.iter().take(4).map(Spot::name).collect();
-            let more = format!("{} more", all.len() - names.len());
-            if all.len() > names.len() {
-                names.push(&more);
-            }
-            format!("{}. You can restore them from the {trash}.", names.join(", "))
-        }
-    };
-    let foot = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(el().grow(1.0))
-        .child(button("Cancel", ButtonVariant::Neutral, look, |app, tx| {
-            app.answer_throwing(false, tx);
-        }))
-        .child(
-            button(FileAct::Trash.title(), ButtonVariant::Contrast, look, |app, tx| {
-                app.answer_throwing(true, tx);
-            })
-            .key(THROW)
-            .press_on_return(),
-        );
-    Dialog::new("throwing", title.clone())
-        .open(true)
-        .header(false)
-        .fit()
-        .width(400.0)
-        .on_close(|app: &mut App| app.explorer.throwing.clear())
-        .child(
-            col()
-                .w_full()
-                .px(20.0)
-                .pt(26.0)
-                .pb(18.0)
-                .gap(22.0)
-                .child(look.hero(&icons::DELETE, RED, &title, &about))
                 .child(foot),
         )
         .build(&look.kit, layer);
