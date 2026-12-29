@@ -135,6 +135,7 @@ fn look_of(app: &App, cx: &mut Cx<App>) -> Rc<Look> {
     let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
     let look = Look::with(theme, cx.system_increased_contrast(), letters);
     app.theme.set(look.theme);
+    app.is_in_front.set(cx.window_focused());
     look
 }
 
@@ -196,14 +197,19 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
             |app: &mut App| &mut app.panel,
             panels::right(app, &look, cx, &mut layer),
         );
-    let main = col().key("main").w_full().h_full().child(toolbar::toolbar(app, &look)).child(
-        el().key("desk-room")
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .child(motion(desk).build(&split))
-            .children(panels::edges(app, &look, false)),
-    );
+    let main = col()
+        .key("main")
+        .w_full()
+        .h_full()
+        .child(toolbar::behind(app, toolbar::toolbar(app, &look)))
+        .child(
+            el().key("desk-room")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(motion(desk).build(&split))
+                .children(panels::edges(app, &look, false)),
+        );
     let whole = SplitView::new(main).sidebar(
         &app.left(),
         |app: &mut App| &mut app.sidebar,
@@ -215,8 +221,8 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .w_full()
         .h_full()
         .child(whole)
-        .child(toolbar::name(app, &look, &mut layer))
-        .child(toolbar::sidebar_button(app, &look, cx))
+        .child(toolbar::behind(app, toolbar::name(app, &look, &mut layer)))
+        .child(toolbar::behind(app, toolbar::sidebar_button(app, &look, cx)))
         .children(menus::drawn(app, &look, &mut layer))
         .child(suggesting::layer())
         .on_drop_files(|app: &mut App, paths, tx| app.open_dropped(paths, tx));

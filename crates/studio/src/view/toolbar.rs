@@ -24,6 +24,11 @@ const BUTTON: f32 = 26.0;
 const NAME: f32 = 0.36;
 const NARROW: f32 = 720.0;
 
+/// What is at the top is quieter in a window that isn't in front, as on a Mac.
+pub fn behind(app: &App, it: El) -> El {
+    it.opacity(if app.is_in_front.get() { 1.0 } else { 0.5 }).instant_changes()
+}
+
 /// Where the button for the sidebar ends. On a Mac it is beside the buttons of the window.
 pub fn after_button(cx: &Cx<App>) -> f32 {
     before_button(cx) + BUTTON

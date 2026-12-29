@@ -25,7 +25,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::docks::{Seen, icon_of, name};
 use crate::icons;
-use crate::parts::{AFTER_CLOSE, CLOSE, at_once};
+use crate::parts::{AFTER_CLOSE, CLOSE, at_once, grouped};
 use crate::theme::*;
 
 /// The least that a group has, in points, down a side and along the bottom.
@@ -77,7 +77,7 @@ pub fn left(app: &App, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
         .key("sidebar")
         .w_full()
         .h_full()
-        .child(files::top(look, cx).h(TALL))
+        .child(files::top(app, look, cx).h(TALL))
         .child(row().w_full().grow(1.0).min_h(0.0).px(EDGE).pb(EDGE).child(side.groups(cx, layer)))
 }
 
@@ -551,28 +551,29 @@ fn menu(
     let to = |words: &str, dock: Dock, image| {
         // By itself on that side it is there already.
         let spot = Spot::Own { dock, at: usize::MAX };
-        MenuItem::new(words)
-            .icon(image)
-            .disabled(here.is_some_and(|it| it.0 == dock) && !app.panels().moves(panel, spot))
-            .on_select(move |app: &mut App| {
-                app.moving.menu = None;
-                app.move_panel(panel, spot);
-            })
+        let item = MenuItem::new(words).icon(image).on_select(move |app: &mut App| {
+            app.moving.menu = None;
+            app.move_panel(panel, spot);
+        });
+        let is_there = here.is_some_and(|it| it.0 == dock) && !app.panels().moves(panel, spot);
+        (!is_there).then_some(item)
     };
-    let mut menu = context_menu("panel-menu", tabs, Some(point))
+    let window =
+        MenuItem::new("Move into New Window").icon(&icons::APP).on_select(move |app: &mut App| {
+            app.moving.menu = None;
+            app.take_out(panel, None);
+        });
+    let menu = context_menu("panel-menu", tabs, Some(point))
         .label("Panel")
         .min_width(210.0)
-        .on_close(|app: &mut App| app.moving.menu = None)
-        .item(to("Move to Left Sidebar", Dock::Left, &icons::SIDE_LEFT))
-        .item(to("Move to Right Sidebar", Dock::Right, &icons::SIDE_RIGHT))
-        .item(to("Move to Bottom Panel", Dock::Bottom, &icons::SIDE_BOTTOM))
-        .item(MenuItem::new("Move into New Window").icon(&icons::APP).on_select(
-            move |app: &mut App| {
-                app.moving.menu = None;
-                app.take_out(panel, None);
-            },
-        ))
-        .separator();
+        .on_close(|app: &mut App| app.moving.menu = None);
+    let places = [
+        to("Move to Left Sidebar", Dock::Left, &icons::SIDE_LEFT),
+        to("Move to Right Sidebar", Dock::Right, &icons::SIDE_RIGHT),
+        to("Move to Bottom Panel", Dock::Bottom, &icons::SIDE_BOTTOM),
+        Some(window),
+    ];
+    let mut menu = grouped(menu, [places]).separator();
     for panel in Panel::ALL {
         let is_there = app.panels().find(panel).is_some();
         menu = menu.item(MenuItem::new(name(panel)).checked(is_there).on_select(
@@ -587,7 +588,7 @@ fn menu(
             },
         ));
     }
-    let reset = Command::ResetPanels.item(app);
+    let reset = Command::ResetPanels.bare(app).icon(Command::ResetPanels.icon());
     menu.separator().item(reset).build(&look.kit, layer)
 }
 

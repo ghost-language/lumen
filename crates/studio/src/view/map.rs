@@ -188,16 +188,24 @@ pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on:
 
 /// Something that can be done, in a menu.
 fn act_item(app: &App, act: MapAct) -> MenuItem {
-    let item = MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
-        move |app: &mut App, tx: &mut rune::Tx| {
-            (app.map_art.popup, app.map_art.menu) = (None, None);
-            act.run(app, tx);
-        },
-    );
+    let item = bare(app, act).disabled(!act.can(app));
     match act.keys() {
         Some(keys) => item.shortcut(keys),
         None => item,
     }
+}
+
+/// The same in a context menu: no shortcut, and nothing at all if it can't be done now.
+fn offered(app: &App, act: MapAct) -> Option<MenuItem> {
+    act.can(app).then(|| bare(app, act))
+}
+
+fn bare(app: &App, act: MapAct) -> MenuItem {
+    let item = MenuItem::new(act.name(app)).icon(act.icon());
+    item.on_select_tx(move |app: &mut App, tx: &mut rune::Tx| {
+        (app.map_art.popup, app.map_art.menu) = (None, None);
+        act.run(app, tx);
+    })
 }
 
 /// A menu that opens from a button.

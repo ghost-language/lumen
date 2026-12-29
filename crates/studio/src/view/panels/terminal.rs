@@ -172,9 +172,6 @@ fn bar(screen: &Screen, look: &Look) -> Option<El> {
 }
 
 fn menu(app: &App, point: PointerPress, look: &Look, layer: &mut Vec<El>) -> El {
-    let keys = |mac: &'static str, other: &'static str| {
-        if cfg!(target_os = "macos") { mac } else { other }
-    };
     let (has_chosen, is_running) = (app.terminal.has_chosen(), app.terminal.is_running());
     let item = |name: &str, act: fn(&mut App, &mut Tx)| {
         MenuItem::new(name).on_select_tx(move |app: &mut App, tx: &mut Tx| {
@@ -192,14 +189,12 @@ fn menu(app: &App, point: PointerPress, look: &Look, layer: &mut Vec<El>) -> El 
         .label("Terminal")
         .min_width(210.0)
         .on_close(|app: &mut App| app.terminal.menu = None)
-        .item(copy.icon(&icons::COPY).shortcut(keys("⌘C", "Ctrl+Shift+C")).disabled(!has_chosen))
-        .item(paste.icon(&icons::PASTE).shortcut(keys("⌘V", "Ctrl+Shift+V")).disabled(!is_running))
-        .item(all.icon(&icons::WITHIN).shortcut(keys("⌘A", "Ctrl+Shift+A")))
-        .separator()
-        .item(clear.icon(&icons::CLEAR).disabled(!app.terminal.is_there()))
-        .item(again.icon(&icons::AGAIN))
-        .build(&look.kit, layer);
-    it.absolute(0.0, 0.0)
+        .item(copy.icon(&icons::COPY).disabled(!has_chosen))
+        .item(paste.icon(&icons::PASTE).disabled(!is_running))
+        .item(all.icon(&icons::WITHIN))
+        .separator();
+    let it = if app.terminal.is_there() { it.item(clear.icon(&icons::CLEAR)) } else { it };
+    it.item(again.icon(&icons::AGAIN)).build(&look.kit, layer).absolute(0.0, 0.0)
 }
 
 impl Pen<'_> {

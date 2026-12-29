@@ -79,16 +79,16 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   ([Windows](https://developer.apple.com/design/human-interface-guidelines/windows))
 - [x] **17. The main window forgets its place.** Its size and position aren't kept. Those of panels in windows of their own are.
   ([Launching](https://developer.apple.com/design/human-interface-guidelines/launching))
-- [ ] **18. A window in the back looks like the one in front**, but for its three buttons.
+- [x] **18. A window in the back looks like the one in front**, but for its three buttons.
   *Do:* a quieter toolbar and selection, with `window_focused()`.
-- [ ] **19. Context menus are like the menu bar.** They show shortcuts, and dim what can't be done, such as *Rename…* for several files. Apple leaves out both.
+- [x] **19. Context menus are like the menu bar.** They show shortcuts, and dim what can't be done, such as *Rename…* for several files. Apple leaves out both.
   ([Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus))
-- [ ] **20. Files only come in.** They can't be dragged to the Finder or another app, and ⌥ doesn't copy while dragging in the list.
+- [x] **20. Files only come in.** They can't be dragged to the Finder or another app, and ⌥ doesn't copy while dragging in the list.
   ([Drag and drop](https://developer.apple.com/design/human-interface-guidelines/drag-and-drop))
 
 ## Then: polish
 
-- [ ] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
+- [x] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
 - [x] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
 - [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).

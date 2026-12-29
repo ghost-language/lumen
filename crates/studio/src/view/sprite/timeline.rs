@@ -9,13 +9,13 @@ use rune::{
 use rune_kit::{ScrollBar, TextInput, context_menu};
 use studio_core::sprite::{Animation, Blend, Picked, Spot, Way};
 
-use super::{FIELD, Number, act_button, act_item, divider, drop_down, number, popup_menu, srgb};
+use super::{FIELD, Number, act_button, divider, drop_down, number, offered, popup_menu, srgb};
 use crate::act::{self, Act};
 use crate::app::App;
 use crate::art::{Editor, Listed, Popup};
 use crate::icons;
 use crate::pages::on_page;
-use crate::parts::line;
+use crate::parts::{grouped, line};
 use crate::theme::*;
 use crate::view::keys::{presses, roams};
 
@@ -669,18 +669,11 @@ fn menus(app: &App, look: &Look, scroll: El, layer: &mut Vec<El>) -> El {
             &[Act::Delete],
         ],
     };
-    let mut menu = context_menu("cel-menu", scroll, Some(point))
+    let menu = context_menu("cel-menu", scroll, Some(point))
         .min_width(220.0)
         .on_close(|app: &mut App| app.art.menu = None);
-    for (at, group) in groups.iter().enumerate() {
-        if at > 0 {
-            menu = menu.separator();
-        }
-        for act in *group {
-            menu = menu.item(act_item(app, *act));
-        }
-    }
-    menu.build(&look.kit, layer)
+    let groups = groups.iter().map(|group| group.iter().map(|act| offered(app, *act)));
+    grouped(menu, groups).build(&look.kit, layer)
 }
 
 /// What is asked about an animation, under the layers.

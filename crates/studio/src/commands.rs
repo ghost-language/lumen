@@ -269,8 +269,8 @@ impl Command {
             SplitRight | SplitDown | NextPage | LastPage | JoinPages => self.title(),
             Larger | Smaller | UsualSize => self.title(),
             ZoomIn | ZoomOut | ZoomToFit | ActualSize => self.title(),
-            NewFile => "New File…",
-            NewFolder => "New Folder…",
+            NewFile => "New File",
+            NewFolder => "New Folder",
             Command::File(act) => act.title(),
             Sprite(act) => act.name(app),
             Map(act) => act.name(app),
@@ -753,13 +753,18 @@ impl Command {
 
     /// It in a menu that has no icons for what is done.
     pub fn plain(self, app: &App) -> MenuItem {
-        let item = MenuItem::new(self.name(app)).on_select_tx(move |app: &mut App, tx| {
-            app.close_menus();
-            self.run(app, tx);
-        });
+        let item = self.bare(app);
         match self.keys() {
             Some(keys) => item.shortcut(keys),
             None => item,
         }
+    }
+
+    /// It in a context menu, which never says a shortcut.
+    pub fn bare(self, app: &App) -> MenuItem {
+        MenuItem::new(self.name(app)).on_select_tx(move |app: &mut App, tx| {
+            app.close_menus();
+            self.run(app, tx);
+        })
     }
 }

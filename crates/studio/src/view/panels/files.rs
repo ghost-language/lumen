@@ -1,11 +1,11 @@
 //! The files of the game, what finds one, and the game's own menu.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use rune::{
-    Color, Cx, El, FocusGroupMove, GrowthSpec, Icon, Key, KeyEvent, Mods, PayloadHover,
+    Color, Cx, DragItem, El, FocusGroupMove, GrowthSpec, Icon, Key, KeyEvent, Mods, PayloadHover,
     PayloadHoverPhase, PointerPress, ScrollFade, ScrollSpec, Tx, col, el, icon, row, text,
 };
 use rune_kit::{
@@ -20,9 +20,9 @@ use crate::commands::Command;
 use crate::explorer::{FileAct, NAMING, Naming, Spot, as_file};
 use crate::icons;
 use crate::kinds::{self, FileIcon};
-use crate::parts::line;
+use crate::parts::{grouped, line};
 use crate::theme::*;
-use crate::view::toolbar::{TALL, after_button};
+use crate::view::toolbar::{TALL, after_button, behind};
 
 /// What is dragged from the list.
 pub struct Carried(pub Vec<Spot>);
@@ -69,8 +69,8 @@ fn find(app: &App, look: &Look) -> El {
 }
 
 /// The logo and the short name, after the button that hides all this.
-pub fn top(look: &Look, cx: &Cx<App>) -> El {
-    row()
+pub fn top(app: &App, look: &Look, cx: &Cx<App>) -> El {
+    let top = row()
         .key("top")
         .w_full()
         .h(TALL)
@@ -78,7 +78,8 @@ pub fn top(look: &Look, cx: &Cx<App>) -> El {
         .items_center()
         .window_drag()
         .child(icon(&icons::LOGO, 18.0).color(look.ink).a11y_hidden())
-        .child(line("Lumen", BRAND, look.ink).ml(7.0))
+        .child(line("Lumen", BRAND, look.ink).ml(7.0));
+    behind(app, top)
 }
 
 /// What asks for more than a name, and is made in a folder or where the others of its kind are.
@@ -186,48 +187,49 @@ fn with_menu(app: &App, list: El, look: &Look, layer: &mut Vec<El>) -> El {
         let made = MenuItem::new("New Asset")
             .submenu(made, app.explorer.is_new_open)
             .on_submenu(|app: &mut App, is_open| app.explorer.is_new_open = is_open);
-        let menu = menu
-            .item(new(Command::NewFile, false))
-            .item(new(Command::NewFolder, true))
-            .item(made)
-            .item(FileAct::Reveal.item(own))
-            .separator()
-            .item(FileAct::FindIn.item(own))
-            .separator();
-        if is_root {
-            let menu = menu.item(FileAct::Paste.item(own)).separator();
-            return menu.item(FileAct::CopyWholePath.item(own)).build(&look.kit, layer);
-        }
-        let menu = menu.item(item(FileAct::Cut)).item(item(FileAct::Copy));
-        return changing(menu.item(FileAct::Paste.item(own)), &all).build(&look.kit, layer);
+        let menu = grouped(
+            menu,
+            [
+                vec![
+                    Some(new(Command::NewFile, false)),
+                    Some(new(Command::NewFolder, true)),
+                    Some(made),
+                    FileAct::Reveal.item(own),
+                ],
+                vec![FileAct::FindIn.item(own)],
+            ],
+        );
+        let menu = menu.separator();
+        let paste = FileAct::Paste.item(own);
+        let menu = if is_root {
+            grouped(menu, [[paste], [FileAct::CopyWholePath.item(own)]])
+        } else {
+            let first = vec![item(FileAct::Cut), item(FileAct::Copy), paste];
+            grouped(menu, [first].into_iter().chain(changing(&all)))
+        };
+        return menu.build(&look.kit, layer);
     }
     let files: Vec<String> =
         all.iter().filter(|it| !it.is_folder).map(|it| it.path.clone()).collect();
+    let has_files = !files.is_empty();
     let add = MenuItem::new("Add to Chat").on_select_tx(move |app: &mut App, tx: &mut Tx| {
         app.explorer.menu = None;
         app.add_to_chat(&files, tx);
     });
-    let menu = menu
-        .item(item(FileAct::Beside))
-        .item(item(FileAct::Outside))
-        .item(FileAct::Reveal.item(own))
-        .separator()
-        .item(add)
-        .separator()
-        .item(item(FileAct::Cut))
-        .item(item(FileAct::Copy));
-    changing(menu, &all).build(&look.kit, layer)
+    let first = [
+        vec![item(FileAct::Beside), item(FileAct::Outside), FileAct::Reveal.item(own)],
+        vec![has_files.then_some(add)],
+        vec![item(FileAct::Cut), item(FileAct::Copy)],
+    ];
+    grouped(menu, first.into_iter().chain(changing(&all))).build(&look.kit, layer)
 }
 
 /// The groups that every file and folder ends with.
-fn changing(menu: Menu, all: &[Spot]) -> Menu {
-    menu.separator()
-        .item(FileAct::CopyWholePath.item(all))
-        .item(FileAct::CopyPath.item(all))
-        .separator()
-        .item(FileAct::Rename.item(all))
-        .item(FileAct::Duplicate.item(all))
-        .item(FileAct::Trash.item(all))
+fn changing(all: &[Spot]) -> [Vec<Option<MenuItem>>; 2] {
+    [
+        vec![FileAct::CopyWholePath.item(all), FileAct::CopyPath.item(all)],
+        vec![FileAct::Rename.item(all), FileAct::Duplicate.item(all), FileAct::Trash.item(all)],
+    ]
 }
 
 /// What is done less often: what has a dialog of its own, and how the files are listed.
@@ -502,14 +504,21 @@ fn takes(it: El, folder: &str) -> El {
             let can = held.is_some_and(|it| it.0.iter().any(|it| app.can_go_into(it, &over)));
             mark(app, &over, is_here && can);
         })
-        .on_payload_drop_as(move |app: &mut App, held: &Carried, _, _: &mut Tx| {
+        .on_payload_drop_as(move |app: &mut App, held: &Carried, _, tx: &mut Tx| {
             app.explorer.over = None;
-            app.put_all_into(&held.0, &let_go);
+            if tx.mods().alt {
+                app.copy_all_into(&held.0, &let_go);
+            } else {
+                app.put_all_into(&held.0, &let_go);
+            }
         })
         .on_drop_hover(move |app: &mut App, is_over, _| mark(app, &outside, is_over))
-        .on_drop_files(move |app: &mut App, paths, _: &mut Tx| {
+        .on_drop_files(move |app: &mut App, paths, tx: &mut Tx| {
             app.explorer.over = None;
-            app.take_in(paths, &from_outside);
+            match app.own_spots(paths).filter(|_| !tx.mods().alt) {
+                Some(own) => app.put_all_into(&own, &from_outside),
+                None => app.take_in(paths, &from_outside),
+            }
         })
 }
 
@@ -587,7 +596,7 @@ fn handled(
     let is_chosen = choice.has(spot);
     // Whoever types a name has the keys in its field, and only that is seen to have them.
     let is_typed = app.explorer.naming.is_some();
-    let it = match (is_chosen, choice.has_keys && !is_typed) {
+    let it = match (is_chosen, choice.has_keys && !is_typed && app.is_in_front.get()) {
         _ if is_into => it.fill(look.blue.back),
         // As in the Finder, it is only blue while the keys go there.
         (true, true) => it.fill(look.blue.back),
@@ -623,16 +632,22 @@ fn handled(
             app.explorer.ask(menu.clone(), point);
         })
         .on_key(move |app: &mut App, key: &KeyEvent, tx: &mut Tx| app.on_files_key(&keys, key, tx));
-    let held: Vec<Spot> = app.meant_with(spot).into_iter().filter(Spot::can_move).collect();
-    if !spot.can_move() {
+    if spot.path.is_empty() {
         return it;
     }
+    let held = app.meant_with(spot);
     let name = match held.len() {
         0 | 1 => spot.name().to_owned(),
         many => format!("{many} items"),
     };
     let image = (!spot.is_folder).then(|| kinds::named(spot.name()));
+    let root = app.project.as_ref().map(|it| it.folder.clone()).unwrap_or_default();
+    let out: Vec<PathBuf> = held.iter().map(|it| root.join(&it.path)).collect();
+    // Once it leaves the window it goes to the Finder or another app, which gets the files.
     it.drag_payload(Carried(held))
+        .drag_out(move |_: &App| {
+            Some(out.iter().fold(DragItem::new(), |item, path| item.file(path)))
+        })
         .drag_preview(move |_: &App| {
             let it = row().h(ROW).px(9.0).gap(7.0).items_center();
             let it = it.child(drawn(image, &ghost));

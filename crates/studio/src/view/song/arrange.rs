@@ -17,7 +17,7 @@ use super::{color_of, popup};
 use crate::app::App;
 use crate::camera::View;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{grouped, line};
 use crate::song::{Lower, SongEditor, Turned, presets};
 use crate::song_act::SongAct;
 use crate::theme::*;
@@ -169,21 +169,18 @@ fn menu(app: &App, look: &Look, heads: El, layer: &mut Vec<El>) -> El {
             tx.focus_when_shown("typed-field", true);
         });
     let act = |act: SongAct| {
-        MenuItem::new(act.name(app)).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
-            move |app: &mut App, tx: &mut Tx| {
-                app.song_art.menu = None;
-                act.run(app, tx);
-            },
-        )
+        let item = MenuItem::new(act.name(app)).icon(act.icon());
+        let item = item.on_select_tx(move |app: &mut App, tx: &mut Tx| {
+            app.song_art.menu = None;
+            act.run(app, tx);
+        });
+        act.can(app).then_some(item)
     };
-    context_menu("track-menu", heads, app.song_art.menu)
+    let menu = context_menu("track-menu", heads, app.song_art.menu)
         .min_width(200.0)
-        .on_close(|app: &mut App| app.song_art.menu = None)
-        .item(rename)
-        .item(act(SongAct::CopyPattern))
-        .separator()
-        .item(act(SongAct::DeleteTrack))
-        .build(&look.kit, layer)
+        .on_close(|app: &mut App| app.song_art.menu = None);
+    let groups = [vec![Some(rename), act(SongAct::CopyPattern)], vec![act(SongAct::DeleteTrack)]];
+    grouped(menu, groups).build(&look.kit, layer)
 }
 
 /// A small button that leaves a track out.

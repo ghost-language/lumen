@@ -4,7 +4,7 @@ use rune::{
     Align, Color, El, Icon, ScrollSpec, Shadow, Shape, TextStyle, Transition, Tx, col, el, icon,
     row, text,
 };
-use rune_kit::{IconButton, IconButtonVariant, ScrollBar, Switch};
+use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, ScrollBar, Switch};
 
 use crate::app::App;
 use crate::commands::Command;
@@ -282,6 +282,23 @@ impl Look {
     pub fn rule(&self) -> El {
         el().w_full().h(1.0).fill(self.line).a11y_hidden()
     }
+}
+
+/// Gives a menu groups of items with a line between them. An item that can't be used now isn't there,
+/// as in Apple's context menus, and neither is a group without any.
+pub fn grouped<G>(menu: Menu, groups: impl IntoIterator<Item = G>) -> Menu
+where
+    G: IntoIterator<Item = Option<MenuItem>>,
+{
+    let mut is_first = true;
+    groups.into_iter().fold(menu, |menu, group| {
+        let mut items = group.into_iter().flatten().peekable();
+        if items.peek().is_none() {
+            return menu;
+        }
+        let menu = if std::mem::take(&mut is_first) { menu } else { menu.separator() };
+        items.fold(menu, Menu::item)
+    })
 }
 
 /// Text on one line, cut where the room ends.

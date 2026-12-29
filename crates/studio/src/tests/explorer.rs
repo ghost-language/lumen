@@ -79,7 +79,7 @@ fn the_menu_of_a_folder_makes_things_in_it() {
     window.secondary_up(x, y);
     settle(&mut window);
     assert!(window.find_by_role("menuitem", FileAct::Trash.title()).is_ok());
-    choose(&mut window, "New Folder…");
+    choose(&mut window, "New Folder");
     words(&mut window, "tiles");
     type_key(&mut window, Key::Enter);
     assert!(game.0.join("resources/tiles").is_dir());
@@ -95,7 +95,7 @@ fn a_file_gets_another_name_and_what_names_it_follows() {
     let mut window = window(Some(&game));
     press_twice(&mut window, "main.gs");
     press_twice(&mut window, "hero.gs");
-    ask(&mut window, "hero.gs", "Rename…");
+    ask(&mut window, "hero.gs", "Rename");
     // The ending stays unless it is typed over.
     let typed = &window.state.explorer.typed;
     assert_eq!(&typed.text[typed.range().0..typed.range().1], "hero");
@@ -761,7 +761,7 @@ fn lines(window: &mut Runtime<App>, row: &str) -> Vec<&'static str> {
     window.secondary_down(x, y);
     window.secondary_up(x, y);
     settle(window);
-    let others = ["New File…", "New Folder…", "New Asset", "Add to Chat", "Open"];
+    let others = ["New File", "New Folder", "New Asset", "Add to Chat", "Open"];
     let names = FileAct::ALL.map(FileAct::title).into_iter().chain(others);
     let line = |name: &'static str| {
         window.find_by_role("menuitem", name).ok().map(|it| (it.rect[1] as i32, name))
@@ -787,13 +787,13 @@ fn the_menu_of_the_files_is_in_the_order_of_vs_code() {
         "Copy",
         "Copy Path",
         "Copy Relative Path",
-        "Rename…",
+        "Rename",
         "Duplicate",
         trash,
     ];
     assert_eq!(file, of_file);
     let folder = lines(&mut window, "resources/");
-    let begins = ["New File…", "New Folder…", "New Asset", reveal, "Find in Folder…"];
+    let begins = ["New File", "New Folder", "New Asset", reveal, "Find in Folder…"];
     let of_folder = ["Cut", "Copy", "Paste"].iter().chain(&of_file[6..]);
     assert_eq!(folder, begins.iter().chain(of_folder).copied().collect::<Vec<_>>());
     // The game's own folder can't be cut, renamed or thrown away.
@@ -873,4 +873,39 @@ fn the_keys_of_vs_code_work_in_the_list_of_files() {
     let held = Mods { alt: true, shift: true, ..Mods::NONE };
     type_with(&mut window, Key::Text("F".to_owned()), held);
     assert_eq!(window.state.searching.folder.as_deref(), Some("resources"));
+}
+
+#[test]
+fn a_context_menu_only_has_what_can_be_done() {
+    let (_game, mut window) = several("offered");
+    press(&mut window, "a.gs");
+    press_with(&mut window, "c.gs", CMD);
+    // Two files can't be renamed together, and `main.gs` never goes away.
+    assert!(!lines(&mut window, "a.gs").contains(&"Rename"));
+    press(&mut window, "main.gs");
+    let of_main = lines(&mut window, "main.gs");
+    assert!(of_main.contains(&"Cut") && of_main.contains(&"Duplicate"));
+    assert!(!of_main.contains(&"Rename") && !of_main.contains(&FileAct::Trash.title()));
+}
+
+#[test]
+fn files_are_copied_while_option_is_held() {
+    let (game, mut window) = several("copied");
+    let root = window.state.project.as_ref().unwrap().folder.clone();
+    let has = |path: &str| game.0.join(path).exists();
+    // Also what stays where it is when it is moved, and beside itself.
+    let all = [Spot::file("main.gs"), Spot::file("a.gs")];
+    window.update(|app, _| app.copy_all_into(&all, "resources"));
+    assert!(has("main.gs") && has("a.gs") && has("resources/main.gs") && has("resources/a.gs"));
+    window.update(|app, _| app.copy_all_into(&[Spot::file("b.gs")], ""));
+    assert!(has("b.gs") && has("b-2.gs"), "{:?}", window.state.problem);
+    window.update(|app, _| app.copy_all_into(&[Spot::folder("resources")], "resources"));
+    assert!(!has("resources/resources"));
+    // What comes back from another window of the system is known.
+    let own = window.state.own_spots(&[root.join("resources/hit.wav"), root.join("resources")]);
+    assert_eq!(own.unwrap(), [Spot::file("resources/hit.wav"), Spot::folder("resources")]);
+    assert_eq!(
+        window.state.own_spots(&[root.join("a.gs"), PathBuf::from("/elsewhere/a.gs")]),
+        None
+    );
 }

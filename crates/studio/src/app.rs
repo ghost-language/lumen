@@ -243,6 +243,8 @@ pub struct App {
     pub asked: TextEdit,
     /// How wide their window is, and how large it is drawn.
     pub settings_width: Cell<f32>,
+    /// Whether the window that is drawn is the one in front.
+    pub is_in_front: Cell<bool>,
     pub settings_zoom: Cell<view::Zoom>,
     /// What is typed to find a font.
     pub sought: TextEdit,
@@ -395,6 +397,7 @@ impl App {
             page: page.unwrap_or_default(),
             asked: TextEdit::new(""),
             settings_width: Cell::default(),
+            is_in_front: Cell::new(true),
             settings_zoom: Cell::default(),
             pages_before: Vec::new(),
             pages_after: Vec::new(),

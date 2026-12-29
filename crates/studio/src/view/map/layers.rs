@@ -10,13 +10,13 @@ use studio_core::map::{
 };
 use studio_core::sprite::{Rgba, color, hex};
 
-use super::{act_item, color_of, popup_menu, tile_items};
+use super::{act_item, color_of, offered, popup_menu, tile_items};
 use crate::act::seen;
 use crate::app::App;
 use crate::icons;
 use crate::map_act::{MapAct, resize};
 use crate::maps::{MapEditor, MapPopup};
-use crate::parts::line;
+use crate::parts::{grouped, line};
 use crate::theme::*;
 use crate::view::field::{field, field_before};
 use crate::view::keys::roams;
@@ -90,18 +90,11 @@ fn menu(app: &App, look: &Look, list: El, layer: &mut Vec<El>) -> El {
         &[MapAct::Objects, MapAct::OpenTiles],
         &[MapAct::DeleteLayer],
     ];
-    let mut menu = context_menu("map-layer-menu", list, app.map_art.menu)
+    let menu = context_menu("map-layer-menu", list, app.map_art.menu)
         .min_width(220.0)
         .on_close(|app: &mut App| app.map_art.menu = None);
-    for (at, group) in groups.into_iter().enumerate() {
-        if at > 0 {
-            menu = menu.separator();
-        }
-        for act in group {
-            menu = menu.item(act_item(app, *act));
-        }
-    }
-    menu.build(&look.kit, layer)
+    let groups = groups.into_iter().map(|group| group.iter().map(|act| offered(app, *act)));
+    grouped(menu, groups).build(&look.kit, layer)
 }
 
 fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
