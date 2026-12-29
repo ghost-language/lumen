@@ -68,10 +68,11 @@ use crate::terminal::Shell;
 use crate::text::TextEditor;
 use crate::text_act;
 use crate::themes::Theme;
+use crate::view;
 use crate::view::palette;
 use crate::view::panels::output;
 use crate::view::settings::Page;
-use crate::view::{self, preview};
+use crate::view::viewport::Sight;
 use crate::windows::{Beside, Windows};
 
 /// How wide the sides are to begin with, and how tall what is under the page is.
@@ -84,7 +85,7 @@ const SOON: Duration = Duration::from_millis(33);
 const LATE: Duration = Duration::from_secs(1);
 
 /// What lies over the window until it is done with.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Over {
     /// The list of files and commands.
     Palette,
@@ -103,6 +104,8 @@ pub enum Over {
     /// Somebody who can be talked to is added to the chat.
     Provider,
     Settings,
+    /// What is seen first: the last games, and where to begin.
+    Splash,
 }
 
 /// The state of the window.
@@ -170,6 +173,9 @@ pub struct App {
     pub no_game: Option<String>,
     /// The files that are to be closed once it is said what becomes of their changes.
     pub closing: Option<Vec<String>>,
+    /// What the pointer is over that can be moved and drawn larger, beside what the page itself
+    /// shows, and the path of the file that was seen then.
+    pub pointed: Option<(Sight, String)>,
     /// How the tools for sprites are set, and those for maps.
     pub art: Art,
     pub map_art: MapArt,
@@ -278,8 +284,13 @@ impl App {
         let named = rune::extra_args().first().map(PathBuf::from);
         // A package has to be put into a folder first, which is asked for.
         let package = named.clone().filter(|it| lumen::archive::is_archive(it) && it.is_file());
+        let is_named = named.is_some();
         if let Some(folder) = named.filter(|_| package.is_none()).or(last) {
             app.open_project(&folder);
+        }
+        // Whoever says what to open wants to see that.
+        if !is_named {
+            app.over = view::splash::at_start(&app);
         }
         if let Some(package) = package {
             app.over = Some(Over::Package);
@@ -335,6 +346,7 @@ impl App {
             start: Start::Player,
             no_game: None,
             closing: None,
+            pointed: None,
             art: Art::default(),
             map_art: MapArt::default(),
             song_art: SongArt::default(),
@@ -879,7 +891,7 @@ impl App {
             Some(Over::Settings) => {
                 tx.focus_when_shown(self.page.key(), false);
             }
-            None => {}
+            Some(Over::Splash) | None => {}
         }
         if over == Some(Over::NewMap) {
             self.begin_map();
@@ -1315,6 +1327,13 @@ impl App {
         if self.closing.is_some() || !self.explorer.throwing.is_empty() {
             return false;
         }
+        // Nobody has to close the splash first, but it hears the keys that a file would take.
+        let is_of_file = |it: &Command| {
+            matches!(it, Command::CloseFile | Command::Map(_) | Command::Text(_) | Command::Song(_))
+        };
+        if self.over == Some(Over::Splash) && command.as_ref().is_some_and(|it| !is_of_file(it)) {
+            self.show_over(None, tx);
+        }
         if self.over.is_some() {
             // The key that opened the palette closes it too, and the one that closes a file.
             let finds = matches!(command, Some(Command::Find | Command::Commands));
@@ -1388,7 +1407,7 @@ impl App {
         if self.tiles().is_some() && map_act::on_tiles_key(self, key, tx) {
             return true;
         }
-        self.camera_mut().is_some_and(|camera| preview::on_key(camera, key))
+        self.view_key(key, tx)
     }
 
     /// Shows the first file whose path ends so, for a picture of the window.
@@ -2303,6 +2322,11 @@ pub const SCENES: &[Scene] = &[
     ("welcome", |app| {
         app.project = None;
         app.tabs = Tabs::default();
+    }),
+    ("splash", |app| {
+        let named = ["Moonlit Keep", "Tiny Harvest", "Star Courier", "60_rpg"];
+        app.settings.games = named.map(|name| PathBuf::from("/Users/you/Games").join(name)).into();
+        app.over = Some(Over::Splash);
     }),
     ("palette", |app| app.over = Some(Over::Palette)),
     ("themes", |app| {

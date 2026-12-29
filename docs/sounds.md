@@ -42,6 +42,9 @@ half shows the notes of the selected pattern, or its instrument. Press Tab to sw
 - **A pattern can appear more than once.** Changes apply everywhere it is used. Choose *Duplicate Pattern* in the pattern list
   for a separate copy.
 
+Scroll to zoom in time, and drag with the middle button to pan. On a trackpad, pinch to zoom and scroll with two fingers to
+pan. This works in the arrangement and in the notes, [as everywhere](files.md#zoom-and-pan).
+
 ### Notes
 
 Click to add a note, and drag to make it longer. Drag a note to move it, or its end to change its length. Double-click

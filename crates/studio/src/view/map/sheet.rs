@@ -1,8 +1,8 @@
 //! The tiles, under the map. A drag over them takes a block of them.
 
 use rune::{
-    Color, Cursor, Drag, El, ImageFilter, LineCap, MagnifyEvent, Phase, PointerPress, ScrollSpec,
-    Shape, Tx, col, el, icon, row, text,
+    Color, Cursor, Cx, Drag, El, ImageFilter, LineCap, Phase, PointerButton, PointerPress,
+    ScrollSpec, Shape, Tx, col, el, icon, row, text,
 };
 use rune_kit::{MenuItem, ScrollBar, context_menu};
 use studio_core::map::{Brush, Cell, MapTool, Sheet, Stamp};
@@ -11,6 +11,7 @@ use studio_core::sprite::{Area, Mask};
 use super::layers::of_object;
 use super::{act_button, popup_menu, swatch, tile_items};
 use crate::app::App;
+use crate::camera::Camera;
 use crate::icons;
 use crate::map_act::MapAct;
 use crate::maps::{MapEditor, MapPopup};
@@ -18,18 +19,24 @@ use crate::parts::line;
 use crate::theme::*;
 use crate::view::marks::{Seen, blocker, grid, over};
 use crate::view::sprite::{divider, drop_down, srgb};
+use crate::view::viewport::{self, Sight};
 
 /// How tall the band with the buttons is.
 const HEAD: f32 = 34.0;
-/// How tall it is at least, and how far the tiles are from its edge.
+/// How tall it is at least, and how far what is said over the tiles is from its edge.
 const LEAST: f32 = 110.0;
 const PAD: f32 = 10.0;
-/// How large they can be drawn.
-const ZOOMS: [f32; 7] = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0];
 
-pub fn sheet(app: &App, editor: &MapEditor, look: &Look, most: f32, layer: &mut Vec<El>) -> El {
+pub fn sheet(
+    app: &App,
+    editor: &MapEditor,
+    look: &Look,
+    cx: &Cx<App>,
+    most: f32,
+    layer: &mut Vec<El>,
+) -> El {
     let body = match editor.sheet() {
-        Some((path, Ok(sheet))) => tiles(app, editor, path, sheet, look),
+        Some((path, Ok(sheet))) => tiles(app, editor, path, sheet, look, cx),
         Some((_, Err(why))) => empty("Can't load the tileset", why, look),
         None if editor.map().layers.is_empty() => {
             empty("No layers yet", "Click + in Layers to add a tile or object layer.", look)
@@ -130,36 +137,17 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
             left = left.children(terrains(app, editor, sheet, look));
         }
     }
-    let zoom = app.map_art.zoom;
-    let step = |is_in: bool| {
-        move |app: &mut App, _: &mut Tx| {
-            let zoom = app.map_art.zoom;
-            let next = if is_in {
-                ZOOMS.iter().find(|it| **it > zoom + 0.01)
-            } else {
-                ZOOMS.iter().rev().find(|it| **it < zoom - 0.01)
-            };
-            app.map_art.zoom = next.copied().unwrap_or(zoom);
-        }
-    };
+    let zoom =
+        editor.sheet().and_then(|it| Some((it.0, it.1.as_ref().ok()?))).map(|(path, sheet)| {
+            look_at(app, path, sheet, |camera| {
+                viewport::controls(camera, Sight::Tiles, false, look)
+            })
+        });
     let right = row()
         .items_center()
         .child(act_button(app, look, "open-tiles", MapAct::OpenTiles, false))
         .child(divider(look))
-        .child(
-            look.icon_button("tiles-out", &icons::MINUS, "Zoom Out", step(false))
-                .disabled(zoom <= ZOOMS[0]),
-        )
-        .child(
-            row()
-                .w(40.0)
-                .center()
-                .child(text(format!("{:.0}%", zoom * 100.0)).font(SMALL).color(look.muted)),
-        )
-        .child(
-            look.icon_button("tiles-in", &icons::PLUS, "Zoom In", step(true))
-                .disabled(zoom >= ZOOMS[ZOOMS.len() - 1]),
-        )
+        .children(zoom)
         .child(divider(look))
         .child(close);
     band.child(left).child(right)
@@ -271,9 +259,25 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
     )
 }
 
-fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) -> El {
+fn tiles(
+    app: &App,
+    editor: &MapEditor,
+    path: &str,
+    sheet: &Sheet,
+    look: &Look,
+    cx: &Cx<App>,
+) -> El {
     let (art, set) = (&app.map_art, &sheet.set);
-    let zoom = art.zoom;
+    let room = cx.layout_size_in(&app.tabs.scope(), "tiles-stage").unwrap_or_default();
+    let ([left, top, ..], zoom, is_held) = look_at(app, path, sheet, |camera| {
+        camera.set_room(room);
+        (camera.place(), camera.zoom(), camera.is_held())
+    });
+    let cursor = match app.art.is_space {
+        _ if is_held => Cursor::Grabbing,
+        true => Cursor::Grab,
+        false => Cursor::Crosshair,
+    };
     let [wide, tall] = [sheet.picture.width(), sheet.picture.height()].map(|it| it as f32 * zoom);
     let filter = if zoom >= 1.0 { ImageFilter::Nearest } else { ImageFilter::Linear };
     let columns = sheet.grid();
@@ -284,9 +288,9 @@ fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) 
         el().key(format!("sheet {path}"))
             .role("image")
             .label("Tileset")
+            .absolute(left, top)
             .size(wide, tall)
             .fill(look.block)
-            .cursor(Cursor::Crosshair)
             .children(editor.pictures.get(path).map(|it| {
                 el().absolute(0.0, 0.0).size(wide, tall).pixels(it).image_filter(filter)
             }));
@@ -332,12 +336,16 @@ fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) 
         };
         [part(x, 0), part(y, 1)]
     };
-    let picture = picture.on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
-        if columns[0] == 0 || columns[1] == 0 {
+    let drag = move |app: &mut App, drag: &mut Drag, tx: &mut Tx| {
+        if viewport::pan(app, Sight::Tiles, drag, tx) || columns[0] == 0 || columns[1] == 0 {
             return;
         }
-        let to = place([drag.x, drag.y]);
-        let from = place([drag.x - drag.dx, drag.y - drag.dy]);
+        let to = [drag.x - left, drag.y - top];
+        let from = [to[0] - drag.dx, to[1] - drag.dy];
+        if !(0.0..wide).contains(&from[0]) || !(0.0..tall).contains(&from[1]) {
+            return;
+        }
+        let (from, to) = (place(from), place(to));
         let area = Area::between(from, to);
         let cells = area.pixels().map(|[x, y]| Cell::new((y * columns[0] + x) as u32)).collect();
         let tools = &mut app.map_art.tools;
@@ -355,7 +363,7 @@ fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) 
         {
             app.take_map_tool(MapTool::Stamp);
         }
-    });
+    };
     let none = (columns[0] == 0 || columns[1] == 0).then(|| {
         row().gap(6.0).items_center().child(icon(&icons::HELP, 12.0).color(look.red.ink)).child(
             line(
@@ -365,18 +373,27 @@ fn tiles(app: &App, editor: &MapEditor, path: &str, sheet: &Sheet, look: &Look) 
             ),
         )
     });
-    el().key("tiles-scroll")
+    let stage = el()
+        .key("tiles-stage")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .scroll_xy()
-        .on_magnify(|app: &mut App, pinch: MagnifyEvent, _: &mut Tx| {
-            let zoom = &mut app.map_art.zoom;
-            *zoom = (*zoom * (1.0 + pinch.delta)).clamp(ZOOMS[0], ZOOMS[ZOOMS.len() - 1]);
-            true
-        })
-        .child(col().padding(PAD).gap(8.0).children(none).child(picture))
-        .scroll_bars_xy_styled(look.bar(), look.bar())
+        .clip_rounded(0.0)
+        .cursor(cursor)
+        .pointer_buttons([PointerButton::Middle])
+        .on_drag(drag)
+        .child(picture);
+    let stage = viewport::listen(stage, app, Sight::Tiles);
+    let none = none.map(|it| it.padding(PAD));
+    col().w_full().grow(1.0).min_h(0.0).children(none).child(stage)
+}
+
+/// The sheet is seen from where it was, and another one as large as the last.
+fn look_at<T>(app: &App, path: &str, sheet: &Sheet, see: impl FnOnce(&Camera) -> T) -> T {
+    let size = [sheet.picture.width(), sheet.picture.height()];
+    let new =
+        |[wide, tall]: [u32; 2], zoom: Option<f32>| Camera::list(wide, tall, zoom.unwrap_or(2.0));
+    app.map_art.looking.at(path, size, new, see)
 }
 
 impl App {

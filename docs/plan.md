@@ -31,6 +31,8 @@ In December 2026:
    it is the `lumen` command. How is in §5.
 7. **Errors look as Ghost's own do** on a terminal, and **the settings are laid out as Apple's
    are**: the pages on the left with a colored tile each, and rows in groups.
+8. **Apple's Human Interface Guidelines are ours**, all that are about an app like this one, on every
+   system. [design.md](design.md) has them, and [design-audit.md](design-audit.md) what is left to do.
 
 ## 1. What it is, and what it is not
 

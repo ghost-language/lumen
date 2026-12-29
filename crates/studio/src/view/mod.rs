@@ -38,11 +38,13 @@ pub mod settings;
 pub mod song;
 mod sound;
 pub mod specimen;
+pub mod splash;
 mod sprite;
 mod suggesting;
 mod tabs;
 mod tiles;
 mod toolbar;
+pub mod viewport;
 
 use std::rc::Rc;
 
@@ -166,6 +168,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         Some(Over::NewTiles) => new_sprite::new_sprite(app, &look, &mut layer, true),
         Some(Over::Provider) => provider::provider(app, &look, &mut layer),
         Some(Over::Settings) => settings::settings(app, &look, &mut layer),
+        Some(Over::Splash) => splash::splash(app, &look, &mut layer),
         None => {}
     }
     new_sprite::closing(app, &look, &mut layer);

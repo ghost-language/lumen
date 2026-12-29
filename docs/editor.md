@@ -13,6 +13,10 @@ cargo run -- examples/60_rpg
 A game is any folder with a `main.gs` in it. Without a folder, the last game opens. The first build
 takes a few minutes.
 
+Over the last game is the welcome screen, with the games you worked on, a new one, and where to start reading. Press Escape or
+click beside it to go on. *Help ▸ Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings ▸
+General*.
+
 ## Keyboard shortcuts
 
 On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
@@ -48,10 +52,9 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘E | Toggle between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
-| ⌘+ and ⌘−, or + and − | Zoom an image, or change the size of code |
-| ⌘0, or 0 | Fit an image, or reset the size of code |
-| 1 | Show an image at its actual size |
-| Arrow keys | Pan an image |
+| ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
+| ⌘0 | Zoom to fit, or reset the size of code |
+| ⌥⌘0 | Actual size |
 
 ## Running a game
 
@@ -180,5 +183,8 @@ Finder keeps the original. On Windows and Linux it changes the next time you ope
 The included fonts are [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), and the icons are from
 [Lucide](https://lucide.dev). Their licenses are in `resources/`, at the top of the repository.
+
+The picture of the welcome screen is by [CraftPix.net](https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background),
+under OGA-BY 3.0.
 
 An earlier version, written in Ghost, is in this repository's history up to `c8762f9`.

@@ -5,8 +5,10 @@ use rune::{El, PayloadDragOutcome, PointerPress, ScrollFade, TextStyle, Tx, col,
 use rune_kit::{MenuItem, SegmentedControl, context_menu};
 use studio_core::Edge;
 
-use super::{docs, preview};
+use super::docs;
+use super::viewport::{self, Sight};
 use crate::app::App;
+use crate::camera::View;
 use crate::commands::Command;
 use crate::explorer::{FileAct, Spot};
 use crate::icons;
@@ -40,9 +42,11 @@ fn strip(app: &App) -> String {
 /// The band over the page.
 pub fn head(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let mut controls = row().pr(5.0).items_center();
-    if let Some(camera) = app.camera() {
-        controls =
-            controls.child(preview::controls(camera, app.page_width() < NARROW, look).ml(6.0));
+    let clips = || app.song().filter(|it| !it.is_sound).map(|it| &it.lanes as &dyn View);
+    let view = app.camera().map(|it| (Sight::Page, it as &dyn View));
+    if let Some((place, view)) = view.or_else(|| clips().map(|it| (Sight::Clips, it))) {
+        let is_narrow = app.page_width() < NARROW;
+        controls = controls.child(viewport::controls(view, place, is_narrow, look).ml(6.0));
     }
     if app.reading().is_some() {
         controls = controls.child(docs::controls(app, look).ml(6.0));

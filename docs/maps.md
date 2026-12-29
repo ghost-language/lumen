@@ -83,7 +83,7 @@ What to paint in common images:
 | G, L, U | Fill, line, rectangle | |
 | M | Select | Hold Shift to add and Alt to subtract. Drag the selection to move it, or hold Alt to copy it. |
 | O | Object | Drag to draw a box, or click to add a point. |
-| H | Hand | Hold Space, or drag with the middle button, to pan with any tool. |
+| H | Hand | Hold Space, or drag with the middle button, to pan with any tool. The tiles below the map [zoom and pan](files.md#zoom-and-pan) in the same way. |
 
 X, Y and Z flip and rotate the brush, and R draws random tiles from it. ⌘' toggles the grid, ⇧S shows
 collision, and Tab toggles the tileset.

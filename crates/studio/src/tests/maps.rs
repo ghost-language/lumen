@@ -8,7 +8,7 @@ use crate::map_act::{self, MapAct};
 use crate::tiles::{Mark, Painter};
 
 /// A game with a sheet of eight tiles, four beside each other.
-fn game(name: &str) -> Game {
+pub(super) fn game(name: &str) -> Game {
     let game = Game::new(name);
     let pixel = |x: u32, y: u32| [(x / 16 * 60) as u8, (y / 16 * 200) as u8, 90, 255];
     let pixels: Vec<u8> = (0..32).flat_map(|y| (0..64).flat_map(move |x| pixel(x, y))).collect();
@@ -26,7 +26,7 @@ fn window_of(game: &Game) -> Runtime<App> {
 }
 
 /// Makes a map of 10 by 8 tiles through the dialog.
-fn with_map(game: &Game) -> Runtime<App> {
+pub(super) fn with_map(game: &Game) -> Runtime<App> {
     let mut window = window_of(game);
     window.update(|app, tx| Command::NewMap.run(app, tx));
     settle(&mut window);
@@ -89,7 +89,7 @@ fn paint_corners(window: &mut Runtime<App>, [x, y]: [i32; 2]) {
 /// Takes a block of tiles from the sheet under the map.
 fn take(window: &mut Runtime<App>, from: [i32; 2], to: [i32; 2]) {
     let [x, y, ..] = window.find_by_role("image", "Tileset").unwrap().rect;
-    let zoom = window.state.map_art.zoom;
+    let zoom = window.state.map_art.looking.camera_mut().unwrap().zoom();
     let middle = |it: [i32; 2]| {
         let [across, down] = it.map(|it| (it as f32 * 16.0 + 8.0) * zoom);
         (x + across, y + down)

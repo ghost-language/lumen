@@ -324,6 +324,26 @@ fn the_preview_shows_what_a_program_names() {
     put_caret(&mut window, "hero");
     settle(&mut window);
     assert_eq!(beside(&window).as_deref(), Some("resources/hero.png"));
+
+    // The keys that make letters larger zoom the preview while the pointer is over it.
+    let sizes = |window: &mut Runtime<App>| {
+        type_key(window, Key::Command('='));
+        let app = &mut window.state;
+        (
+            crate::fonts::Use::Code.style(&app.settings).size,
+            app.previewing.looking.camera_mut().unwrap().zoom(),
+        )
+    };
+    let first = sizes(&mut window);
+    let at = window.find("preview-stage").unwrap();
+    window.pointer_move(at.0, at.1);
+    settle(&mut window);
+    let second = sizes(&mut window);
+    assert!(second.0 == first.0 && second.1 > first.1, "{first:?} {second:?}");
+    window.pointer_move(2.0, 2.0);
+    settle(&mut window);
+    let third = sizes(&mut window);
+    assert!(third.0 > second.0 && third.1 == second.1, "{second:?} {third:?}");
     put_caret(&mut window, "tree");
     settle(&mut window);
     assert_eq!(beside(&window).as_deref(), Some("resources/tree.png"));

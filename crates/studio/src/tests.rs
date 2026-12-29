@@ -50,9 +50,11 @@ mod pixel_fonts;
 mod scrolling;
 mod songs;
 mod specimens;
+mod splash;
 #[cfg(unix)]
 mod terminal;
 mod texts;
+mod viewports;
 
 /// A small game, which is there for one test.
 struct Game(PathBuf);
@@ -254,6 +256,8 @@ fn every_command_has_a_key_of_its_own() {
             // The key that saves keeps what was changed in a game when there is nothing to save.
             // F1 reads about what is at the caret, and opens the list of pages elsewhere.
             .filter(|it| *it != Command::Keep && *it != Command::Docs && !others(it))
+            // The keys that zoom change how large letters are where there is nothing to zoom.
+            .filter(|it| !matches!(it, Command::Larger | Command::Smaller | Command::UsualSize))
             .filter_map(Command::keys)
             .collect();
         keys.sort();
@@ -1547,16 +1551,16 @@ fn a_preview_is_moved_and_follows_the_wheel() {
     assert!(!camera(&window).is_held());
     assert_eq!([after[0] - before[0], after[1] - before[1]], [30.0, 12.0]);
 
-    // With Shift, two fingers move it. Without, they zoom, and what is under them stays there.
-    let shift = Mods { shift: true, cmd: true, ..Mods::default() };
-    window.wheel_event(WheelEvent::new(-10.0, -20.0).at(x, y).precise(true).mods(shift));
+    // Two fingers move it. With the command key they zoom, and what is under them stays there.
+    window.wheel_event(WheelEvent::new(-10.0, -20.0).at(x, y).precise(true));
     settle(&mut window);
     let moved = camera(&window).place();
     assert_eq!([moved[0] - after[0], moved[1] - after[1]], [-10.0, -20.0]);
     assert_eq!(camera(&window).zoom(), 32.0);
     for (down, is_larger) in [(60.0, true), (-60.0, false)] {
         let before = camera(&window).zoom();
-        window.wheel_event(WheelEvent::new(3.0, down).at(x, y).precise(true));
+        let mods = Mods { cmd: true, ..Mods::default() };
+        window.wheel_event(WheelEvent::new(3.0, down).at(x, y).precise(true).mods(mods));
         settle(&mut window);
         assert_eq!(camera(&window).zoom() > before, is_larger);
     }

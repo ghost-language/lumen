@@ -8,7 +8,9 @@ pub mod tumbler;
 
 use crate::view::song::{Held, HeldClip};
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::time::Instant;
 
 use rune::{PointerPress, Tx};
@@ -23,6 +25,7 @@ use crate::app::App;
 use crate::document::Document;
 use crate::files::Content;
 use crate::saving::{Upkeep, Work};
+use crate::timeline::Timeline;
 use desk::Desk;
 
 /// The lowest and the highest key that can be written.
@@ -139,15 +142,6 @@ const VOLUME: Dial =
     Dial::new("volume", "Volume", [-60.0, 0.0, 6.0], Unit::Decibels, "The volume of the song.")
         .bent(0.4);
 
-/// What is seen of something that is longer than the window.
-#[derive(Clone, Copy, Debug)]
-pub struct Sight {
-    /// What is at the left, in ticks, and at the top, in rows.
-    pub at: [f32; 2],
-    /// How large a tick and a row are.
-    pub size: [f32; 2],
-}
-
 /// A song or a sound that is open.
 pub struct SongEditor {
     pub document: Document<Song>,
@@ -161,8 +155,10 @@ pub struct SongEditor {
     pub notes: BTreeSet<(u32, u8)>,
     /// The clip that is chosen.
     pub clip: Option<usize>,
-    pub roll: Sight,
-    pub lanes: Sight,
+    pub roll: Timeline,
+    pub lanes: Timeline,
+    /// How far down the tracks are scrolled, in points.
+    pub scrolled: Rc<Cell<f32>>,
     /// How far up what a knob turns is, while it is pulled, and where the pointer was.
     pub pulled: [f32; 2],
     /// The keys of the computer that are held, and what each of them plays.
@@ -199,8 +195,9 @@ impl SongEditor {
             pad: 0,
             notes: BTreeSet::new(),
             clip: None,
-            roll: Sight { at: [0.0, 0.0], size: [0.5, 14.0] },
-            lanes: Sight { at: [0.0, 0.0], size: [0.11, 46.0] },
+            roll: Timeline::new(0.5, [0.05, 4.0]),
+            lanes: Timeline::new(0.11, [0.008, 1.5]),
+            scrolled: Rc::default(),
             pulled: [0.0; 2],
             held: BTreeMap::new(),
             held_notes: Held::Nothing,
@@ -880,8 +877,7 @@ impl SongEditor {
     /// Makes the pattern as wide as there is room for in most windows.
     fn fit_notes(&mut self) {
         let long = self.pattern().map_or(BAR, |it| it.length).max(1);
-        self.roll.size[0] = (540.0 / long as f32).clamp(0.5, 1.4);
-        self.roll.at[0] = 0.0;
+        self.roll.begin((540.0 / long as f32).clamp(0.5, 1.4));
     }
 }
 

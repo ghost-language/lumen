@@ -26,7 +26,7 @@ fn command(window: &mut Runtime<App>, key: char, shift: bool) {
 }
 
 /// Makes some through the dialog.
-fn made(game: &Game, template: Template, name: &str) -> Runtime<App> {
+pub(super) fn made(game: &Game, template: Template, name: &str) -> Runtime<App> {
     let mut window = window_with(Settings::default(), None, Some(game));
     window.update(|app, tx| Command::NewParticles.run(app, tx));
     settle(&mut window);

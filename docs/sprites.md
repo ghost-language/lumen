@@ -26,7 +26,7 @@ bottom. Every command is also in the command palette (⌘K) and in the menu abov
 | Q, ⇧Q | Lasso, polygonal lasso | |
 | W | Magic wand | |
 | V | Move | Drag corners to scale and outside them to rotate. Hold Shift to keep proportions and Alt to scale from the center. |
-| H, Z | Hand, zoom | Hold Space, or drag with the middle button, to pan with any tool. |
+| H, Z | Hand, zoom | Hold Space, or drag with the middle button, to pan with any tool. See [Zoom and pan](files.md#zoom-and-pan). |
 
 The left button draws with the foreground color and the right button with the background color. Press X to swap
 them, and `[` and `]` to change the brush size.

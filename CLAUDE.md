@@ -15,6 +15,8 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
 - `crates/lumen-cli` is the `lumen` program: the engine's command with `mcp` added. It has the tests that need the program.
 - `crates/studio` and `crates/studio-core` are Lumen Studio. `docs/plan.md` is its plan, with what was
   decided, the order to build in, and how far it is. Read it first, and keep it true.
+- `docs/design.md` has the design guidelines: Apple's, and what they mean here. Read it before you change anything that is seen,
+  and go through the list at its end when you are done. `docs/design-audit.md` has what doesn't follow them yet.
 - `docs/` has what people read, `examples/` games to look at and to test with.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.
@@ -78,6 +80,9 @@ what it has to look like.
   that a program names. `view/panels/preview.rs` draws it.
 - `commands.rs` has everything that can be done from anywhere, once. The keys, menus, tooltips,
   the palette and the settings' page of keys are made from it.
+- `view/splash.rs` is the welcome screen: over the last game when the app starts, and the page of a window without one. Its picture
+  is `resources/app/splash/sunset-clouds.png`, pixel art that is never drawn at another size. `CREDITS.md` beside it says whose it
+  is, and so does *About* in the settings: its license asks for that.
 - Lumen is a crate that the app is built with. `studio_core::run` runs a game as a process of its own: the
   app itself, started again with `--play`, which `main.rs` hands to `lumen::cli`, and `studio_core::print` reads what
   it prints: lines, and Ghost's reports. It asks for the colours of a terminal and takes the
@@ -102,9 +107,10 @@ what it has to look like.
   `song_act.rs` everything that can be done to one, with its keys and the piano of letters.
   `view/song.rs` draws it. Each part of an instrument is one picture (`view/song/screen.rs`) and exactly
   four knobs. That is on purpose: a new part has four as well, and a mixer or automation is too much.
-- `camera.rs` is how large a preview is drawn and which part of it is seen. It knows nothing
-  of Rune, and every editor that has something to zoom uses it. `view/preview.rs` gives it
-  the wheel, the drags, the keys and the buttons.
+- `camera.rs` is how large a preview is drawn and which part of it is seen, and `timeline.rs` the same for what goes by
+  in time, as notes do. Both are a `View`, and know nothing of Rune. `view/viewport.rs` gives every `View` the wheel, the
+  trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
+  is a `Sight` there, and hears nothing of a wheel by itself.
 - The colours of code come from `studio_core::code` for Ghost, which uses Ghost's own scanner,
   and from Rune's highlighter for the rest.
 - `text.rs` is a text that is open, a `TextEditor`: Rune's `TextEdit` holds the text, the carets and what
@@ -156,6 +162,8 @@ what it has to look like.
 - `unsafe` is forbidden. Add no dependency without asking.
 - Affect UI is an inspiration and a paid kit: use none of its source, icons or logo. Don't
   improvise Wisp, Ghost's mascot: its drawings are in `resources/app/wisp`.
+- Lumen Studio follows Apple's Human Interface Guidelines on every system. What is different on purpose is in `docs/design.md`,
+  under *Where Lumen differs*. Whoever makes something different asks first.
 - Messages say "can't", and quote code in backticks.
 - Nothing is drawn over what somebody makes. Its buttons are in the toolbar.
 - What is in the toolbar stays where it is when a side opens or closes, on the way too. Each

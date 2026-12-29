@@ -10,7 +10,7 @@ use rune_kit::syntax::Syntax;
 use studio_core::{File, Kind, Panel, headings};
 
 use crate::app::App;
-use crate::camera::Camera;
+use crate::camera::{Camera, Looking};
 use crate::files::{self, Content, Opened};
 use crate::view::document::heading_key;
 
@@ -51,8 +51,7 @@ type Read = (String, u64, usize, Vec<Named>);
 #[derive(Default)]
 pub struct Previewing {
     pub ground: Ground,
-    /// What the camera looks at, and the camera.
-    camera: RefCell<Option<(String, Camera)>>,
+    pub looking: Looking,
     named: RefCell<Option<Read>>,
     /// The file that is seen for a program.
     pub beside: Option<Opened>,
@@ -65,18 +64,11 @@ pub struct Previewing {
 impl Previewing {
     /// Has the camera look at something, from where it did if it is the same as before.
     pub fn look_at<T>(&self, key: &str, size: [i32; 2], see: impl FnOnce(&Camera) -> T) -> T {
-        let mut camera = self.camera.borrow_mut();
-        let [wide, tall] = size.map(|it| it.max(1) as u32);
-        let new = Camera::new(wide, tall);
-        match &mut *camera {
-            Some((is, camera)) if is == key => camera.resize(wide, tall),
-            it => *it = Some((key.to_owned(), new)),
-        }
-        see(&camera.as_ref().expect("it was just put there").1)
+        self.looking.at(key, size, |[wide, tall], _| Camera::new(wide, tall), see)
     }
 
     pub fn change<T>(&mut self, act: impl FnOnce(&mut Camera) -> T) -> Option<T> {
-        Some(act(&mut self.camera.get_mut().as_mut()?.1))
+        self.looking.camera_mut().map(act)
     }
 }
 

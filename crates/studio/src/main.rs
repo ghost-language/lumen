@@ -59,6 +59,7 @@ mod text_act;
 mod theme;
 mod themes;
 mod tiles;
+mod timeline;
 mod view;
 mod windows;
 

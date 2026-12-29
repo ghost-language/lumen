@@ -18,7 +18,7 @@ use studio_core::{File, write_file};
 
 use crate::app::App;
 use crate::art::Art;
-use crate::camera::Camera;
+use crate::camera::{Camera, Looking};
 use crate::files::Content;
 use crate::saving::{Upkeep, Work, file_at, why_no_name};
 use crate::sheets::Lent;
@@ -72,9 +72,9 @@ pub struct MapArt {
     pub shape: TileShape,
     pub is_moving: bool,
     pub is_tiles_open: bool,
-    /// How tall the tiles are under the map, and how large they are drawn.
+    /// How tall the tiles are under the map, and how they are looked at.
     pub tall: f32,
-    pub zoom: f32,
+    pub looking: Looking,
     pub popup: Option<MapPopup>,
     /// Where the menu of a layer is open.
     pub menu: Option<PointerPress>,
@@ -103,7 +103,7 @@ impl Default for MapArt {
             is_moving: true,
             is_tiles_open: true,
             tall: 218.0,
-            zoom: 2.0,
+            looking: Looking::default(),
             popup: None,
             menu: None,
             brush_menu: None,

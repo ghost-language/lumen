@@ -257,10 +257,6 @@ pub fn on_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
     let base = tx.key_base();
     let is_plain = !event.mods.cmd && !event.mods.alt && !event.mods.ctrl;
     match &event.key {
-        Key::Text(it) if it == " " && is_plain => {
-            app.art.is_space = true;
-            return true;
-        }
         Key::Text(it) if is_plain && (it == "[" || it == "]") => {
             let tools = &mut app.map_art.tools;
             tools.size = (tools.size + if it == "]" { 1 } else { -1 }).clamp(1, MOST_SIZE);
@@ -367,10 +363,6 @@ pub fn on_tiles_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
     let is_plain = !event.mods.cmd && !event.mods.alt && !event.mods.ctrl;
     match &event.key {
         Key::Text(it) if is_plain => {
-            if it == " " {
-                app.art.is_space = true;
-                return true;
-            }
             if let Some((mark, ..)) = Mark::ALL.iter().find(|mark| it.chars().eq([mark.2])) {
                 app.map_art.mark = *mark;
                 return true;

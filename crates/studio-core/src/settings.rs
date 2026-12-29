@@ -180,6 +180,8 @@ pub struct Settings {
     pub is_trashing_unasked: bool,
     /// Whether it starts without the last game.
     pub is_starting_empty: bool,
+    /// Whether it starts without the splash over the last game.
+    pub hides_splash: bool,
     /// Whether a game is played in a tab instead of a window of its own.
     pub plays_in_tab: bool,
     /// The left side of the window.
@@ -266,6 +268,7 @@ impl Settings {
                 }
                 "auto-save" => settings.is_saving = value == "on",
                 "start" => settings.is_starting_empty = value == "empty",
+                "welcome" => settings.hides_splash = value == "off",
                 "run" => settings.plays_in_tab = value == "tab",
                 "left-side" => settings.sidebar = side(value),
                 "right-side" => settings.panel = side(value),
@@ -398,6 +401,9 @@ impl Settings {
         if self.is_starting_empty {
             add("start", "empty");
         }
+        if self.hides_splash {
+            add("welcome", "off");
+        }
         if self.plays_in_tab {
             add("run", "tab");
         }
@@ -524,6 +530,7 @@ mod tests {
             },
             is_saving: true,
             is_starting_empty: true,
+            hides_splash: true,
             is_trashing_unasked: true,
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),

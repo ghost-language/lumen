@@ -5,8 +5,8 @@ mod life;
 
 use rune::{Cursor, Cx, Drag, El, ImageFilter, Phase, PointerButton, Tx, col, el, icon, row, text};
 
-use super::preview;
 use super::sprite::{FIELD, bar, divider, srgb};
+use super::viewport::{self, Sight};
 use crate::app::App;
 use crate::camera::Camera;
 use crate::commands::Command;
@@ -35,7 +35,7 @@ pub fn page(
         .grow(1.0)
         .w(0.0)
         .h_full()
-        .child(stage(editor, camera, app.particle_art.ground, look))
+        .child(stage(app, editor, camera, app.particle_art.ground, look))
         .child(life::life(app, editor, look, layer));
     let body = row()
         .w_full()
@@ -115,7 +115,7 @@ fn tools(app: &App, editor: &ParticleEditor, wide: f32, look: &Look) -> El {
 }
 
 /// The particles, with a handle on the place that they come from.
-fn stage(editor: &ParticleEditor, camera: &Camera, ground: Ground, look: &Look) -> El {
+fn stage(app: &App, editor: &ParticleEditor, camera: &Camera, ground: Ground, look: &Look) -> El {
     let ([left, top, ..], zoom) = (camera.place(), camera.zoom());
     let [x, y] = [left + editor.at[0] * zoom, top + editor.at[1] * zoom];
     let [wide, tall] = editor.settings().area.map(|side| side * zoom);
@@ -165,7 +165,8 @@ fn stage(editor: &ParticleEditor, camera: &Camera, ground: Ground, look: &Look) 
             });
         })
         .child(ring);
-    el().key("stage")
+    let stage = el()
+        .key("stage")
         .label("Particles")
         .w_full()
         .grow(1.0)
@@ -174,12 +175,11 @@ fn stage(editor: &ParticleEditor, camera: &Camera, ground: Ground, look: &Look) 
         .focusable(true)
         .cursor(if camera.is_held() { Cursor::Grabbing } else { Cursor::Grab })
         .pointer_buttons([PointerButton::Middle])
-        .on_drag(preview::drag)
-        .on_wheel(preview::wheel)
-        .on_magnify(preview::magnify)
+        .on_drag(viewport::drag(Sight::Page))
         .children(drawn)
         .children(area)
-        .child(handle)
+        .child(handle);
+    viewport::listen(stage, app, Sight::Page)
 }
 
 /// The line at the very bottom.

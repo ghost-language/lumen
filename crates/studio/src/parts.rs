@@ -273,11 +273,6 @@ pub fn line(words: &str, style: TextStyle, color: Color) -> El {
     text(words).font(style).color(color).truncate().shrink()
 }
 
-/// How a key held with the system's command key is written.
-pub fn command(key: &str) -> String {
-    if cfg!(target_os = "macos") { format!("⌘{key}") } else { format!("Ctrl {key}") }
-}
-
 /// Words that begin in lower case, as a sentence.
 pub fn sentence(words: &str) -> String {
     let mut letters = words.chars();
