@@ -38,6 +38,8 @@ use crate::view::panels::chat::maker;
 const SOURCE: &str = "https://github.com/ghost-language/lumen";
 const ISSUES: &str = "https://github.com/ghost-language/lumen/issues";
 const GHOST: &str = "https://github.com/ghost-language/ghost";
+/// The picture of the welcome screen. Its license asks for this.
+const PICTURE: &str = "https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background";
 
 const SIZE: [f32; 2] = [780.0, 580.0];
 const SIDE: f32 = 210.0;
@@ -1226,6 +1228,7 @@ fn about(app: &App, look: &Look) -> Vec<El> {
             link("Report an issue", ISSUES),
             link("Source code", SOURCE),
             link("Ghost language", GHOST),
+            link("Welcome screen art by CraftPix.net", PICTURE),
         ]),
     ]
 }

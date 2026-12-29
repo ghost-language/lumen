@@ -81,7 +81,8 @@ what it has to look like.
 - `commands.rs` has everything that can be done from anywhere, once. The keys, menus, tooltips,
   the palette and the settings' page of keys are made from it.
 - `view/splash.rs` is the welcome screen: over the last game when the app starts, and the page of a window without one. Its picture
-  is `resources/app/splash/valley.png`, pixel art in which each pixel is 4 × 4, and is never drawn at another size.
+  is `resources/app/splash/sunset-clouds.png`, pixel art that is never drawn at another size. `CREDITS.md` beside it says whose it
+  is, and so does *About* in the settings: its license asks for that.
 - Lumen is a crate that the app is built with. `studio_core::run` runs a game as a process of its own: the
   app itself, started again with `--play`, which `main.rs` hands to `lumen::cli`, and `studio_core::print` reads what
   it prints: lines, and Ghost's reports. It asks for the colours of a terminal and takes the

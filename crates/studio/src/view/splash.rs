@@ -28,11 +28,11 @@ const GAMES: usize = 6;
 const FIRST_GAME: &str = "docs:lumen/guides/first-game.md";
 const RELEASES: &str = "https://github.com/ghost-language/lumen/releases";
 
-/// The picture. It was drawn for this, and is only read once.
+/// The picture, which is only read once. Whose it is stands beside it, and in the settings under *About*.
 fn picture() -> &'static Pixels {
     static PICTURE: OnceLock<Pixels> = OnceLock::new();
     PICTURE.get_or_init(|| {
-        let bytes = include_bytes!("../../../../resources/app/splash/valley.png");
+        let bytes = include_bytes!("../../../../resources/app/splash/sunset-clouds.png");
         let it = decode(bytes).expect("the app comes with it");
         Pixels::from_rgba(it.width, it.height, it.pixels)
     })
@@ -94,7 +94,7 @@ fn top(app: &App) -> El {
     let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
     let name = col()
         .child(text("Lumen Studio").font(HERO).color(Color::WHITE))
-        .child(text(version).font(BODY).color(Color::WHITE.alpha(0.8)));
+        .child(text(version).font(BODY).color(Color::WHITE));
     let brand = row()
         .gap(12.0)
         .items_center()

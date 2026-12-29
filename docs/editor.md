@@ -184,4 +184,7 @@ The included fonts are [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), and the icons are from
 [Lucide](https://lucide.dev). Their licenses are in `resources/`, at the top of the repository.
 
+The picture of the welcome screen is by [CraftPix.net](https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background),
+under OGA-BY 3.0.
+
 An earlier version, written in Ghost, is in this repository's history up to `c8762f9`.
