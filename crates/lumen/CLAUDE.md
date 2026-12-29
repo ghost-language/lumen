@@ -99,7 +99,9 @@ that plays it, whose messages are in `src/live/link.rs`; `tests/live.rs` beside 
 game has loaded from a file has to be read again in `Game::reread`. `src/synth/` is the
 synthesizer: `Song` is what a `.song` and a `.sound` hold, `file.rs` reads and writes them, and
 `Player` plays one. It is `pub` because the editor plays with it, so that what somebody hears
-there is what the game plays. Whatever changes how it sounds changes every song there is. It is
+there is what the game plays. In a game a thread makes the samples of a `.sound` (`Clip::make` in
+`src/sound.rs`), and one that is played before all of them are there is heard as they come.
+Whatever changes how it sounds changes every song there is. It is
 small on purpose: each part and each effect has four knobs, and a test counts them.
 `docs/tutorials/rts.md` makes the game in
 `examples/70_rts`, and `tests/tutorials.rs` follows it, so change the tutorial first:
