@@ -367,7 +367,7 @@ fn brush_page(app: &App, brush: &Brush, look: &Look) -> El {
         .child(
             text("Select an area and press Shift+B to use it as a brush.")
                 .font(SMALL)
-                .color(look.faint)
+                .color(look.muted)
                 .wrap(),
         )
 }

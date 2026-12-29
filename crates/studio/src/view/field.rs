@@ -35,7 +35,7 @@ pub fn field_before(
 ) -> El {
     if app.art.typing.as_deref() != Some(key) {
         let words = if value.is_empty() {
-            line(label, SMALL, look.faint)
+            line(label, SMALL, look.muted)
         } else {
             line(value, SMALL, look.ink)
         };

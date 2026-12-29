@@ -73,7 +73,7 @@ fn look_of(app: &App, cx: &Cx<App>) -> Rc<Look> {
     let letters = [Use::Code, Use::Output, Use::Terminal].map(|it| it.style(&app.settings));
     let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
     let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    Look::with(theme, letters)
+    Look::with(theme, cx.system_increased_contrast(), letters)
 }
 
 /// The whole window.

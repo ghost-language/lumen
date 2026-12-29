@@ -249,7 +249,7 @@ pub fn palette(app: &App, look: &Look, layer: &mut Vec<El>) {
         .key("typed");
     let found = Rc::new(found(app, &app.typed.text));
     let list = if found.is_empty() {
-        let nothing = text("No results").font(BODY).color(look.faint);
+        let nothing = text("No results").font(BODY).color(look.muted);
         row().w_full().grow(1.0).px(16.0).pt(14.0).child(nothing)
     } else {
         let bar = look.bar();
@@ -394,7 +394,7 @@ fn declared(app: &App, found: &Found, entry: &Entry, is_chosen: bool, look: &Loo
         .child(line(words, CODE, look.ink))
         .child(el().grow(1.0).min_w(8.0))
         .child(line(&more, SMALL, look.muted))
-        .child(text(number.to_string()).font(SMALL).color(look.faint));
+        .child(text(number.to_string()).font(SMALL).color(look.muted));
     let it = if is_chosen { it.fill(look.select) } else { it.hover(look.hover) };
     it.on_press(move |app: &mut App, tx: &mut Tx| choose(app, Some(found.clone()), tx))
 }
@@ -431,7 +431,7 @@ fn said(spot: Spot, is_chosen: bool, app: &App, look: &Look) -> El {
             SMALL,
             look.muted,
         )))
-        .children(from.map(|it| line(it, SMALL, look.faint)));
+        .children(from.map(|it| line(it, SMALL, look.muted)));
     let it = if is_chosen { it.fill(look.select) } else { it.hover(look.hover) };
     let found = Found::Doc(spot);
     it.on_press(move |app: &mut App, tx: &mut Tx| choose(app, Some(found.clone()), tx))
@@ -498,7 +498,7 @@ pub fn entry(app: &App, found: &Found, is_chosen: bool, look: &Look) -> El {
         .child(tile)
         .child(line(&name, BODY, look.ink))
         .child(el().grow(1.0).min_w(8.0))
-        .child(line(&more, SMALL, look.faint));
+        .child(line(&more, SMALL, look.muted));
     if let Some(keys) = keys {
         it = it.child(look.keycap(&keys));
     }

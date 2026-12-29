@@ -20,20 +20,20 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   *Do:* `.focusable(true)`, Return and Space to press, arrows for each `slider`, and a test that finds whatever has a role and no focus.
   ([Focus](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection),
   [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
-- [ ] **2. Grey text has too little contrast.** Apple wants 4.5:1. `muted` only promises 3.3 and `faint` 1.9 (`theme.rs`). *Lumen Dark*
+- [x] **2. Grey text has too little contrast.** Apple wants 4.5:1. `muted` only promises 3.3 and `faint` 1.9 (`theme.rs`). *Lumen Dark*
   has 4.5 for `muted`, *Lumen Light* 3.4, and every other theme between 3.3 and 4.3. `faint` is 1.9 to 2.5 everywhere, and about 30 places write
   words with it: *No results*, *Loading…*, counts, line numbers of results, the shortcuts in menus.
   *Do:* 4.5 for `muted`, move words from `faint` to `muted`, and comments and punctuation of *Lumen Light* from 3.4 to 4.5. A test can hold every theme to it.
   ([Color contrast](https://developer.apple.com/design/human-interface-guidelines/accessibility),
   [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode))
-- [ ] **3. *Increase Contrast* does nothing.** The picture with it is the same to the last pixel. Rune says when it is on
+- [x] **3. *Increase Contrast* does nothing.** The picture with it is the same to the last pixel. Rune says when it is on
   (`system_increased_contrast()`), and nothing asks.
   *Do:* with it, 7:1 for `soft` and `muted`, and lines that can be seen well.
 - [ ] **4. The interface can't be made larger.** Only code can. The size of text that Windows and Linux are set to does nothing either. macOS has
   no such setting for apps, so it needs one here.
   *Do:* a size for the interface under *Appearance*, up to 200 %, which begins as what the system says.
   ([Typography](https://developer.apple.com/design/human-interface-guidelines/typography))
-- [ ] **5. Return doesn't save.** In *Do you want to save the changes to …?* Return does nothing (tried). In *Move to Trash* it works.
+- [x] **5. Return doesn't save.** In *Do you want to save the changes to …?* Return does nothing (tried). In *Move to Trash* it works.
   *Do:* `.press_on_return()` for *Save* in `view/new_sprite.rs`, as the other dialog has.
   ([Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts))
 - [ ] **6. What is done to files can't be undone.** Moving, renaming and throwing away in *Files* have no undo. That is why

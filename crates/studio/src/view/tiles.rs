@@ -227,7 +227,7 @@ pub fn named(
         .on_press(move |app: &mut App| {
             app.change_tiles(|it, _, _| delete(it, at));
         });
-    let count = text(it.count.to_string()).font(SMALL).color(look.faint).px(4.0);
+    let count = text(it.count.to_string()).font(SMALL).color(look.muted).px(4.0);
     row()
         .key(format!("{kind} {at}"))
         .role("button")

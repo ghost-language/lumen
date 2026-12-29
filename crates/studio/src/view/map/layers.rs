@@ -138,7 +138,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         });
     });
     let color = match (it.is_visible, is_here) {
-        (false, _) => look.faint,
+        (false, _) => look.muted,
         (_, true) => look.ink,
         _ => look.soft,
     };
@@ -764,7 +764,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
             col()
                 .grow(1.0)
                 .child(text("Anchor").font(SMALL).color(look.soft))
-                .child(text(more).font(SMALL).color(look.faint)),
+                .child(text(more).font(SMALL).color(look.muted)),
         )
         .child(col().children(spots));
     let button = |name: &'static str, variant, act: fn(&mut App)| {

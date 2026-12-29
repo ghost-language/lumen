@@ -88,7 +88,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
     if is_tiles {
         let [tile, count] = app.art.new_tiles;
         let size = format!("{} × {} px", tile[0] * count[0], tile[1] * count[1]);
-        let size = text(size).font(SMALL).color(look.faint);
+        let size = text(size).font(SMALL).color(look.muted);
         fields.push(entry("Tile size").child(of_tiles(0, 0)).child(times()).child(of_tiles(0, 1)));
         let count = entry("Tiles").child(of_tiles(1, 0)).child(times()).child(of_tiles(1, 1));
         fields.push(count.child(el().grow(1.0)).child(size));
@@ -219,9 +219,13 @@ pub fn closing(app: &App, look: &Look, layer: &mut Vec<El>) {
         .child(button("Cancel", ButtonVariant::Neutral, look, |app, _| {
             app.answer_closing(None);
         }))
-        .child(button("Save", ButtonVariant::Contrast, look, |app, _| {
-            app.answer_closing(Some(true));
-        }));
+        .child(
+            button("Save", ButtonVariant::Contrast, look, |app, _| {
+                app.answer_closing(Some(true));
+            })
+            // Return presses it, wherever the keys are.
+            .default_button(),
+        );
     Dialog::new("closing", title.clone())
         .open(true)
         .header(false)

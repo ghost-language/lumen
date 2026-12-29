@@ -57,8 +57,8 @@ pub const ALL: [Theme; 24] = [
             parameter: 0xe8e8e8,
             variable: 0xe8e8e8,
             operator: 0xc59cf6,
-            comment: 0x7e7e7f,
-            punctuation: 0x7e7e7f,
+            comment: 0x8a8a8b,
+            punctuation: 0x8a8a8b,
         },
     },
     Theme {
@@ -309,8 +309,8 @@ pub const ALL: [Theme; 24] = [
             parameter: 0x1f1f1f,
             variable: 0x1f1f1f,
             operator: 0x7f42c4,
-            comment: 0x8c8c8c,
-            punctuation: 0x8c8c8c,
+            comment: 0x6e6e6e,
+            punctuation: 0x6e6e6e,
         },
     },
     Theme {
@@ -586,13 +586,16 @@ pub fn enough(ink: u32, on: u32, part: f32, least: f32) -> f32 {
     parts.into_iter().find(|it| contrast(mix(on, ink, *it), on) >= least).unwrap_or(1.0)
 }
 
+/// How well a word has to be told from what it is on, and how well if the system asks for more. Both
+/// are Apple's, and those of the rules for the web.
+pub const LEAST: f32 = 4.5;
+pub const STRONG: f32 = 7.0;
+
 /// A color that can be read on another: as it is, or as much lighter or darker as that needs.
-pub fn readable(color: u32, on: u32) -> u32 {
-    /// What large and short words need is 3, and what long texts need 4.5.
-    const LEAST: f32 = 4.0;
+pub fn readable(color: u32, on: u32, least: f32) -> u32 {
     let end = if contrast(on, 0xffffff) > contrast(on, 0) { 0xffffff } else { 0 };
     let mixed = (0..=20).map(|it| mix(color, end, it as f32 / 20.0));
-    mixed.into_iter().find(|it| contrast(*it, on) >= LEAST).unwrap_or(end)
+    mixed.into_iter().find(|it| contrast(*it, on) >= least).unwrap_or(end)
 }
 
 #[cfg(test)]
@@ -648,8 +651,8 @@ mod tests {
         assert_eq!(mix(0x000000, 0xffffff, 0.5), 0x808080);
         assert_eq!(mix(0x102030, 0xffffff, 0.0), 0x102030);
         assert!((contrast(0, 0xffffff) - 21.0).abs() < 0.01);
-        assert_eq!(readable(0xffffff, 0), 0xffffff);
-        assert!(contrast(readable(0xffee00, 0xffffff), 0xffffff) >= 4.0);
+        assert_eq!(readable(0xffffff, 0, LEAST), 0xffffff);
+        assert!(contrast(readable(0xffee00, 0xffffff, LEAST), 0xffffff) >= LEAST);
         assert_eq!(enough(0xffffff, 0x000000, 0.9, 3.0), 0.9);
         assert_eq!(enough(0x333333, 0x222222, 0.2, 7.0), 1.0);
     }

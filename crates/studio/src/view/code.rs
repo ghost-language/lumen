@@ -680,7 +680,7 @@ fn headings(
             .hover(look.hover)
             .cursor(Cursor::Pointer)
             .child(row().w(side).pr(24.0).justify_end().child(
-                text((line + 1).to_string()).font(look.code).color(look.faint).a11y_hidden(),
+                text((line + 1).to_string()).font(look.code).color(look.muted).a11y_hidden(),
             ))
             .child(
                 text(words.to_owned())

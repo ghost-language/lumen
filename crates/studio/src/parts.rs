@@ -205,7 +205,7 @@ impl Look {
 
     /// The key that does the same as what it is on.
     pub fn keycap(&self, keys: &str) -> El {
-        self.key_in(keys, self.faint)
+        self.key_in(keys, self.muted)
     }
 
     /// A key that is told about, and not only on the side.

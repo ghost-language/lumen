@@ -182,7 +182,8 @@ Apple: [Color](https://developer.apple.com/design/human-interface-guidelines/col
 
 - **Color is never the only sign.** A problem has an icon, a change a + or −, what is on another shape.
 - One color has one meaning: blue is chosen, red is wrong or destroys, green is right or running, orange asks for attention.
-- Look at everything in light and in dark. With *Increase Contrast* on, text and lines are stronger.
+- Look at everything in light and in dark. With *Increase Contrast* on, text and lines are stronger: at least 7:1 for every word,
+  which `theme.rs` sees to by itself. Its tests hold every theme to both.
 
 ## Text and typography
 

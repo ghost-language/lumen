@@ -164,7 +164,8 @@ through the list. Press Enter to apply it or Escape to keep the current one.
 | [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme) | Tokyo Night Light |
 
 Code uses the colors that the authors of each theme published. Some colors of the interface are adjusted so
-that text stays readable.
+that text stays readable. With *Increase Contrast* (or a contrast theme) turned on in your system, text and lines are stronger in
+every theme, and so is code.
 
 ### App icon
 

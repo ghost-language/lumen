@@ -91,7 +91,7 @@ pub fn writing(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .child(foot);
     let card = if changes.is_some() { card.mt(-BLOCK) } else { card };
     let plan = uses_plan(app).then(|| {
-        let said = text("Using ChatGPT plan").font(SMALL).color(look.faint);
+        let said = text("Using ChatGPT plan").font(SMALL).color(look.muted);
         row().key("plan").w_full().justify_center().child(said)
     });
     col()
@@ -280,7 +280,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
     let mark = |image| icon(image, 12.0).color(look.muted).a11y_hidden();
     if let Some(open) = app.open_for_chat() {
         let is_out = chat.leaves_open_out;
-        let color = if is_out { look.faint } else { look.soft };
+        let color = if is_out { look.muted } else { look.soft };
         let name = open.name();
         let (image, help) = if is_out {
             (mark(&icons::EYE_OFF), "Not included. Click to include the open file")

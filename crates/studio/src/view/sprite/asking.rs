@@ -414,7 +414,7 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
                     col().child(text("Anchor").font(SMALL).color(look.soft)).child(
                         text(format!("{} × {}", signed(more), signed(tall)))
                             .font(SMALL)
-                            .color(look.faint),
+                            .color(look.muted),
                     ),
                 )
                 .child(el().grow(1.0))

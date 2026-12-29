@@ -382,7 +382,7 @@ fn answering(app: &App, running: &Running, look: &Look, layer: &mut Vec<El>) -> 
         let from = thoughts.char_indices().rev().nth(240).map_or(0, |it| it.0);
         let from = thoughts[from..].find(' ').filter(|_| from > 0).map_or(from, |it| from + it + 1);
         let thinks = (!thoughts.is_empty() && doing == Some("Thinking")).then(|| {
-            let words = text(thoughts[from..].to_owned()).font(SMALL).color(look.faint).wrap();
+            let words = text(thoughts[from..].to_owned()).font(SMALL).color(look.muted).wrap();
             el().w_full().pl(20.0).child(words.w_full())
         });
         if let Some(doing) = doing {

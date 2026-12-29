@@ -141,7 +141,7 @@ fn sample(app: &App, editor: &FontEditor, [room, tall]: [f32; 2], look: &Look) -
     let typed = &app.specimen.typed.text;
     let words = if typed.is_empty() { editor.sample() } else { typed.clone() };
     let written = match words.is_empty() {
-        true => Some(line("The characters you draw appear here.", SMALL, look.faint)),
+        true => Some(line("The characters you draw appear here.", SMALL, look.muted)),
         false => editor.preview().map(|it| drawn(&it, &words, editor.size(), room, look.ink)),
     };
     row()
@@ -204,7 +204,7 @@ fn canvas(app: &App, editor: &FontEditor, room: [f32; 2], look: &Look) -> El {
         let size = font.ascent as f32 * zoom / 0.85;
         let style = TextStyle::new(size, 400.0).lh((size * 1.21).round());
         el().absolute(left + zoom * 0.5, base - size * 0.969)
-            .child(text(editor.chosen.to_string()).font(style).color(look.faint))
+            .child(text(editor.chosen.to_string()).font(style).color(look.muted))
             .group_opacity(0.35, 0.35)
             .a11y_hidden()
     });
@@ -381,7 +381,7 @@ fn cell(editor: &FontEditor, it: char, look: &Look) -> El {
                 .pixels(&pixels)
                 .image_filter(filter)
         }
-        None => text(it.to_string()).font(BODY).color(look.faint).group_opacity(0.7, 0.7),
+        None => text(it.to_string()).font(BODY).color(look.muted).group_opacity(0.7, 0.7),
     };
     row()
         .key(format!("character {:x}", it as u32))

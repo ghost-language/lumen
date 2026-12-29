@@ -18,7 +18,7 @@ use rune_kit::{
 
 use studio_core::code::Problem;
 
-use crate::themes::{Theme, enough, mix, readable};
+use crate::themes::{LEAST, STRONG, Theme, enough, mix, readable};
 
 /// The fonts, which are in the program.
 pub const FONTS: &[&[u8]] = &[
@@ -82,6 +82,8 @@ pub struct Look {
     /// Where they are from.
     pub theme: &'static Theme,
     pub is_dark: bool,
+    /// Whether the system asks for more contrast.
+    pub is_strong: bool,
     /// What is behind everything.
     pub shell: Color,
     /// What is on a page or a panel.
@@ -95,6 +97,7 @@ pub struct Look {
     pub prose: Color,
     pub soft: Color,
     pub muted: Color,
+    /// For what is only decoration, and for signs that are off. No word has it.
     pub faint: Color,
     pub line: Color,
     /// A line that is to be seen more.
@@ -129,7 +132,7 @@ fn checks(is_dark: bool) -> Pixels {
 
 thread_local! {
     static LOOKS: RefCell<[Rc<Look>; 2]> =
-        RefCell::new([false, true].map(|is_dark| Rc::new(Look::new(Theme::named(None, is_dark)))));
+        RefCell::new([false, true].map(|is_dark| Rc::new(Look::new(Theme::named(None, is_dark), false))));
     /// Those that a small picture was drawn of, by their name.
     static SAMPLES: RefCell<HashMap<&'static str, Rc<Look>>> = RefCell::default();
 }
@@ -142,8 +145,8 @@ impl Look {
     /// How scroll bars look: seen on every ground, whatever the theme.
     pub fn bar(&self) -> ScrollBarStyle {
         ScrollBarStyle::from_kit(&self.kit)
-            .thumb(self.ink.alpha(BAR_AT_REST))
-            .thumb_hover(self.ink.alpha(BAR_IN_USE))
+            .thumb(self.ink.alpha(if self.is_strong { BAR_IN_USE } else { BAR_AT_REST }))
+            .thumb_hover(self.ink.alpha(if self.is_strong { 0.7 } else { BAR_IN_USE }))
     }
 
     /// How a problem looks: red if something is wrong, and amber if it does no harm.
@@ -157,13 +160,13 @@ impl Look {
     }
 
     /// The look in this theme, with these letters. It is made only when they have changed.
-    pub fn with(theme: &'static Theme, letters: [TextStyle; 3]) -> Rc<Look> {
+    pub fn with(theme: &'static Theme, is_strong: bool, letters: [TextStyle; 3]) -> Rc<Look> {
         let [code, output, terminal] = letters;
         LOOKS.with_borrow_mut(|looks| {
             let look = &mut looks[usize::from(theme.is_dark)];
             let had = [look.code, look.output, look.terminal];
-            if (look.theme.name, had) != (theme.name, letters) {
-                *look = Rc::new(Look { code, output, terminal, ..Look::new(theme) });
+            if (look.theme.name, look.is_strong, had) != (theme.name, is_strong, letters) {
+                *look = Rc::new(Look { code, output, terminal, ..Look::new(theme, is_strong) });
             }
             Rc::clone(look)
         })
@@ -172,7 +175,7 @@ impl Look {
     /// The look in a theme that a small picture is drawn of.
     pub fn sample(theme: &'static Theme) -> Rc<Look> {
         SAMPLES.with_borrow_mut(|samples| {
-            Rc::clone(samples.entry(theme.name).or_insert_with(|| Rc::new(Look::new(theme))))
+            Rc::clone(samples.entry(theme.name).or_insert_with(|| Rc::new(Look::new(theme, false))))
         })
     }
 
@@ -191,35 +194,44 @@ impl Look {
         measure("0000000000", &[], self.terminal, None).0 / 10.0
     }
 
-    fn new(theme: &'static Theme) -> Look {
+    fn new(theme: &'static Theme, is_strong: bool) -> Look {
         let is_dark = theme.is_dark;
         let [shell, page, raised, block] = theme.grounds;
         let either = |dark: f32, light: f32| if is_dark { dark } else { light };
         let ink = Color::srgb(theme.ink);
         // Where the ink isn't as strong as black or white, there is more of it in what is read.
-        let read = |part, least| ink.alpha(enough(theme.ink, page, part, least));
+        // It is read on every one of the grounds, whatever that takes.
+        let on_all = |part, least| {
+            let parts = theme.grounds.map(|on| enough(theme.ink, on, part, least));
+            ink.alpha(parts.into_iter().fold(part, f32::max))
+        };
+        // What it has to have, and what it has to have if the system asks for more.
+        let read = |part, least, most| on_all(part, if is_strong { most } else { least });
+        let thin = |part: f32, most| if is_strong { on_all(part, most) } else { ink.alpha(part) };
+        let least = if is_strong { STRONG } else { LEAST };
         let tint = |at: usize| {
             let color = theme.tints[at];
             let back = match theme.backs {
                 Some(backs) => backs[at],
                 None => mix(page, color, either(0.16, 0.12)),
             };
-            Tint { ink: Color::srgb(readable(color, back)), back: Color::srgb(back) }
+            Tint { ink: Color::srgb(readable(color, back, least)), back: Color::srgb(back) }
         };
         let mut look = Look {
             theme,
             is_dark,
+            is_strong,
             shell: Color::srgb(shell),
             page: Color::srgb(page),
             raised: Color::srgb(raised),
             block: Color::srgb(block),
-            ink: read(either(0.9, 0.88), 7.0),
-            prose: read(0.76, 5.5),
-            soft: read(either(0.62, 0.61), 4.5),
-            muted: read(0.45, 3.3),
-            faint: read(either(0.28, 0.27), 1.9),
-            line: ink.alpha(either(0.08, 0.06)),
-            edge: ink.alpha(either(0.18, 0.16)),
+            ink: read(either(0.9, 0.88), 7.0, 14.0),
+            prose: read(0.76, 6.5, 10.0),
+            soft: read(either(0.62, 0.61), 5.5, 8.0),
+            muted: read(0.45, LEAST, STRONG),
+            faint: read(either(0.28, 0.27), 1.9, LEAST),
+            line: thin(either(0.08, 0.06), 2.0),
+            edge: thin(either(0.18, 0.16), 3.0),
             hover: ink.alpha(either(0.045, 0.03)),
             select: ink.alpha(either(0.08, 0.055)),
             red: tint(0),
@@ -247,7 +259,8 @@ impl Look {
         let page = theme.grounds[1];
         let [red, amber, green, blue, purple, cyan] = theme.tints;
         let grey = |part| mix(page, theme.ink, part);
-        let plain = [red, green, amber, blue, purple, cyan].map(|it| readable(it, page));
+        let plain = [red, green, amber, blue, purple, cyan]
+            .map(|it| readable(it, page, if self.is_strong { STRONG } else { LEAST }));
         let mut all = [0; 16];
         all[0] = if self.is_dark { grey(0.16) } else { theme.ink };
         all[8] = grey(0.5);
@@ -265,6 +278,7 @@ impl Look {
         } else {
             (Color::BLACK.alpha(0.05), Color::BLACK.alpha(0.09))
         };
+        let ring = if self.is_strong { self.edge } else { ring };
         vec![
             Shadow { y: 1.0, blur: 2.0, color: shadow, ..Shadow::default() },
             Shadow { spread: 0.5, color: ring, ..Shadow::default() },
@@ -300,7 +314,12 @@ impl Look {
             (Parameter, code.parameter),
         ]
         .into_iter()
-        .fold(self.syntax, |theme, (kind, color)| theme.with(kind, Color::srgb(color)))
+        .fold(self.syntax, |theme, (kind, color)| {
+            // The colors of code are those that people know the theme by, unless more is asked for.
+            let page = self.theme.grounds[1];
+            let color = if self.is_strong { readable(color, page, STRONG) } else { color };
+            theme.with(kind, Color::srgb(color))
+        })
         .with(Inserted, self.green.ink)
         .with(Deleted, self.red.ink)
     }
@@ -332,7 +351,8 @@ impl Look {
             bg_accent: self.blue.ink,
             text_base: self.ink,
             text_muted: self.muted,
-            text_faint: self.faint,
+            // Rune writes words with it: shortcuts in menus, and the names of groups.
+            text_faint: self.muted,
             text_inverse: on_primary,
             text_contrast: on_primary,
             text_accent: self.blue.ink,
@@ -425,5 +445,57 @@ impl Look {
             Some(PopupRowMetrics { height: 28.0, radius: 6.0, ..PopupRowMetrics::kit(&base) });
         let radius = Radius { xs: 4.0, sm: 6.0, md: CONTROL, lg: CARD, xl: CARD };
         Kit { c, elevation, ty, radius, metrics, ..base }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::themes::{ALL, LEAST, STRONG, contrast};
+
+    /// How well a color is told from what it is on, where it lets some of that through.
+    fn told(color: Color, on: u32) -> f32 {
+        let strongest = |it: &Theme| Color::srgb(it.ink).alpha(1.0);
+        let theme = ALL.iter().find(|it| strongest(it) == color.alpha(1.0)).unwrap();
+        contrast(mix(on, theme.ink, color.a), on)
+    }
+
+    #[test]
+    fn every_word_can_be_read_in_every_theme() {
+        for (theme, is_strong) in ALL.iter().flat_map(|it| [(it, false), (it, true)]) {
+            let look = Look::new(theme, is_strong);
+            let least = if is_strong { STRONG } else { LEAST };
+            for ground in theme.grounds {
+                // Where even the strongest color of a theme is less, that is what is used.
+                let least = least.min(contrast(theme.ink, ground)) - 0.05;
+                for color in [look.ink, look.prose, look.soft, look.muted] {
+                    let found = told(color, ground);
+                    assert!(found >= least, "{} on {ground:x}: {found}", theme.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn more_contrast_is_more_of_everything() {
+        for theme in &ALL {
+            let (plain, strong) = (Look::new(theme, false), Look::new(theme, true));
+            let [a, b] = [&plain, &strong].map(|it| {
+                [it.ink, it.prose, it.soft, it.muted, it.faint, it.line, it.edge].map(|it| it.a)
+            });
+            assert!(a.iter().zip(&b).all(|(plain, strong)| strong >= plain), "{}", theme.name);
+            assert!(b[5] > a[5] && b[6] > a[6], "{}", theme.name);
+        }
+    }
+
+    #[test]
+    fn comments_of_lumens_own_themes_can_be_read() {
+        for theme in ALL.iter().filter(|it| it.is_own()) {
+            for color in [theme.code.comment, theme.code.punctuation] {
+                for ground in [theme.grounds[1], theme.grounds[3]] {
+                    assert!(contrast(color, ground) >= LEAST, "{} on {ground:x}", theme.name);
+                }
+            }
+        }
     }
 }

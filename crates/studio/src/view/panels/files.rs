@@ -633,7 +633,7 @@ fn title(kind: Kind, is_first: bool, look: &Look) -> El {
         .pt(if is_first { 0.0 } else { 10.0 })
         .px(6.0)
         .items_center()
-        .child(text(kind.title()).font(SMALL).color(look.faint))
+        .child(text(kind.title()).font(SMALL).color(look.muted))
 }
 
 /// The start of a row of the tree: a line down from each folder that it is in.
@@ -711,7 +711,7 @@ fn file_row(app: &App, file: &File, depth: Option<usize>, look: &Look) -> El {
             .child(image.ml(2.0).mr(BESIDE))
             .child(line(file.name(), style, color))
             .child(el().grow(1.0).min_w(8.0))
-            .child(line(file.folder(), SMALL, look.faint).mr(2.0)),
+            .child(line(file.folder(), SMALL, look.muted).mr(2.0)),
     };
     if let Some((color, letter, name)) = changed {
         let letter = text(letter).font(SMALL).color(color).a11y_hidden();

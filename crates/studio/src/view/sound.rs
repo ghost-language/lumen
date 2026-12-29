@@ -22,7 +22,7 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
         Some(Err(why)) => {
             return page.child(look.empty(&icons::SOUND, "Can't play this file", why));
         }
-        None => return page.child(text("Loading…").font(BODY).color(look.faint)),
+        None => return page.child(text("Loading…").font(BODY).color(look.muted)),
     };
     let width = cx.layout_size_in(&app.tabs.scope(), "shape").map_or(0.0, |size| size[0]);
     let count = ((width + GAP) / (BAR + GAP)) as usize;
@@ -55,7 +55,7 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
         .items_center()
         .child(play(sound, look))
         .child(text(wave::time(sound.place())).font(CODE).color(look.ink).key("place"))
-        .child(text(wave::time(sound.length())).font(CODE).color(look.faint))
+        .child(text(wave::time(sound.length())).font(CODE).color(look.muted))
         .child(el().grow(1.0))
         .child(repeat(sound, look));
     let mut inside = col().w_full().max_w(760.0).px(32.0).gap(22.0).child(shape).child(buttons);

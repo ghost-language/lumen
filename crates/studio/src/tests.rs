@@ -1742,6 +1742,15 @@ fn asks_before_changes_are_lost() {
     assert!(window.state.sprite().is_none());
     press(&mut window, "resources/hero.png");
     assert_eq!(color_at(&window, [0, 0]), BLACK);
+
+    // Return saves, as it does in any app on a Mac.
+    window.update(|app, _| app.art.set_color([0, 0, 255, 255], false));
+    drag(&mut window, [0, 0], [0, 0]);
+    type_key(&mut window, Key::Command('w'));
+    type_key(&mut window, Key::Enter);
+    assert!(window.state.closing.is_none() && window.state.sprite().is_none());
+    press(&mut window, "resources/hero.png");
+    assert_eq!(color_at(&window, [0, 0]), [0, 0, 255, 255]);
 }
 
 #[test]

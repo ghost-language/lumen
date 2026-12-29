@@ -285,7 +285,7 @@ fn numbers(editor: &Editor, look: &Look) -> El {
     let number = |at: usize| {
         let is_seen = document.frame() == at;
         let is_picked = document.picked().is_some() && picked.contains(&at);
-        let color = if is_seen { look.ink } else { look.faint };
+        let color = if is_seen { look.ink } else { look.muted };
         let fill = match (is_seen, is_picked) {
             (true, _) => look.select,
             (_, true) => look.hover,
@@ -423,7 +423,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         });
     });
     let color = if !is_seen {
-        look.faint
+        look.muted
     } else if is_here {
         look.ink
     } else {

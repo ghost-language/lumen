@@ -16,8 +16,8 @@ use crate::view::report;
 pub fn output(app: &App, look: &Look) -> Inside {
     let (state, color) = match (&app.end, app.is_running()) {
         (_, true) => ("Running", look.green.ink),
-        (Some(End::Well), _) => ("Finished", look.faint),
-        (Some(End::Stopped), _) => ("Stopped", look.faint),
+        (Some(End::Well), _) => ("Finished", look.muted),
+        (Some(End::Stopped), _) => ("Stopped", look.muted),
         (Some(End::Failed), _) => ("Stopped with an error", look.red.ink),
         (None, _) => ("", look.faint),
     };
@@ -39,7 +39,7 @@ fn lines(app: &App, look: &Look) -> El {
     if app.printed.is_empty() {
         let words =
             if app.is_running() { "No output yet" } else { "Output from the game appears here" };
-        let words = text(words).font(BODY).color(look.faint);
+        let words = text(words).font(BODY).color(look.muted);
         return row().w_full().grow(1.0).px(14.0).pt(10.0).child(words);
     }
     let bar = look.bar();

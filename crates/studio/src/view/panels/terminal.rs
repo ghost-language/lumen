@@ -18,7 +18,7 @@ use crate::fonts::{self, Use};
 use crate::icons;
 use crate::terminal::{TERMINAL, letter_of};
 use crate::theme::*;
-use crate::themes::{contrast, readable};
+use crate::themes::{self, contrast, readable};
 
 /// The room around the letters.
 const AROUND: [f32; 2] = [12.0, 8.0];
@@ -230,7 +230,7 @@ impl Pen<'_> {
         };
         let color = Color::srgb(match is_quiet || contrast(ink, back) >= least {
             true => ink,
-            false if is_on_page => readable(ink, back),
+            false if is_on_page => readable(ink, back, least.max(themes::LEAST)),
             // On a mark, the letters are as strong as they can be.
             false => strongest(self.look.theme.ink, self.look.theme.grounds[1]),
         });

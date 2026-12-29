@@ -278,7 +278,7 @@ fn sidebar(app: &App, look: &Look) -> El {
     let mut list = col().key("pages").role("tablist").w_full().gap(14.0).pt(12.0);
     list = list.children(found.iter().map(group));
     if found.is_empty() {
-        list = list.child(text("No results").font(SMALL).color(look.faint).px(7.0));
+        list = list.child(text("No results").font(SMALL).color(look.muted).px(7.0));
     }
     let card = col()
         .w_full()
@@ -924,7 +924,7 @@ fn fonts_of(it: Use, app: &App, look: &Look) -> El {
     let page = col().w_full().h_full().px(MARGIN).pt(4.0).gap(10.0);
     let page = page.child(search).child(text(more).font(SMALL).color(look.muted).px(2.0));
     if names.is_empty() {
-        let none = text("No results").font(BODY).color(look.faint);
+        let none = text("No results").font(BODY).color(look.muted);
         return page.child(row().w_full().h(80.0).center().child(none));
     }
     let bar = look.bar();
