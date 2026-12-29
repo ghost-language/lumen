@@ -6,10 +6,10 @@ use super::*;
 use crate::app::SCENES;
 
 /// These wait for a game that runs.
-const PLAYS: [&str; 2] = ["in-tab", "game-apart"];
+pub const PLAYS: [&str; 2] = ["in-tab", "game-apart"];
 
-/// What scrolls in the picture of the app with that name, and has nothing that shows it.
-fn without_a_bar(show: fn(&mut App)) -> Vec<String> {
+/// The window as it is in one of the pictures of the app.
+pub fn picture(show: fn(&mut App)) -> Runtime<App> {
     let mut app = App::new(Settings::default(), None);
     app.open_project(std::path::Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -17,10 +17,17 @@ fn without_a_bar(show: fn(&mut App)) -> Vec<String> {
     )));
     show(&mut app);
     let mut window = Runtime::new(app, view::window, (1200.0, 760.0), Env::new(true, 1.0));
+    window.on_key = Some(App::on_key);
     window.set_system_scroll_bars(ScrollBars::Always);
     for _ in 0..3 {
         window.frame(1.0 / 60.0);
     }
+    window
+}
+
+/// What scrolls in the picture of the app with that name, and has nothing that shows it.
+fn without_a_bar(show: fn(&mut App)) -> Vec<String> {
+    let window = picture(show);
     let all = window.elements();
     let is = |path: &str, key: &str| path.rsplit('/').next().is_some_and(|it| it.starts_with(key));
     let without = all.iter().filter(|it| {

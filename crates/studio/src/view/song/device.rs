@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::parts::line;
 use crate::song::{Part, SongEditor, Turned, presets};
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// How tall the tabs are, what is written on the screen, and the knobs under it.
 const TABS: f32 = 44.0;
@@ -44,6 +45,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
             let label = if is_on { "Turn Off" } else { "Turn On" };
             lamp = lamp
                 .role("switch")
+                .focusable(true)
                 .label(format!("{}: {label}", part.name()))
                 .help(label)
                 .checked(is_on)
@@ -56,6 +58,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
         let it = col()
             .key(format!("part-{part:?}"))
             .role("tab")
+            .focusable(true)
             .label(part.name())
             .help(part.does())
             .checked(is_it)
@@ -70,7 +73,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
             .on_press(move |app: &mut App| app.song_art.part = part);
         if is_it { it.fill(look.select) } else { it.hover(look.hover) }
     };
-    let mut all = row().w_full().h(TABS).gap(2.0).items_center();
+    let mut all = roams(row()).w_full().h(TABS).gap(2.0).items_center();
     for part in Part::all() {
         if part == Part::Effect(Kind::Drive) {
             all = all.child(super::divider(look));
@@ -82,7 +85,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
 
 /// The words of a part, over what is drawn: a press chooses one.
 fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
-    let mut all = row().w_full().h(WORDS).px(8.0).gap(1.0).items_center();
+    let mut all = roams(row()).w_full().h(WORDS).px(8.0).gap(1.0).items_center();
     let dials = part.dials().iter().enumerate();
     let choices = dials.filter_map(|(at, dial)| match dial.unit {
         Unit::Choice(words) => Some((at, dial, words)),
@@ -101,6 +104,7 @@ fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
             let it = row()
                 .key(format!("word-{dial}-{at}"))
                 .role("radio")
+                .focusable(true)
                 .label(format!("{}: {word}", about.name))
                 .help(about.does)
                 .checked(is_it)
@@ -222,6 +226,7 @@ pub fn head(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) ->
             let pad = row()
                 .key(format!("pad-{at}"))
                 .role("tab")
+                .focusable(true)
                 .label(pad.name.clone())
                 .checked(is_it)
                 .h(22.0)

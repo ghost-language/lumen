@@ -137,6 +137,7 @@ pub fn maker(it: &'static Maker, app: &App, look: &Look) -> El {
     row()
         .key(it.id)
         .role("button")
+        .focusable(true)
         .label(format!("Add {}", it.name))
         .w_full()
         .px(12.0)
@@ -240,6 +241,7 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
         app.delete_chat(&delete);
     });
     row.role("button")
+        .focusable(true)
         .label(it.title.clone())
         .radius(ROUND)
         .fill(if is_shown { look.select } else { rune::Color::TRANSPARENT })

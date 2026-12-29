@@ -137,6 +137,10 @@ thread_local! {
     static SAMPLES: RefCell<HashMap<&'static str, Rc<Look>>> = RefCell::default();
 }
 
+/// How wide a ring is that is drawn inside of what it is around: of what has something else at its
+/// edges, or an end that is cut off.
+pub const RING: f32 = 1.5;
+
 /// How strong a scroll bar is, of the color of the text, and how strong while somebody uses it.
 pub const BAR_AT_REST: f32 = 0.24;
 pub const BAR_IN_USE: f32 = 0.45;

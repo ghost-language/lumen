@@ -34,6 +34,7 @@ pub fn choice(
     let chip = row()
         .key(name)
         .role("radio")
+        .focusable(true)
         .label(name)
         .checked(is_it)
         .h(26.0)

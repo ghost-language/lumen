@@ -230,8 +230,11 @@ fn characters(font: &FontView, room: f32, look: &Look) -> El {
     let keys = Rc::clone(&rows);
     let list = col()
         .key("font-characters")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("listbox")
         .label("Characters")
+        // The arrows go through them wherever the keys are.
+        .focusable(true)
         .w_full()
         .growth(GrowthSpec::default())
         .instant_changes()

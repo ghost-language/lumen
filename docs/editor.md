@@ -56,6 +56,18 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘0 | Zoom to fit, or reset the size of code |
 | ⌥⌘0 | Actual size |
 
+Everything that can be clicked can be used with the keyboard too:
+
+- **Tab and ⇧Tab** go to the next or previous control. Tools, colors, frames, layers and characters are one stop
+  each. The arrow keys move within them.
+- **Space** presses the control that has the focus. Return is for the main button of a dialog.
+- **The arrow keys** turn a knob or move a slider. Hold ⇧ for smaller steps in a knob, and for larger ones on the
+  ruler of a song. Home and End go to its ends, and Delete resets a knob.
+- **Escape** returns to the file.
+
+In the size and color curves of particles, ← and → go from point to point, ↑ and ↓ change a size, ⇧← and ⇧→ move
+the point, Return adds one and Delete removes it.
+
 ## Running a game
 
 A game runs in its own window and its own process, so a crash or an endless loop can't affect the

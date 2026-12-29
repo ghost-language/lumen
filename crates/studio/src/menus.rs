@@ -242,8 +242,8 @@ pub fn items(all: &[(&'static str, Vec<Line>)]) -> Vec<MenuItem<App>> {
 }
 
 /// What can be done from the menu of a program, before and after what every field has.
-const BEFORE: [TextAct; 5] =
-    [TextAct::Fix, TextAct::ToMade, TextAct::Uses, TextAct::Rename, TextAct::Read];
+const BEFORE: [TextAct; 6] =
+    [TextAct::Fix, TextAct::Color, TextAct::ToMade, TextAct::Uses, TextAct::Rename, TextAct::Read];
 const AFTER: [TextAct; 4] =
     [TextAct::Find, TextAct::Line(LineAct::Comment), TextAct::Format, TextAct::Suggest];
 

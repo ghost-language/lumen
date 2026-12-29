@@ -314,6 +314,7 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
             let chip = row()
                 .key(format!("named {to}"))
                 .role("tab")
+                .focusable(true)
                 .label(name.clone())
                 .checked(is_it)
                 .h(22.0)

@@ -57,8 +57,11 @@ Apple: [Keyboards](https://developer.apple.com/design/human-interface-guidelines
 - ⌘ is the first modifier to use, then ⇧, then ⌥. Avoid ⌃, which the system and the terminal need. Write them
   in the order ⌃⌥⇧⌘.
 - A single letter is only for tools, and only while the canvas has the keys.
-- **Everything can be reached with Tab and used with the keyboard.** What can be pressed is `.focusable(true)`. Return or Space
-  presses it, the arrow keys move a slider or a knob, and a ring shows where the keys go.
+- **Everything can be reached with Tab and used with the keyboard.** What can be pressed is `.focusable(true)`. Space
+  presses it, the arrow keys move a slider or a knob, and a ring shows where the keys go. `view/keys.rs` has what does this:
+  `turns` for whatever is turned or pulled, `presses` for what hears drags instead of presses, and `roams` for many that belong
+  together, which are one stop, with the arrow keys from one to the next. A test finds whatever can't be reached.
+- **Tab is never a shortcut**, or nobody gets out of the page with it. Escape goes from a control back to the file.
 - Return does what the main button of a dialog says, and Escape cancels.
 
 ## Pointer, trackpad and zoom

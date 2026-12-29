@@ -3,7 +3,10 @@
 mod inspect;
 mod life;
 
-use rune::{Cursor, Cx, Drag, El, ImageFilter, Phase, PointerButton, Tx, col, el, icon, row, text};
+use rune::{
+    Cursor, Cx, Drag, El, ImageFilter, Key, KeyEvent, Phase, PointerButton, Tx, col, el, icon, row,
+    text,
+};
 
 use super::sprite::{FIELD, bar, divider, srgb};
 use super::viewport::{self, Sight};
@@ -60,6 +63,7 @@ fn tools(app: &App, editor: &ParticleEditor, wide: f32, look: &Look) -> El {
     let play = row()
         .key("play-particles")
         .role("button")
+        .focusable(true)
         .label(name)
         .help(name)
         .help_keys(["Space"])
@@ -75,6 +79,7 @@ fn tools(app: &App, editor: &ParticleEditor, wide: f32, look: &Look) -> El {
         row()
             .key(it.name())
             .role("button")
+            .focusable(true)
             .label(it.name())
             .help(format!("Replace with the {} template", it.name()))
             .h(22.0)
@@ -146,7 +151,24 @@ fn stage(app: &App, editor: &ParticleEditor, camera: &Camera, ground: Ground, lo
     let handle = el()
         .key("emitter")
         .role("button")
+        .focusable(true)
         .label("Emitter")
+        .radius(HANDLE / 2.0)
+        .on_key(|app: &mut App, key: &KeyEvent, _: &mut Tx| {
+            if key.mods.cmd || key.mods.alt || key.mods.ctrl {
+                return false;
+            }
+            let far = if key.mods.shift { 10.0 } else { 1.0 };
+            let [x, y] = match key.key {
+                Key::Left => [-far, 0.0],
+                Key::Right => [far, 0.0],
+                Key::Up => [0.0, -far],
+                Key::Down => [0.0, far],
+                _ => return false,
+            };
+            app.change_particles(|it| it.move_to([it.at[0] + x, it.at[1] + y]));
+            true
+        })
         .help("Drag to move the emitter")
         .absolute(x - HANDLE / 2.0, y - HANDLE / 2.0)
         .size(HANDLE, HANDLE)

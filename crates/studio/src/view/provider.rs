@@ -183,6 +183,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
             .color(look.blue.ink)
             .key("get-key")
             .role("link")
+            .focusable(true)
             .cursor(rune::Cursor::Pointer)
             .on_press(move |app: &mut App, tx: &mut Tx| app.follow_from_chat(page, tx))
     } else {

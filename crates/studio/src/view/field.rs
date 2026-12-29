@@ -43,6 +43,7 @@ pub fn field_before(
         return row()
             .key(key.to_owned())
             .role("button")
+            .focusable(true)
             .label(label.to_owned())
             .help(label.to_owned())
             .w_full()

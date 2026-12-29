@@ -47,7 +47,7 @@ pub const ALL: &[Row] = &[
     (SongAct::Delete, "Delete", &icons::DELETE, named("Delete")),
     (SongAct::ChooseAll, "Select All Notes", &icons::SELECT, cmd('a')),
     (SongAct::Throw, "Randomize Notes", &icons::RANDOM, None),
-    (SongAct::Other, "Switch Between Notes and Instrument", &icons::GRID, named("Tab")),
+    (SongAct::Other, "Switch Between Notes and Instrument", &icons::GRID, cmd_shift('j')),
     (SongAct::LowerKeys, "Octave Down", &icons::KEYBOARD, key('-')),
     (SongAct::HigherKeys, "Octave Up", &icons::KEYBOARD, key('=')),
     (SongAct::CopyPattern, "Duplicate Pattern", &icons::COPY, None),

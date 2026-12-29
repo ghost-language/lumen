@@ -645,6 +645,23 @@ impl TextEditor {
         true
     }
 
+    /// Which color is meant in the line of the caret: the first that doesn't end before it, or else
+    /// the last one.
+    pub fn color_here(&self) -> Option<usize> {
+        let (known, at) = (self.known(), self.caret()[1]);
+        let line = known.line_of(at);
+        let here = known.swatches.iter().enumerate();
+        let mut here = here.filter(|it| known.line_of(it.1.range.start) == line).peekable();
+        let mut last = None;
+        while let Some((number, it)) = here.next() {
+            last = Some(number);
+            if it.range.end >= at || here.peek().is_none() {
+                break;
+            }
+        }
+        last
+    }
+
     /// Goes to the next problem after the caret, or the one before it, and opens its report.
     pub fn step_problem(&mut self, is_forward: bool) {
         let at = self.edit.focus;

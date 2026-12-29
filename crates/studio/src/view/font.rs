@@ -25,6 +25,7 @@ use crate::pixel_fonts::{FontEditor, pixels_of};
 use crate::saving::Work;
 use crate::specimen::{BLOCKS, SAMPLE};
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 
 /// How wide the part beside the page is, and the names in it.
 const SIDE: f32 = 236.0;
@@ -232,6 +233,18 @@ fn canvas(app: &App, editor: &FontEditor, room: [f32; 2], look: &Look) -> El {
             });
         })
         .child(el().size(10.0, 10.0).radius(3.0).fill(look.muted));
+    let grip = turns(grip, |app, turn| {
+        app.change_font(|it| {
+            let now = it.shown().width as i32;
+            let new = match turn {
+                Turn::By(steps) | Turn::Other(steps) => now + steps as i32,
+                Turn::Start => 0,
+                Turn::End => MOST_WIDE as i32,
+                Turn::Reset => return,
+            };
+            it.widen(new.clamp(0, MOST_WIDE as i32) as u32);
+        });
+    });
     el().key("font-canvas")
         .role("image")
         .label("Canvas")
@@ -295,8 +308,11 @@ fn characters(
     let (rule, keys, own) = (look.line, Rc::clone(&rows), Look::of(look.is_dark));
     let list = col()
         .key("font-characters")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("listbox")
         .label("Characters")
+        // The arrows go through them wherever the keys are.
+        .focusable(true)
         .w_full()
         .growth(GrowthSpec::default())
         .instant_changes()

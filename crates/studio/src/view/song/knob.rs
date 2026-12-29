@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::song::{SongEditor, Turned};
 use crate::theme::*;
 use crate::themes::mix;
+use crate::view::keys::{Turn, turns};
 
 /// The smallest letters, for names on something that is small itself.
 pub const TINY: TextStyle = TextStyle::new(9.5, 500.0).lh(12.0);
@@ -81,6 +82,27 @@ pub fn knob(editor: &SongEditor, turned: Turned, color: Color, size: f32, look: 
         .label(format!("{}: {written}", dial.name))
         .help(format!("{written}. {} Double-click to reset.", dial.does))
         .size(size, size)
+        .radius(size / 2.0)
         .shape(draw(size, color, [dial.part(value), middle], look));
-    pulls(it, turned)
+    turns(pulls(it, turned), move |app, turn| {
+        app.change_song(|editor| {
+            let (dial, now) = (editor.dial(turned), editor.value(turned));
+            let part = dial.part(now);
+            // As far as it takes to be on something else: some have only a few places.
+            let go = |by: f32| {
+                let places = (1..=200).map(|it| dial.keep(dial.at(part + by * it as f32)));
+                let mut others = places.filter(|it| (it - now).abs() > f32::EPSILON);
+                others.next().unwrap_or(now)
+            };
+            let value = match turn {
+                Turn::By(steps) => go(steps * 0.02),
+                Turn::Other(steps) => go(steps * 0.004),
+                Turn::Start => dial.low,
+                Turn::End => dial.high,
+                Turn::Reset => dial.start,
+            };
+            editor.turn(turned, value);
+            editor.settle();
+        });
+    })
 }

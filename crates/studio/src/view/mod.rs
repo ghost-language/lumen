@@ -11,6 +11,7 @@ mod field;
 mod finding;
 mod fixing;
 mod font;
+pub mod keys;
 mod making;
 mod map;
 mod marks;

@@ -17,6 +17,7 @@ use crate::map_act::MapAct;
 use crate::maps::{MapEditor, MapPopup};
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::roams;
 use crate::view::marks::{Seen, blocker, grid, over};
 use crate::view::sprite::{divider, drop_down, srgb};
 use crate::view::viewport::{self, Sight};
@@ -163,6 +164,7 @@ fn terrains(app: &App, editor: &MapEditor, sheet: &Sheet, look: &Look) -> Option
         let chip = row()
             .key(format!("terrain {at}"))
             .role("button")
+            .focusable(true)
             .label(format!("Draw with {}", it.name))
             .help(format!("Draw with {} (auto tiles)", it.name))
             .checked(is_taken)
@@ -208,6 +210,7 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
         let button = row()
             .key(format!("brush {at}"))
             .role("button")
+            .focusable(true)
             .label(name.clone())
             .help(name)
             .checked(is_taken)
@@ -231,7 +234,8 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
     if all.is_empty() {
         return None;
     }
-    let list = row().key("brush-list").w_full().px(6.0).pb(8.0).gap(2.0).flex_wrap().children(all);
+    let list =
+        roams(row().key("brush-list")).w_full().px(6.0).pb(8.0).gap(2.0).flex_wrap().children(all);
     let list = match app.map_art.brush_menu {
         None => list,
         Some((at, point)) => {

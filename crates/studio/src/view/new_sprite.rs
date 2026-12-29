@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::icons;
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// The sizes that are offered.
 const SIZES: [i32; 6] = [8, 16, 24, 32, 48, 64];
@@ -105,6 +106,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         let it = col()
             .key(name.clone())
             .role("radio")
+            .focusable(true)
             .label(name.clone())
             .checked(is_it)
             .grow(1.0)
@@ -124,8 +126,7 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
             });
         if is_it { look.raise(it, CONTROL) } else { it.hover(look.hover) }
     };
-    let sizes = row()
-        .key("sizes")
+    let sizes = roams(row().key("sizes"))
         .role("radiogroup")
         .label("Size")
         .w_full()

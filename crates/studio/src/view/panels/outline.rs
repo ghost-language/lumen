@@ -84,6 +84,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
         let eye = row()
             .key("eye")
             .role("button")
+            .focusable(true)
             .label(name)
             .help(name)
             .size(20.0, 20.0)

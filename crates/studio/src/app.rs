@@ -1329,6 +1329,22 @@ impl App {
 
     /// The keys that work everywhere.
     pub fn on_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
+        if self.hears(key, tx) {
+            return true;
+        }
+        // Whoever went to a button with Tab is back at the file with Escape, once that has nothing
+        // else to end.
+        let is_done = key.key == Key::Escape
+            && self.over.is_none()
+            && self.closing.is_none()
+            && tx.focused().is_some();
+        if is_done {
+            tx.blur();
+        }
+        is_done
+    }
+
+    fn hears(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
         if self.closing.is_some() {
             return false;

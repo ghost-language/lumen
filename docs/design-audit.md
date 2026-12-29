@@ -12,12 +12,13 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 
 ## First: it stops somebody, or can lose something
 
-- [ ] **1. Much can't be reached with the keyboard.** About 140 controls in the scenes can be pressed but not reached with Tab.
+- [x] **1. Much can't be reached with the keyboard.** About 140 controls in the scenes can be pressed but not reached with Tab.
   Most are in the editors: knobs, mutes, tabs and lamps of a song (`view/song/knob.rs`, `device.rs`), tools, colors,
   frames and layers of a sprite (`view/sprite/`), marks of a tile (`view/tiles.rs`), curves and menus of particles, and the
   providers, *Send*, model and mode in the chat. Tools have letters as shortcuts, the others have nothing. The files, tabs and
-  dialogs are fine.
-  *Do:* `.focusable(true)`, Return and Space to press, arrows for each `slider`, and a test that finds whatever has a role and no focus.
+  dialogs are fine. And in a sprite, a map and a song Tab itself was a shortcut, so it went nowhere.
+  *Do:* `.focusable(true)`, Space to press, as on a Mac (Return is for the main button), arrows for each `slider`, and a test that finds whatever has a role and no focus.
+  *Left:* what opens the hidden lines of a comparison in the chat is drawn by Rune, which has no keys for it.
   ([Focus](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection),
   [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
 - [x] **2. Grey text has too little contrast.** Apple wants 4.5:1. `muted` only promises 3.3 and `faint` 1.9 (`theme.rs`). *Lumen Dark*

@@ -41,6 +41,7 @@ use crate::windows::Beside;
 mod chat;
 mod docs;
 mod explorer;
+mod keyboard;
 mod large;
 mod maps;
 mod motion;
@@ -1933,9 +1934,14 @@ fn the_keys_take_tools_and_do_things() {
     assert!(!document(&window));
     type_key(&mut window, Key::Text("]".to_owned()));
     assert_eq!(window.state.art.tools.brush.size, 2);
-    // Tab hides the timeline, and a number typed into a field takes no tool.
+    // The timeline can be hidden, and a number typed into a field takes no tool.
     assert!(window.find("timeline").is_some());
-    type_key(&mut window, Key::Tab);
+    let key = KeyEvent {
+        key: Key::Command('j'),
+        mods: Mods { cmd: true, shift: true, ..Mods::default() },
+    };
+    window.key(key);
+    settle(&mut window);
     assert!(window.find("timeline").is_none());
     press(&mut window, "size");
     type_key(&mut window, Key::Text("5".to_owned()));

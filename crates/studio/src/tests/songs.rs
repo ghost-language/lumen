@@ -265,10 +265,10 @@ fn the_keys_play_and_are_silent_elsewhere() {
 
     type_key(&mut window, Key::Text(" ".into()));
     assert!(editor(&window).desk.player().is_playing());
-    type_key(&mut window, Key::Tab);
+    command(&mut window, 'j', true);
     assert!(window.state.song_art.lower == Lower::Instrument);
     press(&mut window, "track-1");
-    type_key(&mut window, Key::Tab);
+    command(&mut window, 'j', true);
 
     // Another file is seen, and nothing goes on behind it.
     let main = window.state.project.as_ref().unwrap().files[0].clone();

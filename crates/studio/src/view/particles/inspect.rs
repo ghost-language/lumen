@@ -12,6 +12,7 @@ use crate::icons;
 use crate::particles::{PLAYBACKS, ParticleEditor};
 use crate::parts::{line, sentence};
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 use crate::view::song::screen::arc;
 use crate::view::sprite::{FIELD, drop_down};
 
@@ -559,11 +560,13 @@ fn dial(settings: &Settings, look: &Look) -> El {
             ink,
         )
     };
-    el().key("direction-dial")
+    let it = el()
+        .key("direction-dial")
         .role("slider")
         .label("Direction")
         .help("Drag to set the direction. Hold Shift for steps of 15°.")
         .size(DIAL, DIAL)
+        .radius(DIAL / 2.0)
         .cursor(Cursor::Pointer)
         .shape_with(shape)
         .on_drag(|app: &mut App, drag: &mut Drag, tx: &mut Tx| {
@@ -580,5 +583,21 @@ fn dial(settings: &Settings, look: &Look) -> El {
                     it.settle();
                 }
             });
-        })
+        });
+    turns(it, |app, turn| {
+        app.change_particles(|it| {
+            let now = it.settings().direction.to_degrees().round();
+            let angle = match turn {
+                // On the screen it goes round with the clock, and up is less.
+                Turn::By(steps) => now - steps,
+                Turn::Other(steps) => ((now / 15.0).round() - steps) * 15.0,
+                Turn::Start => 0.0,
+                Turn::End => 180.0,
+                Turn::Reset => -90.0,
+            };
+            let angle = (angle + 180.0).rem_euclid(360.0) - 180.0;
+            it.pull("Direction", |it| it.direction = angle.to_radians());
+            it.settle();
+        });
+    })
 }

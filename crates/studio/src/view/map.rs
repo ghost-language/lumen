@@ -19,6 +19,7 @@ use crate::map_act::{MapAct, TOOLS};
 use crate::maps::{MapEditor, MapPopup};
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// The least room that the map needs. The tiles make way for it.
 const LEAST: f32 = 180.0;
@@ -71,8 +72,9 @@ pub fn page(
 
 /// The tools.
 fn strip(app: &App, look: &Look) -> El {
-    let mut strip = col()
-        .key("tools")
+    let here = TOOLS.iter().find(|it| it.0 == app.map_art.tools.tool);
+    let mut strip = roams(col().key("tools"))
+        .focus_group_active(here.map_or("", |it| it.1))
         .role("toolbar")
         .label("Tools")
         .w(WIDE)
@@ -93,6 +95,7 @@ fn strip(app: &App, look: &Look) -> El {
         let it = row()
             .key(*name)
             .role("button")
+            .focusable(true)
             .label(*name)
             .checked(is_taken)
             .help(*name)

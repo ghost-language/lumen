@@ -37,6 +37,8 @@ pub enum TextAct {
     NextProblem,
     LastProblem,
     Fix,
+    /// Opens the picker of the color at the caret, or of the next one in its line.
+    Color,
     Suggest,
     ShowCall,
     Explain,
@@ -91,6 +93,7 @@ pub const ALL: &[Row] = &[
     (NextProblem, "Next Problem", &icons::PROBLEM, "f8", ""),
     (LastProblem, "Previous Problem", &icons::PROBLEM, "shift+f8", ""),
     (Fix, "Quick Fix…", &icons::FIX, "mod+.", ""),
+    (Color, "Edit Color…", &icons::COLORS, "-", ""),
     (Suggest, "Trigger Suggest", &icons::HELP, "ctrl+space", ""),
     (ShowCall, "Trigger Parameter Hints", &icons::FUNCTION, "mod+shift+space", ""),
     (Explain, "Show Hover", &icons::HELP, "mod+shift+i", ""),
@@ -152,6 +155,7 @@ impl TextAct {
             }
             Back | Forth => app.can_go(self == Back),
             Fix | NextProblem | LastProblem => !editor.known().problems.is_empty(),
+            Color => app.settings.code.has_colors && editor.color_here().is_some(),
             _ => true,
         }
     }
@@ -166,6 +170,12 @@ impl TextAct {
             Next | Last => return app.step_found(self == Next, tx),
             GoToLine => return app.ask_for_line(tx),
             Fix => return app.begin_fixing(),
+            Color => {
+                if let Some(at) = app.text().and_then(crate::text::TextEditor::color_here) {
+                    app.press_swatch(at, tx);
+                }
+                return;
+            }
             Suggest => return app.suggest(Ask::Names),
             ShowCall => return app.suggest(Ask::Call),
             Explain => return app.suggest(Ask::Name),

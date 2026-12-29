@@ -20,6 +20,7 @@ use crate::parts::line;
 use crate::song::make::{self, Sort};
 use crate::song::{Lower, SongEditor, Turned};
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 pub use arrange::{HeldClip, LANE, tracks_key};
 use knob::knob;
 pub use roll::Held;
@@ -59,6 +60,7 @@ fn popup(app: &App, key: String, trigger: El) -> Menu {
 fn small_button(words: &str, label: &str, look: &Look) -> El {
     row()
         .role("button")
+        .focusable(true)
         .label(format!("{label}: {words}"))
         .help(label.to_owned())
         .h(20.0)
@@ -113,7 +115,9 @@ fn whole(editor: &SongEditor, look: &Look, accent: Color) -> El {
     let ticks = long * editor.song().speed() as f32;
     let part = if seen.is_playing { (seen.tick as f32 / ticks).min(1.0) } else { 0.0 };
     let ink = look.ink;
-    el().key("whole-sound")
+    let it = el()
+        .key("whole-sound")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Playhead")
         .w_full()
@@ -147,7 +151,19 @@ fn whole(editor: &SongEditor, look: &Look, accent: Color) -> El {
                     it.desk.play();
                 }
             });
-        })
+        });
+    turns(it, move |app, turn| {
+        app.change_song(|it| {
+            let now = it.desk.seen.tick as f32;
+            let to = match turn {
+                Turn::By(steps) => now + steps * ticks * 0.05,
+                Turn::Other(steps) => now + steps * ticks * 0.01,
+                Turn::Start | Turn::Reset => 0.0,
+                Turn::End => ticks,
+            };
+            it.go_to(f64::from(to.clamp(0.0, ticks)));
+        });
+    })
 }
 
 /// What is under the arrangement, with its two tabs.
@@ -159,6 +175,7 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut 
         let it = row()
             .key(name)
             .role("tab")
+            .focusable(true)
             .label(name)
             .checked(is_it)
             .h(24.0)
@@ -225,6 +242,7 @@ fn transport(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -
     let play = row()
         .key("play-song")
         .role("button")
+        .focusable(true)
         .label(name)
         .help(name)
         .help_keys(["Space"])
@@ -324,6 +342,7 @@ fn chip(name: &'static str, look: &Look) -> El {
     row()
         .key(name)
         .role("button")
+        .focusable(true)
         .label(name)
         .h(22.0)
         .px(7.5)

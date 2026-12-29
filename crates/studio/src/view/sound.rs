@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::icons;
 use crate::sound::Sound;
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 
 /// How wide a bar of the shape is, and what is between two.
 const BAR: f32 = 2.0;
@@ -36,6 +37,7 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
     };
     let shape = row()
         .key("shape")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Playback position")
         .w_full()
@@ -49,6 +51,17 @@ pub fn page(app: &App, sound: &Sound, look: &Look, cx: &Cx<App>) -> El {
                 sound.go_to(f64::from(drag.x / drag.w.max(1.0)));
             }
         });
+    let shape = turns(shape, |app, turn| {
+        if let Some(sound) = app.sound_mut() {
+            let now = sound.place() / sound.length().max(f64::MIN_POSITIVE);
+            sound.go_to(match turn {
+                Turn::By(steps) => now + f64::from(steps) * 0.05,
+                Turn::Other(steps) => now + f64::from(steps) * 0.01,
+                Turn::Start | Turn::Reset => 0.0,
+                Turn::End => 1.0,
+            });
+        }
+    });
     let buttons = row()
         .w_full()
         .gap(12.0)

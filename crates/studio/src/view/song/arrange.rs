@@ -23,6 +23,7 @@ use crate::song_act::SongAct;
 use crate::theme::*;
 use crate::timeline::Frame;
 use crate::view::field::field;
+use crate::view::keys::{Turn, turns};
 use crate::view::viewport::{self, Sight};
 
 /// How wide what a track is called is, how tall the bars over them are, and a lane.
@@ -124,7 +125,9 @@ fn head(app: &App, editor: &SongEditor, at: usize, look: &Look) -> El {
     };
     let it = row()
         .key(format!("track-{at}"))
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("button")
+        .focusable(true)
         .label(track.name.clone())
         .w_full()
         .h(LANE)
@@ -191,6 +194,7 @@ fn mute(is_muted: bool, at: usize, look: &Look) -> El {
     row()
         .key(format!("mute-{at}"))
         .role("switch")
+        .focusable(true)
         .label(label)
         .help(label)
         .checked(is_muted)
@@ -211,6 +215,7 @@ fn mute(is_muted: bool, at: usize, look: &Look) -> El {
 fn adds(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let trigger = row()
         .role("button")
+        .focusable(true)
         .label("Add Track")
         .w_full()
         .h(30.0)
@@ -263,6 +268,7 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
     let (edge, ink, amber) = (look.edge, look.ink, look.amber.ink);
     let ruler = el()
         .key("song-ruler")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Click to move the playhead. Shift-drag to set the loop")
         .grow(1.0)
@@ -311,6 +317,19 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
             });
         })
         .children(numbers);
+    let ruler = turns(ruler, |app, turn| {
+        app.change_song(|it| {
+            let now = it.desk.seen.tick as f32;
+            let (beat, end) = (BEAT as f32, it.song().length() as f32);
+            let to = match turn {
+                Turn::By(steps) => ((now / beat).round() + steps) * beat,
+                Turn::Other(steps) => ((now / BAR as f32).round() + steps) * BAR as f32,
+                Turn::Start | Turn::Reset => 0.0,
+                Turn::End => end,
+            };
+            it.go_to(f64::from(to.max(0.0)));
+        });
+    });
     viewport::listen(ruler, app, Sight::Clips)
 }
 

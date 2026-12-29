@@ -3,8 +3,8 @@
 
 use lumen::particles::{Stop, along, mix_colors};
 use rune::{
-    Color, Cursor, Drag, El, ImageFilter, LineCap, Phase, Pixels, PointerButton, Shape,
-    ShapeGradient, Tx, col, el, icon, row, text,
+    Color, Cursor, Drag, El, ImageFilter, Key, KeyEvent, LineCap, Phase, Pixels, PointerButton,
+    Shape, ShapeGradient, Tx, col, el, icon, row, text,
 };
 use rune_kit::{ColorPicker, Hsv, Placement, Popover};
 use studio_core::sprite::{color, hex};
@@ -132,6 +132,7 @@ fn swatch(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) 
     let trigger = row()
         .key("point-swatch")
         .role("button")
+        .focusable(true)
         .label("Color")
         .help("Color")
         .h(FIELD)
@@ -269,7 +270,9 @@ fn curve(editor: &ParticleEditor, look: &Look) -> El {
         }
     };
     let label = text(format!("{top:.0} px")).font(TINY).color(look.muted).absolute(SIDE, 0.0);
-    el().key("size-curve")
+    let it = el()
+        .key("size-curve")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Size over lifetime")
         .w_full()
@@ -306,7 +309,8 @@ fn curve(editor: &ParticleEditor, look: &Look) -> El {
                     it.settle();
                 }
             });
-        })
+        });
+    points(it, Point::Size)
 }
 
 /// What a press does: it takes the nearest point, deletes it, or adds one with two of them. Says
@@ -383,7 +387,9 @@ fn colors(editor: &ParticleEditor, look: &Look) -> El {
             shape
         }
     };
-    el().key("color-stops")
+    let it = el()
+        .key("color-stops")
+        .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
         .label("Color over lifetime")
         .w_full()
@@ -419,5 +425,58 @@ fn colors(editor: &ParticleEditor, look: &Look) -> El {
             if is_press {
                 app.particle_art.popup = Some(PICKER);
             }
-        })
+        });
+    points(it, Point::Color)
+}
+
+/// What the keys do to points: Left and Right go to the one beside it, or move it with Shift, Up
+/// and Down change a size, Return adds one after it, and Delete takes it away.
+fn points(it: El, point: fn(usize) -> Point) -> El {
+    it.focusable(true).on_key(move |app: &mut App, key: &KeyEvent, _: &mut Tx| {
+        if key.mods.cmd || key.mods.alt || key.mods.ctrl {
+            return false;
+        }
+        let Some(editor) = app.particles() else { return false };
+        let sizes = editor.sizes();
+        let places: Vec<f32> = match point(0) {
+            Point::Size(_) => sizes.iter().map(|it| it.at).collect(),
+            Point::Color(_) => editor.settings().colors.iter().map(|it| it.at).collect(),
+        };
+        // The first press of a key takes the first one, if one of the others is chosen.
+        let chosen = match (editor.point, point(0)) {
+            (Point::Size(at), Point::Size(_)) | (Point::Color(at), Point::Color(_)) => Some(at),
+            _ => None,
+        };
+        let at = chosen.unwrap_or(0).min(places.len().saturating_sub(1));
+        let Some(here) = places.get(at).copied() else { return false };
+        let beside = |by: isize| at.saturating_add_signed(by).min(places.len() - 1);
+        let step = if top_of(&sizes) <= 32.0 { 0.5 } else { 1.0 };
+        let is_size = matches!(point(0), Point::Size(_));
+        let by = match key.key {
+            Key::Left | Key::Down => -1,
+            Key::Right | Key::Up => 1,
+            Key::Enter | Key::Backspace | Key::Delete => 0,
+            _ => return false,
+        };
+        app.change_particles(|it| match key.key {
+            _ if chosen.is_none() => it.choose(point(at)),
+            Key::Left | Key::Right if key.mods.shift => {
+                it.move_point(here + by as f32 * 0.01);
+                it.settle();
+            }
+            Key::Left | Key::Right => it.choose(point(beside(by))),
+            Key::Up | Key::Down if is_size => {
+                it.set_size(sizes[at].value + by as f32 * step);
+                it.settle();
+            }
+            Key::Enter => {
+                let next = places.get(at + 1).copied().unwrap_or(1.0);
+                let between = f32::midpoint(here, next);
+                if is_size { it.add_size(between) } else { it.add_color(between) }
+            }
+            Key::Backspace | Key::Delete => it.delete_point(),
+            _ => {}
+        });
+        true
+    })
 }
