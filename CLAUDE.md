@@ -15,6 +15,8 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
 - `crates/lumen-cli` is the `lumen` program: the engine's command with `mcp` added. It has the tests that need the program.
 - `crates/studio` and `crates/studio-core` are Lumen Studio. `docs/plan.md` is its plan, with what was
   decided, the order to build in, and how far it is. Read it first, and keep it true.
+- `docs/design.md` has the design guidelines: Apple's, and what they mean here. Read it before you change anything that is seen,
+  and go through the list at its end when you are done. `docs/design-audit.md` has what doesn't follow them yet.
 - `docs/` has what people read, `examples/` games to look at and to test with.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.
@@ -157,6 +159,8 @@ what it has to look like.
 - `unsafe` is forbidden. Add no dependency without asking.
 - Affect UI is an inspiration and a paid kit: use none of its source, icons or logo. Don't
   improvise Wisp, Ghost's mascot: its drawings are in `resources/app/wisp`.
+- Lumen Studio follows Apple's Human Interface Guidelines on every system. What is different on purpose is in `docs/design.md`,
+  under *Where Lumen differs*. Whoever makes something different asks first.
 - Messages say "can't", and quote code in backticks.
 - Nothing is drawn over what somebody makes. Its buttons are in the toolbar.
 - What is in the toolbar stays where it is when a side opens or closes, on the way too. Each
