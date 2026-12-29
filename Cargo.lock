@@ -394,8 +394,8 @@ dependencies = [
 
 [[package]]
 name = "ghost-lang"
-version = "1.1.0"
-source = "git+https://github.com/ghost-language/ghost?rev=38a97fe2bbf8b2ac23fa0d954b11ed3b1a3d8740#38a97fe2bbf8b2ac23fa0d954b11ed3b1a3d8740"
+version = "1.1.1"
+source = "git+https://github.com/ghost-language/ghost?rev=2ad539ccd17ca23fbd3c6fc231719d4a5b1e88e5#2ad539ccd17ca23fbd3c6fc231719d4a5b1e88e5"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
