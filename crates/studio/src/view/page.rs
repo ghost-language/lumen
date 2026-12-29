@@ -1,22 +1,18 @@
 //! The page: the file that is open.
 
-use std::path::PathBuf;
+use rune::{Cx, El, col, el, row, text};
+use rune_kit::ScrollBar;
 
-use rune::{Cx, El, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ScrollBar};
-
-use super::panels::files::name_of;
 use super::toolbar::TALL;
 use super::{
     changes, code, docs, document, font, map, new_tab, particles, playing, preview, song, sound,
-    specimen, sprite, tabs, tiles,
+    specimen, splash, sprite, tabs, tiles,
 };
 use crate::app::App;
 use crate::commands::Command;
 use crate::files::Content;
-use crate::icons;
 use crate::kinds;
-use crate::parts::{at_once, line};
+use crate::parts::at_once;
 use crate::tabs::Shown;
 use crate::theme::*;
 
@@ -67,68 +63,7 @@ fn welcome(app: &App, look: &Look) -> El {
         let page = col().key("no-file").w_full().grow(1.0).min_h(0.0);
         return page.child(new_tab::page(app, look));
     }
-    let page = col().key("welcome").w_full().grow(1.0).center().pb(TALL);
-    let button = |command: Command, name: &str, variant| {
-        Button::new(name)
-            .icon(command.icon())
-            .variant(variant)
-            .on_press(move |app: &mut App, tx: &mut Tx| command.run(app, tx))
-            .build(&look.kit)
-            .key(name.to_owned())
-    };
-    let buttons = row()
-        .mt(20.0)
-        .gap(8.0)
-        .child(button(Command::New, "New Game", ButtonVariant::Contrast))
-        .child(button(Command::Open, "Open Game", ButtonVariant::Neutral));
-    let page = page
-        .child(look.hero(
-            &icons::LOGO,
-            ORANGE,
-            "Lumen Studio",
-            "Create a game or open an existing one.",
-        ))
-        .child(buttons);
-    let games = &app.settings.games;
-    if games.is_empty() {
-        return page;
-    }
-    let game = |game: &PathBuf| {
-        let place = game.parent().map_or_else(String::new, studio_core::shown);
-        let folder = game.clone();
-        row()
-            .key(game.display().to_string())
-            .role("button")
-            .label(name_of(game))
-            .w_full()
-            .h(52.0)
-            .px(14.0)
-            .gap(12.0)
-            .items_center()
-            .focusable(true)
-            .hover(look.hover)
-            .child(look.solid(&icons::GAME, PURPLE, 26.0))
-            .child(
-                col()
-                    .grow(1.0)
-                    .w(0.0)
-                    .child(line(&name_of(game), BODY, look.ink))
-                    .child(line(&place, SMALL, look.muted)),
-            )
-            .child(icon(&icons::RIGHT, 14.0).color(look.faint).a11y_hidden())
-            .on_press(move |app: &mut App| app.open_project(&folder))
-    };
-    page.child(
-        col()
-            .key("games")
-            .mt(32.0)
-            .w_full()
-            .max_w(420.0)
-            .px(20.0)
-            .gap(7.0)
-            .child(text("Recent").font(HEADING).color(look.muted).px(14.0))
-            .child(look.group(games.iter().take(4).map(game))),
-    )
+    splash::page(app, look)
 }
 
 fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {

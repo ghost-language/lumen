@@ -92,6 +92,8 @@ pub enum Command {
     Docs,
     /// Finds something in it.
     SearchDocs,
+    /// Shows what was seen when the app started.
+    Welcome,
     /// Makes a map.
     NewMap,
     /// Makes a sound, or a song.
@@ -153,7 +155,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 59] = [
+    const OWN: [Command; 60] = [
         Play,
         Stop,
         Save,
@@ -209,6 +211,7 @@ impl Command {
         Settings,
         Docs,
         SearchDocs,
+        Welcome,
         NewChat,
         AddToChat,
         ChatChanges,
@@ -260,7 +263,7 @@ impl Command {
             NewSong => "New Song…",
             NewParticles => "New Particles…",
             NewFont => "New Font…",
-            FromTiled | MarkTiles | Docs | SearchDocs | GoToFiles => self.title(),
+            FromTiled | MarkTiles | Docs | SearchDocs | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
             SplitRight | SplitDown | NextPage | LastPage | JoinPages => self.title(),
             Larger | Smaller | UsualSize => self.title(),
@@ -372,6 +375,7 @@ impl Command {
             OpenOutside => "Open in Default App",
             Docs => "Documentation",
             SearchDocs => "Search Documentation",
+            Welcome => "Welcome",
             GoToFiles => "Focus on Files",
             NewChat => "New Chat",
             AddToChat => "Add to Chat",
@@ -438,6 +442,7 @@ impl Command {
             Settings => &icons::SETTINGS,
             Docs => &icons::PAGE,
             SearchDocs => &icons::TEXT_SEARCH,
+            Welcome => &icons::LOGO,
             GoToFiles => &icons::LIST,
             NewChat => &icons::NEW_CHAT,
             AddToChat => &icons::CHAT,
@@ -496,7 +501,7 @@ impl Command {
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
-            NewChat | AddToChat | ChatChanges | ManageModels => &[],
+            Welcome | NewChat | AddToChat | ChatChanges | ManageModels => &[],
             ResetPanels
             | Command::Panel(_)
             | TakeOut(_)
@@ -616,6 +621,8 @@ impl Command {
             AddToChat => app.open_for_chat().is_some(),
             ChatChanges => app.chatting.talk().is_some_and(|it| !it.changes.is_empty()),
             ManageModels => true,
+            // Without a game it is what is seen.
+            Welcome => app.project.is_some(),
             Command::Panel(panel) => app.has(panel),
             TakeOut(panel) => app.has(panel) && app.home(panel).is_none(),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
@@ -714,6 +721,7 @@ impl Command {
             Settings => app.show_over(Some(Over::Settings), tx),
             Docs => app.show_docs(tx),
             SearchDocs => app.search_docs("", tx),
+            Welcome => app.show_over(Some(Over::Splash), tx),
             GoToFiles => app.go_to_files(tx),
         }
     }

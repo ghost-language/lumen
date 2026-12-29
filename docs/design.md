@@ -96,6 +96,15 @@ Apple: [Windows](https://developer.apple.com/design/human-interface-guidelines/w
 - Each side can be hidden, and shown again, from the toolbar, the menu bar and with a key.
 - Nothing important is at the bottom of a sidebar or a window. The bar there only tells.
 
+## Starting
+
+Apple: [Launching](https://developer.apple.com/design/human-interface-guidelines/launching)
+
+- The app starts at once, with the game and the files as they were left.
+- The welcome screen comes after that, over the game, and never makes anybody wait: Escape, a click beside it or any shortcut
+  goes on. It isn't shown when a game, a file or a package was opened, and can be turned off where it is seen.
+- It has a picture, the version, the last games and where to begin. No news, no tips, and nothing to agree to.
+
 ## Dialogs
 
 Apple: [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts),

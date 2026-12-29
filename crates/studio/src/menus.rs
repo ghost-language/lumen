@@ -149,7 +149,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
         }
         _ => {}
     }
-    all.push(("Help", acts(&[Docs, SearchDocs])));
+    all.push(("Help", acts(&[Welcome, Docs, SearchDocs])));
     all
 }
 

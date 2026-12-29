@@ -13,6 +13,10 @@ cargo run -- examples/60_rpg
 A game is any folder with a `main.gs` in it. Without a folder, the last game opens. The first build
 takes a few minutes.
 
+Over the last game is the welcome screen, with the games you worked on, a new one, and where to start reading. Press Escape or
+click beside it to go on. *Help ▸ Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings ▸
+General*.
+
 ## Keyboard shortcuts
 
 On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.

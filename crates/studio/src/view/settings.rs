@@ -112,7 +112,7 @@ impl Page {
     fn words(self) -> &'static str {
         match self {
             Page::General => {
-                "startup reopen last game auto save confirm delete trash files group folder type"
+                "startup reopen last game welcome screen splash auto save confirm delete trash files group folder type"
             }
             Page::Appearance => {
                 "theme color system light dark app icon wisp ghost dock interface font letters"
@@ -381,8 +381,13 @@ fn general(app: &App, look: &Look) -> Vec<El> {
             })
             .build(&look.kit);
     let last = setting(starts, "Opens the game you worked on last.", look, last);
+    let greets = "Show welcome screen";
+    let greeting = switch(greets, !app.settings.hides_splash, look, |app| {
+        app.settings.hides_splash = !app.settings.hides_splash;
+    });
+    let greeting = setting(greets, "Recent games and where to start.", look, greeting);
     vec![
-        part("Startup", look, look.group([last])),
+        part("Startup", look, look.group([last, greeting])),
         part(
             "Files",
             look,

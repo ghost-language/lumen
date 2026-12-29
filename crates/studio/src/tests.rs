@@ -50,6 +50,7 @@ mod pixel_fonts;
 mod scrolling;
 mod songs;
 mod specimens;
+mod splash;
 #[cfg(unix)]
 mod terminal;
 mod texts;
