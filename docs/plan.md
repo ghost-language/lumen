@@ -351,6 +351,7 @@ Nothing is added to the engine that is only for the editor.
 | A game that sends its pictures to the editor and hears of the keys and the mouse from there. | The game inside the editor | **Built** |
 | `Particles`, which Lumen moves itself and draws in one batch. Its editor shows them live, with a curve for size and a gradient for color over their life, and stores them in a `.particles` file. Turbulence, trails, and other particles where one ends. | Fire, smoke, sparks, fireworks, and sprites as particles. | **Built** |
 | Reading a `.font`, which is JSON with a picture of each character. Lumen makes a TrueType of it and reads that as any other, so a text looks the same in every program. | Fonts that are drawn in the editor | **Built** |
+| Finding the way over a map, done by Lumen itself and not by each game in Ghost. In a battle of `70_rts` it was the largest part of the time that the game's own code takes. | Units and enemies that go around what is in their way | Agreed to |
 
 ## 7. What is taken from Defold
 

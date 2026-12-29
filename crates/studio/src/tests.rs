@@ -2,6 +2,8 @@
 
 use std::fs;
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ghost_lang::host::Value;
@@ -2142,14 +2144,20 @@ fn a_build_is_stopped_and_goes_on_without_its_window() {
     let game = Game::new("build-stopped");
     let (mut window, builds) = build_window(&game);
     let before = fs::read_dir(&builds).unwrap().count();
+    // The thread says how far it is before it asks whether to go on, and is held there until it was
+    // told to stop. It would be done with such a small game now and then.
+    let gate = Arc::new(Mutex::new(()));
+    let closed = gate.lock().unwrap();
+    let waits = Arc::clone(&gate);
     window.update(|app, _| {
+        app.set_up(Arc::new(move || drop(waits.lock())));
         app.build_game();
-        // It is told before it can have come far.
         app.stop_build();
         // Closing the window forgets nothing that still runs.
         app.end_build();
         assert!(app.building.is_some());
     });
+    drop(closed);
     wait_until(&mut window, "the build stops", is_built);
     let building = window.state.building.as_ref().unwrap();
     assert!(building.last.is_none() && building.problem.is_none());
