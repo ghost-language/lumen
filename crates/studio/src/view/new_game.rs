@@ -88,18 +88,7 @@ pub fn new_game(app: &App, look: &Look, layer: &mut Vec<El>) {
         .fit()
         .width(480.0)
         .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
-        .child(
-            col()
-                .w_full()
-                .px(24.0)
-                .pt(28.0)
-                .pb(20.0)
-                .gap(20.0)
-                .child(hero)
-                .child(fields)
-                .child(starts)
-                .child(foot),
-        )
+        .child(look.asking(col().w_full().gap(20.0).child(hero).child(fields).child(starts), foot))
         .build(&look.kit, layer);
 }
 

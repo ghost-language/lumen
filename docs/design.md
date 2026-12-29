@@ -76,6 +76,8 @@ Apple: [Gestures](https://developer.apple.com/design/human-interface-guidelines/
   | Keyboard | ⌘+, ⌘−, ⌘0, ⌥⌘0 | Space and drag, or the arrow keys |
 
 - A gesture is never the only way to do something.
+- **Everything still works at 200 %.** The interface grows with the size in the settings or the system's, and the window
+  then has room for as little as 640 × 420 points.
 - **What can be pressed is at least 20 × 20 points**, and 28 × 28 if there is room. A small mark can have a larger area
   around it that is pressed.
 - The pointer says what a press will do: a hand to pan, arrows to resize, a bar for text.

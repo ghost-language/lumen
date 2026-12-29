@@ -125,15 +125,14 @@ impl Making<'_> {
             .width(480.0)
             .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
             .child(
-                col()
-                    .w_full()
-                    .px(24.0)
-                    .pt(28.0)
-                    .pb(20.0)
-                    .gap(20.0)
-                    .child(look.hero(self.image, self.colors, self.title, self.about))
-                    .child(look.group(fields))
-                    .child(foot),
+                look.asking(
+                    col()
+                        .w_full()
+                        .gap(20.0)
+                        .child(look.hero(self.image, self.colors, self.title, self.about))
+                        .child(look.group(fields)),
+                    foot,
+                ),
             )
             .build(&look.kit, layer);
     }

@@ -17,7 +17,7 @@ use rune_kit::{
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
 use studio_core::terminal::{Shape as Cursor, own_shell};
-use studio_core::{Coding, Letters, shown};
+use studio_core::{Coding, INTERFACE_SIZES, Letters, shown};
 
 use crate::app::App;
 use crate::app_icon::{self, AppIcon};
@@ -117,7 +117,7 @@ impl Page {
                 "startup reopen last game welcome screen splash auto save files group folder type"
             }
             Page::Appearance => {
-                "theme color system light dark app icon wisp ghost dock interface font letters"
+                "theme color system light dark app icon wisp ghost dock interface size scale zoom larger text font letters"
             }
             Page::Shortcuts => "keyboard keys commands mouse trackpad zoom pan scroll",
             Page::Editor => {
@@ -207,6 +207,11 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
     layer.append(&mut over);
 }
 
+/// How wide a group is on a page: less where the window is small, or the interface large.
+fn room(app: &App) -> f32 {
+    SIZE[0].min(app.width.get() - 40.0) - SIDE - 2.0 * MARGIN
+}
+
 /// The name of the page, with what goes back to the one before.
 fn header(app: &App, look: &Look) -> El {
     let turn = |key, image, label: &str, is_back: bool, can: bool| {
@@ -288,7 +293,15 @@ fn sidebar(app: &App, look: &Look) -> El {
         .fill(look.shell)
         .border(1.0, look.line)
         .child(search)
-        .child(list);
+        .child(
+            col()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default())
+                .child(list)
+                .scroll_bar_styled(look.bar()),
+        );
     el().w(SIDE).h_full().padding(8.0).pr(0.0).child(card)
 }
 
@@ -407,7 +420,7 @@ fn appearance(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
         .w_full()
         .px(14.0)
         .py(16.0)
-        .gap(18.0)
+        .gap(if room(app) < 480.0 { 8.0 } else { 18.0 })
         .justify_center()
         .children(sides);
     let is_dark = app.sees_dark.unwrap_or(look.is_dark);
@@ -417,8 +430,15 @@ fn appearance(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
         .fit()
         .on_pick(|app: &mut App, at, _| app.sees_dark = Some(at == 1))
         .build(&look.kit);
+    let size = setting(
+        "Interface size",
+        "Makes everything in the window larger, if there is room.",
+        look,
+        interface_size(app, look),
+    );
     let mut parts = vec![
         look.group([sides]),
+        look.group([size]),
         part_with("Color theme", look, half, look.group([themes(app, is_dark, look)])),
         part("Interface font", look, look.group(of_font(Use::Interface, app, look, over))),
     ];
@@ -485,6 +505,35 @@ const HOVER: &str = if cfg!(target_os = "macos") {
 } else {
     "When off, hold Ctrl while you point at a name."
 };
+
+/// How large the interface is, with what makes it smaller and larger.
+fn interface_size(app: &App, look: &Look) -> El {
+    let size = (app.interface.get() * 100.0).round() as u16;
+    let at = INTERFACE_SIZES.iter().position(|it| *it == size).unwrap_or(0);
+    let step = |to: Option<usize>, image, label: &str| {
+        let to = to.and_then(|at| INTERFACE_SIZES.get(at)).copied();
+        look.icon_button("step", image, label, move |app: &mut App, _: &mut Tx| {
+            app.settings.interface_size = to;
+            app.keep_settings();
+        })
+        .key(label.to_owned())
+        .disabled(to.is_none())
+    };
+    let words = text(format!("{size}%")).font(BODY).color(look.ink);
+    let own = app.settings.interface_size.map(|_| {
+        button("Use System Size", ButtonVariant::Ghost, look, |app, _| {
+            app.settings.interface_size = None;
+            app.keep_settings();
+        })
+    });
+    row()
+        .gap(4.0)
+        .items_center()
+        .children(own)
+        .child(step(at.checked_sub(1), &icons::MINUS, "Smaller interface"))
+        .child(row().w(44.0).center().child(words))
+        .child(step(Some(at + 1), &icons::PLUS, "Larger interface"))
+}
 
 /// How many spaces a level of indentation is, with what makes it less and more.
 fn tab_size(app: &App, look: &Look) -> El {
@@ -848,11 +897,11 @@ fn sample(it: Use, app: &App, look: &Look) -> El {
         }
         Use::Code => {
             let lines = [
-                "// It opens with the key that is in the cellar.",
+                "// It opens with the key from the cellar.",
                 "let door = new Door(12, \"north\");",
                 "if (key != null) { door.open(key); }",
             ];
-            block.children(lines.map(|words| code(words, look)))
+            block.clip_x().children(lines.map(|words| code(words, look)))
         }
         Use::Output => {
             let lines = [("Loaded 6 sounds", look.prose), ("Loaded the world", look.prose)];
@@ -995,8 +1044,8 @@ fn family(it: Use, name: Option<&'static str>, at: usize, app: &App, look: &Look
 /// The themes to choose from for the light or for the dark.
 fn themes(app: &App, is_dark: bool, look: &Look) -> El {
     /// How many are beside each other.
-    const ACROSS: usize = 4;
     const PICTURE: [f32; 2] = [102.0, 64.0];
+    let across = ((room(app) - 12.0) / (PICTURE[0] + 14.0)).floor().clamp(1.0, 4.0) as usize;
     let chosen = app.theme_of(is_dark);
     let of = |theme: &'static Theme| {
         let inside = el().size(PICTURE[0], PICTURE[1]).child(window(PICTURE, &Look::sample(theme)));
@@ -1006,7 +1055,11 @@ fn themes(app: &App, is_dark: bool, look: &Look) -> El {
             .on_press(move |app: &mut App, _: &mut Tx| app.choose_theme(theme))
     };
     let all: Vec<_> = Theme::half(is_dark).collect();
-    let rows = all.chunks(ACROSS).map(|some| row().w_full().children(some.iter().map(|it| of(it))));
+    // A row that isn't full keeps its columns under those above.
+    let gaps = |some: &[_]| (some.len()..across).map(|_| el().grow(1.0).w(0.0));
+    let rows = all
+        .chunks(across)
+        .map(|some| row().w_full().children(some.iter().map(|it| of(it))).children(gaps(some)));
     col()
         .key(if is_dark { "dark themes" } else { "light themes" })
         .role("radiogroup")
@@ -1020,16 +1073,16 @@ fn themes(app: &App, is_dark: bool, look: &Look) -> El {
 
 /// Light, dark or what the system is, as a small picture of the window.
 fn side(app: &App, name: &'static str, is_dark: Option<bool>, look: &Look) -> El {
-    const PICTURE: [f32; 2] = [132.0, 84.0];
+    let picture = if room(app) < 480.0 { [96.0, 62.0] } else { [132.0, 84.0] };
     let is_chosen = app.settings.is_dark == is_dark;
-    let [wide, tall] = PICTURE;
+    let [wide, tall] = picture;
     let of = |is_dark| Look::sample(app.theme_of(is_dark));
     let inside = match is_dark {
-        Some(is_dark) => el().size(wide, tall).child(window(PICTURE, &of(is_dark))),
+        Some(is_dark) => el().size(wide, tall).child(window(picture, &of(is_dark))),
         // One half of each.
         None => {
             let half = |is_dark: bool, left: f32| {
-                let whole = window(PICTURE, &of(is_dark)).absolute(-left, 0.0);
+                let whole = window(picture, &of(is_dark)).absolute(-left, 0.0);
                 el().size(wide / 2.0, tall).clip_x().child(whole).absolute(left, 0.0)
             };
             el().size(wide, tall).child(half(false, 0.0)).child(half(true, wide / 2.0))

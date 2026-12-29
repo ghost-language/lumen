@@ -133,6 +133,8 @@ what it has to look like.
   others. A page is open in a tab like a file, as `docs:` and its place.
 - `view/document.rs` sets a page of Markdown, in the manner of Tailwind's typography.
   `pictures.rs` has the pictures in it.
+- `Zoom` in `view/mod.rs` is how large the interface is drawn, as the settings or the system say. Everything else is in points
+  that know nothing of it.
 - `theme.rs` has every colour, letter size and radius, taken from Lumen's error window. It
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
   but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.

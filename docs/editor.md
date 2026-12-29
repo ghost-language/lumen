@@ -167,6 +167,12 @@ Code uses the colors that the authors of each theme published. Some colors of th
 that text stays readable. With *Increase Contrast* (or a contrast theme) turned on in your system, text and lines are stronger in
 every theme, and so is code.
 
+### Interface size
+
+*Settings → Appearance → Interface size* makes everything in the window larger, up to 200%: text, buttons, pictures and
+panels. Until you change it, it follows the text size that Windows or Linux is set to, and *Use System Size* goes back to
+that. In a small window things only grow as far as there is room for them, so make the window larger if nothing happens.
+
 ### App icon
 
 Choose another icon for Lumen Studio in *Settings → Appearance*: the sun of Lumen, or Wisp, Ghost's mascot. On a Mac it changes in the Dock at once, and the

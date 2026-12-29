@@ -151,6 +151,9 @@ pub struct App {
     pub before_game: Option<Panel>,
     /// How large the window was when it was drawn last, and whether it was dark.
     pub width: Cell<f32>,
+    /// How many times as large as usual the window is drawn, and how large it should be.
+    pub zoom: Cell<view::Zoom>,
+    pub interface: Cell<f32>,
     pub height: Cell<f32>,
     pub theme: Cell<&'static Theme>,
     /// How its sides were then.
@@ -329,6 +332,8 @@ impl App {
             is_output_open: false,
             output: output.size,
             width: Cell::new(f32::INFINITY),
+            zoom: Cell::default(),
+            interface: Cell::new(1.0),
             height: Cell::new(f32::INFINITY),
             theme: Cell::new(Theme::named(None, false)),
             sides: RefCell::default(),

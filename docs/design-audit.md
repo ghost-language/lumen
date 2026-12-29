@@ -29,7 +29,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 - [x] **3. *Increase Contrast* does nothing.** The picture with it is the same to the last pixel. Rune says when it is on
   (`system_increased_contrast()`), and nothing asks.
   *Do:* with it, 7:1 for `soft` and `muted`, and lines that can be seen well.
-- [ ] **4. The interface can't be made larger.** Only code can. The size of text that Windows and Linux are set to does nothing either. macOS has
+- [x] **4. The interface can't be made larger.** Only code can. The size of text that Windows and Linux are set to does nothing either. macOS has
   no such setting for apps, so it needs one here.
   *Do:* a size for the interface under *Appearance*, up to 200 %, which begins as what the system says.
   ([Typography](https://developer.apple.com/design/human-interface-guidelines/typography))

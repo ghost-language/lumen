@@ -147,6 +147,9 @@ impl Coding {
     }
 }
 
+/// How large the interface can be, in percent.
+pub const INTERFACE_SIZES: [u16; 7] = [100, 110, 125, 140, 160, 180, 200];
+
 /// Everything that is remembered.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
@@ -158,6 +161,8 @@ pub struct Settings {
     pub dark_theme: Option<String>,
     /// What the icon of the app is called, if it isn't the one that it comes with.
     pub app_icon: Option<String>,
+    /// How large the interface is, in percent, if it isn't as large as the system says.
+    pub interface_size: Option<u16>,
     /// Whether files are listed by type.
     pub is_by_type: bool,
     /// The letters of the interface, of which only the font can be another.
@@ -257,6 +262,10 @@ impl Settings {
                 "theme" => settings.is_dark = Some(value == "dark"),
                 "light-theme" => settings.light_theme = Some(value.to_owned()),
                 "dark-theme" => settings.dark_theme = Some(value.to_owned()),
+                "interface-size" => {
+                    let size = value.parse().ok().filter(|it| INTERFACE_SIZES.contains(it));
+                    settings.interface_size = size;
+                }
                 "app-icon" => settings.app_icon = Some(value.to_owned()),
                 "group-files" => settings.is_by_type = value == "type",
                 "code-tab-size" => {
@@ -348,6 +357,9 @@ impl Settings {
             if let Some(theme) = theme {
                 add(name, theme);
             }
+        }
+        if let Some(size) = self.interface_size {
+            add("interface-size", &size.to_string());
         }
         if let Some(icon) = &self.app_icon {
             add("app-icon", icon);
@@ -503,6 +515,7 @@ mod tests {
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),
             app_icon: Some("Pixel".to_owned()),
+            interface_size: Some(125),
             is_by_type: true,
             code_letters: Letters {
                 family: Some("A Font".to_owned()),

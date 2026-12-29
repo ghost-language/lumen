@@ -851,6 +851,44 @@ fn a_color_theme_is_seen_before_it_is_chosen() {
 }
 
 #[test]
+fn the_interface_is_as_large_as_somebody_wants() {
+    let game = Game::new("interface-size");
+    let mut window = window(Some(&game));
+    let wide = window.state.width.get();
+    let shown = |window: &Runtime<App>| {
+        assert!((window.zoom() - window.state.zoom.get().asked).abs() < 0.001);
+        (window.state.interface.get(), window.zoom())
+    };
+    assert_eq!(shown(&window), (1.0, 1.0));
+    // It begins as the system says, with the nearest size that there is.
+    window.set_system_text_scale(1.22);
+    settle(&mut window);
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.25, 1.25), None));
+    assert!((window.state.width.get() - wide / 1.25).abs() < 0.5);
+
+    type_key(&mut window, Key::Command(','));
+    press(&mut window, &Page::Appearance.key());
+    press(&mut window, "Smaller interface");
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.1, 1.1), Some(110)));
+    press(&mut window, "Use System Size");
+    assert_eq!((shown(&window), window.state.settings.interface_size), ((1.25, 1.25), None));
+
+    // Everything still has its room in a window that is too small for that.
+    window.update(|app, _| app.settings.interface_size = Some(200));
+    settle(&mut window);
+    let (large, zoom) = shown(&window);
+    let (wide_now, tall_now) = (window.state.width.get(), window.state.height.get());
+    assert!(large == 2.0 && zoom < 2.0 && zoom > 1.0, "{zoom}");
+    assert!(wide_now >= view::LEAST.0 - 0.5 && tall_now >= view::LEAST.1 - 0.5);
+    // It is the same at every drawing, and on another screen.
+    for scale in [1.0, 2.0, 1.5] {
+        window.set_viewport(window.window_viewport(), scale);
+        (0..5).for_each(|_| settle(&mut window));
+        assert_eq!(shown(&window), (large, zoom));
+    }
+}
+
+#[test]
 fn each_half_has_a_theme_in_the_settings() {
     let mut window = window_with(Settings::default(), None, None);
     type_key(&mut window, Key::Command(','));
