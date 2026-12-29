@@ -49,7 +49,7 @@ pub mod viewport;
 
 use std::rc::Rc;
 
-use rune::{Color, Cx, El, Key, KeyEvent, col, el, row};
+use rune::{Chrome, Color, Cx, El, Key, KeyEvent, col, el, row};
 use rune_kit::shell::{PaneMotion, SplitView};
 use rune_kit::{Kit, Palette};
 
@@ -71,6 +71,16 @@ pub use playing::window as play_window;
 
 /// The smallest that the window can be made, and the least room that there is in it.
 pub const LEAST: (f32, f32) = (640.0, 420.0);
+
+/// What the system draws of a window whose page goes up to its edge.
+pub fn chrome() -> Chrome {
+    Chrome {
+        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
+        full_size_content: cfg!(target_os = "macos"),
+        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
+        drag_regions: true,
+    }
+}
 
 /// How many times as large as usual the window is drawn.
 #[derive(Clone, Copy, Default)]
@@ -123,7 +133,9 @@ fn look_of(app: &App, cx: &mut Cx<App>) -> Rc<Look> {
     let letters = [Use::Code, Use::Output, Use::Terminal].map(|it| it.style(&app.settings));
     let is_dark = app.settings.is_dark.unwrap_or_else(|| cx.system_dark());
     let theme = app.tried_theme().unwrap_or_else(|| app.theme_of(is_dark));
-    Look::with(theme, cx.system_increased_contrast(), letters)
+    let look = Look::with(theme, cx.system_increased_contrast(), letters);
+    app.theme.set(look.theme);
+    look
 }
 
 /// The whole window.
@@ -132,7 +144,6 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
     // not the file that was pressed to open it.
     cx.keyboard_focus_only();
     let look = look_of(app, cx);
-    app.theme.set(look.theme);
     let (wide, tall) = (cx.window_width(), cx.window_height());
     app.width.set(wide);
     app.height.set(tall);
@@ -204,7 +215,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         .w_full()
         .h_full()
         .child(whole)
-        .children(toolbar::name(app, &look))
+        .child(toolbar::name(app, &look, &mut layer))
         .child(toolbar::sidebar_button(app, &look, cx))
         .children(menus::drawn(app, &look, &mut layer))
         .child(suggesting::layer())
@@ -220,10 +231,11 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
         Some(Over::NewFont) => new_font::new_font(app, &look, &mut layer),
         Some(Over::NewSprite) => new_sprite::new_sprite(app, &look, &mut layer, false),
         Some(Over::NewTiles) => new_sprite::new_sprite(app, &look, &mut layer, true),
-        Some(Over::Provider) => provider::provider(app, &look, &mut layer),
-        Some(Over::Settings) => settings::settings(app, &look, &mut layer),
+        Some(Over::Provider) if app.chatting.is_adding(false) => {
+            provider::provider(app, &look, &mut layer);
+        }
         Some(Over::Splash) => splash::splash(app, &look, &mut layer),
-        None => {}
+        Some(Over::Provider) | None => {}
     }
     new_sprite::closing(app, &look, &mut layer);
     rune_kit::root(body, layer)

@@ -65,7 +65,7 @@ mod view;
 mod windows;
 
 use app::App;
-use rune::{AppSpec, Chrome};
+use rune::AppSpec;
 
 /// What the app looks like in the Dock and in the taskbar: the logo, in the colour of the text, on
 /// a dark tile. Both were drawn from `lumen.svg`. On a Mac an icon has room around it, as
@@ -98,24 +98,23 @@ fn main() {
         scenes: app::SCENES,
         ..AppSpec::new("Lumen Studio", (1200.0, 760.0), App::start, view::window)
     };
-    let chrome = Chrome {
-        // Only a Mac draws its buttons over the sidebar, and only there is room left for them.
-        full_size_content: cfg!(target_os = "macos"),
-        traffic_lights: cfg!(target_os = "macos").then_some((14.0, 11.0)),
-        drag_regions: true,
-    };
     let settings = studio_core::Settings::place().map(|it| studio_core::Settings::read(&it));
-    let chosen = app_icon::chosen(&settings.unwrap_or_default());
+    let settings = settings.unwrap_or_default();
+    let chosen = app_icon::chosen(&settings);
     if !chosen.is_standard() {
         chosen.show();
     } else if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }
     let app = rune::App::new(spec)
-        .chrome(chrome)
+        .chrome(view::chrome())
         .on_modifiers(App::hold)
         .on_field_menu(App::ask_field_menu)
         .on_ime(App::compose_in_terminal)
+        .on_placement(|app, to, _| {
+            app.has_moved(None, to);
+            false
+        })
         // What is opened with the app in the Finder.
         .on_open_files(App::open_dropped)
         .on_focus(|app, has_focus, _| {
@@ -128,6 +127,10 @@ fn main() {
             // The windows beside this one are nothing without it.
             tx.quit();
         });
+    let app = match windows::last_place(&settings) {
+        Some(place) => app.window_placement(place),
+        None => app.centered(),
+    };
     // Elsewhere there is no place for one that isn't in the window.
     if cfg!(target_os = "macos") {
         menus::use_bar(app.handle());

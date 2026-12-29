@@ -89,7 +89,9 @@ what it has to look like.
   drawing apart. If Ghost draws them another way (`render/drawn.rs` there), look here.
   `view/report.rs` draws one, and `report.txt` and `problems.txt` are real ones, for pictures and
   tests, with `^` for the letter that begins a colour.
-- `view/settings.rs` has a page for each thing. A new setting is a field of `Settings` in
+- `windows.rs` has the windows beside the main one: a build, the settings, the game, and panels that were taken out. It also
+  has the system know what the main window shows and where it was.
+- `view/settings.rs` has a page for each thing, in a window that `App::open_settings` opens. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.

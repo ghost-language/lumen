@@ -85,7 +85,8 @@ fn something_is_found_in_the_documentation() {
 fn every_page_is_in_the_list_and_can_be_seen() {
     let game = Game::new("docs-all");
     let mut window = window(Some(&game));
-    press(&mut window, "docs");
+    window.update(|app, tx| Command::Docs.run(app, tx));
+    settle(&mut window);
     assert_eq!(reading(&window), ("Documentation".to_owned(), None));
     press(&mut window, "lumen/guides/first-game.md");
     assert_eq!(reading(&window).0, "Your first game");

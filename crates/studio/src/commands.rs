@@ -558,6 +558,7 @@ impl Command {
         let is_done_at_once = matches!(
             self,
             Play | Stop
+                | Settings
                 | Save
                 | SaveAll
                 | Keep
@@ -737,7 +738,7 @@ impl Command {
                 }
             }
             Themes => app.show_over(Some(Over::Themes), tx),
-            Settings => app.show_over(Some(Over::Settings), tx),
+            Settings => app.open_settings(None, tx),
             Docs => app.show_docs(tx),
             SearchDocs => app.search_docs("", tx),
             Welcome => app.show_over(Some(Over::Splash), tx),

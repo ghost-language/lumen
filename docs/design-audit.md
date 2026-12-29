@@ -62,7 +62,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   show the source and the bottom panel.
   *Do:* add ⌥Escape for suggestions, as Xcode has, give ⌘E and ⌘J their own meaning in code, and find others for the two.
   ([Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards))
-- [ ] **13. Settings are a dialog over the window.** On a Mac they are a window of their own, named after its page, so a change can be seen
+- [x] **13. Settings are a dialog over the window.** On a Mac they are a window of their own, named after its page, so a change can be seen
   beside them. Now the window behind is dimmed, also while a theme is chosen. The page seen last is there again until the app ends.
   *Do:* a window, as panels can have already (`windows.rs`), and remember the page.
   ([Settings](https://developer.apple.com/design/human-interface-guidelines/settings))
@@ -70,14 +70,14 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   *Files* and a command in *View* change it for good with one press, and after that the app doesn't follow the system.
   *Do:* take away the button and the command, and keep the choice under *Appearance*, next to the themes.
   ([Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode))
-- [ ] **15. What matters is at the bottom of a sidebar.** The game, the documentation and the settings are at the lower edge of *Files*, and are gone with
+- [x] **15. What matters is at the bottom of a sidebar.** The game, the documentation and the settings are at the lower edge of *Files*, and are gone with
   it when that panel is closed or moved.
   *Do:* the game at the top, as its name in the toolbar. The other two are in the menu bar.
   ([Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars))
-- [ ] **16. The system doesn't know the window.** It is always called *Lumen Studio*, in the *Window* menu, Mission Control and for VoiceOver, while the title that is drawn is right.
+- [x] **16. The system doesn't know the window.** It is always called *Lumen Studio*, in the *Window* menu, Mission Control and for VoiceOver, while the title that is drawn is right.
   No unsaved dot in the close button, no file to drag from the title. Rune has `set_title`, `set_document_edited` and `set_represented_file`.
   ([Windows](https://developer.apple.com/design/human-interface-guidelines/windows))
-- [ ] **17. The main window forgets its place.** Its size and position aren't kept. Those of panels in windows of their own are.
+- [x] **17. The main window forgets its place.** Its size and position aren't kept. Those of panels in windows of their own are.
   ([Launching](https://developer.apple.com/design/human-interface-guidelines/launching))
 - [ ] **18. A window in the back looks like the one in front**, but for its three buttons.
   *Do:* a quieter toolbar and selection, with `window_focused()`.

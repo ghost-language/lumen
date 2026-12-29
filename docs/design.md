@@ -144,6 +144,7 @@ Apple: [Settings](https://developer.apple.com/design/human-interface-guidelines/
 - What is about the thing in front of somebody belongs there, not in the settings.
 - What the system has a setting for, the app follows.
 - A setting works at once, without *Apply* or *Save*. Its name is in sentence case and says what is so when it is on.
+- They are a window of their own beside the main one, so that a change is seen at once. On a Mac its title is the name of its page.
 - *Settings…* is in the app menu, with ⌘,. The page that was seen last opens again.
 
 ## Controls

@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 
 use ghost_lang::host::Value;
 use rune::{
-    Env, Key, KeyEvent, MagnifyEvent, Mods, PhysicalInput, PhysicalKeyCode, Runtime, WheelEvent,
+    Cx, El, Env, Key, KeyEvent, MagnifyEvent, Mods, PhysicalInput, PhysicalKeyCode, Runtime,
+    WheelEvent, WindowPlacement,
 };
 use rune_codecs::png;
 use rune_kit::syntax::Syntax;
@@ -36,7 +37,7 @@ use crate::view;
 #[cfg(unix)]
 use crate::view::panels::output;
 use crate::view::settings::Page;
-use crate::windows::Beside;
+use crate::windows::{Beside, last_place};
 
 mod chat;
 mod docs;
@@ -108,7 +109,7 @@ fn window_with(mut settings: Settings, file: Option<PathBuf>, game: Option<&Game
     if let Some(game) = game {
         app.open_project(&game.0);
     }
-    let mut window = Runtime::new(app, view::window, (1200.0, 760.0), Env::new(true, 1.0));
+    let mut window = Runtime::new(app, seen, (1200.0, 760.0), Env::new(true, 1.0));
     // The app has fonts of its own, which it can't count on finding on this system.
     window.poll = Some(|app, time, tx| {
         FONTS.iter().for_each(|font| drop(tx.add_static_font(font)));
@@ -117,6 +118,11 @@ fn window_with(mut settings: Settings, file: Option<PathBuf>, game: Option<&Game
     window.on_key = Some(App::on_key);
     settle(&mut window);
     window
+}
+
+/// What is in front. There is one window here, so once the settings are open they are in it.
+fn seen(app: &App, cx: &mut Cx<App>) -> El {
+    if app.windows.has_settings { view::settings::window(app, cx) } else { view::window(app, cx) }
 }
 
 /// Waits for something that another thread or program does.
@@ -790,7 +796,7 @@ fn the_settings_are_found_and_changed() {
         assert_eq!(window.state.page, page);
     }
     // What isn't on a page takes it out of the list, and the first that is left is shown.
-    press(&mut window, "typed");
+    press(&mut window, "asked");
     for letter in "theme".chars() {
         type_key(&mut window, Key::Text(letter.to_string()));
     }
@@ -858,7 +864,9 @@ fn the_interface_is_as_large_as_somebody_wants() {
     let mut window = window(Some(&game));
     let wide = window.state.width.get();
     let shown = |window: &Runtime<App>| {
-        assert!((window.zoom() - window.state.zoom.get().asked).abs() < 0.001);
+        let app = &window.state;
+        let own = if app.windows.has_settings { &app.settings_zoom } else { &app.zoom };
+        assert!((window.zoom() - own.get().asked).abs() < 0.001);
         (window.state.interface.get(), window.zoom())
     };
     assert_eq!(shown(&window), (1.0, 1.0));
@@ -876,7 +884,10 @@ fn the_interface_is_as_large_as_somebody_wants() {
     assert_eq!((shown(&window), window.state.settings.interface_size), ((1.25, 1.25), None));
 
     // Everything still has its room in a window that is too small for that.
-    window.update(|app, _| app.settings.interface_size = Some(200));
+    window.update(|app, _| {
+        app.has_closed(Some(Beside::Settings));
+        app.settings.interface_size = Some(200);
+    });
     settle(&mut window);
     let (large, zoom) = shown(&window);
     let (wide_now, tall_now) = (window.state.width.get(), window.state.height.get());
@@ -1418,8 +1429,7 @@ fn the_last_game_has_its_files_open_again() {
 fn the_toolbar_stays_where_it_is_when_a_side_closes_or_opens() {
     let game = Game::new("still");
     let mut window = preview(&game);
-    let keys =
-        ["toggle-sidebar", "window-name", "play", "open-outside", "toggle-output", "toggle-panel"];
+    let keys = ["toggle-sidebar", "game", "play", "open-outside", "toggle-output", "toggle-panel"];
     let places = |window: &Runtime<App>| keys.map(|key| window.find(key).unwrap());
     let before = places(&window);
     let sides =
@@ -2267,4 +2277,61 @@ fn a_package_is_opened_as_a_game() {
     assert_eq!(window.state.no_game.as_deref(), Some("it is damaged, or not a game"));
     assert!(!folder.join("other").exists());
     fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn the_settings_are_a_window_that_remembers_its_page() {
+    let game = Game::new("settings-window");
+    let folder = game.0.join("kept");
+    let file = folder.join("settings");
+    let mut window = window_with(Settings::default(), Some(file.clone()), Some(&game));
+    window.update(|app, tx| app.manage_models(tx));
+    settle(&mut window);
+    assert!(window.state.windows.has_settings && window.state.over.is_none());
+    assert!(window.find("settings-header").is_some());
+    // The size of the interface has its say there too.
+    let wide = window.state.settings_width.get();
+    window.update(|app, _| app.settings.interface_size = Some(125));
+    settle(&mut window);
+    assert!((window.state.settings_width.get() - wide / 1.25).abs() < 0.5);
+    press(&mut window, &Page::Games.key());
+    window.update(|app, _| app.has_closed(Some(Beside::Settings)));
+    settle(&mut window);
+    assert!(window.find("toolbar").is_some());
+    let kept = Settings::read(&file);
+    assert_eq!(kept.page.as_deref(), Some("Games"));
+    assert_eq!(App::new(kept, None).page, Page::Games);
+}
+
+#[test]
+fn the_system_knows_what_the_window_shows() {
+    let game = Game::new("known");
+    let mut window = window(Some(&game));
+    let known = |window: &Runtime<App>| window.state.windows.known.clone();
+    let name = window.state.project.as_ref().unwrap().name.clone();
+    let app = if cfg!(target_os = "macos") { "" } else { " — Lumen Studio" };
+    assert_eq!(known(&window).title, format!("main.gs — {name}{app}"));
+    assert_eq!(known(&window).file, Some(game.0.join("main.gs")));
+    assert!(!known(&window).is_changed);
+    window.update(|app, _| app.text_mut().unwrap().edit.insert("x"));
+    settle(&mut window);
+    assert!(known(&window).is_changed);
+    // A page of the app is no file.
+    window.update(|app, tx| Command::Docs.run(app, tx));
+    settle(&mut window);
+    assert_eq!(known(&window).file, None);
+    // Where it is stays for the next time, but not how a full one is.
+    let place = |maximized| WindowPlacement {
+        position: (40, 60),
+        content_size: (900, 700),
+        scale: 2.0,
+        maximized,
+        ..WindowPlacement::default()
+    };
+    window.update(move |app, _| app.has_moved(None, place(false)));
+    window.update(move |app, _| {
+        app.has_moved(None, WindowPlacement { content_size: (3000, 2000), ..place(true) });
+    });
+    let last = last_place(&window.state.settings).unwrap();
+    assert_eq!((last.content_size, last.maximized), ((900, 700), true));
 }

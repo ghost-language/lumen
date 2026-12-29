@@ -17,6 +17,9 @@ Over the last game is the welcome screen, with the games you worked on, a new on
 click beside it to go on. *Help ▸ Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings ▸
 General*.
 
+The name of the game is in the middle of the toolbar. Click it to make or open another one, and for the documentation and the settings.
+The settings are a window of their own, so you can see what a change does. ⌘W or Escape closes it.
+
 ## Keyboard shortcuts
 
 On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.

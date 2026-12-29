@@ -5,7 +5,7 @@ for every game. On Windows and Linux, use Ctrl instead of ⌘.
 
 | Panel | |
 |---|---|
-| Files | The files of the game, with buttons to switch games and open the documentation and settings |
+| Files | The files of the game |
 | Search | Results of Find in Files and Find All References |
 | Outline | The symbols of a program, the headings of a page or the objects of a map. Click one to go to it. |
 | Details | Information about the open file, and which files use it |

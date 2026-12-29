@@ -93,11 +93,9 @@ fn what_is_read_is_there_at_once() {
 #[test]
 fn what_opens_is_open_soon() {
     let (_game, mut run) = filmed("soon");
-    for letter in ['b', 'i', 'y', 'k', ','] {
-        // The palette and the settings are closed with another key than the one that opens them.
-        let closes = if letter == ',' { Key::Command('w') } else { Key::Command(letter) };
-        for key in [Key::Command(letter), closes] {
-            let (time, what) = pressed(&mut run, key, letter == 'y');
+    for letter in ['b', 'i', 'y', 'k'] {
+        for _ in 0..2 {
+            let (time, what) = pressed(&mut run, Key::Command(letter), letter == 'y');
             assert!(time > 0.0, "nothing moves for `{letter}`");
             assert!(time <= SOON, "`{letter}` moves {what} for {time} ms");
         }

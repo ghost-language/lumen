@@ -40,13 +40,7 @@ const BUTTON: f32 = 26.0;
 
 pub fn files(app: &App, look: &Look, layer: &mut Vec<El>) -> Inside {
     let find = el().w_full().px(7.0).py(7.0).child(find(app, look));
-    let body = col()
-        .key("files-panel")
-        .w_full()
-        .h_full()
-        .child(find)
-        .child(list(app, look, layer))
-        .child(foot(app, look, layer));
+    let body = col().key("files-panel").w_full().h_full().child(find).child(list(app, look, layer));
     let buttons = quick(app, look, layer);
     Inside { wide: buttons.len() as f32 * BUTTON, buttons, body }
 }
@@ -744,70 +738,6 @@ fn file_row(app: &App, file: &File, depth: Option<usize>, look: &Look) -> El {
         app.open_chosen(std::slice::from_ref(&twice), tx);
     });
     takes(it, spot.inside())
-}
-
-/// The menu of the game that is open, and the button that changes the theme.
-fn foot(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let name = app.project.as_ref().map_or("No Game", |project| &project.name);
-    let trigger = row()
-        .key("game")
-        .role("button")
-        .label(format!("Game: {name}"))
-        .h(28.0)
-        .px(6.0)
-        .gap(8.0)
-        .radius(CONTROL)
-        .items_center()
-        .shrink()
-        .min_w(0.0)
-        .focusable(true)
-        .hover(look.hover)
-        .child(icon(&icons::FOLDER, 15.0).color(look.soft))
-        .child(line(name, TITLE, look.ink))
-        .child(icon(&icons::UP_DOWN, 13.0).color(look.muted));
-    let mut menu = Menu::new("game-menu")
-        .label("Game")
-        .trigger(trigger)
-        .placement(Placement::TopStart)
-        .min_width(236.0)
-        .open(app.is_menu_open)
-        .on_toggle(|app: &mut App| app.is_menu_open = !app.is_menu_open)
-        .on_close(|app: &mut App| app.is_menu_open = false)
-        .item(Command::New.item(app))
-        .item(Command::Open.item(app));
-    // The one that is open is the first of them.
-    let others = app.other_games().take(5);
-    for (at, game) in others.enumerate() {
-        if at == 0 {
-            menu = menu.separator();
-        }
-        let folder = game.clone();
-        menu = menu.item(
-            MenuItem::new(name_of(game))
-                .icon(&icons::GAME)
-                .key(game.display().to_string())
-                .on_select(move |app: &mut App| {
-                    app.close_menus();
-                    app.open_project(&folder);
-                }),
-        );
-    }
-    menu = menu.separator();
-    if app.project.is_some() {
-        menu = menu.item(Command::ReadAgain.item(app)).item(Command::ShowFolder.item(app));
-    }
-    let menu = menu.item(Command::Settings.item(app)).build(&look.kit, layer);
-    row()
-        .key("foot")
-        .w_full()
-        .h(40.0)
-        .px(6.0)
-        .gap(2.0)
-        .items_center()
-        // A long name makes way for the buttons.
-        .child(row().grow(1.0).w(0.0).child(menu.shrink().min_w(0.0)))
-        .child(look.command_button("docs", Command::Docs, app))
-        .child(look.command_button("settings", Command::Settings, app))
 }
 
 /// What a folder is called.
