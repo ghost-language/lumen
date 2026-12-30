@@ -433,7 +433,7 @@ impl Document {
     ) -> Result<(), String> {
         self.finish();
         let (layer, frame) = (self.free_layer()?, self.frame());
-        self.edit("Auto tiles", |sprite| {
+        self.edit("Auto Tiles", |sprite| {
             let area = sprite.area();
             let area = Area::new(0, 0, area.w, area.h.max(height));
             sprite.crop(area);
@@ -1155,7 +1155,7 @@ impl Document {
                 name = match grip {
                     Grip::Inside => "Move",
                     Grip::Side(..) => "Resize",
-                    Grip::Turn => "Turn",
+                    Grip::Turn => "Rotate",
                 };
             }
             Busy::Slice(_) => name = "Slice",
@@ -1345,7 +1345,7 @@ impl Document {
         self.settle();
         let (before, at) = (self.now.clone(), self.layer());
         self.now.layer = self.now.sprite.copy_layer(at);
-        self.remember("Copy layer", before);
+        self.remember("Duplicate Layer", before);
     }
 
     /// Takes out a layer. The one under it is seen then.
@@ -1360,7 +1360,7 @@ impl Document {
             let near = block.start.saturating_sub(1).min(self.now.sprite.layers.len() - 1);
             self.now.layer = self.now.sprite.layers[near].id;
         }
-        self.remember("Delete layer", before);
+        self.remember("Delete Layer", before);
         Ok(())
     }
 
@@ -1372,7 +1372,7 @@ impl Document {
             return Err("there is no layer below to merge with".to_owned());
         }
         self.now.layer = self.now.sprite.layers[at - 1].id;
-        self.remember("Merge down", before);
+        self.remember("Merge Down", before);
         Ok(())
     }
 
@@ -1390,7 +1390,7 @@ impl Document {
         let id = sprite.add_layer(Some(layer));
         sprite.put(layer + 1, frame, Cel { at: clip.at, image: clip.image, opacity: 255 });
         self.now.layer = id;
-        self.remember("Layer from selection", before);
+        self.remember("New Layer from Selection", before);
         Ok(())
     }
 
@@ -1413,7 +1413,7 @@ impl Document {
     /// Takes out the frames that are picked, or the one that is seen.
     pub fn remove_frames(&mut self) {
         let frames = self.frames();
-        self.edit("Delete frame", |sprite| sprite.remove_frames(frames.clone()));
+        self.edit("Delete Frames", |sprite| sprite.remove_frames(frames.clone()));
         self.picked = None;
         self.go_to_frame(frames.start.min(self.now.sprite.frames.len() - 1));
     }
@@ -1830,8 +1830,8 @@ mod tests {
     fn a_piece_is_turned_and_goes_over_the_edge() {
         let mut it = document(&["##..", "....", "...."]);
         it.choose(Some(Mask::all(Area::new(0, 0, 2, 1))));
-        it.transform("Turn", true, |place| Place { angle: 90.0, ..place }).unwrap();
-        assert_eq!(it.can_undo(), Some("Turn"));
+        it.transform("Rotate", true, |place| Place { angle: 90.0, ..place }).unwrap();
+        assert_eq!(it.can_undo(), Some("Rotate"));
         let count = drawn(&it).concat().matches('#').count();
         assert!(count <= 2 && it.is_lifted(), "{:?}", drawn(&it));
         it.nudge([0, 1]).unwrap();

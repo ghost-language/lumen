@@ -173,7 +173,7 @@ fn sizes(app: &App, set: &TileSet, look: &Look) -> El {
         let it = Number { key, name, value, range: [least, 1024], wide: 76.0, unit: "px" };
         let field = number(app, look, it, move |app, value| {
             app.change_tiles(|it, _, _| {
-                it.document.edit("Tile size", |set| change(set, value));
+                it.document.edit("Tile Size", |set| change(set, value));
             });
         });
         row()
@@ -529,7 +529,7 @@ fn depth(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let foot = number(app, look, foot, move |app, value| {
         app.change_tiles(|it, _, _| {
             let Some(chosen) = it.chosen else { return };
-            it.document.edit("Foot", |set| set.set_foot(chosen, columns, value));
+            it.document.edit("Base Offset", |set| set.set_foot(chosen, columns, value));
         });
     });
     let count = if all.len() == 1 { "1 tile".to_owned() } else { format!("{} tiles", all.len()) };
@@ -611,7 +611,7 @@ fn moving(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let time = number(app, look, time, move |app, value| {
         app.change_tiles(|editor, tools, _| {
             let tiles = editor.together(tools.together);
-            editor.document.edit("Animation time", |set| {
+            editor.document.edit("Animation Time", |set| {
                 for it in tiles {
                     if let Some(it) = set.moving.get_mut(&it) {
                         it.time = value as u32;
@@ -696,7 +696,7 @@ fn of_tile(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let all = editor.document.set().values.get(&chosen).unwrap_or(&none);
     let list = values(app, look, &format!("tile {chosen}"), all, None, move |app, edit| {
         app.change_tiles(|editor, _, _| {
-            editor.document.edit("Values", |set| {
+            editor.document.edit("Change Values", |set| {
                 let all = set.values.entry(chosen).or_default();
                 edit(all);
                 if all.is_empty() {

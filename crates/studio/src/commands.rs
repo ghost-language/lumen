@@ -249,6 +249,35 @@ impl Command {
             .chain(of_fonts)
     }
 
+    /// What *Undo* and *Redo* are called where there is room to say what they do: *Undo Move
+    /// Layer*. A text doesn't know what its steps are.
+    pub fn step(self, app: &App) -> Option<String> {
+        let is_back = match self {
+            Sprite(Act::Undo) | Map(MapAct::Undo) | Song(SongAct::Undo) => true,
+            Particles(ParticleAct::Undo) | Font(FontAct::Undo) => true,
+            Sprite(Act::Redo) | Map(MapAct::Redo) | Song(SongAct::Redo) => false,
+            Particles(ParticleAct::Redo) | Font(FontAct::Redo) => false,
+            _ => return None,
+        };
+        /// What is taken back or done again in what is open.
+        macro_rules! of {
+            ($it:expr) => {
+                if is_back { $it.document.can_undo()? } else { $it.document.can_redo()? }
+            };
+        }
+        let step = match self {
+            Sprite(_) => of!(app.sprite()?),
+            Map(_) => match app.tiles() {
+                Some(it) => of!(it),
+                None => of!(app.map()?),
+            },
+            Song(_) => of!(app.song()?),
+            Particles(_) => of!(app.particles()?),
+            _ => of!(app.pixel_font()?),
+        };
+        Some(format!("{} {step}", if is_back { "Undo" } else { "Redo" }))
+    }
+
     /// What it is called. Some do the opposite when they are used again.
     pub fn name(self, app: &App) -> &'static str {
         let either = |is: bool, one, other| if is { one } else { other };

@@ -130,9 +130,10 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
     } else {
         small("lock", &icons::LOCK_OPEN, "Lock Layer", look.faint).group_opacity(0.0, 1.0)
     };
+    let turn = if it.is_locked { "Unlock Layer" } else { "Lock Layer" };
     let lock = lock.on_press(move |app: &mut App| {
         app.change_map(|it| {
-            it.editor.document.edit_layer("Lock", at, |it| it.is_locked = !it.is_locked);
+            it.editor.document.edit_layer(turn, at, |it| it.is_locked = !it.is_locked);
         });
     });
     let color = match (it.is_visible, is_here) {
@@ -485,7 +486,7 @@ pub fn of_object(
         app.change_map(|it| it.editor.document.rename_object(words));
     });
     let kind = field(app, look, "object-kind", "Kind, such as door", &it.kind, |app, words| {
-        change(app, "Kind of object", |it| it.kind = words.to_owned());
+        change(app, "Change Object Kind", |it| it.kind = words.to_owned());
     });
     let side = |key: &'static str,
                 name: &'static str,
@@ -524,7 +525,7 @@ pub fn of_object(
         .icon_only(true)
         .fit()
         .on_pick(move |app: &mut App, at, _| {
-            change(app, "Shape of object", |it| {
+            change(app, "Change Object Shape", |it| {
                 if at == 0 {
                     return it.resize([0, 0]);
                 }
@@ -546,7 +547,7 @@ pub fn of_object(
     others.dedup();
     let links = Some((&*others, layer));
     let values = values(app, look, "object", &it.values, links, |app, edit| {
-        change(app, "Values", |it| edit(&mut it.values));
+        change(app, "Change Values", |it| edit(&mut it.values));
     });
     let column = || col().gap(8.0).px(14.0).py(12.0);
     let is = column()

@@ -14,6 +14,7 @@ use studio_core::map::{MapTool, Stamp};
 use super::sprite::{FIELD, bar};
 use crate::app::App;
 use crate::camera::Camera;
+use crate::commands::Command;
 use crate::icons;
 use crate::map_act::{MapAct, TOOLS};
 use crate::maps::{MapEditor, MapPopup};
@@ -172,11 +173,12 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
 
 /// A button for something that can be done to the map.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on: bool) -> El {
+    let name = Command::Map(act).step(app);
     super::sprite::toggle(
         look,
         key,
         act.icon(),
-        super::sprite::kept(act.title()),
+        name.as_deref().unwrap_or(super::sprite::kept(act.title())),
         is_on,
         move |app, tx| {
             act.run(app, tx);

@@ -128,7 +128,7 @@ impl Document {
     /// Deletes the slice that is chosen.
     pub fn delete_slice(&mut self) -> bool {
         let Some(at) = self.slice.take() else { return false };
-        self.edit("Delete slice", |sprite| _ = sprite.slices.remove(at))
+        self.edit("Delete Slice", |sprite| _ = sprite.slices.remove(at))
     }
 
     /// What the slice that is chosen would be pulled by.
@@ -268,7 +268,7 @@ mod tests {
         let mut document = Document::new(Sprite::new(16, 16));
         pull(&mut document, [2.5, 2.5], [5.5, 6.5]);
         for x in 3..7 {
-            document.change_slice("Slice position", |it| it.area.x = x);
+            document.change_slice("Move Slice", |it| it.area.x = x);
         }
         assert_eq!(areas(&document), [[6, 2, 4, 5]]);
         document.undo();

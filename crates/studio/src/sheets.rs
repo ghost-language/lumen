@@ -255,7 +255,7 @@ impl App {
             Some(Ok(())) => {
                 self.change_tiles(|editor, _, _| {
                     editor.makes_in = Some(drawn_on);
-                    editor.document.edit("Auto tiles", |set| set.take_made(&made));
+                    editor.document.edit("Auto Tiles", |set| set.take_made(&made));
                 });
             }
             Some(Err(why)) => self.art.note = Some(why),

@@ -534,7 +534,7 @@ fn a_tree_is_said_to_stand() {
     assert_eq!(depth(&window).len(), 4);
     press(&mut window, "tile-foot");
     window.update(|app, _| {
-        app.change_tiles(|it, _, _| it.document.edit("Foot", |set| set.set_foot(2, 4, 3)));
+        app.change_tiles(|it, _, _| it.document.edit("Base Offset", |set| set.set_foot(2, 4, 3)));
     });
     assert_eq!(depth(&window), [(1, 13), (2, 13), (5, -3), (6, -3)]);
     type_key(&mut window, Key::Command('s'));

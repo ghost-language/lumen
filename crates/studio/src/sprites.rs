@@ -152,7 +152,7 @@ impl App {
                 Ok(it) => Image::from_bytes(it.width, it.height, &it.pixels),
                 Err(why) => return art.note = Some(format!("can't open the image: {why}")),
             };
-            editor.document.edit("Reference image", |sprite| {
+            editor.document.edit("Add Reference Image", |sprite| {
                 sprite.reference = Some(Reference::new(image, sprite.area()));
             });
             art.asking = Some(Asking::Reference);

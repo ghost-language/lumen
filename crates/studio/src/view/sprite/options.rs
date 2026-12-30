@@ -179,7 +179,7 @@ fn slice(app: &App, editor: &Editor, look: &Look) -> Vec<El> {
     };
     let key = format!("slice-name {}", editor.document.slice().unwrap_or(0));
     let name = field(app, look, &key, "Name", &it.name, move |app, words| {
-        change(app, "Rename slice", &|it| it.name = words.to_owned());
+        change(app, "Rename Slice", &|it| it.name = words.to_owned());
     });
     let side = |part: usize| {
         let Area { x, y, w, h } = it.area;
@@ -194,7 +194,7 @@ fn slice(app: &App, editor: &Editor, look: &Look) -> Vec<El> {
             unit: "",
         };
         let number = number(app, look, it, move |app, value| {
-            let name = if part < 2 { "Move slice" } else { "Resize slice" };
+            let name = if part < 2 { "Move Slice" } else { "Resize Slice" };
             change(app, name, &|it| {
                 let area = &mut it.area;
                 *[&mut area.x, &mut area.y, &mut area.w, &mut area.h][part] = value;

@@ -214,7 +214,7 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
                 art.shift = [reference.at[0] - at[0], reference.at[1] - at[1]];
             }
             let at = [at[0] + art.shift[0], at[1] + art.shift[1]];
-            editor.document.slide("Move reference image", |sprite| {
+            editor.document.slide("Move Reference Image", |sprite| {
                 if let Some(it) = &mut sprite.reference {
                     it.at = at;
                 }

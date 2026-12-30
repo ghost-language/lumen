@@ -163,7 +163,7 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
         .child(number(app, look, time, |app, value| {
             app.change_sprite(|editor, _| {
                 let frames = editor.document.frames();
-                editor.document.edit("Frame duration", |sprite| {
+                editor.document.edit("Frame Duration", |sprite| {
                     sprite.frames[frames].iter_mut().for_each(|it| it.time = value as u32);
                 });
             });
@@ -176,7 +176,7 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
         let item = super::choice(blend.title(), move |app, _| {
             app.change_sprite(|editor, _| {
                 let at = editor.document.layer();
-                editor.document.edit("Blend mode", |sprite| sprite.layers[at].blend = blend);
+                editor.document.edit("Blend Mode", |sprite| sprite.layers[at].blend = blend);
             });
         });
         blends = blends.item(item.radio(blend == shown.blend));
@@ -197,7 +197,7 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
             app.change_sprite(|editor, _| {
                 let at = editor.document.layer();
                 let opacity = (value * 255 / 100) as u8;
-                editor.document.edit("Layer opacity", |sprite| sprite.layers[at].opacity = opacity);
+                editor.document.edit("Layer Opacity", |sprite| sprite.layers[at].opacity = opacity);
             });
         }))
         .child(divider(look))
@@ -424,9 +424,10 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         ["Lock Layer", "Unlock Layer"],
     );
     let lock = if it.is_locked { lock } else { lock.group_opacity(0.0, 1.0) };
+    let turn = if it.is_locked { "Unlock Layer" } else { "Lock Layer" };
     let lock = lock.on_press(move |app: &mut App| {
         app.change_sprite(|editor, _| {
-            editor.document.edit("Lock", |sprite| {
+            editor.document.edit(turn, |sprite| {
                 sprite.layers[at].is_locked = !sprite.layers[at].is_locked;
             });
         });
@@ -468,18 +469,19 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
     let mut start = row().w(sprite.depth(at) as f32 * STEP);
     if it.is_group {
         let image = if it.is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+        let name = if it.is_open { "Collapse Group" } else { "Expand Group" };
         start = row().pl(sprite.depth(at) as f32 * STEP).child(
             row()
                 .key("fold")
                 .role("button")
                 .focusable(true)
-                .label(if it.is_open { "Collapse Group" } else { "Expand Group" })
+                .label(name)
                 .size(16.0, 20.0)
                 .center()
                 .child(icon(image, 12.0).color(look.muted))
                 .on_press(move |app: &mut App| {
                     app.change_sprite(|editor, _| {
-                        editor.document.edit("Group", |sprite| {
+                        editor.document.edit(name, |sprite| {
                             sprite.layers[at].is_open = !sprite.layers[at].is_open;
                         });
                     });
@@ -535,7 +537,7 @@ fn rename(app: &mut App, at: usize) {
     let name = app.art.words.text.trim().to_owned();
     app.change_sprite(|editor, _| {
         if !name.is_empty() && at < editor.sprite().layers.len() {
-            editor.document.edit("Rename", |sprite| sprite.layers[at].name = name);
+            editor.document.edit("Rename Layer", |sprite| sprite.layers[at].name = name);
         }
     });
 }
@@ -554,7 +556,7 @@ fn move_layer(app: &mut App, id: u32, by: i32) {
             false if is_group => Spot::Into,
             false => Spot::Below,
         };
-        editor.document.edit("Move layer", |sprite| _ = sprite.move_layer(id, beside, spot));
+        editor.document.edit("Move Layer", |sprite| _ = sprite.move_layer(id, beside, spot));
     });
 }
 
@@ -642,7 +644,7 @@ fn cell(editor: &Editor, look: &Look, at: usize, frame: usize) -> El {
 fn move_cel(app: &mut App, layer: usize, from: usize, to: i32, is_copy: bool) {
     app.change_sprite(|editor, _| {
         let to = to.clamp(0, editor.sprite().frames.len() as i32 - 1) as usize;
-        let name = if is_copy { "Copy cel" } else { "Move cel" };
+        let name = if is_copy { "Duplicate Cel" } else { "Move Cel" };
         editor.document.edit(name, |sprite| sprite.move_cel((layer, from), (layer, to), is_copy));
         editor.document.go_to_frame(to);
     });
@@ -731,7 +733,7 @@ fn asked(app: &App, look: &Look, scroll: El) -> El {
             move |app, _| {
                 app.art.animation = None;
                 app.change_sprite(|editor, _| {
-                    editor.document.edit("Delete animation", |sprite| {
+                    editor.document.edit("Delete Animation", |sprite| {
                         if at < sprite.animations.len() {
                             sprite.animations.remove(at);
                         }

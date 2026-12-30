@@ -117,7 +117,7 @@ fn head(app: &App, editor: &SongEditor, at: usize, look: &Look) -> El {
     let edge = look.line;
     let name = if is_it && app.art.typing.as_deref() == Some(NAME) {
         let set = move |app: &mut App, name: &str| {
-            app.change_song(|it| it.edit("Track name", |it| it.tracks[at].name = name.into()));
+            app.change_song(|it| it.edit("Rename Track", |it| it.tracks[at].name = name.into()));
         };
         el().grow(1.0).w(0.0).child(field(app, look, NAME, "Name", &track.name, set))
     } else {
@@ -303,7 +303,7 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
                     let to_bar = (from.max(to) / bar).ceil() * bar;
                     let part = [from_bar as u32, to_bar as u32];
                     let part = (drag.x - drag.start_x).abs().gt(&3.0).then_some(part);
-                    editor.pull("Loop region", |song| song.repeats = part);
+                    editor.pull("Loop Region", |song| song.repeats = part);
                     if drag.phase == Phase::Up {
                         editor.settle();
                     }

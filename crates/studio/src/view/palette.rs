@@ -474,7 +474,10 @@ fn themed(theme: &'static Theme, is_chosen: bool, app: &App, look: &Look) -> El 
 pub fn entry(app: &App, found: &Found, is_chosen: bool, look: &Look) -> El {
     let tile = |image| look.tile(icon(image, 13.0).color(look.soft));
     let (tile, name, more, keys) = match found {
-        Found::Command(it) => (tile(it.icon()), it.name(app).to_owned(), String::new(), it.keys()),
+        Found::Command(it) => {
+            let name = it.step(app).unwrap_or_else(|| it.name(app).to_owned());
+            (tile(it.icon()), name, String::new(), it.keys())
+        }
         Found::File(it) => {
             let tile = look.tile(kinds::of(it).drawn(13.0, look));
             (tile, it.name().to_owned(), it.folder().to_owned(), None)
