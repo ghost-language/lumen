@@ -17,6 +17,7 @@ use super::marks::{Seen, grid, over};
 use super::specimen::{Row, WORDS, bytes, code_of, drawn, rows_of, title};
 use super::sprite::{FIELD, Number, bar, divider, drop_down, number, one_of};
 use crate::app::App;
+use crate::commands::Command;
 use crate::font_act::FontAct;
 use crate::icons;
 use crate::pages::on_page;
@@ -423,9 +424,22 @@ fn named(look: &Look, name: &str, inside: El) -> El {
 }
 
 fn section(look: &Look, name: &'static str, is_first: bool) -> El {
+    section_with(look, name, is_first, None)
+}
+
+/// The same, with a button at the end of its heading.
+fn section_with(look: &Look, name: &'static str, is_first: bool, button: Option<El>) -> El {
     let it = col().key(name).w_full().px(PAD).pt(8.0).pb(8.0);
     let it = if is_first { it } else { it.border_sides([1.0, 0.0, 0.0, 0.0], look.line) };
-    it.child(row().h(24.0).items_center().child(text(name).font(HEADING).color(look.soft)))
+    let heading = text(name).font(HEADING).color(look.soft);
+    it.child(
+        row()
+            .w_full()
+            .h(24.0)
+            .items_center()
+            .child(row().grow(1.0).child(heading))
+            .children(button),
+    )
 }
 
 /// The numbers of the character and of the font.
@@ -460,7 +474,10 @@ fn side(app: &App, editor: &FontEditor, path: &str, look: &Look) -> El {
             it.edit("Add Kerning", |font| _ = font.kerning.entry(pair).or_insert(-1));
         });
     });
-    let kerning = section(look, "Kerning", false)
+    // As wide as the buttons of the pairs, so that all of them are under each other.
+    let delete = Command::Font(FontAct::DeleteKerning);
+    let delete = look.command_button("delete-kerning", delete, app).h(24.0);
+    let kerning = section_with(look, "Kerning", false, Some(delete))
         .children(pairs.map(|((first, next), by)| pair(look, [*first, *next], *by)))
         .child(named(look, "Add pair", add));
     let words = |key, name, value: &str, set: fn(&mut PixelFont, String)| {

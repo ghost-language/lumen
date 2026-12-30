@@ -58,11 +58,15 @@ opacity, and can be hidden, locked and grouped.
 | ⌥N, ⌥B, ⌥M | New frame, new empty frame, or new linked frame, whose cels stay the same |
 | ⌥C | Delete frames |
 | `,` and `.` | Previous or next frame |
+| ⌃G | Go to Frame |
 | Enter | Play or stop the animation |
 | F2 | New animation from the selected frames |
 | F3 | Onion skin, with previous frames in red and next frames in blue |
 | F7 | Show or hide the preview |
 | ⇧⌘J | Show or hide the timeline |
+
+**Go to Frame** finds a frame in a long animation. Type its number: the canvas and the timeline follow as you type.
+Press Enter to stay there, or Escape to go back.
 
 ⇧M turns on horizontal symmetry, ⇧T tiled mode and ⌘' the pixel grid. C changes the canvas size.
 

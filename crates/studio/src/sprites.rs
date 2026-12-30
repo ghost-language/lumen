@@ -9,13 +9,16 @@ use studio_core::write_file;
 
 use crate::act;
 use crate::app::App;
-use crate::art::{Art, Asking, Editor};
+use crate::art::{Art, Asking, Editor, Going};
 use crate::camera::Camera;
 use crate::files::Content;
 use crate::lettering::{self, Lettering};
 
 /// The field that a text for a sprite is typed into.
 pub const LETTERS: &str = "letters";
+
+/// The field that the number of a frame is typed into.
+pub const FRAME: &str = "frame-field";
 
 /// How often the line around what is chosen goes on.
 const ANTS: Duration = Duration::from_millis(120);
@@ -157,6 +160,48 @@ impl App {
                 sprite.reference = Some(Reference::new(image, sprite.area()));
             });
             art.asking = Some(Asking::Reference);
+        });
+    }
+
+    // Going to a frame.
+
+    /// Asks for the number of a frame, with the one that is seen in the field.
+    pub fn ask_for_frame(&mut self, tx: &mut Tx) {
+        self.change_sprite(|editor, art| {
+            // An animation that plays would go on from the frame that is typed.
+            if editor.play.is_some() {
+                editor.play_or_stop();
+            }
+            let now = editor.document.frame();
+            let mut typed = TextEdit::new((now + 1).to_string());
+            typed.set_selection(0, typed.text.len());
+            // Asked once more, it still goes back to where it began.
+            let from = art.going.take().map_or(now, |it| it.from);
+            art.going = Some(Going { typed, from });
+        });
+        tx.focus_when_shown(FRAME, false);
+    }
+
+    /// Goes to the frame whose number is typed so far, or to the nearest one that there is.
+    pub fn go_to_typed_frame(&mut self) {
+        self.change_sprite(|editor, art| {
+            let Some(typed) = art.going.as_ref().map(|it| it.typed.text.trim()) else { return };
+            let Ok(number) = typed.parse::<usize>() else { return };
+            editor.document.go_to_frame(number.clamp(1, editor.sprite().frames.len()) - 1);
+        });
+    }
+
+    /// Closes the field with the number. The frame that is seen stays, or it is again the one from before.
+    pub fn end_going(&mut self, is_taken: bool) {
+        self.change_sprite(|editor, art| {
+            let Some(Going { from, .. }) = art.going.take() else { return };
+            if !is_taken {
+                editor.document.go_to_frame(from);
+            } else if editor.document.frame() != from {
+                // As with a press on its number, what was picked elsewhere isn't any more. Nobody would
+                // see that the next command is about that.
+                editor.document.pick(None);
+            }
         });
     }
 

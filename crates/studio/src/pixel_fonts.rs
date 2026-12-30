@@ -11,6 +11,7 @@ use rune::{Pixels, Tx};
 use crate::app::App;
 use crate::document::Document;
 use crate::files::Content;
+use crate::font_act::FontAct;
 use crate::saving::{Upkeep, Work, file_at, why_no_name};
 use crate::specimen::{BLOCKS, FontView, SAMPLE, show_row};
 
@@ -507,6 +508,14 @@ impl App {
     fn shown_place(&self) -> Option<(PathBuf, String)> {
         let path = self.shown_path().to_owned();
         Some((self.project.as_ref()?.folder.join(&path), path))
+    }
+
+    /// Deletes the kerning of every character. Only the pairs of one are seen, so it says how many there were.
+    pub fn delete_kerning(&mut self) {
+        let count = self.pixel_font().map_or(0, |it| it.font().kerning.len());
+        self.change_font(|it| it.edit(FontAct::DeleteKerning.title(), |it| it.kerning.clear()));
+        let what = if count == 1 { "pair" } else { "pairs" };
+        self.art.said = Some(format!("Deleted {count} kerning {what}."));
     }
 
     /// Writes the font that is seen as a TrueType beside it.

@@ -30,6 +30,8 @@ const HEAD: f32 = 34.0;
 const TAGS: f32 = 20.0;
 /// How tall it is at least.
 const LEAST: f32 = 110.0;
+/// How many frames after one that was gone to by its number are in sight.
+const AFTER: usize = 3;
 /// How many frames or rows are made at a time while it is scrolled.
 const BLOCK: usize = 8;
 
@@ -55,10 +57,13 @@ pub fn timeline(app: &App, editor: &Editor, look: &Look, most: f32, layer: &mut 
         if shown == Some(at) && editor.play.is_none() {
             // Going to a cel brings it out from under the names and the numbers.
             let top = if sprite.animations.is_empty() { 0.0 } else { TAGS };
+            // Whoever looks for a frame by its number sees some of those after it as well.
+            let left = sprite.frames.len() - 1 - document.frame();
+            let after = if app.art.going.is_some() { left.min(AFTER) } else { 0 };
             let here = el()
                 .key(format!("here {} {}", at, document.frame()))
                 .absolute(document.frame() as f32 * FRAME, top + row as f32 * ROW - 4.0)
-                .size(NAMES + FRAME, 2.0 * ROW);
+                .size(NAMES + (1 + after) as f32 * FRAME, 2.0 * ROW);
             let name = format!("here {} {}", at, document.frame());
             table = table.child(here.on_mount_any(move |tx| tx.scroll_into_view(name.clone())));
         }

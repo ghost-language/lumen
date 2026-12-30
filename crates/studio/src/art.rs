@@ -79,6 +79,13 @@ pub enum Asking {
     Reference,
 }
 
+/// The number of a frame to go to, while it is typed.
+pub struct Going {
+    pub typed: TextEdit,
+    /// The frame that was seen before, which Escape goes back to.
+    pub from: usize,
+}
+
 /// How the tools are set. It belongs to the app, and is the same for every sprite.
 pub struct Art {
     pub tools: Tools,
@@ -97,6 +104,7 @@ pub struct Art {
     pub taken: Option<Taken>,
     pub popup: Option<Popup>,
     pub asking: Option<Asking>,
+    pub going: Option<Going>,
     /// The name or code that is being typed, by its key, and what is typed.
     pub typing: Option<String>,
     pub words: TextEdit,
@@ -150,6 +158,7 @@ impl Default for Art {
             taken: None,
             popup: None,
             asking: None,
+            going: None,
             typing: None,
             words: TextEdit::new(""),
             letters: TextEdit::new(""),

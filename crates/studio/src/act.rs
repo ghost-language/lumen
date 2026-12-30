@@ -1,7 +1,7 @@
 //! Everything that can be done to the sprite that is open. It is a part of the list of commands,
 //! and the keys, the menus and the tooltips are made from it as well.
 
-use rune::{Icon, Key, KeyEvent, Tx};
+use rune::{Chord, Icon, Key, KeyEvent, Tx};
 use studio_core::Panel;
 use studio_core::sprite::{
     Adjust, Animation, Begin, Brush, Join, Outline, Picked, Place, Tip, Tool, Way, palette,
@@ -59,6 +59,7 @@ pub enum Act {
     LastFrame,
     ToStart,
     ToEnd,
+    ToFrame,
     Onion,
     Preview,
     Timeline,
@@ -87,6 +88,8 @@ pub struct Keys {
     is_cmd: bool,
     is_shift: bool,
     is_alt: bool,
+    /// Control on a Mac. Elsewhere it is the same as `is_cmd`.
+    is_ctrl: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,14 +101,22 @@ enum On {
 
 impl Keys {
     const fn new(on: On) -> Keys {
-        Keys { on, is_cmd: false, is_shift: false, is_alt: false }
+        Keys { on, is_cmd: false, is_shift: false, is_alt: false, is_ctrl: false }
     }
 
     /// Whether these are the keys that were pressed. `base` is what the key types by itself.
     pub fn are(self, event: &KeyEvent, base: Option<char>) -> bool {
         let mods = event.mods;
         let is_command = matches!(event.key, Key::Command(_)) || mods.cmd;
+        if self.is_ctrl {
+            let On::Char(it) = self.on else { return false };
+            return Chord::parse(&format!("ctrl+{it}")).is_ok_and(|it| it.matches(event));
+        }
         if is_command != self.is_cmd || mods.alt != self.is_alt {
+            return false;
+        }
+        // Control on a Mac: ⌃G isn't the key of the tool that G takes.
+        if mods.ctrl && !is_command {
             return false;
         }
         match (self.on, &event.key) {
@@ -142,11 +153,12 @@ impl Keys {
             }
         };
         if is_mac {
+            add(self.is_ctrl, "⌃", "");
             add(self.is_alt, "⌥", "");
             add(self.is_shift, "⇧", "");
             add(self.is_cmd, "⌘", "");
         } else {
-            add(self.is_cmd, "", "Ctrl ");
+            add(self.is_cmd || self.is_ctrl, "", "Ctrl ");
             add(self.is_alt, "", "Alt ");
             add(self.is_shift, "", "Shift ");
         }
@@ -178,6 +190,11 @@ pub const fn cmd_shift(it: char) -> Option<Keys> {
 
 const fn alt(it: char) -> Option<Keys> {
     Some(Keys { is_alt: true, ..Keys::new(On::Char(it)) })
+}
+
+/// With Control on a Mac too, for what has the same key in a program, such as going to a line.
+const fn ctrl(it: char) -> Option<Keys> {
+    Some(Keys { is_ctrl: true, ..Keys::new(On::Char(it)) })
 }
 
 const fn function(it: u8) -> Option<Keys> {
@@ -237,6 +254,7 @@ pub const ALL: &[Row] = &[
     (Act::LastFrame, "Previous Frame", &icons::STEP_BACK, key(',')),
     (Act::ToStart, "First Frame", &icons::FIRST, named("Home")),
     (Act::ToEnd, "Last Frame", &icons::LAST, named("End")),
+    (Act::ToFrame, "Go to Frame…", &icons::ENTER, ctrl('g')),
     (Act::Onion, "Onion Skin", &icons::ONION, function(3)),
     (Act::Preview, "Show or Hide Preview", &icons::PREVIEW, function(7)),
     (Act::Timeline, "Show or Hide Timeline", &icons::SIDE_BOTTOM, cmd_shift('j')),
@@ -378,7 +396,8 @@ impl Act {
             | Act::NextFrame
             | Act::LastFrame
             | Act::ToStart
-            | Act::ToEnd => has_frames,
+            | Act::ToEnd
+            | Act::ToFrame => has_frames,
             Act::Reverse | Act::Link => document.frames().len() > 1,
             Act::Unlink => sprite.is_shared(document.layer(), document.frame()),
             Act::MergeDown => document.layer() > 0,
@@ -409,6 +428,9 @@ impl Act {
         }
         app.change_sprite(|editor, art| {
             (art.note, art.said) = (None, None);
+            if self != Act::ToFrame {
+                art.going = None;
+            }
             // What was asked before is not answered by doing something else.
             let is_step = matches!(self, Act::Undo | Act::Redo);
             if is_step && art.asking == Some(Asking::Reference) {
@@ -420,6 +442,9 @@ impl Act {
                 art.note = Some(why);
             }
         });
+        if self == Act::ToFrame {
+            app.ask_for_frame(tx);
+        }
     }
 
     fn act(self, editor: &mut Editor, art: &mut Art) -> Result<(), String> {
@@ -587,7 +612,7 @@ impl Act {
                 }
                 document.edit("New Palette", |sprite| sprite.palette = colors);
             }
-            Act::ExportSheet | Act::ExportGif | Act::Preview | Act::Reference => {}
+            Act::ExportSheet | Act::ExportGif | Act::Preview | Act::Reference | Act::ToFrame => {}
         }
         Ok(())
     }

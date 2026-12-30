@@ -332,6 +332,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | **song**, **track**, **pattern**, **note** | A `.song` and its parts. A **clip** is a pattern placed on a track | tune, channel, region |
 | **particles** | A `.particles` file. In the text: *an effect* | particle system, emitter |
 | **font**, **character** | A `.font` you draw, and one sign in it | typeface, glyph |
+| **kerning**, **pair** | The space between two characters of a font, and two characters that have their own | |
 | **output** | What a game prints | console, log |
 | **report** | What Ghost says about an error | stack trace |
 | **symbol** | A name in code: a function, class or variable | identifier |
@@ -347,6 +348,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | Use | For | Not |
 |---|---|---|
 | **New** | Making something | Create |
+| **Go to** | Showing another place, and changing nothing: *Go to Line…*, *Go to Frame…* | |
 | **Insert** | What goes in where the cursor is: *Insert Line Below*. Also the button of a text for a sprite | |
 | **Create** | The button that ends a dialog for something new | OK, Make |
 | **Add** | Putting one more into a list | Append |

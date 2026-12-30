@@ -34,6 +34,7 @@ points. Where the app does something else than this page, the page is right and 
 | Change how the tool works | [Options bar](#options-bar) |
 | Make a new file | [Tile of a new file](#tile-of-a-new-file), then a [dialog](#dialog) |
 | Go to another place | [Link](#link) |
+| Go to one of many by its number | [Card for a number](#card-for-a-number) |
 
 | The app wants to | Part |
 |---|---|
@@ -367,6 +368,16 @@ and what it is called in the code. It only says what is different from this:
 - **States** Everything in it shows at once on the canvas. *Cancel* takes all of it back, and the main button makes it one step to undo.
 - **Keys and VoiceOver** Enter and Escape, also while the canvas has the keys. Role `dialog`, with its title.
 - **In the code** `asking` in `view/sprite/asking.rs`.
+
+### Card for a number
+
+- **For** going to one of many things that have numbers: *Go to Line…*, *Go to Frame…*. It changes nothing, so it has no buttons.
+- **Made of** what is counted, a field with the number of the one that is seen, selected, and how many there are: *Frame 37 of 60*. *Size:* 40 high, 8 from the
+  top, over the right side of what it goes through.
+- **States** It goes there while a number is typed, and to the nearest if there is none with that number.
+- **Keys and VoiceOver** Enter stays there. Escape goes back to where it was. Then the keys are the page's again. In a sprite a press
+  somewhere else stays there too. Role `dialog`, with the title of the command.
+- **In the code** `Look::place_card` and `place_field`. `going` in `view/sprite/going.rs`, `line` in `view/finding.rs`.
 
 ### Question
 

@@ -4,6 +4,7 @@
 mod asking;
 mod canvas;
 mod colors;
+mod going;
 mod options;
 mod strip;
 mod timeline;
@@ -61,7 +62,8 @@ pub fn page(
                 .child(colors::colors(app, editor, look, layer))
                 .child(stage)
                 .child(strip::strip(app, look, layer))
-                .children(asking::asking(app, editor, look, layer)),
+                .children(asking::asking(app, editor, look, layer))
+                .children(going::going(app, editor, look)),
         )
         .children(timeline)
         .child(status(app, editor, look))

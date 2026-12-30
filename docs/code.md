@@ -65,7 +65,7 @@ Press F1 to open the full page for the symbol at the cursor.
 
 - **Go to Definition**: press F12, or hold ⌘ and click. Press ⌃- to go back.
 - **Go to Symbol in File**: press ⇧⌘O, or type `@` in the command palette.
-- **Go to Line**: press ⌃G. `12:5` goes to column 5 of line 12.
+- **Go to Line**: press ⌃G. `12:5` goes to column 5 of line 12. Press Escape to go back.
 - **Find All References**: press ⇧F12. The results open in the *Search* panel, with possible matches in
   gray.
 

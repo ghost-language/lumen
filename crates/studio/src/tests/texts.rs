@@ -158,6 +158,18 @@ fn a_line_is_gone_to_and_what_is_in_it_folded() {
     assert!(window.find("to-line").is_none());
     assert_eq!(text(&window).known().line_of(text(&window).caret()[1]), 2);
 
+    // Escape goes back to where it began, also if it was asked for twice.
+    for line in ["6", "9"] {
+        run(&mut window, TextAct::GoToLine);
+        type_words(&mut window, line);
+        settle(&mut window);
+    }
+    assert_eq!(text(&window).known().line_of(text(&window).caret()[1]), 8);
+    type_key(&mut window, Key::Escape);
+    settle(&mut window);
+    assert!(window.find("to-line").is_none());
+    assert_eq!(text(&window).known().line_of(text(&window).caret()[1]), 2);
+
     run(&mut window, TextAct::Fold);
     assert!(text(&window).known().is_folded(2));
     press(&mut window, "folded 2");

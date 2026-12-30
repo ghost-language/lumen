@@ -11,7 +11,7 @@ use crate::theme::*;
 use crate::view::keys::roams;
 
 /// How wide the strip is, and how large a tool in it.
-const WIDE: f32 = 40.0;
+pub const WIDE: f32 = 40.0;
 const TOOL: f32 = 28.0;
 
 pub fn strip(app: &App, look: &Look, layer: &mut Vec<El>) -> El {

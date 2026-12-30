@@ -1,7 +1,7 @@
 //! What is over the text while something is looked for: the words, what is written instead of
 //! them, and how many there are. Going to a line has a small card on it.
 
-use rune::{El, Key, KeyEvent, TextEdit, Transition, Tx, col, el, row, text};
+use rune::{El, Key, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit::TextInput;
 
 use super::sprite::toggle;
@@ -179,37 +179,23 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
 /// The field for the number of a line.
 pub fn line(app: &App, count: usize, look: &Look) -> Option<El> {
     let typed = app.finding.line.as_ref()?;
-    let field = TextInput::new(typed)
-        .label("Line")
-        .text_style(BODY)
-        .height(TALL)
-        .width(None)
+    let field = look
+        .place_field("Line", typed)
         .on_edit_opt(|app: &mut App| app.finding.line.as_mut())
         .on_change(|app: &mut App, tx: &mut Tx| app.go_to_typed_line(tx))
         .on_key_preview(|app: &mut App, key: &KeyEvent, tx: &mut Tx| {
             match key.key {
-                Key::Enter => app.go_to_typed_line(tx),
-                Key::Escape => {}
+                Key::Enter => {
+                    app.go_to_typed_line(tx);
+                    app.end_line(true, tx);
+                }
+                Key::Escape => app.end_line(false, tx),
                 _ => return false,
             }
-            app.finding.line = None;
-            app.write_here(tx);
             true
         })
         .build(&look.kit);
-    let it = row()
-        .key("to-line")
-        .transition(Transition::none())
-        .role("dialog")
-        .label("Go to Line")
-        .pin(None, Some(8.0), Some(110.0), None)
-        .h(TALL + 14.0)
-        .pl(12.0)
-        .pr(12.0)
-        .gap(8.0)
-        .items_center()
-        .child(text("Line").font(BODY).color(look.ink))
-        .child(el().w(90.0).child(field.key("line-field")))
-        .child(text(format!("of {count}")).font(SMALL).color(look.muted));
-    Some(look.float().into_iter().fold(look.raise(it, BLOCK), El::box_shadow))
+    let field = el().w(90.0).child(field.key("line-field"));
+    let card = look.place_card("Go to Line", "Line", field, count);
+    Some(card.key("to-line").pin(None, Some(8.0), Some(110.0), None))
 }
