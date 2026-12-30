@@ -4,11 +4,13 @@ use rune::{El, row, text};
 use studio_core::map::{Cell, MapTool, Stamp};
 
 use super::{act_button, act_item, popup_menu, swatch};
+use crate::act;
 use crate::app::App;
 use crate::commands::Command;
 use crate::icons;
 use crate::map_act::{JOINS, MOST_SIZE, MapAct};
 use crate::maps::{MapEditor, MapPopup};
+use crate::parts::Off;
 use crate::theme::*;
 use crate::view::sprite::{Number, divider, number, one_of, toggle};
 
@@ -71,6 +73,7 @@ pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) 
             one_of(look, key, image, name, tools.join == join, move |app, _| {
                 app.map_art.tools.join = join;
             })
+            .help_keys(act::held(join))
         })),
         MapTool::Object => left
             .child(toggle(
@@ -95,7 +98,7 @@ pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) 
         .child(
             look.icon_button("save", &icons::SAVE, "Save", |app, _| app.save_shown())
                 .help_keys(Command::Save.keys())
-                .disabled(!app.is_changed()),
+                .off(!app.is_changed()),
         )
         .child(act_button(app, look, "undo", MapAct::Undo, false))
         .child(act_button(app, look, "redo", MapAct::Redo, false))

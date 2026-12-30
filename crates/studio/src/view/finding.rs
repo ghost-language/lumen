@@ -8,6 +8,7 @@ use super::sprite::toggle;
 use crate::app::App;
 use crate::finding::Found;
 use crate::icons;
+use crate::parts::Off;
 use crate::parts::line as words;
 use crate::text_act::TextAct;
 use crate::theme::*;
@@ -37,7 +38,7 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
     let act = |key, act: TextAct| {
         look.icon_button(key, act.icon(), act.title(), move |app, tx| act.run(app, tx))
             .help_keys(act.keys())
-            .disabled(found.all.is_empty())
+            .off(found.all.is_empty())
     };
     let is_replacing = finding.is_replacing;
     let more = if is_replacing { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
@@ -124,7 +125,7 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
                             it.turn_within(tx);
                         },
                     )
-                    .disabled(!can_within),
+                    .off(!can_within),
                 )
                 .child(look.icon_button("close-find", &icons::CLOSE, "Close", |app, tx| {
                     app.end_finding(tx);
@@ -143,7 +144,7 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
             .build(&look.kit);
         let button = |key, image, label: &str, is_all| {
             look.icon_button(key, image, label, move |app, tx| app.replace_found(is_all, tx))
-                .disabled(count == 0)
+                .off(count == 0)
         };
         row()
             .w_full()

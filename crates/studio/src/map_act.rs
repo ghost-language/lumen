@@ -239,7 +239,8 @@ impl MapAct {
         match self {
             MapAct::Undo => document.go(true),
             MapAct::Redo => document.go(false),
-            MapAct::Cut | MapAct::Delete => document.delete(&tools.tools, &editor.sheets),
+            MapAct::Cut => document.cut(&tools.tools, &editor.sheets),
+            MapAct::Delete => document.delete(&tools.tools, &editor.sheets),
             MapAct::ChooseAll => {
                 document.choose_all();
                 tools.tools.tool = MapTool::Select;
@@ -254,12 +255,7 @@ impl MapAct {
                 document.keep_brush(&tools.tools.stamp);
                 tools.is_tiles_open = true;
             }
-            MapAct::CopyLayer => {
-                if let Some(mut layer) = document.at_layer().cloned() {
-                    layer.name = document.map().free_name(&format!("{} copy", layer.name));
-                    document.add_layer(layer);
-                }
-            }
+            MapAct::CopyLayer => document.copy_layer(),
             MapAct::DeleteLayer => document.delete_layer(),
             MapAct::HideLayer => {
                 let is_seen = document.at_layer().is_some_and(|it| it.is_visible);
@@ -440,7 +436,7 @@ pub fn on_tiles_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
 /// How what is chosen is joined, with what that is called.
 pub const JOINS: [(&str, &str, &Icon, Join); 4] = [
     ("map-join-new", "New Selection", &icons::SELECT, Join::Replace),
-    ("map-join-add", "Add to Selection (Shift)", &icons::JOIN, Join::Add),
-    ("map-join-take", "Subtract from Selection (Alt)", &icons::TAKE, Join::Take),
+    ("map-join-add", "Add to Selection", &icons::JOIN, Join::Add),
+    ("map-join-take", "Subtract from Selection", &icons::TAKE, Join::Take),
     ("map-join-both", "Intersect with Selection", &icons::BOTH, Join::Both),
 ];

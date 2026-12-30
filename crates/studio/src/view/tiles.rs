@@ -25,7 +25,7 @@ use crate::icons;
 use crate::map_act::MapAct;
 use crate::maps::MapArt;
 use crate::pages::on_page;
-use crate::parts::{line, told};
+use crate::parts::{Off, line, told};
 use crate::saving::Work;
 use crate::theme::*;
 use crate::tiles::{Mark, Marking, Painter, TilesEditor};
@@ -125,7 +125,7 @@ fn options(app: &App, look: &Look) -> El {
         .child(
             look.icon_button("save", &icons::SAVE, "Save", |app, _| app.save_shown())
                 .help_keys(Command::Save.keys())
-                .disabled(!app.is_changed()),
+                .off(!app.is_changed()),
         )
         .child(act_button(app, look, "undo", MapAct::Undo, false))
         .child(act_button(app, look, "redo", MapAct::Redo, false))

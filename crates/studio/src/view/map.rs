@@ -19,7 +19,7 @@ use crate::commands::Command;
 use crate::icons;
 use crate::map_act::{MapAct, TOOLS};
 use crate::maps::{MapEditor, MapPopup, Tiles};
-use crate::parts::{is_harmful, line, told};
+use crate::parts::{Off, is_harmful, line, told};
 use crate::theme::*;
 use crate::view::keys::roams;
 
@@ -146,19 +146,19 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
                 row()
                     .gap(4.0)
                     .items_center()
-                    .child(icon(&icons::SELECT, 11.0).color(look.faint))
+                    .child(icon(&icons::SELECT, 11.0).color(look.muted))
                     .child(word(format!("{} × {}", area.w, area.h))),
             );
         }
     }
-    let mut right = row().gap(14.0).items_center();
+    let mut right = row().shrink().min_w(0.0).gap(14.0).items_center();
     if let Some(it) = document.at_layer() {
         right = right.child(line(&it.name, SMALL, look.muted));
     }
     let [wide, tall] = map.size;
     right = right.child(word(format!("{wide} × {tall} tiles")));
     let [wide, tall] = map.pixels();
-    right = right.child(word(format!("{wide} × {tall} px")));
+    right = right.child(line(&format!("{wide} × {tall} px"), SMALL, look.muted));
     row()
         .key("status")
         .w_full()
@@ -186,7 +186,7 @@ pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on:
         },
     )
     .help_keys(act.keys())
-    .disabled(!act.can(app))
+    .off(!act.can(app))
 }
 
 /// Something that can be done, in a menu.

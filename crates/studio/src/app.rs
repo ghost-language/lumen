@@ -688,7 +688,7 @@ impl App {
                     for (file, line) in later {
                         let words = format!(
                             "{file}:{line} only runs at startup. Restart the game \
-                            to apply it"
+                            to apply it."
                         );
                         self.printed.note(NoteKind::Careful, words);
                     }
@@ -697,8 +697,8 @@ impl App {
                 ToEditor::Refused(files) => {
                     let files = files.join(", ");
                     let words = format!(
-                        "Couldn't reload {files}. The game is still running the \
-                        previous version"
+                        "Can't reload {files}. The game still runs the previous \
+                        version."
                     );
                     self.printed.note(NoteKind::Careful, words);
                     self.catch_up();
@@ -1709,6 +1709,26 @@ impl App {
         self.field_menu = Some((point, menus::with_own(self, &own)));
     }
 
+    /// Shows a sprite with one of the tools, and a menu that is open.
+    fn sample_tool(&mut self, tool: Tool, popup: Option<Popup>) {
+        self.sample_sprite(0);
+        self.art.take(tool);
+        self.art.popup = popup;
+    }
+
+    /// Shows a map with a menu that is open.
+    fn sample_map(&mut self, popup: MapPopup) {
+        self.show(".map");
+        self.map_art.popup = Some(popup);
+    }
+
+    /// Shows a song with a menu that is open. The first track has notes and no drums.
+    fn sample_song_menu(&mut self, popup: &str) {
+        self.sample_song(song::demo::meadow(), 11.2);
+        self.change_song(|it| it.choose_track(1));
+        self.song_art.popup = Some(popup.to_owned());
+    }
+
     /// Shows a page of the documentation beside a program, for a picture of the window.
     fn sample_doc(&mut self, path: &str) {
         self.show("main.gs");
@@ -2210,6 +2230,51 @@ pub const SCENES: &[Scene] = &[
         app.change_sprite(|editor, _| editor.document.set_unsaved());
         app.close_shown();
     }),
+    // What the tools have over the sprite, one of each kind, and the menus there.
+    ("sprite-fill", |app| app.sample_tool(Tool::Fill, None)),
+    ("sprite-gradient", |app| app.sample_tool(Tool::Gradient, None)),
+    ("sprite-select", |app| app.sample_tool(Tool::Select, None)),
+    ("sprite-shape", |app| app.sample_tool(Tool::Rectangle, None)),
+    ("sprite-spray", |app| app.sample_tool(Tool::Spray, None)),
+    ("sprite-mirror", |app| {
+        app.sample_sprite(0);
+        app.art.tools.again.across = Some(31);
+        app.art.tools.again.down = Some(31);
+    }),
+    ("sprite-ink", |app| app.sample_tool(Tool::Pencil, Some(Popup::Ink))),
+    ("sprite-palette", |app| app.sample_tool(Tool::Pencil, Some(Popup::Palette))),
+    ("sprite-blend", |app| app.sample_tool(Tool::Pencil, Some(Popup::Blend))),
+    ("sprite-tools", |app| app.sample_tool(Tool::Line, Some(Popup::Group(4)))),
+    ("map-layers", |app| app.sample_map(MapPopup::NewLayer)),
+    ("map-collision", |app| app.sample_map(MapPopup::Collision)),
+    ("map-sheet", |app| app.sample_map(MapPopup::Sheet)),
+    ("map-more", |app| app.sample_map(MapPopup::More)),
+    ("map-first", |app| {
+        app.begin_map();
+        (app.over, app.map_art.popup) = (Some(Over::NewMap), Some(MapPopup::First));
+    }),
+    ("map-size", |app| {
+        app.show(".map");
+        app.map_art.asking = Some(([64, 48], [0, 0]));
+    }),
+    ("song-snap", |app| app.sample_song_menu("snap")),
+    ("song-length", |app| app.sample_song_menu("length")),
+    ("song-instruments", |app| {
+        app.sample_song_menu("presets");
+        app.song_art.lower = song::Lower::Instrument;
+    }),
+    ("song-kit", |app| {
+        app.sample_song(song::demo::meadow(), 3.3);
+        app.change_song(|it| it.choose_track(0));
+        app.song_art.lower = song::Lower::Instrument;
+    }),
+    ("song-tracks", |app| app.sample_song_menu("add-track")),
+    ("song-key", |app| app.sample_song_menu("song-root")),
+    ("song-scale", |app| app.sample_song_menu("song-scale")),
+    ("particles-blend", |app| {
+        app.sample_particles(Template::Fire, 1.5);
+        app.particle_art.popup = Some("particle-blend");
+    }),
     ("map", |app| app.show(".map")),
     ("changed-files", |app| {
         let all = [("main.gs", Changed::Modified), ("npc.gs", Changed::New)];
@@ -2286,7 +2351,7 @@ pub const SCENES: &[Scene] = &[
         // It says that it was copied from an image that was another one then.
         app.change_tiles(|it, _, _| {
             let (file, checksum) = ("characters.png".to_owned(), String::new());
-            it.document.edit("", |set| set.source = Some(Source { file, checksum }));
+            it.document.edit("Replace Image", |set| set.source = Some(Source { file, checksum }));
             it.document.set_saved(true);
         });
         app.look_at_sources();
@@ -2393,7 +2458,7 @@ pub const SCENES: &[Scene] = &[
         app.show(".png");
     }),
     ("files-more", |app| app.is_more_open = true),
-    ("sound", |app| app.show(".wav")),
+    ("wave", |app| app.show(".wav")),
     ("menu", |app| app.is_menu_open = true),
     ("welcome", |app| {
         app.project = None;

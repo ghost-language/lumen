@@ -22,7 +22,7 @@ pub fn talk(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let area = col()
         .key(TALK)
         .role("log")
-        .label("Conversation")
+        .label("Messages")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -175,7 +175,7 @@ fn block(
             .gap(10.0)
             .items_center()
             .child(el().grow(1.0).h(1.0).fill(look.line))
-            .child(text("Conversation compacted").font(SMALL).color(look.muted))
+            .child(text("Chat compacted").font(SMALL).color(look.muted))
             .child(el().grow(1.0).h(1.0).fill(look.line)),
     }
 }
@@ -296,7 +296,7 @@ fn fold(name: &str, is_open: bool, look: &Look) -> El {
         .gap(6.0)
         .items_center()
         .radius(ROUND)
-        .child(icon(image, 12.0).color(look.faint).a11y_hidden())
+        .child(icon(image, 12.0).color(look.muted).a11y_hidden())
         .child(text(name.to_owned()).font(SMALL).color(look.muted))
 }
 
@@ -343,9 +343,9 @@ fn step(app: &App, at: usize, number: usize, it: &Step, look: &Look) -> El {
         head = head
             .role("button")
             .focusable(true)
-            .label(format!("{} {}", it.done, it.what))
+            .label(format!("{} {}", it.done, it.what).trim_end().to_owned())
             .expanded(is_open)
-            .child(icon(image, 12.0).color(look.faint).a11y_hidden())
+            .child(icon(image, 12.0).color(look.muted).a11y_hidden())
             .on_press(move |app: &mut App| toggle(app, which));
     }
     let more = is_open.then(|| {

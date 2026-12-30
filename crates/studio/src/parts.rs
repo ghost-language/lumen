@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::icons;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// How large the button is that closes a tab, and what is free after it.
 pub const CLOSE: f32 = 20.0;
@@ -193,6 +194,11 @@ impl Look {
         group
     }
 
+    /// The words in a row that explain. On the fill of a row that is chosen they are stronger, or nobody could read them.
+    pub fn quiet(&self, is_chosen: bool) -> Color {
+        if is_chosen { self.soft } else { self.muted }
+    }
+
     /// A button that is only an icon.
     pub fn icon_button(
         &self,
@@ -216,7 +222,7 @@ impl Look {
             command.run(app, tx);
         })
         .help_keys(command.keys())
-        .disabled(!command.can(app))
+        .off(!command.can(app))
     }
 
     /// The key that does the same as what it is on.
@@ -267,6 +273,7 @@ impl Look {
 
     /// A line of a table: what something is, and its value at the other end.
     pub fn fact(&self, name: &str, value: String) -> El {
+        let whole = value.clone();
         row()
             .key(name.to_owned())
             .w_full()
@@ -275,7 +282,48 @@ impl Look {
             .items_center()
             .child(text(name).font(BODY).color(self.soft))
             .child(el().grow(1.0))
-            .child(text(value).font(BODY).color(self.ink).selectable(true).truncate())
+            .child(
+                text(value)
+                    .font(BODY)
+                    .color(self.ink)
+                    .selectable(true)
+                    .truncate()
+                    .help_when_truncated(whole),
+            )
+    }
+
+    /// Where something stays while what is around it gets larger or smaller: one of nine places.
+    pub fn anchor(&self, at: [i32; 2], set: impl Fn(&mut App, [i32; 2]) + Clone + 'static) -> El {
+        let place = |x: i32, y: i32| {
+            let name = match [x, y] {
+                [1, 1] => "Center".to_owned(),
+                [_, y] => {
+                    let row = ["Top", "Center", "Bottom"][y as usize];
+                    format!("{row} {}", ["left", "center", "right"][x as usize])
+                }
+            };
+            let is_it = at == [x, y];
+            let set = set.clone();
+            row()
+                .key(format!("spot {x} {y}"))
+                .role("radio")
+                .focusable(true)
+                .label(name.clone())
+                .help(name)
+                .checked(is_it)
+                .size(26.0, 20.0)
+                .center()
+                .radius(5.0)
+                .hover(self.hover)
+                .child(el().size(12.0, 12.0).radius(3.5).fill(if is_it {
+                    self.blue.ink
+                } else {
+                    self.select
+                }))
+                .on_press(move |app: &mut App| set(app, [x, y]))
+        };
+        let rows = (0..3).map(|y| row().children((0..3).map(|x| place(x, y))));
+        roams(col()).role("radiogroup").label("Anchor").children(rows)
     }
 
     /// A line that keeps two things apart.
@@ -301,10 +349,25 @@ where
     })
 }
 
-/// Text on one line, cut where the room ends.
+/// Text on one line, cut where the room ends. What is cut can be read in its tooltip.
 pub fn line(words: &str, style: TextStyle, color: Color) -> El {
-    text(words).font(style).color(color).truncate().shrink()
+    text(words).font(style).color(color).truncate().shrink().help_when_truncated(words)
 }
+
+/// What can't be used now.
+pub trait Off {
+    /// Dims it, as Rune dims its own, and keeps it from the keys. `disabled` alone only tells VoiceOver.
+    fn off(self, is_off: bool) -> Self;
+}
+
+impl Off for El {
+    fn off(self, is_off: bool) -> El {
+        if is_off { self.disabled(true).layer_opacity(OFF) } else { self }
+    }
+}
+
+/// How strong something is that can't be used now.
+const OFF: f32 = 0.5;
 
 /// Why something failed, as it is shown: a sentence, however the reason was written.
 pub fn told(why: &str) -> String {

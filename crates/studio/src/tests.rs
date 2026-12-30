@@ -40,6 +40,7 @@ use crate::view::settings::Page;
 use crate::windows::{Beside, last_place};
 
 mod chat;
+mod consistent;
 mod docs;
 mod explorer;
 mod heard;
@@ -706,7 +707,7 @@ fn a_game_is_changed_while_it_runs_and_the_changes_are_kept() {
         app.printed.iter().any(|it| matches!(it, Item::Report { .. }))
     });
     wait_until(&mut window, "the game goes on", |app| {
-        let said = "Couldn't reload main.gs. The game is still running the previous version";
+        let said = "Can't reload main.gs. The game still runs the previous version.";
         app.printed.iter().any(|it| matches!(it, Item::Note(note) if note.words == said))
     });
     assert!(window.state.is_running());
@@ -1670,6 +1671,50 @@ fn sprite(game: &Game) -> Runtime<App> {
     press(&mut window, "resources/hero.png");
     assert_eq!(opened(&window), "resources/hero.png");
     window
+}
+
+#[test]
+fn a_number_is_typed_with_two_sprites_beside_each_other() {
+    let game = Game::new("numbers-beside");
+    fs::copy(game.0.join("resources/hero.png"), game.0.join("resources/other.png")).unwrap();
+    let mut window = sprite(&game);
+    window.set_viewport((2400.0, 900.0), 1.0);
+    window.update(|app, tx| Command::SplitRight.run(app, tx));
+    window.update(|app, _| app.open_and_keep("resources/other.png"));
+    settle(&mut window);
+    let within = format!("pane {}/", window.state.tabs.here());
+    let all = window.elements();
+    let is_it = |it: &&rune::ElementInfo| it.path.contains(&within) && it.path.ends_with("/size");
+    let [x, y, wide, tall] = all.iter().find(is_it).unwrap().rect;
+    window.pointer_down(x + wide / 2.0, y + tall / 2.0);
+    window.pointer_up(x + wide / 2.0, y + tall / 2.0);
+    settle(&mut window);
+    letters(&mut window, "7");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(window.state.art.tools.brush.size, 7);
+}
+
+#[test]
+fn a_frame_is_brought_into_sight_for_a_layer_in_a_closed_group() {
+    let game = Game::new("closed-frame");
+    let mut window = sprite(&game);
+    window.update(|app, tx| Act::NewGroup.run(app, tx));
+    let change = |window: &mut Runtime<App>, change: fn(&mut studio_core::sprite::Document)| {
+        window.update(|app, _| _ = app.change_sprite(|editor, _| change(&mut editor.document)));
+        settle(window);
+    };
+    change(&mut window, |document| {
+        document.edit("Frames", |sprite| {
+            (0..59).for_each(|at| sprite.add_frame(at, Begin::Copy));
+            let group = sprite.layers.iter().position(|it| it.is_group).unwrap();
+            sprite.layers[group].is_open = false;
+        });
+        document.go_to_layer(0);
+    });
+    assert!(!window.state.sprite().unwrap().sprite().is_listed(0), "it is in the group");
+    assert!(window.find("frame 37").is_none());
+    change(&mut window, |document| document.go_to_frame(36));
+    assert!(window.find("frame 37").is_some());
 }
 
 /// Where a pixel of the sprite is in the window.

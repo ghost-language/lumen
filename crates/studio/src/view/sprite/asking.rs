@@ -92,6 +92,8 @@ pub fn asking(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> O
     // It is over the palette, so that the sprite it changes is seen, unless a colour can be
     // taken from there.
     let left = if asking.has_color() { WIDE_COLORS + 12.0 } else { 10.0 };
+    // A narrow page has no room for both.
+    let left = left.min(app.page_width() - WIDE - 12.0).max(10.0);
     let card = look.raise(card, CARD);
     // A text is seen while it is typed, so this goes where it isn't.
     let is_below = matches!(asking, Asking::Text(it) if it.at[1] < editor.sprite().height / 2);
@@ -381,27 +383,6 @@ fn sides(
 
 fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &Look) -> El {
     let area = editor.sprite().area();
-    let spot = |x: i32, y: i32| {
-        let is_it = at == [x, y];
-        let fill = if is_it { look.blue.ink } else { look.select };
-        row()
-            .key(format!("spot {x} {y}"))
-            .role("radio")
-            .focusable(true)
-            .label(format!(
-                "{} {}",
-                ["Top", "Center", "Bottom"][y as usize],
-                ["left", "center", "right"][x as usize]
-            ))
-            .checked(is_it)
-            .size(26.0, 20.0)
-            .center()
-            .radius(5.0)
-            .hover(look.hover)
-            .child(el().size(12.0, 12.0).radius(3.5).fill(fill))
-            .on_press(move |app: &mut App| set(app, Asking::Size(size, [x, y])))
-    };
-    let spots = (0..3).map(|y| row().children((0..3).map(|x| spot(x, y))));
     let [more, tall] = [size[0] - area.w, size[1] - area.h];
     let signed = |it: i32| if it > 0 { format!("+{it}") } else { it.to_string() };
     col()
@@ -422,7 +403,7 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
                     ),
                 )
                 .child(el().grow(1.0))
-                .child(roams(col()).role("radiogroup").label("Anchor").children(spots)),
+                .child(look.anchor(at, move |app, at| set(app, Asking::Size(size, at)))),
         )
 }
 

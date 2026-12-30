@@ -39,13 +39,14 @@ pub fn field_before(
         } else {
             line(value, SMALL, look.ink)
         };
+        // The name can be read there until something is typed.
+        let help = if value.is_empty() { "" } else { label };
         let (name, value) = (key.to_owned(), value.to_owned());
-        return row()
+        let it = row()
             .key(key.to_owned())
             .role("button")
             .focusable(true)
             .label(label.to_owned())
-            .help(label.to_owned())
             .w_full()
             .h(TALL)
             .px(7.0)
@@ -58,6 +59,7 @@ pub fn field_before(
                 app.art.begin_typing(&name, &value);
                 tx.focus_when_shown("typed-field", true);
             });
+        return if help.is_empty() { it } else { it.help(help.to_owned()) };
     }
     let end = {
         let key = key.to_owned();

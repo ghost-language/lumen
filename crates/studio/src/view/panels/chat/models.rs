@@ -48,8 +48,8 @@ pub fn picker(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .label(format!("Model: {name}"))
         .help("Choose Model")
         .shrink()
-        .children(effort.map(|it| text(title(it)).font(SMALL).color(look.muted)))
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
+        .children(effort.map(|it| text(title(it)).font(SMALL).color(look.quiet(is_open))))
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
         .on_press(|app: &mut App, tx: &mut Tx| {
             app.chatting.menu = Some(Menu::Models);
             app.chatting.sought = rune::TextEdit::new("");

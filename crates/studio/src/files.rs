@@ -129,14 +129,14 @@ pub fn open(project: &Project, file: &File) -> Opened {
 fn read(path: &Path, file: &File) -> Result<Content, String> {
     let bytes = |most: u64| {
         if file.size > most {
-            return Err(format!("This file is too large to open ({}).", file.size()));
+            return Err(format!("this file is too large to open ({})", file.size()));
         }
-        pack::read(path).map_err(|why| format!("Can't read this file: {why}."))
+        pack::read(path).map_err(|why| format!("can't read this file: {why}"))
     };
     if file.is_tiles() {
         return tiles(&bytes(MOST_PICTURE)?, path);
     }
-    let why = |why| format!("Can't read this file: {why}.");
+    let why = |why| format!("can't read this file: {why}");
     match file.kind {
         Kind::Picture if file.is_sprite() => {
             let file = SpriteFile::read(&bytes(MOST_PICTURE)?).map_err(why)?;
@@ -148,7 +148,7 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
         }
         Kind::Picture => {
             let picture = decode(&bytes(MOST_PICTURE)?)
-                .map_err(|why| format!("Can't read this file: {why}."))?;
+                .map_err(|why| format!("can't read this file: {why}"))?;
             let colors = palette(&picture);
             let Picture { width, height, pixels } = picture;
             Ok(Content::Picture {
@@ -164,7 +164,7 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
             Ok(Content::Song(Box::new(SongEditor::new(song, is_sound))))
         }
         Kind::Sound if file.size > MOST_SOUND => {
-            Err(format!("This file is too large to play ({}).", file.size()))
+            Err(format!("this file is too large to play ({})", file.size()))
         }
         Kind::Sound => Ok(Content::Sound(Sound::read(path.to_owned()))),
         Kind::Other if file.is_font() => {
@@ -184,7 +184,7 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
                 return Ok(Content::Particles(Box::new(editor)));
             }
             let text = String::from_utf8(bytes(MOST_TEXT)?)
-                .map_err(|_| "This isn't a text file.".to_owned())?;
+                .map_err(|_| "this isn't a text file".to_owned())?;
             if file.is_pixel_font() {
                 let font = lumen::pixel_font::file::read(text.as_bytes()).map_err(why)?;
                 return Ok(Content::PixelFont(Box::new(FontEditor::new(font))));
@@ -200,7 +200,7 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
 pub fn tiles(bytes: &[u8], place: &Path) -> Result<Content, String> {
     let folder = place.parent().unwrap_or(place);
     let file =
-        TilesFile::read(bytes, folder).map_err(|why| format!("Can't read this file: {why}."))?;
+        TilesFile::read(bytes, folder).map_err(|why| format!("can't read this file: {why}"))?;
     Ok(Content::Tiles(Box::new(TilesEditor::new(file, folder.to_owned()))))
 }
 

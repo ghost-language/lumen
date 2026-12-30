@@ -134,7 +134,7 @@ impl TileDocument {
     pub fn add_terrain(&mut self) -> usize {
         let count = self.now.terrains.len();
         let has = |name: &String| self.now.terrains.iter().any(|it| it.name == *name);
-        let name = (1..).map(|at| format!("Terrain {at}")).find(|it| !has(it));
+        let name = (1..).map(|at| format!("Auto Tiles {at}")).find(|it| !has(it));
         let (name, color) = (name.unwrap_or_default(), COLORS[count % COLORS.len()]);
         self.edit("New Auto Tiles", |set| {
             set.terrains.push(Terrain::new(&name, color));
@@ -345,7 +345,7 @@ mod tests {
     fn a_block_becomes_a_terrain_and_a_tile_is_of_one_only() {
         let mut it = document();
         let (path, wall) = (it.add_terrain(), it.add_terrain());
-        assert_eq!(it.set().terrains[wall].name, "Terrain 2");
+        assert_eq!(it.set().terrains[wall].name, "Auto Tiles 2");
         it.edit("Terrain", |set| often::border(set, [1, 0], [8, 4]));
         assert_eq!(it.set().terrains[path].tiles[&1].name(), "e se s");
         assert_eq!(it.set().terrain_of(10), Some((path, Sides::ALL)));
@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(it.set().terrains[path].tiles.len(), 8);
         it.edit("Terrain", |set| set.paint(path, Area::new(3, 0, 9, 9).pixels(), [8, 4], true));
         assert!(it.set().terrains[path].tiles.is_empty());
-        it.edit("Joins", |set| set.terrains[wall].joins.push("Terrain 1".to_owned()));
+        it.edit("Joins", |set| set.terrains[wall].joins.push("Auto Tiles 1".to_owned()));
         it.edit("Rename", |set| set.rename_terrain(path, "Path".to_owned()));
         assert_eq!(it.set().terrains[wall].joins, ["Path"]);
         it.delete_terrain(path);

@@ -66,7 +66,7 @@ const ECHO: &[Dial] = &[
     Dial::choice(
         "mode",
         "Mode",
-        &["Normal", "Ping-pong"],
+        &["Normal", "Ping-Pong"],
         "Ping-pong alternates between the left and right speakers.",
     ),
     Dial::new(

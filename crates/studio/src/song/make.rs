@@ -43,7 +43,7 @@ impl Sort {
             Sort::Jump => "Jump",
             Sort::Laser => "Laser",
             Sort::Explosion => "Explosion",
-            Sort::PowerUp => "Power-up",
+            Sort::PowerUp => "Power-Up",
             Sort::Hit => "Hit",
             Sort::Blip => "Blip",
             Sort::Splash => "Splash",
@@ -80,9 +80,9 @@ pub fn with(kind: Kind, dials: &[(&str, f32)]) -> Effect {
 pub fn band() -> Song {
     let synth = |name: &str| Instrument::Synth(Box::new(preset(name)));
     let tracks = [
-        ("Drums", kit("Little machine"), -4.0),
-        ("Bass", synth("Round bass"), -6.0),
-        ("Chords", synth("Warm pad"), -12.0),
+        ("Drums", kit("Little Machine"), -4.0),
+        ("Bass", synth("Round Bass"), -6.0),
+        ("Chords", synth("Warm Pad"), -12.0),
         ("Lead", synth("Pluck"), -9.0),
     ];
     let track = |(at, (name, instrument, volume)): (usize, (&str, Instrument, f32))| {

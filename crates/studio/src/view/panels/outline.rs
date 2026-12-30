@@ -117,7 +117,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
             let is_it = is_here && document.object() == Some(object);
             let ink = if layer.is_visible { look.soft } else { look.muted };
             let has_both = !it.name.is_empty() && !it.kind.is_empty();
-            let kind = has_both.then(|| line(&it.kind, SMALL, look.muted));
+            let kind = has_both.then(|| line(&it.kind, SMALL, look.quiet(is_it)));
             rows.push(
                 entry(format!("outline object {at} {object}"), called(it), 1, is_it, look)
                     .child(row().w(14.0).center().child(dot(it, look)))
@@ -155,7 +155,7 @@ fn declared(at: usize, it: &Entry, is_here: bool, look: &Look) -> El {
                 .grow(1.0)
                 .w(0.0)
                 .child(text(meaning.name.clone()).font(CODE).color(ink))
-                .child(line(rest, small, look.muted)),
+                .child(line(rest, small, look.quiet(is_here))),
         )
         .on_press(move |app: &mut App, tx: &mut Tx| {
             app.go_and_remember(&path, range.clone(), tx);

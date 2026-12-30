@@ -16,7 +16,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::docs::{Reading, goes_to_part, part_key};
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{Off, line};
 use crate::text_act::TextAct;
 use crate::theme::*;
 
@@ -100,7 +100,7 @@ pub fn controls(app: &App, look: &Look) -> El {
     let turn = |key, image, name: &str, is_back: bool| {
         let act = if is_back { TextAct::Back } else { TextAct::Forth };
         look.icon_button(key, image, name, move |app, tx| app.go_back(is_back, tx))
-            .disabled(!app.can_go(is_back))
+            .off(!app.can_go(is_back))
             .help_keys(act.keys())
     };
     row()
@@ -151,7 +151,7 @@ fn all(app: &App, look: &Look) -> El {
         .items_center()
         .focusable(true)
         .child(icon(&icons::SEARCH, 16.0).color(look.muted))
-        .child(line("Search documentation", BODY, look.muted))
+        .child(line("Search Documentation", BODY, look.muted))
         .child(el().grow(1.0));
     if let Some(keys) = find.keys() {
         field = field.child(look.keycap(&keys));
@@ -204,7 +204,8 @@ fn tile(at: usize, doc: &Arc<Doc>, look: &Look) -> El {
     let is_code = doc.shelf.is_reference();
     let font = if is_code { TextStyle { weight: 500.0, ..CODE } } else { TITLE };
     let brief = plain(first(&doc.brief()));
-    let words = text(brief).font(SMALL.lh(17.0)).color(look.muted).wrap().max_lines(2);
+    let words = text(brief.clone()).font(SMALL.lh(17.0)).color(look.muted).wrap().max_lines(2);
+    let words = words.help_when_truncated(brief);
     let it = row()
         .key(doc.key.clone())
         .label(doc.page.title.clone())
@@ -386,7 +387,9 @@ fn overview(doc: &Arc<Doc>, reading: Reading, app: &App, look: &Look) -> El {
             continue;
         }
         let (image, color) = suggesting::kind(sort(part), look);
-        let sign = suggesting::coded(&short(&part.written), CODE, look).truncate().shrink();
+        let written = short(&part.written);
+        let sign = suggesting::coded(&written, CODE, look).truncate().shrink();
+        let sign = sign.help_when_truncated(&*written);
         let row = row()
             .key(if doc.is_bare(at) { part_key(at) } else { format!("row {at}") })
             .label(part.written.clone())

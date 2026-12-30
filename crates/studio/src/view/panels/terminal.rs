@@ -16,6 +16,7 @@ use super::Inside;
 use crate::app::App;
 use crate::fonts::{self, Use};
 use crate::icons;
+use crate::parts::Off;
 use crate::terminal::{TERMINAL, letter_of};
 use crate::theme::*;
 use crate::themes::{self, contrast, readable};
@@ -39,7 +40,7 @@ pub fn terminal(app: &App, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> In
         app.terminal.clear();
         app.type_in_terminal(tx);
     });
-    let buttons = vec![again, clear.disabled(!is_there)];
+    let buttons = vec![again, clear.off(!is_there)];
     let body =
         col().w_full().h_full().child(screen(app, look, cx, layer)).children(notice(app, look));
     Inside { buttons, wide: 60.0, body }

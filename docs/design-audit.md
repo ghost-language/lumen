@@ -115,6 +115,7 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 ## Then: one way for one thing
 
 These came up while the [style](style-guide.md), [component](component-guide.md) and [copy](copy-guide.md) guides were written.
+Tests find all of these by now. `crates/studio/src/tests/consistent/known.txt` has each place that is left, so none is added.
 
 - [x] **32. One kind of file, two colors.** A sprite was orange in a new tab and purple in its dialog; so were a map, a sound, a song, a game and a package.
 - [x] **33. Enter doesn't press the main button** in most dialogs, and what deletes isn't red in most menus.
@@ -132,7 +133,7 @@ These came up while the [style](style-guide.md), [component](component-guide.md)
 - [ ] **43. Corners and icons as bare numbers.** About 100 corners of 3 to 6, and icons of 13. *Do:* the names in `theme.rs`.
 - [x] **44. *Increase Contrast* leaves `hover` and `select` as they are.**
 - [ ] **45. Rune's motion.** Its controls and menus take 0.25 to 0.3 seconds, longer than `SLIDE`.
-- [ ] **46. Built more than once:** the frame of a dialog, the stepper with − and +, the name before a control, the eye and the lock, the 3 × 3 of an anchor.
+- [ ] **46. Built more than once:** the frame of a dialog, the stepper with − and +, the name before a control, the eye and the lock.
 
 ## What follows already
 
@@ -146,6 +147,8 @@ These came up while the [style](style-guide.md), [component](component-guide.md)
 - **Dialogs** name what their buttons do, with *Cancel* and the main button where a Mac has them. Escape cancels.
 - **The Trash** is the system's.
 - **Settings** are few, work at once, are laid out as in System Settings, and can be searched.
+- **The guides are held to by tests** in every scene: contrast, words that are cut off, tooltips, labels, sizes, distances, colors, names and texts.
+- **Each setting** is found by its name, and does something.
 - **Empty views** say what goes there. The first page has one main button.
 - **The chat** asks before it runs or deletes something, its changes can be seen and undone, keys are in the Keychain, and the app is complete without it.
 - **Errors** say what happened, where it happened, in plain words.

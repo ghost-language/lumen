@@ -112,7 +112,7 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
             &icons::SOUND,
             PURPLE,
             "New Sound",
-            "A short sound effect, such as a jump or a \
+            "A short sound, such as a jump or a \
             hit.",
         )
     } else {

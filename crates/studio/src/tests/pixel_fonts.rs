@@ -162,7 +162,7 @@ fn it_is_written_as_a_truetype_unless_that_is_of_somebody_else() {
     let mut window = made(&game, First::Silver);
     let place = game.0.join("resources/hero.ttf");
     act(&mut window, FontAct::Export);
-    assert_eq!(window.state.art.said.as_deref(), Some("Exported resources/hero.ttf."));
+    assert_eq!(window.state.art.said.as_deref(), Some("Exported `resources/hero.ttf`."));
     let font = lumen::glyphs::Face::new(fs::read(&place).unwrap().into(), 21.0).unwrap();
     assert_eq!((font.about().family.as_str(), font.pixel_size()), ("hero", Some(21)));
     act(&mut window, FontAct::Export);

@@ -70,14 +70,14 @@ fn layer_of(editor: &Editor) -> Option<(Id, usize, Image)> {
 /// Puts an image back where it was from. Answers whether anything is different.
 fn put_back(editor: &mut Editor, id: Id, frame: usize, image: Image) -> Result<bool, String> {
     let sprite = editor.sprite();
-    let gone = "The layer that was open in another app is gone.";
+    let gone = "the layer that was open in another app is gone";
     let at = sprite.place(id).filter(|_| frame < sprite.frames.len()).ok_or(gone)?;
     let (size, area) = ([image.width(), image.height()], sprite.area());
     let is_only = sprite.layers.len() == 1 && sprite.frames.len() == 1;
     if size != [area.w, area.h] && !is_only {
         return Err(format!(
-            "The image from the other app is {} by {} pixels, and the canvas {} by {}. They have \
-             to be the same size.",
+            "the image from the other app is {} × {} px, and the canvas is {} × {} px. They have to be \
+             the same size",
             size[0], size[1], area.w, area.h
         ));
     }
@@ -151,7 +151,7 @@ impl App {
             made.map_err(|why| why.to_string())
         });
         if let Err(why) = written {
-            return self.art.note = Some(format!("Can't write the image for another app: {why}."));
+            return self.art.note = Some(format!("can't write the image for another app: {why}"));
         }
         self.outside.all.retain(|it| it.place != place);
         let changed = changed(&place);

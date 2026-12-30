@@ -235,7 +235,7 @@ fn particles_show_a_sprite() {
     window.update(|app, _| app.catch_up());
     settle(&mut window);
     let why = editor(&window).trouble().unwrap();
-    assert_eq!(why, "Can't open `dot.sprite`: it doesn't exist.");
+    assert_eq!(why, "can't open `dot.sprite`: it doesn't exist");
     press(&mut window, "particle-image-button");
     pick(&mut window, "None");
     assert_eq!(settings(&window).image, None);
@@ -335,7 +335,7 @@ fn others_begin_where_particles_end() {
     window.update(|app, _| app.catch_up());
     settle(&mut window);
     let why = editor(&window).trouble().unwrap();
-    assert_eq!(why, "Can't open `rocket.particles`: it leads back to the same file.");
+    assert_eq!(why, "can't open `rocket.particles`: it leads back to the same file");
 
     // The button beside it goes there, where the ones that use it are listed.
     command(&mut window, 's', false);

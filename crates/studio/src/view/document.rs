@@ -121,6 +121,7 @@ pub fn example(it: Markdown, app: &App, look: &Look) -> Markdown {
         let copy = look.icon_button("copy-example", image, name, move |app, tx| {
             app.copy_example(&source, tx);
         });
+        let copy = copy.label(format!("{name} Example {}", code.index + 1));
         let copy = look.raise(row().child(copy), CONTROL).pin(None, Some(8.0), Some(8.0), None);
         // It stays for as long as it says that it is done.
         let copy = if is_copied { copy } else { copy.group_opacity(0.0, 1.0) };

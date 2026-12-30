@@ -101,18 +101,18 @@ pub fn moves(patch: Patch, moves: f32, [slide, time, wobble, speed]: [f32; 4]) -
 }
 
 pub const PRESETS: &[Preset] = &[
-    Preset { group: "Keys", name: "Soft keys", make: soft_keys },
-    Preset { group: "Keys", name: "Toy piano", make: toy_piano },
+    Preset { group: "Keys", name: "Soft Keys", make: soft_keys },
+    Preset { group: "Keys", name: "Toy Piano", make: toy_piano },
     Preset { group: "Keys", name: "Organ", make: organ },
     Preset { group: "Keys", name: "Bells", make: bells },
-    Preset { group: "Bass", name: "Round bass", make: round_bass },
+    Preset { group: "Bass", name: "Round Bass", make: round_bass },
     Preset { group: "Bass", name: "Acid", make: acid },
     Preset { group: "Bass", name: "Growl", make: growl },
-    Preset { group: "Bass", name: "Chip bass", make: chip_bass },
+    Preset { group: "Bass", name: "Chip Bass", make: chip_bass },
     Preset { group: "Lead", name: "Hero", make: hero },
-    Preset { group: "Lead", name: "Chip lead", make: chip_lead },
+    Preset { group: "Lead", name: "Chip Lead", make: chip_lead },
     Preset { group: "Lead", name: "Whistle", make: whistle },
-    Preset { group: "Pad", name: "Warm pad", make: warm_pad },
+    Preset { group: "Pad", name: "Warm Pad", make: warm_pad },
     Preset { group: "Pad", name: "Strings", make: strings },
     Preset { group: "Pad", name: "Ice", make: ice },
     Preset { group: "Pluck", name: "Pluck", make: pluck },
@@ -247,17 +247,17 @@ type Drums = (&'static str, fn() -> Vec<Pad>);
 
 /// The drums that come with the app, by their names.
 pub const KITS: &[Drums] =
-    &[("Little machine", little_machine), ("Chip drums", chip_drums), ("Deep room", deep_room)];
+    &[("Little Machine", little_machine), ("Chip Drums", chip_drums), ("Deep Room", deep_room)];
 
 fn little_machine() -> Vec<Pad> {
     vec![
         drum("Kick", 36, 33, 0, skin(SINE, 26.0, 0.045, 0.42, 1.0)),
         drum("Snare", 38, 55, 0, snare(0.45, 9_000.0, 0.17, 0.5)),
         drum("Clap", 39, 60, 0, snare(0.0, 3_200.0, 0.13, 0.75)),
-        drum("Closed hat", 42, 100, 1, hiss(8_200.0, 0.045, 0.4)),
-        drum("Open hat", 46, 100, 1, hiss(7_400.0, 0.28, 0.32)),
-        drum("Low tom", 41, 43, 0, skin(SINE, 9.0, 0.07, 0.34, 0.8)),
-        drum("High tom", 45, 50, 0, skin(SINE, 9.0, 0.06, 0.26, 0.75)),
+        drum("Closed Hat", 42, 100, 1, hiss(8_200.0, 0.045, 0.4)),
+        drum("Open Hat", 46, 100, 1, hiss(7_400.0, 0.28, 0.32)),
+        drum("Low Tom", 41, 43, 0, skin(SINE, 9.0, 0.07, 0.34, 0.8)),
+        drum("High Tom", 45, 50, 0, skin(SINE, 9.0, 0.06, 0.26, 0.75)),
         drum("Cowbell", 56, 73, 0, bell(7.0, 0.22)),
     ]
 }
@@ -270,7 +270,7 @@ fn chip_drums() -> Vec<Pad> {
         drum("Kick", 36, 36, 0, skin(TRIANGLE, 30.0, 0.05, 0.2, 1.0)),
         drum("Snare", 38, 88, 0, chip(0.0, 0.14, 0.5)),
         drum("Hat", 42, 108, 1, chip(0.0, 0.03, 0.3)),
-        drum("Open hat", 46, 108, 1, chip(0.0, 0.16, 0.25)),
+        drum("Open Hat", 46, 108, 1, chip(0.0, 0.16, 0.25)),
         drum("Zap", 49, 70, 0, skin(SQUARE, 36.0, 0.12, 0.16, 0.35)),
         drum("Rattle", 51, 84, 0, chip(1.0, 0.2, 0.35)),
     ]
@@ -283,7 +283,7 @@ fn deep_room() -> Vec<Pad> {
         drum("Snare", 38, 52, 0, snare(0.3, 5_200.0, 0.24, 0.55)),
         drum("Hat", 42, 100, 1, hiss(9_600.0, 0.03, 0.4)),
         drum("Shaker", 44, 100, 0, hiss(6_200.0, 0.08, 0.2)),
-        drum("Open hat", 46, 100, 1, hiss(6_800.0, 0.4, 0.25)),
+        drum("Open Hat", 46, 100, 1, hiss(6_800.0, 0.4, 0.25)),
         drum("Wood", 60, 76, 0, skin(SINE, 4.0, 0.01, 0.09, 0.7)),
     ]
 }

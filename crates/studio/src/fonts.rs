@@ -69,8 +69,8 @@ impl Use {
     /// What it has until another is chosen, in words.
     pub fn standard(self) -> &'static str {
         match self {
-            Use::Interface => "Inter (default)",
-            Use::Code => "JetBrains Mono (default)",
+            Use::Interface => "Inter (Default)",
+            Use::Code => "JetBrains Mono (Default)",
             Use::Output => "Same as the code editor",
             Use::Terminal => "Same as game output",
         }

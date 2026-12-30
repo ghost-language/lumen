@@ -14,7 +14,7 @@ use crate::app::App;
 use crate::parts::line;
 use crate::song::{Part, SongEditor, Turned, presets};
 use crate::theme::*;
-use crate::view::keys::roams;
+use crate::view::keys::{across, roams};
 
 /// How tall the tabs are, what is written on the screen, and the knobs under it.
 const TABS: f32 = 44.0;
@@ -88,7 +88,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
 
 /// The words of a part, over what is drawn: a press chooses one.
 fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
-    let mut all = roams(row()).w_full().h(WORDS).px(8.0).gap(1.0).items_center();
+    let mut all = roams(row()).h(WORDS).px(8.0).gap(1.0).items_center();
     let dials = part.dials().iter().enumerate();
     let choices = dials.filter_map(|(at, dial)| match dial.unit {
         Unit::Choice(words) => Some((at, dial, words)),
@@ -136,7 +136,7 @@ fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
     if is_first {
         all = all.child(text(part.does()).font(SMALL).color(look.muted).ml(6.0));
     }
-    all
+    across("row of words", all).w_full()
 }
 
 /// Which dials the pointer pulls on the screen of a part: across, and up.
@@ -185,7 +185,7 @@ fn drawn(editor: &SongEditor, part: Part, look: &Look, accent: Color) -> El {
     let picture = el()
         .key(format!("screen-{part:?}"))
         .role("img")
-        .label(format!("{}. Drag to adjust", part.name()))
+        .label(part.name())
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -241,7 +241,7 @@ pub fn head(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) ->
                 .focusable(true)
                 .label(pad.name.clone())
                 .a11y_selected(is_it)
-                .h(22.0)
+                .h(24.0)
                 .px(8.0)
                 .items_center()
                 .radius(6.0)
@@ -254,8 +254,12 @@ pub fn head(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) ->
                 });
             }));
         }
-        let row = roams(row().key("pads")).role("tablist").label("Drums");
-        all.push(row.gap(3.0).items_center().children(drums));
+        let row = roams(row()).role("tablist").label("Drums");
+        all.push(
+            across("row of drums", row.px(6.0).gap(2.0).items_center().children(drums))
+                .grow(1.0)
+                .w(0.0),
+        );
         return all;
     }
     let trigger = small_button("Instruments", "Choose Instrument", look);

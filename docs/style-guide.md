@@ -155,6 +155,7 @@ Inter for the interface, JetBrains Mono for code. Use these styles and make no o
   fill 4 from the side, and its words 8 further in.
 - **In a dialog** 24 is free on each side, and 8 between the buttons at its foot.
 - **In a section** with a line around it or over it, 8 is free over and under what is in it, and 12 beside it.
+- Inside a button of Rune's kit there are 11 beside the words, which is Rune's and stays so.
 - A long page has free room under its last line, so that it can be scrolled up.
 
 ## Heights

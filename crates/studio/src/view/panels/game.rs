@@ -88,7 +88,6 @@ fn keep_all(live: &Live, look: &Look) -> Option<El> {
         1 => "1 change not in code".to_owned(),
         count => format!("{count} changes not in code"),
     };
-    let label = if live.has_ended() { "Discard Changes" } else { "Revert Changes" };
     let keep = Button::new("Apply")
         .variant(ButtonVariant::Contrast)
         .on_press(|app: &mut App, _: &mut Tx| app.keep(None))
@@ -106,7 +105,7 @@ fn keep_all(live: &Live, look: &Look) -> Option<El> {
             .items_center()
             .border_sides([1.0, 0.0, 0.0, 0.0], look.line)
             .child(el().grow(1.0).w(0.0).child(line(&words, SMALL, look.soft)))
-            .child(look.icon_button("put-back", &icons::UNDO, label, |app, _| {
+            .child(look.icon_button("put-back", &icons::UNDO, "Discard Changes", |app, _| {
                 app.put_back();
             }))
             .child(keep),
@@ -116,7 +115,7 @@ fn keep_all(live: &Live, look: &Look) -> Option<El> {
 /// The button that writes some of it into the program.
 fn keep(live: &Live, places: Vec<Place>, look: &Look) -> Option<El> {
     let change = live.unkept().find(|it| places.contains(&it.place))?;
-    let words = format!("Write {} to the code in place of {}", change.to, change.from);
+    let words = format!("Replace {} with {} in the Code", change.from, change.to);
     let button = look.icon_button("keep", &icons::SAVE, &words, move |app, _| {
         app.keep(Some(&places));
     });
@@ -130,9 +129,9 @@ fn difference(change: Unkept, look: &Look) -> El {
         .gap(6.0)
         .items_center()
         .child(line(&change.from, VALUE, look.muted))
-        .child(icon(&icons::RIGHT, 11.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::RIGHT, 11.0).color(look.muted).a11y_hidden())
         .child(line(&change.to, VALUE, look.ink));
-    let words = format!("Write {} to the code", change.to);
+    let words = format!("Replace {} with {} in the Code", change.from, change.to);
     let keep = look.icon_button("keep", &icons::SAVE, &words, move |app, _| {
         app.keep(Some(&places));
     });
@@ -182,6 +181,7 @@ fn variable(app: &App, live: &Live, shown: Shown, look: &Look) -> El {
     if let ShownKind::Variable(variable) = &kind {
         let keep = keep(live, vec![place.clone()], look);
         let is_kept = keep.is_none();
+        let keep = keep.map(|it| row().w(KEEP).child(it));
         it = it.children(keep).child(beside(value(app, live, &place, variable, look), is_kept));
     }
     if has_parts {

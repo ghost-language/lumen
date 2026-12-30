@@ -149,7 +149,7 @@ fn swatch(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) 
                 .fill(srgb([now[0], now[1], now[2], 255]))
                 .border(1.0, look.edge),
         )
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
         .on_press(move |app: &mut App| app.particle_art.popup = (!is_open).then_some(PICKER));
     if !is_open {
         return trigger;

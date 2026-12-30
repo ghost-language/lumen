@@ -9,7 +9,7 @@ use crate::app::App;
 use crate::chatting::path_of;
 use crate::icons;
 use crate::kinds;
-use crate::parts::line;
+use crate::parts::{Off, line};
 use crate::theme::*;
 
 /// How tall the row with the name of a file is.
@@ -28,12 +28,7 @@ pub fn page(app: &App, look: &Look) -> El {
     let name =
         if count == 1 { "1 file changed".to_owned() } else { format!("{count} files changed") };
     let button = |name: &'static str, variant, act: fn(&mut App)| {
-        Button::new(name)
-            .variant(variant)
-            .on_press(act)
-            .build(&look.kit)
-            .key(name)
-            .disabled(!is_idle)
+        Button::new(name).variant(variant).on_press(act).build(&look.kit).key(name).off(!is_idle)
     };
     let head = row()
         .w_full()
@@ -112,12 +107,14 @@ fn acts(app: &App, at: usize, look: &Look) -> El {
         look.icon_button("undo-changed", &icons::UNDO, "Undo", move |app, _| {
             app.undo_changes(Some(&undo));
         })
-        .disabled(!is_idle),
+        .label(format!("Undo {}", path_of(it)))
+        .off(!is_idle),
     )
     .child(
         look.icon_button("keep-changed", &icons::CHECK, "Keep", move |app, _| {
             app.keep_changes(Some(&keep));
         })
-        .disabled(!is_idle),
+        .label(format!("Keep {}", path_of(it)))
+        .off(!is_idle),
     )
 }

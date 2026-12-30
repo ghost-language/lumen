@@ -102,7 +102,7 @@ fn a_layer_is_edited_in_another_app_and_comes_back() {
     // Another size doesn't fit beside the other layer.
     save(&mut window, &place, &plain(5, 4, RED));
     let note = window.state.art.note.clone().unwrap();
-    assert!(note.contains("is 5 by 4 pixels, and the canvas 4 by 4"), "{note}");
+    assert!(note.contains("is 5 × 4 px, and the canvas is 4 × 4 px"), "{note}");
 }
 
 #[test]

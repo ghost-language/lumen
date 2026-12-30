@@ -324,7 +324,7 @@ impl SpriteFile {
         let about = files.iter().position(|it| it.0 == ABOUT);
         let about = about.ok_or_else(|| format!("there is no `{ABOUT}` in it"))?;
         let about = String::from_utf8(files.remove(about).1)
-            .map_err(|_| format!("`{ABOUT}` in it is not text"))?;
+            .map_err(|_| format!("`{ABOUT}` in it isn't text"))?;
         let about =
             parse_owned(&about).map_err(|why| format!("`{ABOUT}` in it can't be read: {why}"))?;
         let version = about.get("version").and_then(Value::as_u64);

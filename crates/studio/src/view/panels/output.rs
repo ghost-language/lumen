@@ -10,6 +10,7 @@ use studio_core::print::{Item, Note, NoteKind, Said, place_in};
 use super::Inside;
 use crate::app::App;
 use crate::icons;
+use crate::parts::Off;
 use crate::theme::*;
 use crate::view::report;
 
@@ -19,7 +20,7 @@ pub fn output(app: &App, look: &Look) -> Inside {
         (Some(End::Well), _) => ("Finished", look.muted),
         (Some(End::Stopped), _) => ("Stopped", look.muted),
         (Some(End::Failed), _) => ("Stopped with an error", look.red.ink),
-        (None, _) => ("", look.faint),
+        (None, _) => ("", look.muted),
     };
     let has_lines = !app.printed.is_empty();
     let copy = look.icon_button("copy-output", &icons::COPY, "Copy All", |app, tx| {
@@ -31,7 +32,7 @@ pub fn output(app: &App, look: &Look) -> Inside {
     let state = text(state).font(SMALL).color(color).key("run-state").mr(6.0);
     let body =
         col().key("output").w_full().h_full().child(lines(app, look)).children(typed(app, look));
-    let buttons = vec![state, copy.disabled(!has_lines), clear.disabled(!has_lines)];
+    let buttons = vec![state, copy.off(!has_lines), clear.off(!has_lines)];
     Inside { buttons, wide: 170.0, body }
 }
 
@@ -85,7 +86,7 @@ fn typed(app: &App, look: &Look) -> Option<El> {
         true
     };
     let input = TextInput::new(&app.line)
-        .label("Console")
+        .label("Ghost code")
         .placeholder("Run Ghost code in the game")
         .plain()
         .width(None)
@@ -115,7 +116,7 @@ fn note(note: &Note, look: &Look) -> El {
         NoteKind::Good => (&icons::RELOADED, look.green.ink, look.muted),
         NoteKind::Careful => (&icons::HELP, look.amber.ink, look.muted),
         NoteKind::Typed => (&icons::CHEVRON_RIGHT, look.blue.ink, look.ink),
-        NoteKind::Answer => (&icons::LEFT, look.faint, look.prose),
+        NoteKind::Answer => (&icons::LEFT, look.muted, look.prose),
     };
     let tall = look.output.line_height;
     let mark = row().w(14.0).h(tall).center().child(icon(image, 11.0).color(color).a11y_hidden());

@@ -144,7 +144,7 @@ fn head(app: &App, editor: &SongEditor, at: usize, look: &Look) -> El {
                 .rect([w - 4.0, 4.0 + (h - 8.0) * (1.0 - part), 2.0, (h - 8.0) * part], color)
         })
         .child(name)
-        .child(mute(track.is_muted, at, look))
+        .child(mute(track.is_muted, at, &track.name, look))
         .child(knob(editor, Turned::Volume(at), color, 24.0, look))
         .on_press(move |app: &mut App| app.change_song(|it| it.choose_track(at)))
         .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
@@ -185,7 +185,7 @@ fn menu(app: &App, look: &Look, heads: El, layer: &mut Vec<El>) -> El {
 }
 
 /// A small button that leaves a track out.
-fn mute(is_muted: bool, at: usize, look: &Look) -> El {
+fn mute(is_muted: bool, at: usize, name: &str, look: &Look) -> El {
     let (image, label) =
         if is_muted { (&icons::SILENT, "Unmute") } else { (&icons::HEARD, "Mute") };
     let ink = if is_muted { look.red.ink } else { look.muted };
@@ -194,7 +194,7 @@ fn mute(is_muted: bool, at: usize, look: &Look) -> El {
         .role("switch")
         .focusable(true)
         // It stays the same, as it says itself whether it is on.
-        .label("Mute")
+        .label(format!("Mute {name}"))
         .help(label)
         .checked(is_muted)
         .size(22.0, 22.0)
@@ -269,7 +269,7 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
         .key("song-ruler")
         .focus_ring(RING, -RING, look.blue.ink)
         .role("slider")
-        .label("Click to move the playhead. Shift-drag to set the loop")
+        .label("Playhead")
         .grow(1.0)
         .w(0.0)
         .h_full()
@@ -305,7 +305,7 @@ fn ruler(app: &App, editor: &SongEditor, look: &Look) -> El {
                     let to_bar = (from.max(to) / bar).ceil() * bar;
                     let part = [from_bar as u32, to_bar as u32];
                     let part = (drag.x - drag.start_x).abs().gt(&3.0).then_some(part);
-                    editor.pull("Loop Region", |song| song.repeats = part);
+                    editor.pull("Loop", |song| song.repeats = part);
                     if drag.phase == Phase::Up {
                         editor.settle();
                     }

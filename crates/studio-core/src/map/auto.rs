@@ -176,11 +176,11 @@ impl TileSet {
     pub fn make_missing(&self, terrain: usize, picture: &Image) -> Result<Made, String> {
         let size = self.tile;
         let [columns, rows] = self.grid([picture.width(), picture.height()]);
-        let of = self.terrains.get(terrain).filter(|_| columns > 0).ok_or("No tiles.")?;
+        let of = self.terrains.get(terrain).filter(|_| columns > 0).ok_or("there are no tiles")?;
         if size[0] < 2 || size[1] < 2 {
-            return Err("The tiles are too small to split into quarters.".to_owned());
+            return Err("the tiles are too small to split into quarters".to_owned());
         }
-        let quarters = self.quarters(terrain).map_err(|it| format!("Paint {it} first."))?;
+        let quarters = self.quarters(terrain).map_err(|it| format!("paint {it} first"))?;
         let wide = self.wide(terrain, columns, picture);
 
         let is_free =
@@ -252,7 +252,7 @@ impl TileSet {
         let last = tiles.iter().map(|it| it.0).max().unwrap_or_default();
         let height = self.place(last, columns).bottom() + self.margin;
         if height > MOST_SIDE {
-            return Err("The image would be too tall.".to_owned());
+            return Err("the image would be too tall".to_owned());
         }
         Ok(Made { terrain, height: height.max(picture.height()), tiles, shapes, moving })
     }
@@ -462,14 +462,14 @@ mod tests {
         let (set, picture) = sheet(4, |set, grid| border(set, [0, 0], grid));
         assert_eq!(
             set.make_missing(0, &picture).unwrap_err(),
-            "Paint the four inner corners first."
+            "paint the four inner corners first"
         );
         let (mut set, picture) = sheet(4, |set, grid| corners(set, [0, 0], grid));
         let why = set.make_missing(0, &picture).unwrap_err();
-        assert_eq!(why, "Paint a whole border with its middle and the four inner corners first.");
+        assert_eq!(why, "paint a whole border with its middle and the four inner corners first");
         set.terrains[0].tiles.clear();
         let why = set.make_missing(0, &picture).unwrap_err();
-        assert_eq!(why, "Paint the tiles that are already drawn first.");
+        assert_eq!(why, "paint the tiles that are already drawn first");
     }
 
     #[test]

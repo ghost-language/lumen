@@ -4,7 +4,7 @@
 use rune::{Icon, Key, KeyEvent, Tx};
 use studio_core::Panel;
 use studio_core::sprite::{
-    Adjust, Animation, Begin, Brush, Outline, Picked, Place, Tip, Tool, Way, palette,
+    Adjust, Animation, Begin, Brush, Join, Outline, Picked, Place, Tip, Tool, Way, palette,
 };
 
 use crate::app::App;
@@ -431,7 +431,7 @@ impl Act {
             Act::Redo => document.redo(),
             Act::Cut => {
                 art.clip = document.copy(false).or(art.clip.take());
-                document.delete()?;
+                document.cut()?;
             }
             Act::Copy => art.clip = document.copy(false).or(art.clip.take()),
             Act::CopyAll => art.clip = document.copy(true).or(art.clip.take()),
@@ -565,8 +565,7 @@ impl Act {
             }
             Act::Crop => {
                 if let Some(area) = document.chosen().map(|it| it.area()) {
-                    document.edit("Crop", |sprite| sprite.crop(area));
-                    document.choose(None);
+                    document.crop(area);
                 }
             }
             Act::Trim => {
@@ -586,11 +585,21 @@ impl Act {
                         palette::MOST_COLORS
                     ));
                 }
-                document.edit("Palette", |sprite| sprite.palette = colors);
+                document.edit("New Palette", |sprite| sprite.palette = colors);
             }
             Act::ExportSheet | Act::ExportGif | Act::Preview | Act::Reference => {}
         }
         Ok(())
+    }
+}
+
+/// The key that is held to choose in another way than the button says that is chosen.
+pub fn held(join: Join) -> Option<&'static str> {
+    let is_mac = cfg!(target_os = "macos");
+    match join {
+        Join::Add => Some(if is_mac { "⇧" } else { "Shift" }),
+        Join::Take => Some(if is_mac { "⌥" } else { "Alt" }),
+        Join::Replace | Join::Both => None,
     }
 }
 
