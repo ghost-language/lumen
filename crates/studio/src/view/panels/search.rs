@@ -72,8 +72,9 @@ fn input(
 fn fields(app: &App, look: &Look) -> El {
     let it = &app.searching;
     let more = if it.is_replacing { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+    let name = if it.is_replacing { "Hide Replace" } else { "Show Replace" };
     let more = look
-        .icon_button("search-and-replace", more, "Toggle Replace", |app, _| {
+        .icon_button("search-and-replace", more, name, |app, _| {
             app.searching.is_replacing = !app.searching.is_replacing;
         })
         .w(20.0);
@@ -151,11 +152,11 @@ fn says(app: &App, look: &Look) -> El {
     let it = &app.searching;
     let (count, files) = (it.looked.count(), it.looked.files.len());
     let (words, color) = if it.why.is_some() {
-        ("Invalid regular expression".to_owned(), look.red.ink)
+        ("Can't read this regular expression".to_owned(), look.red.ink)
     } else if it.search.words.is_empty() && it.uses.is_none() {
         (String::new(), look.muted)
     } else if count == 0 {
-        let words = if it.is_busy() { "" } else { "Nothing found" };
+        let words = if it.is_busy() { "" } else { "No results" };
         (words.to_owned(), look.muted)
     } else {
         let more = if it.looked.is_more { "+" } else { "" };
@@ -184,9 +185,14 @@ fn says(app: &App, look: &Look) -> El {
             search.is_whole,
             |it, _| it.change_searching(|it| it.is_whole = !it.is_whole),
         ),
-        toggle(look, "search-pattern", &icons::PATTERN, "A pattern", search.is_pattern, |it, _| {
-            it.change_searching(|it| it.is_pattern = !it.is_pattern)
-        }),
+        toggle(
+            look,
+            "search-pattern",
+            &icons::PATTERN,
+            "Use Regular Expression",
+            search.is_pattern,
+            |it, _| it.change_searching(|it| it.is_pattern = !it.is_pattern),
+        ),
     ];
     row()
         .w_full()

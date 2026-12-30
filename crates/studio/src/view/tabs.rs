@@ -14,7 +14,7 @@ use crate::explorer::{FileAct, Spot};
 use crate::icons;
 use crate::kinds::{self, FileIcon};
 use crate::new_tab;
-use crate::parts::{AFTER_CLOSE, CLOSE, at_once, line};
+use crate::parts::{AFTER_CLOSE, CLOSE, at_once, grouped, line};
 use crate::playing::PLACE;
 use crate::tabs::{Shown, To};
 use crate::theme::*;
@@ -109,57 +109,44 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let here = app.tabs.here();
     let beside = |name: &str, edge| {
         let (path, to) = (path.clone(), To::Own { pane: here, edge });
-        MenuItem::new(name).disabled(!app.can_put(&path, to)).on_select(move |app: &mut App| {
-            app.tab_menu = None;
-            app.put_at(&path, to);
+        app.can_put(&path, to).then(|| {
+            MenuItem::new(name).on_select(move |app: &mut App| {
+                app.tab_menu = None;
+                app.put_at(&path, to);
+            })
         })
     };
     let at = all.iter().position(|it| it.path() == path).unwrap_or_default();
-    let is_seen = at == app.tabs.at();
     let is_kept = all.get(at).is_some_and(|it| it.is_kept);
-    let mut close = act("Close", |app, path, _| app.close_file(path));
-    if let Some(keys) = Command::CloseFile.keys().filter(|_| is_seen) {
-        close = close.shortcut(keys);
-    }
     let is_own = all.get(at).is_some_and(|it| new_tab::is_own(it.path()));
-    let mut menu = context_menu("tab-menu", strip, Some(point))
+    let menu = context_menu("tab-menu", strip, Some(point))
         .label("Tab")
         .min_width(210.0)
-        .on_close(|app: &mut App| app.tab_menu = None)
-        .item(close)
-        .item(act("Close Others", |app, path, _| app.close_others(path)).disabled(all.len() < 2))
-        .item(
-            act("Close to the Right", |app, path, _| app.close_after(path))
-                .disabled(at + 1 >= all.len()),
-        )
-        .item(act("Close All", |app, _, _| app.close_all()))
-        .separator()
-        .item(act("Keep Open", |app, path, _| app.tabs.keep(path)).disabled(is_kept))
-        .separator()
-        .item(beside("Move Right", Edge::Right))
-        .item(beside("Move Down", Edge::Bottom));
-    if path == PLACE {
-        menu = menu.item(act("Move into New Window", |app, _, _| app.take_out_game(None)));
-    }
-    if app.tabs.is_split() {
-        menu = menu.item(Command::JoinPages.plain(app));
-    }
-    if !is_own {
-        let spot = [Spot::file(&path)];
-        menu = menu
-            .separator()
-            .item(MenuItem::new("Add to Chat").on_select_tx({
-                let path = path.clone();
-                move |app: &mut App, tx: &mut Tx| app.add_to_chat(std::slice::from_ref(&path), tx)
-            }))
-            .separator()
-            .item(FileAct::CopyWholePath.item(&spot))
-            .item(FileAct::CopyPath.item(&spot))
-            .separator()
-            .item(FileAct::Rename.item(&spot))
-            .item(FileAct::Reveal.item(&spot))
-            .item(FileAct::Outside.item(&spot));
-    }
+        .on_close(|app: &mut App| app.tab_menu = None);
+    let file = [Spot::file(&path)];
+    let of_file = |it: FileAct| if is_own { None } else { it.item(&file) };
+    let add = act("Add to Chat", |app, path, tx| app.add_to_chat(&[path.to_owned()], tx));
+    let groups = [
+        vec![
+            Some(act("Close", |app, path, _| app.close_file(path))),
+            (all.len() > 1).then(|| act("Close Others", |app, path, _| app.close_others(path))),
+            (at + 1 < all.len())
+                .then(|| act("Close to the Right", |app, path, _| app.close_after(path))),
+            Some(act("Close All", |app, _, _| app.close_all())),
+        ],
+        vec![(!is_kept).then(|| act("Keep Open", |app, path, _| app.tabs.keep(path)))],
+        vec![
+            beside("Move Right", Edge::Right),
+            beside("Move Down", Edge::Bottom),
+            (path == PLACE)
+                .then(|| act("Move into New Window", |app, _, _| app.take_out_game(None))),
+            app.tabs.is_split().then(|| Command::JoinPages.bare(app)),
+        ],
+        vec![(!is_own).then_some(add)],
+        vec![of_file(FileAct::CopyWholePath), of_file(FileAct::CopyPath)],
+        vec![of_file(FileAct::Rename), of_file(FileAct::Reveal), of_file(FileAct::Outside)],
+    ];
+    let menu = grouped(menu, groups);
     place.child(menu.build(&look.kit, layer).shrink()).child(plus).child(rest)
 }
 

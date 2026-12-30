@@ -5,7 +5,7 @@ use rune_kit::{Button, ButtonVariant, Dialog, TextInput};
 
 use crate::app::App;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::song::make::Sort;
 use crate::theme::*;
 use crate::view::keys::roams;
@@ -76,7 +76,7 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
     }
     let ending = if is_sound { "sound" } else { "song" };
     let (words, color) = match &app.no_game {
-        Some(why) => (why.clone(), look.red.ink),
+        Some(why) => (told(why), look.red.ink),
         None => {
             let name = app.typed.text.trim();
             let name = if name.is_empty() { example } else { name };
@@ -104,18 +104,19 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
                 .variant(ButtonVariant::Contrast)
                 .on_press(move |app: &mut App, tx: &mut Tx| app.make_song(is_sound, tx))
                 .build(&look.kit)
-                .key("Create"),
+                .key("Create")
+                .default_button(),
         );
     let hero = if is_sound {
         look.hero(
             &icons::SOUND,
-            BLUE,
+            PURPLE,
             "New Sound",
             "A short sound effect, such as a jump or a \
             hit.",
         )
     } else {
-        look.hero(&icons::MUSIC, PURPLE, "New Song", "Starts with drums, bass, chords and a lead.")
+        look.hero(&icons::MUSIC, RED, "New Song", "Starts with drums, bass, chords and a lead.")
     };
     Dialog::new("new-song", if is_sound { "New Sound" } else { "New Song" })
         .open(true)

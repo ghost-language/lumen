@@ -12,9 +12,10 @@ use studio_chat::provider::models;
 use studio_chat::sign_in::{Known, Login, Visit};
 use studio_chat::{Added, Chosen, Kind, Maker, Model, Opened, Provider, Secret, Speaks, Trouble};
 
-use super::Safe;
+use super::{Chatting, Safe};
 use crate::app::{App, Over};
 use crate::view::settings::Page;
+use crate::windows::Beside;
 
 /// The first field of the dialog.
 pub const FIRST: &str = "typed";
@@ -31,7 +32,7 @@ pub struct Adding {
     /// Why it didn't work.
     pub why: Option<String>,
     pub busy: Option<Busy>,
-    /// Whether the settings were open before, which are then shown again.
+    /// Whether that is done in the window of the settings.
     from_settings: bool,
 }
 
@@ -94,6 +95,13 @@ impl Adding {
     }
 }
 
+impl Chatting {
+    /// Whether a provider is being added there, which is the window of the settings or the main one.
+    pub fn is_adding(&self, in_settings: bool) -> bool {
+        self.adding.as_ref().is_some_and(|it| it.from_settings == in_settings)
+    }
+}
+
 impl App {
     /// Opens the dialog in which a provider is added.
     pub fn begin_adding(&mut self, maker: &'static Maker, tx: &mut Tx) {
@@ -119,21 +127,34 @@ impl App {
     }
 
     fn open_adding(&mut self, mut adding: Adding, tx: &mut Tx) {
-        adding.from_settings = self.over == Some(Over::Settings);
-        self.show_over(Some(Over::Provider), tx);
+        self.stop_adding();
+        adding.from_settings = Beside::here(tx) == Some(Beside::Settings);
+        if adding.from_settings {
+            // There is one at a time, so the one in the main window goes.
+            self.over = self.over.filter(|it| *it != Over::Provider);
+            tx.focus_when_shown(FIRST, false);
+        } else {
+            self.show_over(Some(Over::Provider), tx);
+        }
         self.chatting.adding = Some(adding);
     }
 
     /// Closes the dialog. What is still done for it ends.
     pub fn end_adding(&mut self, tx: &mut Tx) {
-        let Some(adding) = self.chatting.adding.take() else { return };
+        let is_in_settings = self.chatting.is_adding(true);
+        if self.stop_adding() && !is_in_settings {
+            self.show_over(None, tx);
+            self.write_to_chat(tx);
+        }
+    }
+
+    /// Ends what is done for the provider that is added. Says whether there was one.
+    pub fn stop_adding(&mut self) -> bool {
+        let Some(adding) = self.chatting.adding.take() else { return false };
         if let Some(busy) = adding.busy {
             busy.stop.store(true, Ordering::Relaxed);
         }
-        self.show_over(adding.from_settings.then_some(Over::Settings), tx);
-        if !adding.from_settings {
-            self.write_to_chat(tx);
-        }
+        true
     }
 
     /// Looks whether what was typed works.
@@ -372,7 +393,6 @@ impl App {
 
     /// Opens the settings where the providers are.
     pub fn manage_models(&mut self, tx: &mut Tx) {
-        self.page = Page::Chat;
-        self.show_over(Some(Over::Settings), tx);
+        self.open_settings(Some(Page::Chat), tx);
     }
 }

@@ -36,7 +36,7 @@ use blocks::{Block, Step};
 pub use claude::{TOOLS, offer_tools};
 pub use context::Attached;
 pub use offers::Offer;
-pub use safe::Safe;
+pub use safe::{STORE, Safe};
 
 use crate::app::App;
 use crate::{files, new_tab};
@@ -82,6 +82,8 @@ pub struct Chatting {
     pub has_list: bool,
     /// The one whose name is changed.
     pub renaming: Option<(String, TextEdit)>,
+    /// The one that is to be deleted, until somebody has said that it may.
+    pub deleting: Option<String>,
     pub typed: TextEdit,
     /// What goes with the next message.
     pub attached: Vec<Attached>,
@@ -176,11 +178,6 @@ impl Talk {
         self.edits.lock().unwrap_or_else(|it| it.into_inner())
     }
 
-    /// Whether files would change if one went back to before a message.
-    pub fn has_since(&self, at: usize) -> bool {
-        self.edits().has_since(at)
-    }
-
     fn add(&mut self, message: Message) {
         self.session.talk.all.push(message);
         self.session.listed.changed = now();
@@ -269,6 +266,7 @@ impl Chatting {
             listed: Vec::new(),
             has_list: false,
             renaming: None,
+            deleting: None,
             typed: TextEdit::new(""),
             attached: Vec::new(),
             leaves_open_out: false,
@@ -500,6 +498,19 @@ impl App {
         }
     }
 
+    /// Asks first, as a chat can't be brought back.
+    pub fn ask_to_delete_chat(&mut self, id: &str) {
+        self.chatting.menu = None;
+        self.chatting.deleting = Some(id.to_owned());
+    }
+
+    /// What somebody said to that.
+    pub fn answer_deleting(&mut self, is_sure: bool) {
+        if let Some(id) = self.chatting.deleting.take().filter(|_| is_sure) {
+            self.delete_chat(&id);
+        }
+    }
+
     /// Begins to change what a conversation is called.
     pub fn begin_renaming_chat(&mut self, id: &str, tx: &mut Tx) {
         let Some(listed) = self.chatting.listed.iter().find(|it| it.id == id) else { return };
@@ -551,7 +562,8 @@ impl App {
         if let Attached::Picture(name, picture) = &it
             && picture.data.len() as u64 > MOST_PICTURE
         {
-            return self.problem = Some(format!("`{name}` is too large. A picture can have 5 MB"));
+            return self.problem =
+                Some(format!("`{name}` is too large. An image can have up to 5 MB"));
         }
         let attached = &mut self.chatting.attached;
         if !attached.contains(&it) {

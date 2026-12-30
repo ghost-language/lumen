@@ -8,7 +8,13 @@ on every system. This page has the parts of them that matter to an app like this
 here. Where this page says nothing, Apple's page decides. Where the two differ, the reason is under
 [Where Lumen differs](#where-lumen-differs), and nowhere else.
 
-[design-audit.md](design-audit.md) lists where the app doesn't follow this page yet.
+Three pages have the details:
+
+- [style-guide.md](style-guide.md): colors, letters, sizes, distances, pictures and motion.
+- [component-guide.md](component-guide.md): the parts of the interface, when to take which, and how each one behaves.
+- [copy-guide.md](copy-guide.md): every word, and the names of things.
+
+[design-audit.md](design-audit.md) lists where the app doesn't follow these pages yet.
 
 ## Principles
 
@@ -27,8 +33,9 @@ Apple: [The menu bar](https://developer.apple.com/design/human-interface-guideli
 
 - **Every command is in the menu bar**, also those that have a button. The menu bar is where people look for what an
   app can do. `commands.rs` has the commands, and `menus.rs` puts them in menus.
-- The order is app, File, Edit, View, then Lumen's own menus, then Window and Help. A title is one word.
-- **Always show the same menus and items.** What can't be done now is dimmed, not gone.
+- The order is app, File, Edit, View, then Lumen's own menus Go, Game and Editor, then Window and Help. A title is one word.
+- **Always show the same menus and items.** What can't be done now is dimmed, not gone. Only what is in *Editor* depends on the
+  file that is open, as in Xcode.
 - An item that shows or hides something says which: *Show Grid* or *Hide Grid*, never *Toggle Grid*. If a name for both
   states isn't clear, keep one name and use a checkmark.
 - A name is a verb, or a verb and what it is done to, in Title Case: *Duplicate Layer*.
@@ -62,7 +69,7 @@ Apple: [Keyboards](https://developer.apple.com/design/human-interface-guidelines
   `turns` for whatever is turned or pulled, `presses` for what hears drags instead of presses, and `roams` for many that belong
   together, which are one stop, with the arrow keys from one to the next. A test finds whatever can't be reached.
 - **Tab is never a shortcut**, or nobody gets out of the page with it. Escape goes from a control back to the file.
-- Return does what the main button of a dialog says, and Escape cancels.
+- Enter does what the main button of a dialog says, and Escape cancels.
 
 ## Pointer, trackpad and zoom
 
@@ -79,7 +86,7 @@ Apple: [Gestures](https://developer.apple.com/design/human-interface-guidelines/
   | Keyboard | ⌘+, ⌘−, ⌘0, ⌥⌘0 | Space and drag, or the arrow keys |
 
 - A gesture is never the only way to do something.
-- **Everything still works at 200 %.** The interface grows with the size in the settings or the system's, and the window
+- **Everything still works at 200%.** The interface grows with the size in the settings or the system's, and the window
   then has room for as little as 640 × 420 points.
 - **What can be pressed is at least 20 × 20 points**, and 28 × 28 if there is room. A small mark can have a larger area
   around it that is pressed.
@@ -143,6 +150,7 @@ Apple: [Settings](https://developer.apple.com/design/human-interface-guidelines/
 - What is about the thing in front of somebody belongs there, not in the settings.
 - What the system has a setting for, the app follows.
 - A setting works at once, without *Apply* or *Save*. Its name is in sentence case and says what is so when it is on.
+- They are a window of their own beside the main one, so that a change is seen at once. On a Mac its title is the name of its page.
 - *Settings…* is in the app menu, with ⌘,. The page that was seen last opens again.
 
 ## Controls
@@ -163,7 +171,7 @@ Apple: [Buttons](https://developer.apple.com/design/human-interface-guidelines/b
 
 - One main button in a view at most. It has the strong color.
 - Use the parts of the app (`parts.rs`) and Rune's. Don't draw a control anew.
-- A field has a label that stays, not only a grey word inside. A wrong value is told at the field, as soon as it is known.
+- A field has a label that stays, not only a gray word inside. A wrong value is told at the field, as soon as it is known.
 - Something that takes longer than a moment shows progress: a bar if its length is known. It can be stopped,
   and the app can be used meanwhile.
 

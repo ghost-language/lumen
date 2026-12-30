@@ -111,7 +111,7 @@ fn list(app: &App, look: &Look) -> El {
         rows.extend(models.iter().map(|(chosen, model)| one(app, chosen, model, look)));
     }
     if rows.is_empty() {
-        let none = text("No models found").font(BODY).color(look.muted).align(Align::Center);
+        let none = text("No results").font(BODY).color(look.muted).align(Align::Center);
         rows.push(none.w_full().py(14.0));
     }
     let models = col()

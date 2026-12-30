@@ -112,7 +112,7 @@ pub fn new_map(app: &App, look: &Look, layer: &mut Vec<El>) {
             .child(icon(&icons::HELP, 13.0).color(look.muted))
             .child(text("Creates a tileset file next to the image.").font(SMALL).color(look.muted))
     });
-    let hero = look.hero(&icons::MAP, GREEN, "New Map", "A map with tile and object layers.");
+    let hero = look.hero(&icons::MAP, TEAL, "New Map", "A map with tile and object layers.");
     Dialog::new("new-map", "New Map")
         .open(true)
         .header(false)

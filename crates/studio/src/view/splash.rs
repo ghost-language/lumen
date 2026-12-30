@@ -102,7 +102,7 @@ fn top(app: &App) -> El {
         .child(name);
     el().w_full()
         .h(tall)
-        .clip_rounded(0.0)
+        .clip_corners([CARD, CARD, 0.0, 0.0])
         .child(
             // Always as large as it is, so that its dots stay square. Where there is little room only
             // the sky is seen, which the name can be read on.

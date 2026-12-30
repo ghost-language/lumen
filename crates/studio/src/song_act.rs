@@ -47,7 +47,7 @@ pub const ALL: &[Row] = &[
     (SongAct::Delete, "Delete", &icons::DELETE, named("Delete")),
     (SongAct::ChooseAll, "Select All Notes", &icons::SELECT, cmd('a')),
     (SongAct::Throw, "Randomize Notes", &icons::RANDOM, None),
-    (SongAct::Other, "Switch Between Notes and Instrument", &icons::GRID, cmd_shift('j')),
+    (SongAct::Other, "Show Notes or Instrument", &icons::GRID, cmd_shift('j')),
     (SongAct::LowerKeys, "Octave Down", &icons::KEYBOARD, key('-')),
     (SongAct::HigherKeys, "Octave Up", &icons::KEYBOARD, key('=')),
     (SongAct::CopyPattern, "Duplicate Pattern", &icons::COPY, None),
@@ -60,8 +60,26 @@ impl SongAct {
         ALL.iter().find(|it| it.0 == self).unwrap_or(&ALL[0])
     }
 
+    /// What it is called in a list of all: whatever it would do now.
     pub fn title(self) -> &'static str {
         self.row().1
+    }
+
+    /// What it would do now.
+    pub fn name(self, app: &App) -> &'static str {
+        let either = |is: bool, one, other| if is { one } else { other };
+        match self {
+            SongAct::Play => either(app.song().is_some_and(SongEditor::is_playing), "Stop", "Play"),
+            SongAct::Other => {
+                either(app.song_art.lower == Lower::Notes, "Show Instrument", "Show Notes")
+            }
+            _ => self.title(),
+        }
+    }
+
+    /// Whether it is on, if it is something that stays on.
+    pub fn is_on(self, app: &App) -> Option<bool> {
+        (self == SongAct::Repeat).then(|| app.song().is_some_and(SongEditor::is_repeating))
     }
 
     pub fn icon(self) -> &'static Icon {

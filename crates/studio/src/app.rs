@@ -103,7 +103,6 @@ pub enum Over {
     NewFont,
     /// Somebody who can be talked to is added to the chat.
     Provider,
-    Settings,
     /// What is seen first: the last games, and where to begin.
     Splash,
 }
@@ -240,6 +239,13 @@ pub struct App {
     /// The pages of the settings that were open before it, and those that were gone back from.
     pub pages_before: Vec<Page>,
     pub pages_after: Vec<Page>,
+    /// What is typed to find one.
+    pub asked: TextEdit,
+    /// How wide their window is, and how large it is drawn.
+    pub settings_width: Cell<f32>,
+    /// Whether the window that is drawn is the one in front.
+    pub is_in_front: Cell<bool>,
+    pub settings_zoom: Cell<view::Zoom>,
     /// What is typed to find a font.
     pub sought: TextEdit,
     /// Whether the settings show the dark themes, once somebody has said so.
@@ -312,6 +318,7 @@ impl App {
         };
         let output = settings.output.unwrap_or(OUTPUT);
         let shell = TextEdit::new(settings.shell.as_deref().unwrap_or_default());
+        let page = settings.page.as_deref().and_then(Page::of);
         App {
             project: None,
             problem: None,
@@ -387,7 +394,11 @@ impl App {
             wants_output: output.is_open,
             kept: settings.clone(),
             settings,
-            page: Page::General,
+            page: page.unwrap_or_default(),
+            asked: TextEdit::new(""),
+            settings_width: Cell::default(),
+            is_in_front: Cell::new(true),
+            settings_zoom: Cell::default(),
             pages_before: Vec::new(),
             pages_after: Vec::new(),
             sought: TextEdit::new(""),
@@ -505,11 +516,24 @@ impl App {
         self.keep_settings();
     }
 
+    /// The games that were open before, without the one that is open now.
+    pub fn other_games(&self) -> impl Iterator<Item = &PathBuf> {
+        self.settings.games.iter().skip(usize::from(self.project.is_some()))
+    }
+
+    pub fn forget_games(&mut self) {
+        self.settings.games.truncate(usize::from(self.project.is_some()));
+        self.keep_settings();
+    }
+
     /// Writes the settings, if they aren't what is written already.
     pub fn keep_settings(&mut self) {
         let side = |pane: PaneState| Some(Side { is_open: pane.is_open(), size: pane.width() });
         self.settings.sidebar = side(self.sidebar);
         self.settings.panel = side(self.panel);
+        // The first one is there without being remembered.
+        let page = Some(self.page.entry()).filter(|it| *it != Page::default());
+        self.settings.page = page.map(|it| it.name().to_owned());
         self.settings.output = Some(Side { is_open: self.wants_output, size: self.output });
         if self.project.is_some() {
             let tab = |(page, is_shown, shown): (u32, bool, &Shown)| OpenTab {
@@ -877,8 +901,6 @@ impl App {
         self.chosen = 0;
         self.no_game = None;
         self.explorer.new_in = None;
-        self.pages_before.clear();
-        self.pages_after.clear();
         match over {
             Some(
                 Over::Palette
@@ -894,9 +916,6 @@ impl App {
                 | Over::NewFont
                 | Over::Provider,
             ) => tx.focus_when_shown("typed", false),
-            Some(Over::Settings) => {
-                tx.focus_when_shown(self.page.key(), false);
-            }
             Some(Over::Splash) | None => {}
         }
         if over == Some(Over::NewMap) {
@@ -915,8 +934,9 @@ impl App {
 
     /// Has a page of the settings open in a picture.
     fn show_settings(&mut self, page: Page) {
-        self.over = Some(Over::Settings);
         self.page = page;
+        self.windows.has_settings = true;
+        rune::scene_window(Beside::Settings.spec(self));
     }
 
     /// Turns to a page of the settings.
@@ -1337,6 +1357,7 @@ impl App {
         let is_done = key.key == Key::Escape
             && self.over.is_none()
             && self.closing.is_none()
+            && self.chatting.deleting.is_none()
             && tx.focused().is_some();
         if is_done {
             tx.blur();
@@ -1346,7 +1367,7 @@ impl App {
 
     fn hears(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let command = Command::of(key, self, tx);
-        if self.closing.is_some() {
+        if self.closing.is_some() || self.chatting.deleting.is_some() {
             return false;
         }
         // Nobody has to close the splash first, but it hears the keys that a file would take.
@@ -2378,6 +2399,11 @@ pub const SCENES: &[Scene] = &[
         app.sample_talk();
         app.chatting.has_list = true;
     }),
+    ("chat-delete", |app| {
+        app.sample_talk();
+        app.chatting.has_list = true;
+        app.chatting.deleting = app.chatting.listed.first().map(|it| it.id.clone());
+    }),
     ("chat-models", |app| {
         app.sample_chat();
         app.sample_writing("", Some(chatting::Menu::Models));
@@ -2404,7 +2430,7 @@ pub const SCENES: &[Scene] = &[
         app.sample_chat();
         app.show_settings(Page::Chat);
     }),
-    ("settings", |app| app.over = Some(Over::Settings)),
+    ("settings", |app| app.show_settings(Page::General)),
     ("settings-appearance", |app| app.show_settings(Page::Appearance)),
     ("settings-shortcuts", |app| app.show_settings(Page::Shortcuts)),
     ("settings-editor", |app| app.show_settings(Page::Editor)),
@@ -2412,8 +2438,8 @@ pub const SCENES: &[Scene] = &[
     ("settings-games", |app| app.show_settings(Page::Games)),
     ("settings-about", |app| app.show_settings(Page::About)),
     ("settings-font", |app| {
-        app.show_settings(Page::Editor);
         app.turn_to(Page::Font(Use::Code));
+        app.show_settings(app.page);
     }),
     ("font-file", |app| app.sample_font("resources/fonts/silver.ttf", lumen::text::SILVER)),
     ("font-smooth", |app| app.sample_font("resources/fonts/inter.ttf", crate::theme::FONTS[0])),

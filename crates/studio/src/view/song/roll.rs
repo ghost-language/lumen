@@ -70,7 +70,7 @@ pub fn tools(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -
     let snap = SNAPS.iter().find(|it| it.1 == art.snap).map_or("", |it| it.0);
     let mut snaps = popup(app, "snap".to_owned(), small_button(snap, "Snap to", look));
     for (name, ticks) in SNAPS {
-        snaps = snaps.item(MenuItem::new(*name).checked(*ticks == art.snap).on_select(
+        snaps = snaps.item(MenuItem::new(*name).radio(*ticks == art.snap).on_select(
             |app: &mut App| {
                 app.song_art.popup = None;
                 app.song_art.snap = *ticks;
@@ -83,13 +83,12 @@ pub fn tools(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -
     let written = bars(length.div_ceil(bar));
     let mut lengths = popup(app, "length".to_owned(), small_button(&written, "Length", look));
     for count in [1, 2, 4, 8, 16] {
-        lengths =
-            lengths.item(MenuItem::new(bars(count)).checked(length == count * bar).on_select(
-                move |app: &mut App| {
-                    app.song_art.popup = None;
-                    app.change_song(|it| it.set_length(count * bar));
-                },
-            ));
+        lengths = lengths.item(MenuItem::new(bars(count)).radio(length == count * bar).on_select(
+            move |app: &mut App| {
+                app.song_art.popup = None;
+                app.change_song(|it| it.set_length(count * bar));
+            },
+        ));
     }
     let mut all = Vec::new();
     if let Some(track) = editor.track() {
@@ -100,7 +99,7 @@ pub fn tools(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -
         let trigger = small_button(&name(editor.pattern), "Pattern", look);
         let mut menu = popup(app, "pattern".to_owned(), trigger);
         for at in 0..track.patterns.len() {
-            menu = menu.item(MenuItem::new(name(at)).checked(at == editor.pattern).on_select(
+            menu = menu.item(MenuItem::new(name(at)).radio(at == editor.pattern).on_select(
                 move |app: &mut App| {
                     app.song_art.popup = None;
                     app.change_song(|it| it.choose_pattern(at));

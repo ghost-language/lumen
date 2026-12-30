@@ -7,12 +7,12 @@ use std::path::Path;
 use std::rc::Rc;
 
 use rune::{
-    Color, El, GrowthSpec, Icon, ScrollSpec, Span, TextEdit, TextStyle, Tx, col, el, icon, row,
+    Color, Cx, El, GrowthSpec, Icon, ScrollSpec, Span, TextEdit, TextStyle, Tx, col, el, icon, row,
     text,
 };
 use rune_kit::syntax::Syntax;
 use rune_kit::{
-    Button, ButtonVariant, Dialog, ScrollBar, SegmentedControl, Select, SelectOption, TextInput,
+    Button, ButtonVariant, ScrollBar, SegmentedControl, Select, SelectOption, TextInput,
 };
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
@@ -41,8 +41,11 @@ const GHOST: &str = "https://github.com/ghost-language/ghost";
 /// The picture of the welcome screen. Its license asks for this.
 const PICTURE: &str = "https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background";
 
-const SIZE: [f32; 2] = [780.0, 580.0];
+/// How large the window is at first, in points.
+pub const SIZE: [f32; 2] = [780.0, 580.0];
 const SIDE: f32 = 210.0;
+/// How much room the buttons of a Mac's window have over what is in the list.
+const BUTTONS: f32 = 22.0;
 /// How tall the row with the name of the page is.
 const HEADER: f32 = 52.0;
 /// How far everything on a page is from its edges.
@@ -99,8 +102,13 @@ impl Page {
         format!("page {}", self.name())
     }
 
+    /// The one with that name in the list.
+    pub fn of(name: &str) -> Option<Page> {
+        Page::GROUPS.concat().into_iter().find(|it| it.name() == name)
+    }
+
     /// The one in the list that it belongs to.
-    fn entry(self) -> Page {
+    pub fn entry(self) -> Page {
         match self {
             Page::Font(Use::Interface) => Page::Appearance,
             Page::Font(Use::Code) => Page::Editor,
@@ -159,12 +167,22 @@ impl Page {
 /// The pages that fit what is typed, by what belongs together.
 fn found(app: &App) -> Vec<Vec<Page>> {
     let fit = |pages: &&[Page]| -> Vec<Page> {
-        pages.iter().copied().filter(|it| it.fits(&app.typed.text)).collect()
+        pages.iter().copied().filter(|it| it.fits(&app.asked.text)).collect()
     };
     Page::GROUPS.iter().map(fit).filter(|pages| !pages.is_empty()).collect()
 }
 
-pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
+pub fn window(app: &App, cx: &mut Cx<App>) -> El {
+    cx.keyboard_focus_only();
+    let look = &*super::look_of(app, cx);
+    // It is drawn no larger than leaves room for a page, as in the main window.
+    let mut zoom = app.settings_zoom.get();
+    let size = [cx.window_width(), cx.window_height()];
+    cx.zoom(zoom.fits(app.interface.get(), size, cx.env().scale));
+    app.settings_zoom.set(zoom);
+    app.settings_width.set(size[0]);
+    // On a Mac the buttons of the window lie over the list of pages.
+    let has_buttons = cx.titlebar_inset() > 0.0;
     let page = app.page;
     // What a page has over it lies over the window of the settings too.
     let mut over = Vec::new();
@@ -196,20 +214,17 @@ pub fn settings(app: &App, look: &Look, layer: &mut Vec<El>) {
         .h_full()
         .child(header(app, look))
         .child(at_once(el().key(page.name()).w_full().grow(1.0).min_h(0.0).child(inside)));
-    Dialog::new("settings-page", "Settings")
-        .open(true)
-        .header(false)
-        .width(SIZE[0])
-        .height(SIZE[1])
-        .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
-        .child(row().w_full().h_full().child(sidebar(app, look)).child(sheet))
-        .build(&look.kit, layer);
-    layer.append(&mut over);
+    if app.chatting.is_adding(true) {
+        super::provider::provider(app, look, &mut over);
+    }
+    let whole = row().w_full().h_full().fill(look.page);
+    let whole = whole.child(sidebar(app, has_buttons, look)).child(sheet);
+    rune_kit::root(whole, over).font(BODY).color(look.ink)
 }
 
 /// How wide a group is on a page: less where the window is small, or the interface large.
 fn room(app: &App) -> f32 {
-    SIZE[0].min(app.width.get() - 40.0) - SIDE - 2.0 * MARGIN
+    app.settings_width.get() - SIDE - 2.0 * MARGIN
 }
 
 /// The name of the page, with what goes back to the one before.
@@ -221,9 +236,6 @@ fn header(app: &App, look: &Look) -> El {
     let on = turn("forward", &icons::CHEVRON_RIGHT, "Forward", false, !app.pages_after.is_empty());
     let between = el().w(1.0).h(14.0).fill(look.line).a11y_hidden();
     let pill = row().h(28.0).items_center().child(back).child(between).child(on);
-    let close = look.icon_button("close-settings", &icons::CLOSE, "Close", |app, tx| {
-        app.show_over(None, tx);
-    });
     row()
         .key("settings-header")
         .instant_changes()
@@ -233,19 +245,18 @@ fn header(app: &App, look: &Look) -> El {
         .pr(12.0)
         .gap(12.0)
         .items_center()
+        .window_drag()
         .child(look.raise(pill, CONTROL))
         .child(text(app.page.name()).font(PAGE).color(look.ink))
-        .child(el().grow(1.0))
-        .child(close)
 }
 
-fn sidebar(app: &App, look: &Look) -> El {
-    let search = TextInput::new(&app.typed)
+fn sidebar(app: &App, has_buttons: bool, look: &Look) -> El {
+    let search = TextInput::new(&app.asked)
         .label("Search settings")
         .placeholder("Search")
         .leading_icon(&icons::SEARCH)
         .width(None)
-        .on_edit(|app: &mut App| &mut app.typed)
+        .on_edit(|app: &mut App| &mut app.asked)
         // The page stays, unless what is looked for is on another.
         .on_change(|app: &mut App, _| {
             let found = self::found(app).concat();
@@ -256,7 +267,7 @@ fn sidebar(app: &App, look: &Look) -> El {
             }
         })
         .build(&look.kit)
-        .key("typed");
+        .key("asked");
     let entry = |it: &Page| {
         let it = *it;
         let (image, colors) = it.tile();
@@ -292,6 +303,7 @@ fn sidebar(app: &App, look: &Look) -> El {
         .radius(BLOCK)
         .fill(look.shell)
         .border(1.0, look.line)
+        .children(has_buttons.then(|| el().w_full().h(BUTTONS).window_drag()))
         .child(search)
         .child(
             col()
@@ -676,7 +688,7 @@ fn chat(app: &App, look: &Look) -> Vec<El> {
         let rows = choices.added.iter().map(|it| added(it, look));
         parts.push(part("Providers", look, look.group(rows)));
     }
-    let name = if choices.added.is_empty() { "Add a provider" } else { "Add another provider" };
+    let name = "Add a provider";
     let makers = look.group(MAKERS.iter().map(|it| maker(it, app, look)));
     parts.push(part(name, look, makers));
     let one = |name: &'static str, more: &str, is_on: bool, of: fn(&mut Choices) -> &mut bool| {
@@ -1048,7 +1060,7 @@ fn themes(app: &App, is_dark: bool, look: &Look) -> El {
     let across = ((room(app) - 12.0) / (PICTURE[0] + 14.0)).floor().clamp(1.0, 4.0) as usize;
     let chosen = app.theme_of(is_dark);
     let of = |theme: &'static Theme| {
-        let inside = el().size(PICTURE[0], PICTURE[1]).child(window(PICTURE, &Look::sample(theme)));
+        let inside = el().size(PICTURE[0], PICTURE[1]).child(small(PICTURE, &Look::sample(theme)));
         look.choice(theme.name, inside, theme.name == chosen.name)
             .grow(1.0)
             .w(0.0)
@@ -1078,11 +1090,11 @@ fn side(app: &App, name: &'static str, is_dark: Option<bool>, look: &Look) -> El
     let [wide, tall] = picture;
     let of = |is_dark| Look::sample(app.theme_of(is_dark));
     let inside = match is_dark {
-        Some(is_dark) => el().size(wide, tall).child(window(picture, &of(is_dark))),
+        Some(is_dark) => el().size(wide, tall).child(small(picture, &of(is_dark))),
         // One half of each.
         None => {
             let half = |is_dark: bool, left: f32| {
-                let whole = window(picture, &of(is_dark)).absolute(-left, 0.0);
+                let whole = small(picture, &of(is_dark)).absolute(-left, 0.0);
                 el().size(wide / 2.0, tall).clip_x().child(whole).absolute(left, 0.0)
             };
             el().size(wide, tall).child(half(false, 0.0)).child(half(true, wide / 2.0))
@@ -1093,7 +1105,7 @@ fn side(app: &App, name: &'static str, is_dark: Option<bool>, look: &Look) -> El
 }
 
 /// The window, drawn small.
-fn window([wide, tall]: [f32; 2], look: &Look) -> El {
+fn small([wide, tall]: [f32; 2], look: &Look) -> El {
     let bar = |width: f32, color: Color| el().size(width, 3.0).radius(1.5).fill(color);
     let files = [18.0, 24.0, 15.0, 21.0, 17.0];
     let files = col()

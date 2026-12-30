@@ -60,13 +60,13 @@ impl App {
         // The text goes down at once, as somebody reads it.
         tx.instant();
         let (from, to) = editor.edit.range();
-        let chosen = editor.text()[from..to].to_owned();
+        let chosen = editor.chosen_words().to_owned();
         let finding = &mut self.finding;
         finding.line = None;
         let was_open = std::mem::replace(&mut finding.is_open, true);
         finding.is_replacing = is_replacing || was_open && finding.is_replacing;
         finding.from = from;
-        if !chosen.is_empty() && !chosen.contains('\n') {
+        if !chosen.is_empty() {
             finding.search.words = chosen.clone();
             finding.words.replace_text(chosen);
         }
@@ -78,6 +78,15 @@ impl App {
         let words = &mut self.finding.words;
         words.set_selection(0, words.text.len());
         tx.focus_when_shown("find-words", false);
+    }
+
+    /// Looks for what is selected from now on, as *Find Next* does.
+    pub fn find_chosen(&mut self) {
+        let chosen = self.text().map(|it| it.chosen_words().to_owned()).unwrap_or_default();
+        if !chosen.is_empty() {
+            self.finding.words.replace_text(chosen.clone());
+            self.finding.search.words = chosen;
+        }
     }
 
     pub fn end_finding(&mut self, tx: &mut Tx) {

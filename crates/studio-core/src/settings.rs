@@ -197,6 +197,10 @@ pub struct Settings {
     pub panels: Panels,
     /// Where the windows beside the main one were, by their names.
     pub windows: BTreeMap<String, Frame>,
+    /// Whether the main window filled the screen.
+    pub fills_screen: bool,
+    /// The page of the settings that was seen last, if it isn't the first.
+    pub page: Option<String>,
     /// Another Lumen than the one that is a part of the editor, for whoever works on it.
     pub lumen: Option<PathBuf>,
     /// The folder that new games are made in.
@@ -297,6 +301,8 @@ impl Settings {
                 "pages" => settings.pages = Pages::parse(value).unwrap_or_default(),
                 "hidden-panels" => (hidden, has_docks) = (value, true),
                 "panel-windows" => windows = value,
+                "window-size" => settings.fills_screen = value == "full",
+                "settings-page" => settings.page = Some(value.to_owned()),
                 "window" => {
                     if let Some((name, frame)) = value.split_once(' ')
                         && let Some(frame) = Frame::parse(frame)
@@ -432,6 +438,12 @@ impl Settings {
         for (name, frame) in &self.windows {
             add("window", &format!("{name} {}", frame.text()));
         }
+        if self.fills_screen {
+            add("window-size", "full");
+        }
+        if let Some(page) = &self.page {
+            add("settings-page", page);
+        }
         if let Some(builds) = &self.builds {
             add("builds", builds);
         }
@@ -512,6 +524,8 @@ mod tests {
                 Frame { at: (-1200, 40), size: (900, 500), scale: 1.5 },
             )]
             .into(),
+            fills_screen: true,
+            page: Some("Code Editor".to_owned()),
             is_dark: Some(false),
             dark_theme: Some("Rosé Pine".to_owned()),
             app_icon: Some("Pixel".to_owned()),

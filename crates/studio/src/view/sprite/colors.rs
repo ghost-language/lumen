@@ -116,8 +116,7 @@ fn swatch(app: &App, look: &Look, at: usize, it: Rgba, is_front: bool, side: f32
 }
 
 fn menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let trigger =
-        look.icon_button("palette-menu-button", &icons::MORE, "Palette Options", |_, _| {});
+    let trigger = look.icon_button("palette-menu-button", &icons::MORE, "More Actions", |_, _| {});
     let mut menu = popup_menu(app, "palette-menu", Popup::Palette, trigger).min_width(210.0);
     for (at, (name, author, _)) in palette::PRESETS.iter().enumerate() {
         let item = super::choice(*name, move |app, _| {
@@ -141,7 +140,7 @@ fn menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .separator()
         .item(super::act_item(app, Act::Colors))
         .item(act("Convert Sprite to Palette", |app, _| app.snap_to_palette()))
-        .item(act("Delete Selected Colors", |app, _| app.remove_marked()))
+        .item(act("Delete Selected Colors", |app, _| app.remove_marked()).danger(true))
         .separator()
         .item(act("Open Palette…", App::open_palette))
         .item(act("Save Palette…", App::save_palette))
@@ -163,7 +162,7 @@ fn chosen(app: &App, look: &Look) -> El {
         })
         .build(&look.kit)
         .key("picker")
-        .label("Use Foreground Color");
+        .label("Foreground color");
     let alpha = Slider::new("alpha", f32::from(front[3]))
         .range(0.0..=255.0)
         .step(1.0)

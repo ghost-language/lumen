@@ -1,6 +1,6 @@
 # Lumen Studio
 
-The editor for games made with Lumen, written in Rust with [Rune](https://github.com/anomalyco/rune). The
+The app for making games with Lumen, written in Rust with [Rune](https://github.com/anomalyco/rune). The
 engine is built in, so there is nothing else to install.
 
 Open a game's folder to edit its code, sprites, maps, sounds and music, run it, and change it while it
@@ -14,8 +14,11 @@ A game is any folder with a `main.gs` in it. Without a folder, the last game ope
 takes a few minutes.
 
 Over the last game is the welcome screen, with the games you worked on, a new one, and where to start reading. Press Escape or
-click beside it to go on. *Help ▸ Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings ▸
+click beside it to go on. *Help → Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings →
 General*.
+
+The name of the game is in the middle of the toolbar. Click it to make or open another one, and for the documentation and the settings.
+The settings are a window of their own, so you can see what a change does. ⌘W or Escape closes it.
 
 ## Keyboard shortcuts
 
@@ -45,11 +48,11 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘1 to ⌘8, and ⌘9 | Go to that tab, or to the last tab |
 | ⌘\, ⌥⌘\ | Split right or down |
 | ⌥⌘→, ⌥⌘← | Next or previous split |
-| ⌘B | Toggle the left sidebar |
-| ⌘I | Toggle the right sidebar |
-| ⌘J | Toggle the bottom panel |
+| ⌘B | Show or hide the left sidebar |
+| ⌘I | Show or hide the right sidebar |
+| ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Show or hide the [terminal](panels.md) |
-| ⌘E | Toggle between a Markdown preview and its source |
+| ⌥⌘P | Switch between a Markdown preview and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
 | ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
@@ -60,23 +63,23 @@ Everything that can be clicked can be used with the keyboard too:
 
 - **Tab and ⇧Tab** go to the next or previous control. Tools, colors, frames, layers and characters are one stop
   each. The arrow keys move within them.
-- **Space** presses the control that has the focus. Return is for the main button of a dialog.
+- **Space** presses the control that has the focus. Enter is for the main button of a dialog.
 - **The arrow keys** turn a knob or move a slider. Hold ⇧ for smaller steps in a knob, and for larger ones on the
   ruler of a song. Home and End go to its ends, and Delete resets a knob.
 - **Escape** returns to the file.
 
 In the size and color curves of particles, ← and → go from point to point, ↑ and ↓ change a size, ⇧← and ⇧→ move
-the point, Return adds one and Delete removes it.
+the point, Enter adds one and Delete removes it.
 
 ## Running a game
 
-A game runs in its own window and its own process, so a crash or an endless loop can't affect the
-editor. The *Output* panel shows what the game prints and any errors. Click a file name in an error to go
+A game runs in its own window and its own process, so a crash or an endless loop can't affect
+Lumen Studio. The *Output* panel shows what the game prints and any errors. Click a file name in an error to go
 to the line.
 
-To run the game inside the editor instead, set *Open games in* to *Editor Tab* in *Settings → Games*. The game gets
+To run the game inside Lumen Studio instead, set *Open games in* to *Editor Tab* in *Settings → Games*. The game gets
 the keyboard while its tab has focus, except for shortcuts such as ⌘R. Drag the tab to a side to see the
-game next to its code, or out of the window to play in a window that belongs to the editor. Click *Stop* or
+game next to its code, or out of the window to play in a window that belongs to Lumen Studio. Click *Stop* or
 close the tab or window to stop the game.
 
 ## Changing a running game
@@ -151,12 +154,12 @@ it once, in System Settings under *Privacy & Security*.
 ## Documentation
 
 The documentation is built in and works offline: guides, the reference for Lumen and Ghost, and these
-pages. Open it with the book icon below the files. Press ⇧F1, or type `?` in the command palette, to
-search it. In code, press F1 for help on the symbol at the cursor.
+pages. Open it with the book icon below the files. Press F1 or, on a Mac, ⌘? to open it, and
+⇧F1, or type `?` in the command palette, to search it. In code, F1 opens the page for the symbol at the cursor.
 
 ## Appearance
 
-*Settings → Appearance* sets whether the editor is light, dark or follows the system, and which color theme
+*Settings → Appearance* sets whether Lumen Studio is light, dark or follows the system, and which color theme
 each of the two uses. *Color Theme…* in the *View* menu or the command palette previews a theme as you move
 through the list. Press Enter to apply it or Escape to keep the current one.
 

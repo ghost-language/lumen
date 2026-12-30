@@ -147,7 +147,7 @@ impl FileAct {
             Cut => "Cut",
             Copy => "Copy",
             Paste => "Paste",
-            Rename => "Rename…",
+            Rename => "Rename",
             Duplicate => "Duplicate",
             CopyPath => "Copy Relative Path",
             CopyWholePath => "Copy Path",
@@ -174,25 +174,6 @@ impl FileAct {
             Outside => &icons::OPEN_OUTSIDE,
             Trash => &icons::DELETE,
         }
-    }
-
-    /// The key that does it in the list of files.
-    pub fn keys(self) -> Option<&'static str> {
-        let is_mac = cfg!(target_os = "macos");
-        let (on_mac, elsewhere) = match self {
-            Beside => ("⌃↩", "Ctrl Enter"),
-            FindIn => ("⌥⇧F", "Alt Shift F"),
-            Reveal => ("⌥⌘R", "Alt Shift R"),
-            Cut => ("⌘X", "Ctrl X"),
-            Copy => ("⌘C", "Ctrl C"),
-            Paste => ("⌘V", "Ctrl V"),
-            CopyPath => ("⌥⇧⌘C", "Ctrl Alt Shift C"),
-            CopyWholePath => ("⌥⌘C", "Ctrl Alt C"),
-            Rename => ("↩", "F2"),
-            Trash => ("⌘⌫", "Del"),
-            _ => return None,
-        };
-        Some(if is_mac { on_mac } else { elsewhere })
     }
 
     /// Whether it can be done with all of them. With none it is about nothing.
@@ -246,21 +227,18 @@ impl FileAct {
         }
     }
 
-    /// It in a menu about files or folders.
-    pub fn item(self, spots: &[Spot]) -> MenuItem {
-        let about = spots.to_vec();
-        let item = MenuItem::new(self.title())
-            .danger(self == Trash)
-            .disabled(!self.can(spots))
-            .on_select_tx(move |app: &mut App, tx: &mut Tx| {
+    /// It in the menu of files or folders, if it can be done with them. *Cut*, *Copy* and *Paste* are
+    /// always there, as everywhere on a Mac.
+    pub fn item(self, spots: &[Spot]) -> Option<MenuItem> {
+        let (about, can) = (spots.to_vec(), self.can(spots));
+        let item = MenuItem::new(self.title()).danger(self == Trash).disabled(!can).on_select_tx(
+            move |app: &mut App, tx: &mut Tx| {
                 app.explorer.menu = None;
                 app.tab_menu = None;
                 self.run(app, &about, tx);
-            });
-        match self.keys() {
-            Some(keys) => item.shortcut(keys),
-            None => item,
-        }
+            },
+        );
+        (can || matches!(self, Cut | Copy | Paste)).then_some(item)
     }
 }
 
@@ -508,7 +486,7 @@ impl App {
     }
 
     fn copy_beside(&self, spot: &Spot) -> Result<String, String> {
-        let Some(project) = &self.project else { return Err("there is no game".to_owned()) };
+        let Some(project) = &self.project else { return Err("no game is open".to_owned()) };
         let path = project.free_path(&spot.path);
         project.copy(&spot.path, &path)?;
         own_picture(&project.folder, &path)?;
@@ -537,6 +515,31 @@ impl App {
             self.show_in_tree(&format!("{folder}/"));
             self.choose_all(&moved);
         }
+    }
+
+    /// Copies all of them into a folder, which is what ⌥ does while something is dragged.
+    pub fn copy_all_into(&mut self, spots: &[Spot], folder: &str) {
+        let Some(root) = self.project.as_ref().map(|it| it.folder.clone()) else { return };
+        let is_inside = |it: &&Spot| {
+            it.is_folder && (folder == it.path || folder.starts_with(&format!("{}/", it.path)))
+        };
+        let all = spots.iter().filter(|it| !is_inside(it) && !it.path.is_empty());
+        let all: Vec<PathBuf> = all.map(|it| root.join(&it.path)).collect();
+        if !all.is_empty() {
+            self.take_in(&all, folder);
+        }
+    }
+
+    /// The files of this game that these are, if all of them are. They come from the Finder, or were
+    /// dragged out of the window and back.
+    pub fn own_spots(&self, paths: &[PathBuf]) -> Option<Vec<Spot>> {
+        let root = &self.project.as_ref()?.folder;
+        let own = |path: &PathBuf| {
+            let inside = path.strip_prefix(root).ok()?.to_str()?;
+            let path = inside.replace(std::path::MAIN_SEPARATOR, "/");
+            (!path.is_empty()).then(|| Spot { is_folder: root.join(&path).is_dir(), path })
+        };
+        paths.iter().map(own).collect()
     }
 
     /// Whether something can be let go over a folder.

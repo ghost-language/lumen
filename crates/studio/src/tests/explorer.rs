@@ -5,11 +5,13 @@ use std::collections::HashSet;
 use rune::{MenuItem, TextEdit};
 
 use studio_core::Changed;
+use studio_core::code::LineAct;
 
 use super::*;
 use crate::explorer::{FileAct, Naming, Spot};
 use crate::menus::{self, Line};
 use crate::new_tab;
+use crate::text_act::TextAct;
 
 fn read(game: &Game, path: &str) -> String {
     fs::read_to_string(game.0.join(path)).unwrap_or_else(|_| format!("there is no {path}"))
@@ -77,7 +79,7 @@ fn the_menu_of_a_folder_makes_things_in_it() {
     window.secondary_up(x, y);
     settle(&mut window);
     assert!(window.find_by_role("menuitem", FileAct::Trash.title()).is_ok());
-    choose(&mut window, "New Folder…");
+    choose(&mut window, "New Folder");
     words(&mut window, "tiles");
     type_key(&mut window, Key::Enter);
     assert!(game.0.join("resources/tiles").is_dir());
@@ -93,7 +95,7 @@ fn a_file_gets_another_name_and_what_names_it_follows() {
     let mut window = window(Some(&game));
     press_twice(&mut window, "main.gs");
     press_twice(&mut window, "hero.gs");
-    ask(&mut window, "hero.gs", "Rename…");
+    ask(&mut window, "hero.gs", "Rename");
     // The ending stays unless it is typed over.
     let typed = &window.state.explorer.typed;
     assert_eq!(&typed.text[typed.range().0..typed.range().1], "hero");
@@ -567,10 +569,113 @@ fn the_menu_bar_has_every_command_that_can_be_done() {
     assert!(read(&game, "main.gs").contains("// new"));
     assert_eq!(menus::all(&window.state), was);
 
-    // A sprite has a menu of its own while it is open.
+    // The menus stay when something else is open, and one of them has what can be done to it.
     window.update(|app, _| app.open_and_keep("resources/hero.png"));
     settle(&mut window);
-    assert!(menus::all(&window.state).iter().any(|it| it.0 == "Sprite"));
+    let of_sprite = menus::all(&window.state);
+    let names = |all: &[(&'static str, Vec<Line>)]| all.iter().map(|it| it.0).collect::<Vec<_>>();
+    assert_eq!(names(&of_sprite), names(&was));
+    let editor = |all: &[(&str, Vec<Line>)]| {
+        let editor = all.iter().find(|it| it.0 == "Editor").unwrap();
+        inside(&editor.1)
+    };
+    assert!(editor(&of_sprite).contains(&Command::Sprite(Act::Onion)));
+    assert!(editor(&was).contains(&Command::Text(TextAct::Format)));
+}
+
+/// Every command in some lines, and in the menus among them.
+fn inside(lines: &[Line]) -> Vec<Command> {
+    let mut all = Vec::new();
+    for line in lines {
+        match line {
+            Line::Do(it, ..) => all.push(*it),
+            Line::More(_, lines) => all.extend(inside(lines)),
+            Line::Game(_) | Line::Gap => {}
+        }
+    }
+    all
+}
+
+#[test]
+fn every_command_is_in_the_menu_bar() {
+    let game = Game::new("every-command");
+    let mut window = window(Some(&game));
+    let bar = |window: &Runtime<App>| {
+        let all = menus::all(&window.state);
+        all.iter().flat_map(|it| inside(&it.1)).collect::<Vec<Command>>()
+    };
+    let mut found = bar(&window);
+    let new = [Command::NewSong, Command::NewMap, Command::NewFont, Command::NewParticles];
+    window.update(|app, _| app.open_and_keep("resources/hero.png"));
+    settle(&mut window);
+    found.extend(bar(&window));
+    for command in new {
+        window.update(|app, tx| command.run(app, tx));
+        settle(&mut window);
+        window.update(|_, tx| tx.focus("typed", false));
+        settle(&mut window);
+        type_key(&mut window, Key::Text("it".to_owned()));
+        press(&mut window, "Create");
+        settle(&mut window);
+        found.extend(bar(&window));
+    }
+    // Rune has these in *Edit*, for whatever has the keys.
+    let is_in_edit = |it: &Command| ["Undo", "Redo", "Cut", "Copy", "Paste"].contains(&it.title());
+    let missing: Vec<&str> = Command::all()
+        .filter(|it| !found.contains(it) && !is_in_edit(it))
+        .map(Command::title)
+        .collect();
+    assert!(missing.is_empty(), "not in the menu bar: {missing:?}");
+}
+
+#[test]
+fn a_name_says_what_will_happen() {
+    for command in Command::all() {
+        assert!(!command.title().contains("Toggle"), "{}", command.title());
+    }
+    let game = Game::new("names");
+    let mut window = sprite(&game);
+    let name = |window: &Runtime<App>, it: Command| it.name(&window.state);
+    let grid = Command::Sprite(Act::Grid);
+    let first = name(&window, grid);
+    window.update(|app, tx| grid.run(app, tx));
+    let then = name(&window, grid);
+    assert_ne!(first, then);
+    assert!([first, then].contains(&"Hide Pixel Grid"));
+    let onion = Command::Sprite(Act::Onion);
+    let was = onion.is_on(&window.state).unwrap();
+    window.update(|app, tx| onion.run(app, tx));
+    assert_eq!(onion.is_on(&window.state), Some(!was));
+
+    press_twice(&mut window, "main.gs");
+    let comment = Command::Text(TextAct::Line(LineAct::Comment));
+    assert_eq!(name(&window, comment), "Comment Line");
+    window.update(|app, tx| comment.run(app, tx));
+    assert_eq!(name(&window, comment), "Uncomment Line");
+}
+
+#[test]
+fn the_games_from_before_can_be_forgotten() {
+    let (game, other) = (Game::new("open-now"), Game::new("from-before"));
+    let mut window = window(Some(&game));
+    window.update(|app, _| app.settings.games.push(other.0.clone()));
+    let recent = |window: &Runtime<App>| {
+        let all = menus::all(&window.state);
+        let file = all.iter().find(|it| it.0 == "File").unwrap();
+        let found = file.1.iter().find_map(|it| match it {
+            Line::More("Open Recent", lines) => Some(lines.clone()),
+            _ => None,
+        });
+        found.unwrap()
+    };
+    assert!(recent(&window).contains(&Line::Game(other.0.clone())));
+    window.update(|app, tx| Command::ClearGames.run(app, tx));
+    assert_eq!(recent(&window), [Line::Do(Command::ClearGames, "Clear Menu", false, None)]);
+    assert_eq!(
+        window.state.settings.games,
+        std::slice::from_ref(&game.0),
+        "the open one is there next time"
+    );
 }
 
 #[test]
@@ -656,7 +761,7 @@ fn lines(window: &mut Runtime<App>, row: &str) -> Vec<&'static str> {
     window.secondary_down(x, y);
     window.secondary_up(x, y);
     settle(window);
-    let others = ["New File…", "New Folder…", "New Asset", "Add to Chat", "Open"];
+    let others = ["New File", "New Folder", "New Asset", "Add to Chat", "Open"];
     let names = FileAct::ALL.map(FileAct::title).into_iter().chain(others);
     let line = |name: &'static str| {
         window.find_by_role("menuitem", name).ok().map(|it| (it.rect[1] as i32, name))
@@ -682,13 +787,13 @@ fn the_menu_of_the_files_is_in_the_order_of_vs_code() {
         "Copy",
         "Copy Path",
         "Copy Relative Path",
-        "Rename…",
+        "Rename",
         "Duplicate",
         trash,
     ];
     assert_eq!(file, of_file);
     let folder = lines(&mut window, "resources/");
-    let begins = ["New File…", "New Folder…", "New Asset", reveal, "Find in Folder…"];
+    let begins = ["New File", "New Folder", "New Asset", reveal, "Find in Folder…"];
     let of_folder = ["Cut", "Copy", "Paste"].iter().chain(&of_file[6..]);
     assert_eq!(folder, begins.iter().chain(of_folder).copied().collect::<Vec<_>>());
     // The game's own folder can't be cut, renamed or thrown away.
@@ -768,4 +873,39 @@ fn the_keys_of_vs_code_work_in_the_list_of_files() {
     let held = Mods { alt: true, shift: true, ..Mods::NONE };
     type_with(&mut window, Key::Text("F".to_owned()), held);
     assert_eq!(window.state.searching.folder.as_deref(), Some("resources"));
+}
+
+#[test]
+fn a_context_menu_only_has_what_can_be_done() {
+    let (_game, mut window) = several("offered");
+    press(&mut window, "a.gs");
+    press_with(&mut window, "c.gs", CMD);
+    // Two files can't be renamed together, and `main.gs` never goes away.
+    assert!(!lines(&mut window, "a.gs").contains(&"Rename"));
+    press(&mut window, "main.gs");
+    let of_main = lines(&mut window, "main.gs");
+    assert!(of_main.contains(&"Cut") && of_main.contains(&"Duplicate"));
+    assert!(!of_main.contains(&"Rename") && !of_main.contains(&FileAct::Trash.title()));
+}
+
+#[test]
+fn files_are_copied_while_option_is_held() {
+    let (game, mut window) = several("copied");
+    let root = window.state.project.as_ref().unwrap().folder.clone();
+    let has = |path: &str| game.0.join(path).exists();
+    // Also what stays where it is when it is moved, and beside itself.
+    let all = [Spot::file("main.gs"), Spot::file("a.gs")];
+    window.update(|app, _| app.copy_all_into(&all, "resources"));
+    assert!(has("main.gs") && has("a.gs") && has("resources/main.gs") && has("resources/a.gs"));
+    window.update(|app, _| app.copy_all_into(&[Spot::file("b.gs")], ""));
+    assert!(has("b.gs") && has("b-2.gs"), "{:?}", window.state.problem);
+    window.update(|app, _| app.copy_all_into(&[Spot::folder("resources")], "resources"));
+    assert!(!has("resources/resources"));
+    // What comes back from another window of the system is known.
+    let own = window.state.own_spots(&[root.join("resources/hit.wav"), root.join("resources")]);
+    assert_eq!(own.unwrap(), [Spot::file("resources/hit.wav"), Spot::folder("resources")]);
+    assert_eq!(
+        window.state.own_spots(&[root.join("a.gs"), PathBuf::from("/elsewhere/a.gs")]),
+        None
+    );
 }

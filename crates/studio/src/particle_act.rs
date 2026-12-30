@@ -36,8 +36,18 @@ impl ParticleAct {
         ALL.iter().find(|it| it.0 == self).unwrap_or(&ALL[0])
     }
 
+    /// What it is called in a list of all: whatever it would do now.
     pub fn title(self) -> &'static str {
         self.row().1
+    }
+
+    /// What it would do now.
+    pub fn name(self, app: &App) -> &'static str {
+        match (self, app.particles()) {
+            (ParticleAct::Play, Some(editor)) if editor.is_playing => "Pause",
+            (ParticleAct::Play, Some(_)) => "Play",
+            _ => self.title(),
+        }
     }
 
     pub fn icon(self) -> &'static Icon {

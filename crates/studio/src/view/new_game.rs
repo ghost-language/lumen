@@ -6,7 +6,7 @@ use studio_core::{Start, shown};
 
 use crate::app::App;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::theme::*;
 
 /// How large the picture of what a game starts with is.
@@ -60,10 +60,10 @@ pub fn new_game(app: &App, look: &Look, layer: &mut Vec<El>) {
         .children(starts);
     // It has its line also when there is nothing to say, so that nothing moves while one types.
     let (words, color) = match &app.no_game {
-        Some(why) => (&**why, look.red.ink),
-        None => (app.start.about(), look.muted),
+        Some(why) => (told(why), look.red.ink),
+        None => (app.start.about().to_owned(), look.muted),
     };
-    let mut said = line(words, SMALL, color).key("no-game");
+    let mut said = line(&words, SMALL, color).key("no-game");
     if app.no_game.is_some() {
         said = said.role("alert");
     }
@@ -75,10 +75,10 @@ pub fn new_game(app: &App, look: &Look, layer: &mut Vec<El>) {
         .child(button("Cancel", ButtonVariant::Neutral, look, |app, tx| {
             app.show_over(None, tx);
         }))
-        .child(button("Create", ButtonVariant::Contrast, look, App::make_game));
+        .child(button("Create", ButtonVariant::Contrast, look, App::make_game).default_button());
     let hero = look.hero(
         &icons::PLAYER,
-        PURPLE,
+        GREEN,
         "New Game",
         "Creates a folder with a main.gs file to start from.",
     );

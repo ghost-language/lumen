@@ -14,9 +14,13 @@ pub enum TextAct {
     Redo,
     Find,
     Replace,
+    /// Looks for what is selected, without the bar that finds.
+    FindThis,
     Next,
     Last,
     GoToLine,
+    /// Scrolls to where the caret is.
+    ToCaret,
     Line(LineAct),
     CaretAbove,
     CaretBelow,
@@ -62,15 +66,17 @@ pub const ALL: &[Row] = &[
     (Redo, "Redo", &icons::REDO, "mod+shift+z", ""),
     (Find, "Find", &icons::SEARCH, "mod+f", ""),
     (Replace, "Replace", &icons::REPLACE, "mod+alt+f", "mod+h"),
+    (FindThis, "Use Selection for Find", &icons::SEARCH, "mod+e", ""),
     (Next, "Find Next", &icons::DOWN, "mod+g", "f3"),
     (Last, "Find Previous", &icons::UP, "mod+shift+g", "shift+f3"),
     (GoToLine, "Go to Line…", &icons::ENTER, "ctrl+g", ""),
+    (ToCaret, "Jump to Selection", &icons::CARET, "mod+j", ""),
     (Line(LineAct::Up), "Move Line Up", &icons::UP, "alt+up", ""),
     (Line(LineAct::Down), "Move Line Down", &icons::DOWN, "alt+down", ""),
     (Line(LineAct::CopyUp), "Copy Line Up", &icons::COPY, "alt+shift+up", ""),
     (Line(LineAct::CopyDown), "Copy Line Down", &icons::COPY, "alt+shift+down", ""),
     (Line(LineAct::Delete), "Delete Line", &icons::DELETE, "mod+shift+k", ""),
-    (Line(LineAct::Comment), "Toggle Line Comment", &icons::COMMENT, "mod+/", ""),
+    (Line(LineAct::Comment), "Comment or Uncomment Line", &icons::COMMENT, "mod+/", ""),
     (Line(LineAct::Below), "Insert Line Below", &icons::PLUS, "mod+enter", ""),
     (Line(LineAct::Above), "Insert Line Above", &icons::PLUS, "mod+shift+enter", ""),
     (Line(LineAct::Join), "Join Lines", &icons::MERGE, "ctrl+j", "-"),
@@ -79,7 +85,7 @@ pub const ALL: &[Row] = &[
     (NextSame, "Add Next Occurrence", &icons::SELECT_ONE, "mod+d", ""),
     (AllSame, "Select All Occurrences", &icons::SELECT, "mod+shift+l", ""),
     (Grow, "Expand Selection", &icons::SELECT, "ctrl+shift+mod+right", "alt+shift+right"),
-    (Shrink, "Shrink Selection", &icons::SELECT, "ctrl+shift+mod+left", "alt+shift+left"),
+    (Shrink, "Contract Selection", &icons::SELECT, "ctrl+shift+mod+left", "alt+shift+left"),
     (ToBracket, "Go to Bracket", &icons::BRACKETS, "mod+shift+\\", ""),
     (Fold, "Fold", &icons::CHEVRON_RIGHT, "mod+alt+[", "ctrl+shift+["),
     (Unfold, "Unfold", &icons::CHEVRON_DOWN, "mod+alt+]", "ctrl+shift+]"),
@@ -89,14 +95,14 @@ pub const ALL: &[Row] = &[
     (ToSpaces, "Convert Indentation to Spaces", &icons::INDENT, "-", ""),
     (ToTabs, "Convert Indentation to Tabs", &icons::INDENT, "-", ""),
     (Trim, "Trim Trailing Whitespace", &icons::CUT, "-", ""),
-    (Wrap, "Toggle Word Wrap", &icons::WRAP, "alt+z", ""),
+    (Wrap, "Wrap Lines", &icons::WRAP, "alt+z", ""),
     (NextProblem, "Next Problem", &icons::PROBLEM, "f8", ""),
     (LastProblem, "Previous Problem", &icons::PROBLEM, "shift+f8", ""),
     (Fix, "Quick Fix…", &icons::FIX, "mod+.", ""),
     (Color, "Edit Color…", &icons::COLORS, "-", ""),
-    (Suggest, "Trigger Suggest", &icons::HELP, "ctrl+space", ""),
-    (ShowCall, "Trigger Parameter Hints", &icons::FUNCTION, "mod+shift+space", ""),
-    (Explain, "Show Hover", &icons::HELP, "mod+shift+i", ""),
+    (Suggest, "Show Suggestions", &icons::HELP, "ctrl+space", ""),
+    (ShowCall, "Show Parameters", &icons::FUNCTION, "mod+shift+space", ""),
+    (Explain, "Show Documentation", &icons::HELP, "mod+shift+i", ""),
     (ToMade, "Go to Definition", &icons::TEXT_SEARCH, "f12", ""),
     (ToName, "Go to Symbol in File…", &icons::LIST_TREE, "mod+shift+o", ""),
     (Rename, "Rename Symbol", &icons::PENCIL, "f2", ""),
@@ -111,8 +117,35 @@ impl TextAct {
         ALL.iter().find(|it| it.0 == self).unwrap_or(&ALL[0])
     }
 
+    /// What it is called in a list of all: whatever it would do now.
     pub fn title(self) -> &'static str {
         self.row().1
+    }
+
+    /// What it would do now.
+    pub fn name(self, app: &App) -> &'static str {
+        match (self, app.text()) {
+            (Line(LineAct::Comment), Some(editor)) if editor.is_commented() => "Uncomment Line",
+            (Line(LineAct::Comment), Some(_)) => "Comment Line",
+            _ => self.title(),
+        }
+    }
+
+    /// Whether it is on, if it is something that stays on.
+    pub fn is_on(self, app: &App) -> Option<bool> {
+        (self == Wrap).then_some(app.settings.code.wraps)
+    }
+
+    /// What else it is looked for as, by those who know it from another editor.
+    pub fn known_as(self) -> &'static str {
+        match self {
+            Line(LineAct::Comment) => "Toggle Line Comment",
+            Wrap => "Toggle Word Wrap",
+            Suggest => "Trigger Suggest",
+            ShowCall => "Trigger Parameter Hints",
+            Explain => "Show Hover",
+            _ => "",
+        }
     }
 
     pub fn icon(self) -> &'static Icon {
@@ -131,8 +164,10 @@ impl TextAct {
     }
 
     /// Whether a key is the one that does it.
-    pub fn is_on(self, event: &KeyEvent, tx: &Tx) -> bool {
-        self.chord().is_some_and(|it| it.matches_tx(event, tx))
+    pub fn is_key(self, event: &KeyEvent, tx: &Tx) -> bool {
+        // On a Mac, Control and Space change the language that is typed in. Xcode has this one.
+        let other = (self == Suggest).then(|| Chord::parse("alt+escape").ok()).flatten();
+        self.chord().into_iter().chain(other).any(|it| it.matches_tx(event, tx))
     }
 
     pub fn keys(self) -> Option<String> {
@@ -146,6 +181,7 @@ impl TextAct {
         let Some(editor) = app.text() else { return false };
         match self {
             Undo | Redo => editor.edit.has_history(),
+            FindThis => !editor.chosen_words().is_empty(),
             Next | Last => !app.finding.search.words.is_empty(),
             Line(LineAct::Comment) => editor.can_comment(),
             Fold | FoldAll => !editor.known().folds.is_empty(),
@@ -167,6 +203,7 @@ impl TextAct {
         }
         match self {
             Find | Replace => return app.begin_finding(self == Replace, tx),
+            FindThis => return app.find_chosen(),
             Next | Last => return app.step_found(self == Next, tx),
             GoToLine => return app.ask_for_line(tx),
             Fix => return app.begin_fixing(),
@@ -209,6 +246,10 @@ impl TextAct {
         let size = app.settings.code.indent_size;
         let Some(editor) = app.text_mut() else { return };
         match self {
+            ToCaret => {
+                let at = editor.caret()[1];
+                editor.show(at);
+            }
             Undo => editor.edit.undo(),
             Redo => editor.edit.redo(),
             Line(act) => editor.act(act),
@@ -251,10 +292,10 @@ impl TextAct {
 
 /// What a key does to the text that is open, before it is typed.
 pub fn on_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
-    if event.key == Key::Escape {
+    if event.key == Key::Escape && !Suggest.is_key(event, tx) {
         return escape(app, tx);
     }
-    let is_it = |it: &&Row| it.0.is_on(event, tx);
+    let is_it = |it: &&Row| it.0.is_key(event, tx);
     let Some((act, ..)) = ALL.iter().find(is_it) else { return false };
     // One that has nothing to do is still not typed, except where the system has its own.
     if matches!(act, Undo | Redo) && !act.can(app) {

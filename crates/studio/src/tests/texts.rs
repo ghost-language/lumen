@@ -669,3 +669,36 @@ fn what_is_written_is_saved_after_a_moment() {
     let saved = fs::read_to_string(game.0.join("main.gs")).unwrap();
     assert!(saved.contains("speed = 90; // it\n"));
 }
+
+#[test]
+fn keys_mean_in_code_what_they_mean_in_every_text_on_a_mac() {
+    let game = Game::new("mac-keys");
+    fs::write(game.0.join("far.gs"), format!("let far = 1;\n{}far = 2;\n", "\n".repeat(400)))
+        .unwrap();
+    let mut window = window(Some(&game));
+    press(&mut window, "far.gs");
+    window.update(|app, _| app.text_mut().unwrap().set_carets(&[[4, 7]]));
+    settle(&mut window);
+
+    // ⌘E looks for what is selected, without the bar, and ⌘G goes on from there.
+    type_key(&mut window, Key::Command('e'));
+    assert_eq!(window.state.finding.search.words, "far");
+    assert!(!window.state.finding.is_open);
+    window.update(|app, tx| TextAct::Next.run(app, tx));
+    settle(&mut window);
+    let at = window.state.text().unwrap().caret()[1];
+    assert!(at > 400, "{at}");
+
+    // ⌘J comes back to it, wherever somebody has scrolled to. It opens no panel.
+    let was = window.state.is_open(studio_core::Dock::Bottom);
+    type_key(&mut window, Key::Command('j'));
+    assert_eq!(window.state.is_open(studio_core::Dock::Bottom), was);
+    let mods = Mods { cmd: true, shift: true, ..Mods::default() };
+    window.key(KeyEvent { key: Key::Command('y'), mods });
+    settle(&mut window);
+    assert_ne!(window.state.is_open(studio_core::Dock::Bottom), was);
+
+    // The old names still find what was called so.
+    let known = |it: TextAct| crate::commands::Command::Text(it).known_as();
+    assert_eq!(known(TextAct::Suggest), "Trigger Suggest");
+}

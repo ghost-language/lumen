@@ -12,7 +12,7 @@ use crate::app::App;
 use crate::commands::Command;
 use crate::files::Content;
 use crate::kinds;
-use crate::parts::at_once;
+use crate::parts::{at_once, told};
 use crate::tabs::Shown;
 use crate::theme::*;
 
@@ -39,11 +39,7 @@ pub fn page(app: &App, look: &Look, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El
 
 /// What didn't work, until something does.
 fn problem(why: &str, look: &Look) -> El {
-    // Reports begin small, as what they are about may come first.
-    let mut letters = why.chars();
-    let first = letters.next().map(|it| it.to_uppercase().to_string()).unwrap_or_default();
-    let words =
-        text(first + letters.as_str()).font(BODY).color(look.red.ink).wrap().selectable(true);
+    let words = text(told(why)).font(BODY).color(look.red.ink).wrap().selectable(true);
     el().w_full().padding(PAD).child(
         row()
             .key("problem")
@@ -86,7 +82,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
                     .child(sprite::offer(
                         "This map was made with Tiled. Convert it to edit it here.",
                         Command::FromTiled,
-                        "Create",
+                        "Convert",
                         look,
                     ))
                     .child(col().w_full().grow(1.0).min_h(0.0).child(code))
@@ -131,7 +127,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),
         Content::Nothing(why) => {
-            let empty = look.empty(kinds::of(&opened.file).image, "Nothing to show", why);
+            let empty = look.empty(kinds::of(&opened.file).image, "Can't show this file", why);
             col().key("nothing").w_full().h_full().center().pb(TALL).child(empty)
         }
     };

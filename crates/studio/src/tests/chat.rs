@@ -304,7 +304,14 @@ fn chats_are_listed_renamed_and_deleted() {
     window.state.chatting.renaming.as_mut().unwrap().1 = TextEdit::new("Oldest");
     window.update(|app, _| app.rename_chat());
     let newer = id(&window, "Newer");
-    window.update(|app, _| app.delete_chat(&newer));
+    // It asks first, as nothing brings a chat back.
+    window.update(|app, _| app.ask_to_delete_chat(&newer));
+    settle(&mut window);
+    press(&mut window, "Cancel");
+    assert_eq!(titles(&window).len(), 2);
+    window.update(|app, _| app.ask_to_delete_chat(&newer));
+    settle(&mut window);
+    press(&mut window, "Delete");
     assert_eq!(titles(&window), ["Oldest"]);
 
     // Closing a game closes its chats.

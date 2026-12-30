@@ -77,7 +77,7 @@ pub fn on_key(app: &mut App, key: &KeyEvent, tx: &mut Tx) -> bool {
             true
         }
         _ => [TextAct::Back, TextAct::Forth].into_iter().any(|act| {
-            let is_it = act.is_on(key, tx);
+            let is_it = act.is_key(key, tx);
             if is_it {
                 app.go_back(act == TextAct::Back, tx);
             }
@@ -165,7 +165,7 @@ fn all(app: &App, look: &Look) -> El {
         .child(look.solid(&icons::PAGE, ORANGE, 52.0))
         .child(text("Documentation").font(HUGE).color(look.ink).mt(14.0))
         .child(
-            text("Guides and reference for Lumen, Ghost and the editor.")
+            text("Guides and reference for Lumen, Ghost and Lumen Studio.")
                 .font(WORDS)
                 .color(look.muted)
                 .align(Align::Center)

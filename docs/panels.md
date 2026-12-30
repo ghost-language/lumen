@@ -5,7 +5,7 @@ for every game. On Windows and Linux, use Ctrl instead of ⌘.
 
 | Panel | |
 |---|---|
-| Files | The files of the game, with buttons to switch games and open the documentation and settings |
+| Files | The files of the game |
 | Search | Results of Find in Files and Find All References |
 | Outline | The symbols of a program, the headings of a page or the objects of a map. Click one to go to it. |
 | Details | Information about the open file, and which files use it |
@@ -46,25 +46,25 @@ time you start Lumen Studio.
 
 | Shortcut | |
 |---|---|
-| ⌘B | Toggle Left Sidebar |
-| ⌘I | Toggle Right Sidebar |
-| ⌘J | Toggle Bottom Panel |
+| ⌘B | Show or hide the left sidebar |
+| ⌘I | Show or hide the right sidebar |
+| ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Terminal |
-| ⌃⌘I | Chat (Ctrl+Alt+I on Windows and Linux) |
+| ⌃⌘I | Chat (Ctrl Alt I on Windows and Linux) |
 
 ## The Terminal panel
 
 Press ⌃` to open a terminal in the folder of the game. It runs your own shell, so your commands, your prompt and
 tools such as Git work as they do anywhere else. Press ⌃` again to hide it. The shell keeps running.
 
-- **Copy and paste** with ⌘C and ⌘V. On Windows and Linux, use Ctrl+Shift+C and Ctrl+Shift+V, because Ctrl+C stops
+- **Copy and paste** with ⌘C and ⌘V. On Windows and Linux, use Ctrl Shift C and Ctrl Shift V, because Ctrl C stops
   the running program. Right-click for a menu.
 - **Select** by dragging. Double-click for a word, triple-click for a line. In a program that uses the mouse, hold ⇧.
 - **Open** a link or a file such as `main.gs:12` with a ⌘-click, or a Ctrl-click on Windows and Linux.
 - **Scroll** with the wheel, or with ⇧Page Up and ⇧Page Down.
 
 While you type in the terminal, Ctrl and a letter go to the shell and not to Lumen Studio. On Windows and Linux,
-this includes shortcuts such as Ctrl+S. Click outside of the terminal to use them again.
+this includes shortcuts such as Ctrl S. Click outside of the terminal to use them again.
 
 If the shell ends, press Enter to start a new one. Opening another game ends the shell and everything that runs in it.
 
@@ -81,7 +81,7 @@ If the shell ends, press Enter to start a new one. Opening another game ends the
 The preview depends on the open file:
 
 - **A sprite** plays the current animation as you draw. Click *Pause* to stay on the current frame. F7
-  toggles the preview.
+  shows or hides the preview.
 - **A tileset image** shows the tile you are drawing, animated if the tile is, and repeated 3 × 3 when *Tiled
   Mode* is on.
 - **A map** is shown as a whole. The frame marks the visible area. Click or drag to go somewhere else.

@@ -93,11 +93,9 @@ fn what_is_read_is_there_at_once() {
 #[test]
 fn what_opens_is_open_soon() {
     let (_game, mut run) = filmed("soon");
-    for letter in ['b', 'i', 'j', 'k', ','] {
-        // The palette and the settings are closed with another key than the one that opens them.
-        let closes = if letter == ',' { Key::Command('w') } else { Key::Command(letter) };
-        for key in [Key::Command(letter), closes] {
-            let (time, what) = pressed(&mut run, key, false);
+    for letter in ['b', 'i', 'y', 'k'] {
+        for _ in 0..2 {
+            let (time, what) = pressed(&mut run, Key::Command(letter), letter == 'y');
             assert!(time > 0.0, "nothing moves for `{letter}`");
             assert!(time <= SOON, "`{letter}` moves {what} for {time} ms");
         }
@@ -108,9 +106,9 @@ fn what_opens_is_open_soon() {
 fn nothing_slides_for_whoever_wants_less_motion() {
     let (_game, mut run) = filmed("less");
     run.rt.set_system_reduced_motion(true);
-    for letter in ['b', 'i', 'j'] {
+    for letter in ['b', 'i', 'y'] {
         let slid = |it: &(f64, String)| it.1.ends_with("-pane") || it.1.ends_with("under");
-        let moved = pressed(&mut run, Key::Command(letter), false);
+        let moved = pressed(&mut run, Key::Command(letter), letter == 'y');
         assert!(!slid(&moved), "`{letter}` moves {moved:?}");
     }
 }

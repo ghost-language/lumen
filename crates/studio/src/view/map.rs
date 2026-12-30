@@ -17,7 +17,7 @@ use crate::camera::Camera;
 use crate::icons;
 use crate::map_act::{MapAct, TOOLS};
 use crate::maps::{MapEditor, MapPopup};
-use crate::parts::line;
+use crate::parts::{is_harmful, line, told};
 use crate::theme::*;
 use crate::view::keys::roams;
 
@@ -116,7 +116,7 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
     let word = |words: String| text(words).font(SMALL).color(look.muted);
     let mut left = row().grow(1.0).w(0.0).gap(12.0).items_center();
     if let Some(note) = &app.art.note {
-        left = left.child(line(note, SMALL, look.red.ink).key("note").role("alert"));
+        left = left.child(line(&told(note), SMALL, look.red.ink).key("note").role("alert"));
     } else if let Some(said) = &app.art.said {
         left = left.child(line(said, SMALL, look.soft).key("said").role("status"));
     } else {
@@ -172,25 +172,40 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
 
 /// A button for something that can be done to the map.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on: bool) -> El {
-    super::sprite::toggle(look, key, act.icon(), act.title(), is_on, move |app, tx| {
-        act.run(app, tx);
-    })
+    super::sprite::toggle(
+        look,
+        key,
+        act.icon(),
+        super::sprite::kept(act.title()),
+        is_on,
+        move |app, tx| {
+            act.run(app, tx);
+        },
+    )
     .help_keys(act.keys())
     .disabled(!act.can(app))
 }
 
 /// Something that can be done, in a menu.
 fn act_item(app: &App, act: MapAct) -> MenuItem {
-    let item = MenuItem::new(act.title()).icon(act.icon()).disabled(!act.can(app)).on_select_tx(
-        move |app: &mut App, tx: &mut rune::Tx| {
-            (app.map_art.popup, app.map_art.menu) = (None, None);
-            act.run(app, tx);
-        },
-    );
+    let item = bare(app, act).disabled(!act.can(app));
     match act.keys() {
         Some(keys) => item.shortcut(keys),
         None => item,
     }
+}
+
+/// The same in a context menu: no shortcut, and nothing at all if it can't be done now.
+fn offered(app: &App, act: MapAct) -> Option<MenuItem> {
+    act.can(app).then(|| bare(app, act))
+}
+
+fn bare(app: &App, act: MapAct) -> MenuItem {
+    let item = MenuItem::new(act.name(app)).icon(act.icon()).danger(is_harmful(act.icon()));
+    item.on_select_tx(move |app: &mut App, tx: &mut rune::Tx| {
+        (app.map_art.popup, app.map_art.menu) = (None, None);
+        act.run(app, tx);
+    })
 }
 
 /// A menu that opens from a button.

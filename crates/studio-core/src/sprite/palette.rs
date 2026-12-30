@@ -44,7 +44,7 @@ pub const PRESETS: [(&str, &str, &str); 7] = [
          262b44 181425 ff0044 68386c b55088 f6757a e8b796 c28569",
     ),
     ("Game Boy", "Nintendo", "0f380f 306230 8bac0f 9bbc0f"),
-    ("Greys", "eight steps", "000000 242424 494949 6d6d6d 929292 b6b6b6 dbdbdb ffffff"),
+    ("Grays", "eight steps", "000000 242424 494949 6d6d6d 929292 b6b6b6 dbdbdb ffffff"),
 ];
 
 /// The colours of one that comes with the editor.

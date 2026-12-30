@@ -24,7 +24,7 @@ pub use colors::{Colored, colors};
 pub use fixes::Fix;
 pub use folds::folds;
 pub use indent::Indent;
-pub use lines::{Caret, LineAct, act, indent_of, line_at, starts};
+pub use lines::{Caret, LineAct, act, indent_of, is_commented, line_at, starts};
 pub use looking::{Looked, Match, is_written, look_through, replaced, text_in};
 pub use problems::{Problem, check};
 pub use search::{Finder, Search};

@@ -107,7 +107,7 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
         .w(0.0)
         .scroll_x()
         .scroll_fade(rune::ScrollFade::strength(20.0));
-    let close = look.icon_button("tiles-close", &icons::CLOSE, "Hide", |app, tx| {
+    let close = look.icon_button("tiles-close", &icons::CLOSE, "Hide Tileset", |app, tx| {
         MapAct::Tiles.run(app, tx);
     });
     let band = row()
@@ -239,7 +239,7 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
     let list = match app.map_art.brush_menu {
         None => list,
         Some((at, point)) => {
-            let delete = MenuItem::new("Delete Brush").icon(&icons::DELETE);
+            let delete = MenuItem::new("Delete Brush").icon(&icons::DELETE).danger(true);
             context_menu("brush-menu", list, Some(point))
                 .min_width(170.0)
                 .on_close(|app: &mut App| app.map_art.brush_menu = None)

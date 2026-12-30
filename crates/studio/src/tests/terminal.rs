@@ -174,7 +174,7 @@ fn the_settings_say_which_shell_it_is_and_how_it_looks() {
     letters(&mut window, "/bin/sh -c 'echo second; read x'");
     assert_eq!(window.state.settings.shell.as_deref(), Some("/bin/sh -c 'echo second; read x'"));
     assert!(said(&window.state).contains("first /bin/sh"));
-    window.update(|app, tx| app.show_over(None, tx));
+    window.update(|app, _| app.has_closed(Some(Beside::Settings)));
     window.update(|app, tx| app.restart_terminal(tx));
     wait_until(&mut window, "the other shell", |app| said(app) == "second");
     assert_eq!(cursor(&window.state), Shape::Under);

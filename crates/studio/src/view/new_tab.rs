@@ -184,7 +184,7 @@ fn offered(app: &App, look: &Look) -> El {
                 .on_press(move |app: &mut App| app.open_file(&it))
         };
         let list = look.group(files.iter().map(file)).key("lately");
-        page = page.child(col().w_full().gap(9.0).child(heading("Recently Modified")).child(list));
+        page = page.child(col().w_full().gap(9.0).child(heading("Recently modified")).child(list));
     }
     let more = |command: Command| {
         let mut it = row()

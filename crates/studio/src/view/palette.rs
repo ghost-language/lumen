@@ -103,14 +103,14 @@ pub fn found(app: &App, typed: &str) -> Vec<Found> {
                 | Command::Font(_)
         )
     });
-    let command = |it: Command| (rank(typed, it.name(app), ""), Found::Command(it));
+    let command = |it: Command| (rank(typed, it.name(app), it.known_as()), Found::Command(it));
     for (rank, found) in commands.into_iter().map(command) {
         add(rank, &|| found.clone());
     }
     for file in app.project.iter().flat_map(|project| &project.files) {
         add(rank(typed, file.name(), file.folder()), &|| Found::File(file.clone()));
     }
-    for game in app.settings.games.iter().skip(usize::from(app.project.is_some())) {
+    for game in app.other_games() {
         add(rank(typed, &name_of(game), "open game"), &|| Found::Game(game.clone()));
     }
     // There are many of these, so that they come after all that is there in every game.
@@ -157,7 +157,7 @@ fn commands(app: &App, typed: &str) -> Vec<Found> {
     let can = |it: &Command| !matches!(it, Command::Commands) && it.can(app);
     let all = Command::all().filter(can);
     let mut found: Vec<(u8, Command)> =
-        all.filter_map(|it| Some((rank(typed.trim(), it.name(app), "")?, it))).collect();
+        all.filter_map(|it| Some((rank(typed.trim(), it.name(app), it.known_as())?, it))).collect();
     found.sort_by_key(|it| it.0);
     found.into_iter().map(|it| Found::Command(it.1)).collect()
 }

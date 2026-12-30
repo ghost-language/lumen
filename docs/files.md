@@ -5,18 +5,18 @@ instead of ⌥.
 
 ## Create a file
 
-Press ⌘N, or click **New File…** above the list, then type a name:
+Press ⌘N, or click **New File** above the list, then type a name:
 
 - A name without an extension creates a Ghost file: `player` creates `player.gs`.
 - A `/` creates folders: `enemies/slime` creates `slime.gs` in `enemies`.
 - `hero.sprite`, `town.map` or `coin.sound` opens the dialog for that type.
 
-Press Enter to create it or Esc to cancel. The buttons above the list are:
+Press Enter to create it or Escape to cancel. The buttons above the list are:
 
 | | |
 |---|---|
-| New File… | Creates a file in the selected folder, or next to the selected file |
-| New Folder… | Creates a folder there |
+| New File | Creates a file in the selected folder, or next to the selected file |
+| New Folder | Creates a folder there |
 | Collapse All Folders | Closes every open folder |
 | ⋯ | *New Asset*, *View as Tree* or *Group by Type*, and *Refresh Files* |
 
@@ -40,14 +40,14 @@ Space plays the selected sound. The arrow keys → and ← then seek.
 ## Undo file changes
 
 Press ⌘Z (Ctrl Z) in the list of files to undo the last thing you did to a file: move, rename, create, duplicate, paste or
-move to the Trash. ⇧⌘Z (Ctrl Shift Z) does it again. *More Actions…* at the top of the list says what it is, as in
+move to the Trash. ⇧⌘Z (Ctrl Shift Z) does it again. *More Actions* at the top of the list says what it is, as in
 *Undo Rename*. Imports and paths that changed with a file change back too. You can undo up to 50 steps, until you open
 another game or quit.
 
 ## Select several files
 
 ⌘-click a file to add it to the selection. ⇧-click selects everything in between, and so does ⇧ with an
-arrow key. ⌘A selects all, and Esc returns to one. The actions below then apply to all selected files.
+arrow key. ⌘A selects all, and Escape returns to one. The actions below then apply to all selected files.
 
 ## File actions
 
@@ -62,7 +62,7 @@ Right-click a file or a folder:
 | Cut, Copy | ⌘X ⌘C | Ctrl X, Ctrl C | Also to Finder or File Explorer |
 | Copy Path | ⌥⌘C | Ctrl Alt C | The path on your computer |
 | Copy Relative Path | ⌥⇧⌘C | Ctrl Alt Shift C | The path inside the game |
-| Rename… | ↩ or F2 | F2 | Keeps the extension unless you type another |
+| Rename | ↩ or F2 | F2 | Keeps the extension unless you type another |
 | Duplicate | | | Copies it to the same folder and asks for a name |
 | Move to Trash | ⌘⌫ | Delete | You can undo it |
 
@@ -70,13 +70,14 @@ A folder also has:
 
 | | macOS | Windows and Linux | |
 |---|---|---|---|
-| New File…, New Folder…, New Asset | | | Creates something in that folder |
+| New File, New Folder, New Asset | | | Creates something in that folder |
 | Find in Folder… | ⌥⇧F | Alt Shift F | [Searches](code.md#find-in-files) only the files in it |
 | Paste | ⌘V | Ctrl V | Also from Finder or File Explorer |
 
 Right-click the empty space below the list for the game's own folder.
 
-Drag files or folders onto another folder to move them. Drop files from elsewhere to copy them into the
+Drag files or folders onto another folder to move them. Hold ⌥ (Alt) to copy them instead. Drag them out of the window to
+copy them to Finder or another app. Drop files from elsewhere to copy them into the
 game. Drop a folder with a `main.gs` on the window to open it.
 
 A copy of a sprite exports an image of its own, named after the copy.

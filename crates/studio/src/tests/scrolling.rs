@@ -16,7 +16,7 @@ pub fn picture(show: fn(&mut App)) -> Runtime<App> {
         "/../../examples/60_rpg"
     )));
     show(&mut app);
-    let mut window = Runtime::new(app, view::window, (1200.0, 760.0), Env::new(true, 1.0));
+    let mut window = Runtime::new(app, seen, (1200.0, 760.0), Env::new(true, 1.0));
     window.on_key = Some(App::on_key);
     window.set_system_scroll_bars(ScrollBars::Always);
     for _ in 0..3 {

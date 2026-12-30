@@ -47,53 +47,53 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 
 ## Next: it isn't what people know from a Mac
 
-- [ ] **8. A menu comes and goes.** Sprite, Map, Song, Font and Particles are only in the menu bar while such a file is open, so the menus after it move.
+- [x] **8. A menu comes and goes.** Sprite, Map, Song, Font and Particles are only in the menu bar while such a file is open, so the menus after it move.
   *Do:* one menu that is always there, or all five, dimmed.
   ([Menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar))
-- [ ] **9. Standard items are missing.** *Clear Menu* in *Open Recent*, which is gone when it is empty instead of dimmed; *Zoom* and *Bring All to Front* in *Window*;
+- [x] **9. Standard items are missing.** *Clear Menu* in *Open Recent*, which is gone when it is empty instead of dimmed; *Zoom* and *Bring All to Front* in *Window*;
   the tabs, which belong in *Window* rather than in *Go*. *Help* has *Documentation* on F1 and no *Lumen Studio Help* on ⌘?.
-- [ ] **10. "Toggle" in names.** *Toggle Grid*, *Toggle Pixel Grid*, *Toggle Timeline*, *Toggle Tileset*, *Toggle Preview*, *Toggle Layer Visibility*, *Toggle Word Wrap*. The
+- [x] **10. "Toggle" in names.** *Toggle Grid*, *Toggle Pixel Grid*, *Toggle Timeline*, *Toggle Tileset*, *Toggle Preview*, *Toggle Layer Visibility*, *Toggle Word Wrap*. The
   sides already say *Show* or *Hide*.
   *Do:* the same for these, and *Comment Line* or *Uncomment Line*.
-- [ ] **11. Names only a programmer of editors knows.** *Trigger Suggest*, *Trigger Parameter Hints*, *Show Hover*.
+- [x] **11. Names only a programmer of editors knows.** *Trigger Suggest*, *Trigger Parameter Hints*, *Show Hover*.
   *Do:* *Show Suggestions*, *Show Parameters*, *Show Documentation*, and keep the old names as words to search for.
-- [ ] **12. Shortcuts that already mean something.** ⌃Space changes the input source for everybody who writes in two languages, so
+- [x] **12. Shortcuts that already mean something.** ⌃Space changes the input source for everybody who writes in two languages, so
   suggestions never open. ⌘E is *Use Selection for Find* and ⌘J *Jump to Selection* in every Mac text editor. Here they
   show the source and the bottom panel.
   *Do:* add ⌥Escape for suggestions, as Xcode has, give ⌘E and ⌘J their own meaning in code, and find others for the two.
   ([Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards))
-- [ ] **13. Settings are a dialog over the window.** On a Mac they are a window of their own, named after its page, so a change can be seen
+- [x] **13. Settings are a dialog over the window.** On a Mac they are a window of their own, named after its page, so a change can be seen
   beside them. Now the window behind is dimmed, also while a theme is chosen. The page seen last is there again until the app ends.
   *Do:* a window, as panels can have already (`windows.rs`), and remember the page.
   ([Settings](https://developer.apple.com/design/human-interface-guidelines/settings))
-- [ ] **14. The app's own light and dark.** Apple advises against such a setting. It begins with *System*, which is right, but a button at the bottom of
+- [x] **14. The app's own light and dark.** Apple advises against such a setting. It begins with *System*, which is right, but a button at the bottom of
   *Files* and a command in *View* change it for good with one press, and after that the app doesn't follow the system.
   *Do:* take away the button and the command, and keep the choice under *Appearance*, next to the themes.
   ([Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode))
-- [ ] **15. What matters is at the bottom of a sidebar.** The game, the documentation and the settings are at the lower edge of *Files*, and are gone with
+- [x] **15. What matters is at the bottom of a sidebar.** The game, the documentation and the settings are at the lower edge of *Files*, and are gone with
   it when that panel is closed or moved.
   *Do:* the game at the top, as its name in the toolbar. The other two are in the menu bar.
   ([Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars))
-- [ ] **16. The system doesn't know the window.** It is always called *Lumen Studio*, in the *Window* menu, Mission Control and for VoiceOver, while the title that is drawn is right.
+- [x] **16. The system doesn't know the window.** It is always called *Lumen Studio*, in the *Window* menu, Mission Control and for VoiceOver, while the title that is drawn is right.
   No unsaved dot in the close button, no file to drag from the title. Rune has `set_title`, `set_document_edited` and `set_represented_file`.
   ([Windows](https://developer.apple.com/design/human-interface-guidelines/windows))
-- [ ] **17. The main window forgets its place.** Its size and position aren't kept. Those of panels in windows of their own are.
+- [x] **17. The main window forgets its place.** Its size and position aren't kept. Those of panels in windows of their own are.
   ([Launching](https://developer.apple.com/design/human-interface-guidelines/launching))
-- [ ] **18. A window in the back looks like the one in front**, but for its three buttons.
+- [x] **18. A window in the back looks like the one in front**, but for its three buttons.
   *Do:* a quieter toolbar and selection, with `window_focused()`.
-- [ ] **19. Context menus are like the menu bar.** They show shortcuts, and dim what can't be done, such as *Rename…* for several files. Apple leaves out both.
+- [x] **19. Context menus are like the menu bar.** They show shortcuts, and dim what can't be done, such as *Rename…* for several files. Apple leaves out both.
   ([Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus))
-- [ ] **20. Files only come in.** They can't be dragged to the Finder or another app, and ⌥ doesn't copy while dragging in the list.
+- [x] **20. Files only come in.** They can't be dragged to the Finder or another app, and ⌥ doesn't copy while dragging in the list.
   ([Drag and drop](https://developer.apple.com/design/human-interface-guidelines/drag-and-drop))
 
 ## Then: polish
 
-- [ ] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
+- [x] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
 - [x] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
 - [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
   *Do:* keep how they look, and make what is pressed 20.
-- [ ] **24. Letters under 10 points.** 9.5 under the knobs of a song (`TINY` in `knob.rs`).
+- [x] **24. Letters under 10 points.** 9.5 under the knobs of a song (`TINY` in `knob.rs`).
 - [ ] **25. Long tooltips.** That of a file seen for a moment has 85 letters, and those of colors say the same two things on each.
   *Do:* say it once, in the bar below.
 - [ ] **26. On and off by color alone.** The bar under *Wave*, *Drive* and the other parts of an instrument is blue or grey.
@@ -101,14 +101,36 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 - [ ] **27. Too many distances.** The views use 20 different ones from 1 to 28 points, with 5, 7, 9, 10, 11 and 14 among them, and at least
   a dozen sizes of text outside `theme.rs`.
   *Do:* the ones in the guidelines, one view at a time, with pictures of before and after.
-- [ ] **28. The chat doesn't say that it can be wrong.** It says well where messages go and where keys are.
+- [x] **28. The chat doesn't say that it can be wrong.** It says well where messages go and where keys are.
   *Do:* one line where a chat begins.
   ([Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai))
 - [ ] **29. Nobody hears that a long build or a chat is done** while they are in another app.
-  *Do:* a bounce of the icon in the Dock (`request_attention`), and nothing more.
+  *Do:* a bounce of the icon in the Dock (`request_attention`), and nothing more. It needs the handle of the main window, and a Mac to try it on.
 - [ ] **30. *Undo* doesn't say what it undoes**, as in *Undo Move Layer*. The editors know it already.
 - [ ] **31. The app icon has one look.** macOS now also has dark, clear and tinted icons, made of layers in Icon Composer.
   ([App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons))
+
+## Then: one way for one thing
+
+These came up while the [style](style-guide.md), [component](component-guide.md) and [copy](copy-guide.md) guides were written.
+
+- [x] **32. One kind of file, two colors.** A sprite was orange in a new tab and purple in its dialog; so were a map, a sound, a song, a game and a package.
+- [x] **33. Enter doesn't press the main button** in most dialogs, and what deletes isn't red in most menus.
+- [x] **34. A chat is deleted at once**, with no question and no way back.
+- [x] **35. Two names for one thing**, and reasons that begin small and end without a full stop.
+- [ ] **36. Heights.** Rows are 22 to 30 tall in 39 places that aren't 24, 28 or 32, and heads and bars of a panel have six heights.
+  *Do:* the heights in the style guide, one view at a time.
+- [ ] **37. Sides of a panel.** Words begin 10, 12 or 14 from its edge. *Do:* 12.
+- [ ] **38. Headings in two strengths.** 13 are `muted` and 6 `soft`; names of values are both as well. *Do:* `soft`.
+- [ ] **39. A chosen tool looks two ways.** It is raised for sprites and maps, and filled for fonts, songs and instruments. *Do:* raised.
+- [ ] **40. Pop-up buttons have four looks**, and choosing one of a few has seven. *Do:* `drop_down` in `view/sprite.rs`, and a segmented control for words.
+- [ ] **41. Empty views** are written anew in about ten places, and `look.empty` has no room for a button.
+- [ ] **42. VoiceOver doesn't hear what is chosen** among layers, tracks, chats and swatches, nor whether *Zoom to Fit* and *Loop* are on.
+  Nine groups to choose from have no `radiogroup`, and five grips have no role and no label.
+- [ ] **43. Corners and icons as bare numbers.** About 100 corners of 3 to 6, and icons of 13. *Do:* the names in `theme.rs`.
+- [ ] **44. *Increase Contrast* leaves `hover` and `select` as they are.**
+- [ ] **45. Rune's motion.** Its controls and menus take 0.25 to 0.3 seconds, longer than `SLIDE`.
+- [ ] **46. Built more than once:** the frame of a dialog, the stepper with − and +, the name before a control, the eye and the lock, the 3 × 3 of an anchor.
 
 ## What follows already
 

@@ -4,11 +4,12 @@
 //! stay where they are, so that what is under the pointer after a press is what was there
 //! before it.
 
-use rune::{Cx, El, Tx, el, row};
-use rune_kit::{IconButton, IconButtonVariant};
+use rune::{Cx, El, Tx, el, icon, row, text};
+use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, Placement};
 use studio_core::Panel;
 
 use super::EDGE;
+use super::panels::files::name_of;
 use crate::app::App;
 use crate::commands::Command;
 use crate::icons;
@@ -19,9 +20,14 @@ use crate::theme::*;
 pub const TALL: f32 = 38.0;
 /// The button for the sidebar.
 const BUTTON: f32 = 26.0;
-/// How much of the window its name can have. One that is less wide than the other has none.
+/// How much of the window its name can have. One that is less wide than the other only names the game.
 const NAME: f32 = 0.36;
 const NARROW: f32 = 720.0;
+
+/// What is at the top is quieter in a window that isn't in front, as on a Mac.
+pub fn behind(app: &App, it: El) -> El {
+    it.opacity(if app.is_in_front.get() { 1.0 } else { 0.5 })
+}
 
 /// Where the button for the sidebar ends. On a Mac it is beside the buttons of the window.
 pub fn after_button(cx: &Cx<App>) -> f32 {
@@ -39,17 +45,74 @@ pub fn sidebar_button(app: &App, look: &Look, cx: &Cx<App>) -> El {
         .absolute(before_button(cx), (TALL - BUTTON) / 2.0)
 }
 
-/// The name of the window, in the middle of it.
-pub fn name(app: &App, look: &Look) -> Option<El> {
-    let project = app.project.as_ref().filter(|_| app.width.get() >= NARROW)?;
-    let name = match app.opened() {
-        Some(opened) => format!("{} — {}", opened.name(), project.name),
-        None => project.name.clone(),
-    };
-    let name = line(&name, SMALL, look.muted).key("window-name");
-    let name = el().max_w(app.width.get() * NAME).child(name);
+/// The name of the window, in the middle of it: the file that is seen, and the game, which has a
+/// menu that opens another one.
+pub fn name(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
+    let game = app.project.as_ref().map_or("No Game", |it| &it.name);
+    let file = app.opened().filter(|_| app.width.get() >= NARROW);
+    let file = file.map(|it| line(it.name(), SMALL, look.muted).key("file-name"));
+    let trigger = row()
+        .key("game")
+        .role("button")
+        .label(format!("Game: {game}"))
+        .h(BUTTON)
+        .px(6.0)
+        .gap(4.0)
+        .radius(CONTROL)
+        .items_center()
+        .shrink()
+        .min_w(0.0)
+        .focusable(true)
+        .hover(look.hover)
+        .child(line(game, TITLE, look.ink))
+        .child(icon(&icons::UP_DOWN, 12.0).color(look.muted));
+    let menu = game_menu(app, trigger, look, layer).shrink().min_w(0.0);
+    let name = row()
+        .max_w(app.width.get() * NAME)
+        .items_center()
+        .children(file.map(|it| {
+            let between = text("—").font(SMALL).color(look.faint).pl(5.0).a11y_hidden();
+            row().shrink().min_w(0.0).items_center().child(it).child(between)
+        }))
+        .child(menu);
     let name = row().pin(Some(0.0), Some(0.0), Some(0.0), None).h(TALL).center().child(name);
-    Some(name.instant_changes())
+    name.instant_changes()
+}
+
+/// What opens another game, and what there is where the system has no menu bar.
+fn game_menu(app: &App, trigger: El, look: &Look, layer: &mut Vec<El>) -> El {
+    let mut menu = Menu::new("game-menu")
+        .label("Game")
+        .trigger(trigger)
+        .placement(Placement::Bottom)
+        .min_width(236.0)
+        .open(app.is_menu_open)
+        .on_toggle(|app: &mut App| app.is_menu_open = !app.is_menu_open)
+        .on_close(|app: &mut App| app.is_menu_open = false)
+        .item(Command::New.item(app))
+        .item(Command::Open.item(app));
+    // The one that is open is the first of them.
+    for (at, game) in app.other_games().take(5).enumerate() {
+        if at == 0 {
+            menu = menu.separator();
+        }
+        let folder = game.clone();
+        menu = menu.item(
+            MenuItem::new(name_of(game))
+                .icon(&icons::GAME)
+                .key(game.display().to_string())
+                .on_select(move |app: &mut App| {
+                    app.close_menus();
+                    app.open_project(&folder);
+                }),
+        );
+    }
+    menu = menu.separator();
+    if app.project.is_some() {
+        menu =
+            menu.item(Command::ReadAgain.item(app)).item(Command::ShowFolder.item(app)).separator();
+    }
+    menu.item(Command::Docs.item(app)).item(Command::Settings.item(app)).build(&look.kit, layer)
 }
 
 pub fn toolbar(app: &App, look: &Look) -> El {

@@ -4,7 +4,7 @@ use rune::{
     Align, Color, El, Icon, ScrollSpec, Shadow, Shape, TextStyle, Transition, Tx, col, el, icon,
     row, text,
 };
-use rune_kit::{IconButton, IconButtonVariant, ScrollBar, Switch};
+use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, ScrollBar, Switch};
 
 use crate::app::App;
 use crate::commands::Command;
@@ -284,9 +284,32 @@ impl Look {
     }
 }
 
+/// Gives a menu groups of items with a line between them. An item that can't be used now isn't there,
+/// as in Apple's context menus, and neither is a group without any.
+pub fn grouped<G>(menu: Menu, groups: impl IntoIterator<Item = G>) -> Menu
+where
+    G: IntoIterator<Item = Option<MenuItem>>,
+{
+    let mut is_first = true;
+    groups.into_iter().fold(menu, |menu, group| {
+        let mut items = group.into_iter().flatten().peekable();
+        if items.peek().is_none() {
+            return menu;
+        }
+        let menu = if std::mem::take(&mut is_first) { menu } else { menu.separator() };
+        items.fold(menu, Menu::item)
+    })
+}
+
 /// Text on one line, cut where the room ends.
 pub fn line(words: &str, style: TextStyle, color: Color) -> El {
     text(words).font(style).color(color).truncate().shrink()
+}
+
+/// Why something failed, as it is shown: a sentence, however the reason was written.
+pub fn told(why: &str) -> String {
+    let end = if why.trim_end().ends_with(['.', '!', '?', '…']) { "" } else { "." };
+    format!("{}{end}", sentence(why))
 }
 
 /// Words that begin in lower case, as a sentence.
@@ -294,4 +317,9 @@ pub fn sentence(words: &str) -> String {
     let mut letters = words.chars();
     let first: String = letters.next().map(|it| it.to_uppercase().collect()).unwrap_or_default();
     format!("{first}{}", letters.as_str())
+}
+
+/// Whether what has this sign takes something away, which is red in a menu.
+pub fn is_harmful(image: &'static Icon) -> bool {
+    std::ptr::eq(image, &icons::DELETE)
 }

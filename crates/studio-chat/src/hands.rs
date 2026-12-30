@@ -214,11 +214,6 @@ impl Edits {
         Ok(())
     }
 
-    /// Whether going back to before a message would change something.
-    pub fn has_since(&self, turn: usize) -> bool {
-        self.all.iter().any(|it| it.0 >= turn)
-    }
-
     /// Makes all files what they were before a message was answered.
     pub fn restore(&mut self, folder: &Path, turn: usize) -> Result<(), String> {
         while let Some((_, path, before)) = self.all.last().filter(|it| it.0 >= turn) {

@@ -11,7 +11,7 @@ use crate::themes::mix;
 use crate::view::keys::{Turn, turns};
 
 /// The smallest letters, for names on something that is small itself.
-pub const TINY: TextStyle = TextStyle::new(9.5, 500.0).lh(12.0);
+pub const TINY: TextStyle = TextStyle::new(10.0, 500.0).lh(12.0);
 
 /// How far a knob goes, in turns from the top.
 const FROM: f32 = -0.375;

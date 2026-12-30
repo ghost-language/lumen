@@ -36,7 +36,7 @@ impl Ink {
         match self {
             Ink::Paint => "Paint",
             Ink::Replace => "Replace",
-            Ink::Keep => "Lock alpha",
+            Ink::Keep => "Lock Alpha",
             Ink::Behind => "Behind",
             Ink::Shade => "Shade",
         }

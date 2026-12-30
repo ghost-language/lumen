@@ -5,7 +5,7 @@ use rune::{Icon, Key, KeyEvent, Tx};
 use studio_core::map::{self, MapTool, Stamp};
 use studio_core::sprite::Join;
 
-use crate::act::{Keys, cmd, cmd_shift, key, named, shift};
+use crate::act::{self, Keys, cmd, cmd_shift, key, named, shift};
 use crate::app::App;
 use crate::icons;
 use crate::maps::AtMap;
@@ -63,12 +63,12 @@ pub const ALL: &[Row] = &[
     (MapAct::Objects, "New Object Layer", &icons::OBJECTS, shift('n')),
     (MapAct::CopyLayer, "Duplicate Layer", &icons::COPY_LAYER, None),
     (MapAct::DeleteLayer, "Delete Layer", &icons::DELETE, None),
-    (MapAct::HideLayer, "Toggle Layer Visibility", &icons::EYE_OFF, shift('x')),
+    (MapAct::HideLayer, "Show or Hide Layer", &icons::EYE_OFF, shift('x')),
     (MapAct::CopyObject, "Duplicate Object", &icons::COPY, cmd_shift('d')),
-    (MapAct::Grid, "Toggle Grid", &icons::GRID, cmd('\'')),
-    (MapAct::Solid, "Show Collision", &icons::SOLID, shift('s')),
+    (MapAct::Grid, "Show or Hide Grid", &icons::GRID, cmd('\'')),
+    (MapAct::Solid, "Show or Hide Collision", &icons::SOLID, shift('s')),
     (MapAct::Moving, "Play Tile Animations", &icons::PLAY, None),
-    (MapAct::Tiles, "Toggle Tileset", &icons::SIDE_BOTTOM, cmd_shift('j')),
+    (MapAct::Tiles, "Show or Hide Tileset", &icons::SIDE_BOTTOM, cmd_shift('j')),
     (MapAct::OpenTiles, "Edit Tileset", &icons::EDIT_TILES, None),
     (MapAct::Size, "Map Size…", &icons::CROP, key('c')),
     (MapAct::Export, "Export as Image…", &icons::PICTURE, None),
@@ -93,8 +93,34 @@ impl MapAct {
         ALL.iter().find(|it| it.0 == self).unwrap_or(&ALL[0])
     }
 
+    /// What it is called in a list of all: whatever it would do now.
     pub fn title(self) -> &'static str {
         self.row().1
+    }
+
+    /// What it would do now.
+    pub fn name(self, app: &App) -> &'static str {
+        let either = |is: bool, one, other| if is { one } else { other };
+        let art = &app.map_art;
+        match self {
+            MapAct::Grid => either(art.has_grid, "Hide Grid", "Show Grid"),
+            MapAct::Solid => either(art.shows_solid, "Hide Collision", "Show Collision"),
+            MapAct::Tiles => either(art.is_tiles_open, "Hide Tileset", "Show Tileset"),
+            MapAct::HideLayer => {
+                let layer = app.map().and_then(|it| it.document.at_layer());
+                act::seen(layer.is_some_and(|it| !it.is_visible))
+            }
+            _ => self.title(),
+        }
+    }
+
+    /// Whether it is on, if it is something that stays on.
+    pub fn is_on(self, app: &App) -> Option<bool> {
+        match self {
+            MapAct::Random => Some(app.map_art.tools.is_random),
+            MapAct::Moving => Some(app.map_art.is_moving),
+            _ => None,
+        }
     }
 
     pub fn icon(self) -> &'static Icon {
@@ -224,7 +250,8 @@ impl MapAct {
             }
             MapAct::DeleteLayer => document.delete_layer(),
             MapAct::HideLayer => {
-                document.edit_layer("Toggle Visibility", at, |it| it.is_visible = !it.is_visible);
+                let is_seen = document.at_layer().is_some_and(|it| it.is_visible);
+                document.edit_layer(act::seen(!is_seen), at, |it| it.is_visible = !is_seen);
             }
             MapAct::CopyObject => document.duplicate_object(),
             MapAct::Solid => tools.shows_solid = !tools.shows_solid,

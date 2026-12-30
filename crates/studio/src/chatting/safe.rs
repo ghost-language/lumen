@@ -9,7 +9,16 @@ use rune::credentials::{CredentialError, Credentials};
 use studio_chat::provider::{Keeper, Secret};
 use studio_chat::{Added, Kind, Opened, Trouble};
 
-/// What the entries are called in the Keychain.
+/// What the system calls the place where keys are kept.
+pub const STORE: &str = if cfg!(target_os = "macos") {
+    "your Keychain"
+} else if cfg!(windows) {
+    "Credential Manager"
+} else {
+    "your keyring"
+};
+
+/// What the entries are called there.
 const NAME: &str = "Lumen Studio Chat";
 
 #[derive(Clone)]
@@ -44,7 +53,7 @@ impl Safe {
                 text.map(|it| Secret::of_text(&it)).filter(|it| *it != Secret::None).ok_or_else(
                     || {
                         let name = &added.provider.name;
-                        lost(format!("the key of {name} isn't in the Keychain any more"))
+                        lost(format!("the key of {name} is no longer in {STORE}"))
                     },
                 )?
             }
@@ -69,7 +78,7 @@ impl Safe {
         if secret != Secret::None {
             self.credentials
                 .write_account(NAME, id, secret.to_text().as_bytes())
-                .map_err(|why| format!("can't write to the Keychain: {}", told(&why)))?;
+                .map_err(|why| format!("can't write to {STORE}: {}", told(&why)))?;
         }
         let keeper = Arc::new(self.watched(id, secret));
         let mut keepers = self.keepers.lock().unwrap_or_else(|it| it.into_inner());

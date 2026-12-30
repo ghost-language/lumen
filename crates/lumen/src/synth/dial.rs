@@ -160,7 +160,7 @@ impl Dial {
         let sign = if value > 0.0 { "+" } else { "" };
         match self.unit {
             Unit::Plain => format!("{}", (value * 100.0).round() / 100.0),
-            Unit::Percent => format!("{:.0} %", value * 100.0),
+            Unit::Percent => format!("{:.0}%", value * 100.0),
             Unit::Hertz if value >= 1000.0 => format!("{:.1} kHz", value / 1000.0),
             Unit::Hertz if value >= 20.0 => format!("{value:.0} Hz"),
             Unit::Hertz => format!("{value:.2} Hz"),

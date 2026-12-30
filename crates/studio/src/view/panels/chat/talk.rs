@@ -65,7 +65,7 @@ pub fn talk(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
 fn beginning(app: &App, look: &Look) -> El {
     let ideas = match app.chatting.choices.mode {
         Mode::Agent => {
-            ["Add a title screen", "Find and fix the problems", "Play it and tell me what’s off"]
+            ["Add a title screen", "Find and fix the problems", "Play it and tell me what's off"]
         }
         Mode::Plan => ["Plan a save system", "Plan a second level", "Plan controller support"],
         Mode::Ask => {
@@ -108,7 +108,7 @@ fn beginning(app: &App, look: &Look) -> El {
             .build(&look.kit);
         note(look)
             .mt(20.0)
-            .child(text("You’re using your ChatGPT plan").font(TITLE).color(look.ink))
+            .child(text("You're using your ChatGPT plan").font(TITLE).color(look.ink))
             .child(
                 text("Messages here count toward the limits of your plan.")
                     .font(SMALL)
@@ -128,6 +128,14 @@ fn beginning(app: &App, look: &Look) -> El {
         .child(look.empty(&icons::CHAT, title, about))
         .child(col().mt(20.0).gap(7.0).items_center().children(ideas.map(chip)))
         .children(plan.filter(|_| uses_plan(app)))
+        .child(
+            text("Answers can be wrong. Check what matters.")
+                .font(SMALL)
+                .color(look.muted)
+                .align(rune::Align::Center)
+                .wrap()
+                .mt(24.0),
+        )
 }
 
 /// Whether what is said now is paid for by a plan of ChatGPT.
@@ -207,7 +215,7 @@ fn said(app: &App, talk: &Talk, at: usize, words: &str, attached: &[String], loo
     });
     let mut acts = row().child(edit);
     if talk.running.is_none() {
-        let name = if talk.has_since(at) { "Restore Checkpoint" } else { "Go Back to Here" };
+        let name = "Restore Checkpoint";
         let back = look.icon_button("restore", &icons::BACK, name, move |app, tx| {
             app.restore_chat(at, tx);
         });
@@ -526,7 +534,7 @@ fn leave(app: &App, call: &Call, look: &Look, layer: &mut Vec<El>) -> El {
         .child(text(title).font(TITLE).color(look.ink).wrap().w_full())
         .child(text(about.to_owned()).font(SMALL).color(look.muted).wrap().w_full())
         .children(exactly)
-        .child(row().pt(6.0).gap(6.0).items_center().child(allow).child(skip).child(more))
+        .child(row().pt(6.0).gap(6.0).items_center().child(skip).child(allow).child(more))
 }
 
 /// Why there is no answer, and what helps.
@@ -554,8 +562,7 @@ fn trouble(app: &App, why: &studio_chat::Trouble, look: &Look) -> El {
                 .build(&look.kit)
                 .key("Manage Usage"),
         ),
-        Kind::TooLong => buttons.insert(
-            0,
+        Kind::TooLong => buttons.push(
             Button::new("Compact")
                 .variant(ButtonVariant::Contrast)
                 .on_press(|app: &mut App| app.shorten_chat())

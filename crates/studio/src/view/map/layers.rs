@@ -10,12 +10,13 @@ use studio_core::map::{
 };
 use studio_core::sprite::{Rgba, color, hex};
 
-use super::{act_item, color_of, popup_menu, tile_items};
+use super::{act_item, color_of, offered, popup_menu, tile_items};
+use crate::act::seen;
 use crate::app::App;
 use crate::icons;
 use crate::map_act::{MapAct, resize};
 use crate::maps::{MapEditor, MapPopup};
-use crate::parts::line;
+use crate::parts::{grouped, line};
 use crate::theme::*;
 use crate::view::field::{field, field_before};
 use crate::view::keys::roams;
@@ -89,18 +90,11 @@ fn menu(app: &App, look: &Look, list: El, layer: &mut Vec<El>) -> El {
         &[MapAct::Objects, MapAct::OpenTiles],
         &[MapAct::DeleteLayer],
     ];
-    let mut menu = context_menu("map-layer-menu", list, app.map_art.menu)
+    let menu = context_menu("map-layer-menu", list, app.map_art.menu)
         .min_width(220.0)
         .on_close(|app: &mut App| app.map_art.menu = None);
-    for (at, group) in groups.into_iter().enumerate() {
-        if at > 0 {
-            menu = menu.separator();
-        }
-        for act in group {
-            menu = menu.item(act_item(app, *act));
-        }
-    }
-    menu.build(&look.kit, layer)
+    let groups = groups.into_iter().map(|group| group.iter().map(|act| offered(app, *act)));
+    grouped(menu, groups).build(&look.kit, layer)
 }
 
 fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
@@ -124,10 +118,11 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
     } else {
         small("eye", &icons::EYE_OFF, "Show Layer", look.faint)
     };
+    let is_seen = it.is_visible;
     let eye = eye.on_press(move |app: &mut App| {
         app.change_map(|it| {
             let document = &mut it.editor.document;
-            document.edit_layer("Toggle Visibility", at, |it| it.is_visible = !it.is_visible);
+            document.edit_layer(seen(!is_seen), at, |it| it.is_visible = !is_seen);
         });
     });
     let lock = if it.is_locked {
@@ -271,8 +266,8 @@ fn named(look: &Look, name: &str, it: El) -> El {
 /// What a layer says about where a player can go, in a word.
 fn short(it: Collision) -> &'static str {
     match it {
-        Collision::Tiles => "From tileset",
-        Collision::All => "All tiles",
+        Collision::Tiles => "From Tileset",
+        Collision::All => "All Tiles",
         Collision::Nothing => "None",
         Collision::Open => "Walkable",
     }
@@ -379,7 +374,7 @@ fn of_tiles(
         .max_w(116.0);
     let mut menu = popup_menu(app, "collision", MapPopup::Collision, trigger).min_width(250.0);
     for one in Collision::ALL {
-        let item = MenuItem::new(one.title()).checked(one == collision);
+        let item = MenuItem::new(one.title()).radio(one == collision);
         menu = menu.item(item.on_select(move |app: &mut App| {
             app.map_art.popup = None;
             app.change_map(|it| {
@@ -597,7 +592,7 @@ fn link(
     let mut menu = popup_menu(app, "link-menu", popup, trigger).min_width(170.0);
     for name in others {
         let (set, name, is_it) = (set.clone(), name.clone(), *name == to);
-        menu = menu.item(MenuItem::new(&*name.clone()).checked(is_it).on_select(
+        menu = menu.item(MenuItem::new(&*name.clone()).radio(is_it).on_select(
             move |app: &mut App| {
                 app.map_art.popup = None;
                 let to = MapValue::Object(name.clone());
@@ -666,8 +661,8 @@ pub fn values(
             .key(format!("value-gone {at}"))
             .role("button")
             .focusable(true)
-            .label("Remove Value")
-            .help("Remove Value")
+            .label("Delete Value")
+            .help("Delete Value")
             .size(18.0, 24.0)
             .center()
             .child(icon(&icons::CLOSE, 11.0).color(look.faint))
@@ -744,7 +739,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
     };
     let spot = |x: i32, y: i32| {
         let is_it = at == [x, y];
-        let rows = ["Top", "Middle", "Bottom"];
+        let rows = ["Top", "Center", "Bottom"];
         let columns = ["left", "middle", "right"];
         row()
             .key(format!("spot {x} {y}"))

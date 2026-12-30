@@ -17,6 +17,8 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
   decided, the order to build in, and how far it is. Read it first, and keep it true.
 - `docs/design.md` has the design guidelines: Apple's, and what they mean here. Read it before you change anything that is seen,
   and go through the list at its end when you are done. `docs/design-audit.md` has what doesn't follow them yet.
+  `docs/style-guide.md` has the exact colors, sizes and distances, `docs/component-guide.md` the parts to build with, and
+  `docs/copy-guide.md` the words. Look there before you make a new one of anything.
 - `docs/` has what people read, `examples/` games to look at and to test with.
 
 All crates have one version, and get Ghost and Rune at the commits that the `Cargo.toml` at the top names.
@@ -89,7 +91,9 @@ what it has to look like.
   drawing apart. If Ghost draws them another way (`render/drawn.rs` there), look here.
   `view/report.rs` draws one, and `report.txt` and `problems.txt` are real ones, for pictures and
   tests, with `^` for the letter that begins a colour.
-- `view/settings.rs` has a page for each thing. A new setting is a field of `Settings` in
+- `windows.rs` has the windows beside the main one: a build, the settings, the game, and panels that were taken out. It also
+  has the system know what the main window shows and where it was.
+- `view/settings.rs` has a page for each thing, in a window that `App::open_settings` opens. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
@@ -98,7 +102,8 @@ what it has to look like.
   draws it, and `boxes.rs` beside it the signs that lines are made of. While it has the keys, Control and a letter are the shell's. A
   test only ever starts `/bin/sh`, and `terminal.txt` is what is on the screen in a picture.
 - `new_tab.rs` is the page of a new tab, which stands in `Tabs` under a path that no file can have (`is_own`).
-- `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus.
+- `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus,
+  which a test holds it to: what is done to the open file in *Editor*. A name says what will happen now (`name`), and never *Toggle*.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a

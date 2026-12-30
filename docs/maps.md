@@ -30,7 +30,7 @@ show your changes before you save.
 
 | Shortcut | | |
 |---|---|---|
-| 1 | Collision | Choose a shape and click tiles to add it. Drag the corners in the large view for a custom shape with up to 16 corners. *One Way* makes a platform. |
+| 1 | Collision | Choose a shape and click tiles to add it. Drag the corners in the large view for a custom shape with up to 16 corners. *One way* makes a platform. |
 | 2 | Flags | Labels that the game can check for, such as water or ladder. A tile can have several. |
 | 3 | Auto Tiles | Terrain such as grass, water or a path that picks its own edges. Paint over it in the image and leave out its edges. |
 | 4 | Animations | Drag over the frames of an animated tile. Click one to set its frame duration. |
@@ -85,8 +85,8 @@ What to paint in common images:
 | O | Object | Drag to draw a box, or click to add a point. |
 | H | Hand | Hold Space, or drag with the middle button, to pan with any tool. The tiles below the map [zoom and pan](files.md#zoom-and-pan) in the same way. |
 
-X, Y and Z flip and rotate the brush, and R draws random tiles from it. ⌘' toggles the grid, ⇧S shows
-collision, and ⇧⌘J toggles the tileset.
+X, Y and Z flip and rotate the brush, and R draws random tiles from it. ⌘' shows or hides the grid,
+⇧S collision, and ⇧⌘J the tileset.
 
 **Brushes**: click the bookmark above the map to save the current brush, such as a house. Saved brushes are to the
 right of the tiles, and are stored in the map.

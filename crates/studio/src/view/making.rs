@@ -4,7 +4,7 @@ use rune::{El, Icon, Key, KeyEvent, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, TextInput};
 
 use crate::app::App;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::theme::*;
 
 /// A dialog that makes a file.
@@ -89,7 +89,7 @@ impl Making<'_> {
                 .child(col().grow(1.0).w(0.0).gap(6.0).children(rows)),
         ];
         let (words, color) = match &app.no_game {
-            Some(why) => (why.clone(), look.red.ink),
+            Some(why) => (told(why), look.red.ink),
             None => {
                 let name = app.typed.text.trim();
                 let name = if name.is_empty() { example } else { name };
@@ -117,7 +117,8 @@ impl Making<'_> {
                     .variant(ButtonVariant::Contrast)
                     .on_press(make)
                     .build(&look.kit)
-                    .key("Create"),
+                    .key("Create")
+                    .default_button(),
             );
         Dialog::new(self.key, self.title)
             .open(true)

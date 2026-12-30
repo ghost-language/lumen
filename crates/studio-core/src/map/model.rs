@@ -211,8 +211,8 @@ impl Collision {
     /// What it is called, for somebody to read.
     pub fn title(self) -> &'static str {
         match self {
-            Collision::Tiles => "From tileset",
-            Collision::All => "All tiles",
+            Collision::Tiles => "From Tileset",
+            Collision::All => "All Tiles",
             Collision::Nothing => "None",
             Collision::Open => "Walkable",
         }

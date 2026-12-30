@@ -157,15 +157,18 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         .child(button("Cancel", ButtonVariant::Neutral, look, |app, tx| {
             app.show_over(None, tx);
         }))
-        .child(button("Create", ButtonVariant::Contrast, look, move |app, tx| {
-            make(app, tx, is_tiles);
-        }));
+        .child(
+            button("Create", ButtonVariant::Contrast, look, move |app, tx| {
+                make(app, tx, is_tiles);
+            })
+            .default_button(),
+        );
     let hero = if is_tiles {
         look.hero(&icons::TILES, GREEN, "New Tileset", "An image of tiles for maps.")
     } else {
         look.hero(
             &icons::SPRITE,
-            PURPLE,
+            ORANGE,
             "New Sprite",
             "An image with layers, frames and \
             animations.",

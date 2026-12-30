@@ -9,7 +9,7 @@ use std::thread;
 use lumen_tools::{Player, mcp};
 use studio_chat::{Chosen, claude};
 
-use crate::app::{App, Over};
+use crate::app::App;
 
 /// What this program is told when it is to offer the tools: after it come the folder of the game,
 /// the program that plays it, and what that is told first.
@@ -56,7 +56,7 @@ impl App {
                 }
             };
         }
-        let is_seen = self.chatting.is_there() || self.over == Some(Over::Settings);
+        let is_seen = self.chatting.is_there() || self.windows.has_settings;
         if self.chatting.has_claude.is_some() || !is_seen {
             return false;
         }

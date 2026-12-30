@@ -41,8 +41,9 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
     };
     let is_replacing = finding.is_replacing;
     let more = if is_replacing { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+    let name = if is_replacing { "Hide Replace" } else { "Show Replace" };
     let more = look
-        .icon_button("replace-too", more, "Toggle Replace", |app, _| {
+        .icon_button("replace-too", more, name, |app, _| {
             app.finding.is_replacing = !app.finding.is_replacing;
         })
         .w(20.0);
@@ -75,13 +76,13 @@ pub fn bar(app: &App, found: &Found, look: &Look) -> El {
             look,
             "pattern",
             &icons::PATTERN,
-            "A pattern",
+            "Use Regular Expression",
             search.is_pattern,
             |it, tx| it.change_search(|it| it.is_pattern = !it.is_pattern, tx),
         ));
     let count = found.all.len();
     let (said, color) = match (&found.why, found.at) {
-        (Some(_), _) => ("Invalid regular expression".to_owned(), look.red.ink),
+        (Some(_), _) => ("Can't read this regular expression".to_owned(), look.red.ink),
         _ if search.words.is_empty() => (String::new(), look.muted),
         _ if count == 0 => ("No results".to_owned(), look.red.ink),
         (_, Some(at)) => (format!("{} of {count}", at + 1), look.muted),

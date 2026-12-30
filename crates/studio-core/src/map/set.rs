@@ -127,7 +127,7 @@ impl TileDocument {
         let has = |name: &String| self.now.terrains.iter().any(|it| it.name == *name);
         let name = (1..).map(|at| format!("Terrain {at}")).find(|it| !has(it));
         let (name, color) = (name.unwrap_or_default(), COLORS[count % COLORS.len()]);
-        self.edit("New terrain", |set| {
+        self.edit("New Auto Tiles", |set| {
             set.terrains.push(Terrain::new(&name, color));
         });
         count
@@ -156,7 +156,7 @@ impl TileDocument {
 
     /// Forgets a terrain. Its tiles stay.
     pub fn delete_terrain(&mut self, at: usize) {
-        self.edit("Delete terrain", |set| {
+        self.edit("Delete Auto Tiles", |set| {
             if at < set.terrains.len() {
                 let gone = set.terrains.remove(at).name;
                 set.terrains.iter_mut().for_each(|it| it.joins.retain(|it| *it != gone));
