@@ -3,7 +3,10 @@
 //! They were drawn from the files beside them that end in `.svg`, on Apple's grid, which has room
 //! around the tile.
 
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use rune::Pixels;
 use rune_codecs::png;
@@ -15,6 +18,21 @@ use crate::files::decode;
 const SIZE: usize = 512;
 /// Where the tile begins in it, and how large it is.
 const TILE: [usize; 2] = [50, 412];
+
+/// Gives an app on a Mac the icon in a file, as pasting one in *Get Info* does, or its own one again
+/// without a file. That is a program for `osascript`, as only `unsafe` code can ask AppKit from here.
+const KEEP: &str = r#"
+ObjC.import("AppKit");
+function run([app, file]) {
+    const icon = file ? $.NSImage.alloc.initWithContentsOfFile(file) : $();
+    if (file && icon.isNil()) throw new Error("the picture can't be read");
+    if (!$.NSWorkspace.sharedWorkspace.setIconForFileOptions(icon, app, 0)) {
+        throw new Error("the app can't be changed");
+    }
+}
+"#;
+/// Where a Mac keeps the icon that somebody gave to an app.
+const GIVEN: &str = "Icon\r";
 
 /// One of them.
 pub struct AppIcon {
@@ -88,6 +106,51 @@ impl AppIcon {
         }
     }
 
+    /// The app itself has it from now on, so that it also looks like this while it isn't running. Only
+    /// a Mac can do that: it shows the icon of the app then, not the one from [`AppIcon::show`].
+    pub fn keep(&'static self) {
+        /// How often one was chosen, and who is writing one.
+        static CHOSEN: AtomicUsize = AtomicUsize::new(0);
+        static WRITES: Mutex<()> = Mutex::new(());
+
+        let Some(app) = this_app() else { return };
+        let turn = CHOSEN.fetch_add(1, Ordering::SeqCst) + 1;
+        // It takes a moment, and nothing waits for it.
+        std::thread::spawn(move || {
+            let _one = WRITES.lock();
+            // Whoever goes through them quickly only gets the last one.
+            if CHOSEN.load(Ordering::SeqCst) == turn
+                && let Err(why) = self.write(&app)
+            {
+                eprintln!("the icon only stays while the app runs: {why}");
+            }
+        });
+    }
+
+    /// Does so where the app has lost it, as it does when a new version takes its place.
+    pub fn keep_again(&'static self) {
+        if this_app().is_some_and(|app| !app.join(GIVEN).exists()) {
+            self.keep();
+        }
+    }
+
+    fn write(&self, app: &Path) -> Result<(), String> {
+        let mut script = Command::new("/usr/bin/osascript");
+        script.args(["-l", "JavaScript", "-e", KEEP]).arg(app);
+        let file = std::env::temp_dir().join(format!("lumen-icon-{}.png", std::process::id()));
+        if !self.is_standard() {
+            std::fs::write(&file, self.bytes).map_err(|why| why.to_string())?;
+            script.arg(&file);
+        }
+        let done = script.output();
+        _ = std::fs::remove_file(&file);
+        let done = done.map_err(|why| why.to_string())?;
+        if done.status.success() {
+            return Ok(());
+        }
+        Err(String::from_utf8_lossy(&done.stderr).trim().to_owned())
+    }
+
     /// The tile without the room around it.
     fn tile(&self) -> Result<Picture, String> {
         let whole = decode(self.bytes)?;
@@ -123,9 +186,45 @@ impl AppIcon {
     }
 }
 
+/// The app that this program is in, on a Mac.
+fn this_app() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok().filter(|_| cfg!(target_os = "macos"))?;
+    app_of(&program).map(Path::to_owned)
+}
+
+/// The app that a program is in: `Lumen Studio.app/Contents/MacOS/Lumen-Studio`.
+fn app_of(program: &Path) -> Option<&Path> {
+    let inside = program.parent().filter(|it| it.ends_with("Contents/MacOS"))?;
+    inside.ancestors().nth(2).filter(|it| it.extension().is_some_and(|it| it == "app"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_program_in_an_app_has_one() {
+        let app = |program: &str| app_of(Path::new(program)).map(|it| it.display().to_string());
+        let lumen = "/Applications/Lumen Studio.app";
+        assert_eq!(app(&format!("{lumen}/Contents/MacOS/Lumen-Studio")).as_deref(), Some(lumen));
+        assert_eq!(app("/code/lumen/target/debug/Lumen-Studio"), None);
+        assert_eq!(app("/code/Contents/MacOS/Lumen-Studio"), None);
+        assert_eq!(app("Lumen-Studio"), None);
+    }
+
+    /// It is asked of a real app, but one that is made for this.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_app_keeps_the_one_it_is_given() {
+        let folder = std::env::temp_dir().join(format!("lumen-app-icon-{}", std::process::id()));
+        let app = folder.join("Some.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        ALL[SUNS].write(&app).unwrap();
+        assert!(app.join(GIVEN).exists());
+        ALL[0].write(&app).unwrap();
+        assert!(!app.join(GIVEN).exists());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn each_is_a_tile_with_room_around_it() {

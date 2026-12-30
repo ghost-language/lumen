@@ -104,6 +104,7 @@ fn main() {
     let chosen = app_icon::chosen(&settings);
     if !chosen.is_standard() {
         chosen.show();
+        chosen.keep_again();
     } else if let Err(why) = rune::set_app_icon(ICON) {
         eprintln!("the icon can't be shown: {why}");
     }

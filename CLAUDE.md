@@ -164,6 +164,7 @@ what it has to look like.
 - `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
   `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`. Wisp's have the outline of
   `resources/app/wisp/wisp.svg`, which a test compares: only light and material differ.
+  `show` is about the app while it runs, and `keep` gives the app on the disk of a Mac the same one.
 - `resources/app/wisp` has Wisp as it is drawn from about 32 pixels up: at rest, its poses `wave` and `cheer`, and its
   expressions. Its body and its eyes at rest are those of `ghost-mark.svg`, which stays the one for smaller sizes. Use these
   files as they are, and never draw another.

@@ -1334,6 +1334,7 @@ impl App {
     pub fn change_icon(&mut self, icon: &'static AppIcon) {
         self.settings.app_icon = (!icon.is_standard()).then(|| icon.name.to_owned());
         icon.show();
+        icon.keep();
         self.keep_settings();
     }
 
