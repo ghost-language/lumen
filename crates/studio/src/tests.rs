@@ -1816,8 +1816,6 @@ fn what_is_not_saved_is_there_again_the_next_time() {
     let mut window = sprite(&game);
     assert_eq!((color_at(&window, [0, 0]), window.state.is_changed()), (BLACK, true));
     assert!(window.find("bar").is_some());
-    let place = window.state.sprite().unwrap().place.clone();
-    assert!(place.is_some_and(|it| it.ends_with("hero.png")), "a map has to know whose it is");
     press(&mut window, "Discard Changes");
     assert_eq!(color_at(&window, [0, 0]), [255, 0, 0, 255]);
     assert!(!window.state.is_changed() && window.find("bar").is_none());
@@ -1883,6 +1881,7 @@ fn the_menus_of_a_sprite_close_once_something_is_chosen() {
 #[test]
 fn a_sprite_is_made_and_animated() {
     let game = Game::new("new-sprite");
+    fs::write(game.0.join("resources/hero.sprite"), "").unwrap();
     let mut window = sprite(&game);
     window.update(|app, tx| Command::NewSprite.run(app, tx));
     settle(&mut window);
@@ -1894,7 +1893,7 @@ fn a_sprite_is_made_and_animated() {
     press(&mut window, "16 × 16");
     press(&mut window, "Create");
     assert_eq!(opened(&window), "resources/hero2.sprite");
-    assert!(game.0.join("resources/hero2.png").exists());
+    assert!(!game.0.join("resources/hero2.png").exists(), "it is one file");
 
     // Two more frames, and an animation of the last two.
     drag(&mut window, [2, 2], [5, 2]);

@@ -1,18 +1,20 @@
 //! Maps that were made in Lumen Studio: layers of tiles, and objects over them.
 //!
-//! A `.map` is JSON, and so is the `.tiles` beside each of its pictures, which says what is known
-//! of the tiles in it.
+//! A `.map` names the `.tiles` that its layers have their tiles from, or has them inside. A
+//! `.tiles` has its picture inside and says what is known of the tiles in it. Those that were made
+//! before 1.2 name a picture beside them.
 
 use crate::autotile::{self, AutoTile};
 use crate::bind::{self, Bound};
-use crate::canvas::{Canvas, Picture, Place};
+use crate::canvas::{Picture, Place};
 use crate::collide::{self, Mover, Shape};
 use crate::color::{self, Color};
 use crate::engine::Engine;
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
 use crate::quick::{QuickMap, QuickSet};
-use crate::{assets, picture};
+use crate::resource::{self, Resource};
+use crate::{assets, picture, sprite};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Kept, Value, nearest};
 use std::cell::RefCell;
@@ -35,6 +37,8 @@ const TURNS: [(char, u32); 3] = [('x', 1 << 31), ('y', 1 << 30), ('z', 1 << 29)]
 /// What the tiles of a picture are.
 struct Sheet {
     path: PathBuf,
+    /// The file on the disk that it is in.
+    file: PathBuf,
     picture: Rc<Picture>,
     size: [i32; 2],
     margin: i32,
@@ -167,9 +171,8 @@ impl Tile {
 }
 
 /// Reads JSON whose version is known.
-fn open(path: &Path) -> Result<Json, String> {
-    let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-    let from = json::read(&bytes)?;
+fn about(resource: &Resource) -> Result<Json, String> {
+    let from = json::read(resource.about())?;
     match json::whole(&from, "version") {
         Some(1..=VERSION) => Ok(from),
         Some(_) => Err("it was made with a newer version of Lumen".to_owned()),
@@ -221,8 +224,10 @@ fn values(from: Option<&Json>) -> Value {
 }
 
 impl Map {
-    fn read(canvas: &mut Canvas, path: &Path) -> Result<Map, String> {
-        let from = open(path)?;
+    /// Reads a map. `changed` is the file that is another one now than when it was read before.
+    fn read(engine: &Engine, path: &Path, changed: Option<&Path>) -> Result<Map, String> {
+        let resource = Resource::open(path, resource::MAP)?;
+        let from = about(&resource)?;
         let size = [side(&from, "width")?, side(&from, "height")?];
         let mut map = Map {
             size,
@@ -230,7 +235,6 @@ impl Map {
             layers: Vec::new(),
             sheets: Vec::new(),
         };
-        let folder = path.parent().unwrap_or(Path::new(""));
         for it in json::list(&from, "layers") {
             let name = json::text(it, "name").unwrap_or_default().to_owned();
             let mut layer = Layer {
@@ -258,7 +262,7 @@ impl Map {
                 let sheet = json::text(it, "tileset").unwrap_or_default();
                 // One that nothing was drawn on yet may be without.
                 if !sheet.is_empty() {
-                    let at = map.sheet(canvas, &folder.join(sheet), sheet)?;
+                    let at = map.sheet(engine, &resource, sheet, changed)?;
                     layer.stands = layer.tiles.iter().any(|it| map.sheets[at].foot(*it).is_some());
                     layer.sheet = Some(at);
                 }
@@ -268,26 +272,38 @@ impl Map {
         Ok(map)
     }
 
-    fn sheet(&mut self, canvas: &mut Canvas, path: &Path, name: &str) -> Result<usize, String> {
+    fn sheet(
+        &mut self,
+        engine: &Engine,
+        within: &Resource,
+        name: &str,
+        changed: Option<&Path>,
+    ) -> Result<usize, String> {
+        let path = within.place(name);
         if let Some(at) = self.sheets.iter().position(|it| it.path == path) {
             return Ok(at);
         }
         let wrong = |why: String| format!("`{name}`, which it uses, can't be read: {why}");
-        self.sheets.push(Sheet::read(canvas, path).map_err(wrong)?);
+        let resource = within.read_resource(name, resource::TILESET);
+        let sheet = resource.and_then(|it| Sheet::read(engine, &it, changed));
+        self.sheets.push(sheet.map_err(wrong)?);
         Ok(self.sheets.len() - 1)
     }
 }
 
 impl Sheet {
-    fn read(canvas: &mut Canvas, path: &Path) -> Result<Sheet, String> {
-        let from = open(path)?;
+    fn read(engine: &Engine, resource: &Resource, changed: Option<&Path>) -> Result<Sheet, String> {
+        let from = about(resource)?;
         let name = json::text(&from, "image").ok_or("it doesn't name its image")?;
-        let place = path.parent().unwrap_or(Path::new("")).join(name);
-        let load = |place: &PathBuf| {
-            let bytes = std::fs::read(place).map_err(|why| assets::reason(&why));
-            let decoded = bytes.and_then(|it| picture::decode(&it));
-            decoded.map_err(|why| format!("its image `{name}`: {why}"))
-        };
+        let place = resource.place(name);
+        let wrong = |why| format!("its image `{name}`: {why}");
+        // Everything that shows it goes on with the new one.
+        if resource.has(name) && changed.is_some_and(|it| assets::is_same(it, resource.file())) {
+            sprite::reread(engine, &place, &resource.read(name)?).map_err(wrong)?;
+        }
+        let load =
+            |_: &PathBuf| resource.read(name).and_then(|it| picture::decode(&it)).map_err(wrong);
+        let picture = engine.canvas.borrow_mut().picture(place, load)?;
         let moving = json::list(&from, "animations").iter().filter_map(|it| {
             let frames: Vec<u32> =
                 json::list(it, "frames").iter().filter_map(tile_number).collect();
@@ -314,8 +330,9 @@ impl Sheet {
         }
         let gap = |name| json::whole(&from, name).unwrap_or(0).clamp(0, 4096) as i32;
         Ok(Sheet {
-            path: path.to_owned(),
-            picture: canvas.picture(place, load)?,
+            path: resource.path().to_owned(),
+            file: resource.file().to_owned(),
+            picture,
             size: [side(&from, "tileWidth")?, side(&from, "tileHeight")?],
             margin: gap("margin"),
             spacing: gap("spacing"),
@@ -450,10 +467,10 @@ pub fn reread(engine: &Engine, path: &Path) -> Result<bool, String> {
     let mut is_known = false;
     for (known, loaded) in maps.iter() {
         let is_used = assets::is_same(known, path)
-            || loaded.0.borrow().sheets.iter().any(|it| assets::is_same(&it.path, path));
+            || loaded.0.borrow().sheets.iter().any(|it| assets::is_same(&it.file, path));
         if is_used {
             is_known = true;
-            let map = Map::read(&mut engine.canvas.borrow_mut(), known)?;
+            let map = Map::read(engine, known, Some(path))?;
             *loaded.0.borrow_mut() = Rc::new(map);
         }
     }
@@ -469,7 +486,7 @@ impl Tilemap {
         let loaded = match known {
             Some(loaded) => loaded,
             None => {
-                let map = Map::read(&mut engine.canvas.borrow_mut(), &path);
+                let map = Map::read(engine, &path, None);
                 let map = map.map_err(|why| assets::failure(call, 0, &path, &why))?;
                 let loaded = Rc::new(Loaded(RefCell::new(Rc::new(map))));
                 engine.maps.borrow_mut().insert(path, loaded.clone());

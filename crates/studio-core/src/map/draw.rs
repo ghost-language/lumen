@@ -1,11 +1,10 @@
 //! Draws a map, or a part of it.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use super::model::{Cell, Map, MapLayer, NO_TINT};
 use super::tiles::TileSet;
-use crate::sprite::{Area, Image, Rgba, from_png};
+use crate::sprite::{Area, Image, Rgba};
 
 /// A sheet with its picture.
 #[derive(Clone, Debug)]
@@ -23,22 +22,6 @@ pub type SheetError = String;
 pub type Sheets = BTreeMap<String, Result<Sheet, SheetError>>;
 
 impl Sheet {
-    /// Reads a sheet and its picture. The path is as a map in the folder has it.
-    pub fn read(folder: &Path, path: &str) -> Result<Sheet, SheetError> {
-        let file = folder.join(path);
-        let missing = |path: &str, why: std::io::Error| match why.kind() {
-            std::io::ErrorKind::NotFound => format!("there is no `{path}`"),
-            _ => format!("can't read `{path}`: {why}"),
-        };
-        let text = std::fs::read_to_string(&file).map_err(|why| missing(path, why))?;
-        let set = TileSet::read(&text).map_err(|why| format!("can't read `{path}`: {why}"))?;
-        let picture = &set.picture;
-        let place = file.parent().unwrap_or(folder).join(picture);
-        let bytes = std::fs::read(place).map_err(|why| missing(picture, why))?;
-        let picture = from_png(&bytes).map_err(|why| format!("can't read `{picture}`: {why}"))?;
-        Ok(Sheet { set, picture })
-    }
-
     /// How many tiles there are across and down.
     pub fn grid(&self) -> [i32; 2] {
         self.set.grid([self.picture.width(), self.picture.height()])

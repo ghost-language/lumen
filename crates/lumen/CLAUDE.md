@@ -106,7 +106,7 @@ small on purpose: each part and each effect has four knobs, and a test counts th
 `docs/tutorials/rts.md` makes the game in
 `examples/70_rts`, and `tests/tutorials.rs` follows it, so change the tutorial first:
 `LUMEN_TUTORIAL=<folder>` keeps the game after each chapter, and the last one is the example.
-`src/sprite.rs` and
+`src/resource.rs` finds a file that is named by another, inside of it or beside it. `src/sprite.rs` and
 `src/tilemap.rs` read what the editor saves, both through `src/json.rs`, and `src/collide.rs`
 moves a box among the shapes that are in its way. `tests/play.rs` plays each example with random keys. To compare
 what is drawn, use `canvas.screenshot()` with both painters. `LUMEN_PICTURES=<folder>

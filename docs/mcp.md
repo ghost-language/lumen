@@ -56,9 +56,11 @@ app can't find `lumen`, use the full path. It is `~/.lumen/bin/lumen` after the 
 | `play_game` | Plays the game with keys and mouse, and returns what it prints, its errors and pictures |
 | `view_file` | Shows a sprite, an image, a tileset with its numbers or a map |
 | `read_sprite` | Reads a sprite as text |
-| `write_sprite` | Draws a sprite with frames and animations |
+| `write_sprite` | Draws a sprite with frames and animations, or the image of a tileset |
+| `read_resource` | Reads a map, a tileset or particles, and says what is inside of the file |
+| `write_resource` | Writes a map, a tileset or particles, and copies images and tilesets into the file |
 
-Programs, maps, sounds and songs are text files, which the app edits itself. If the game is open in Lumen Studio, you
+Programs, sounds and songs are text files, which the app edits itself. If the game is open in Lumen Studio, you
 see every change right away.
 
 ## Playing

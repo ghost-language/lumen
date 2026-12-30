@@ -139,7 +139,7 @@ impl TileDocument {
         let has = |name: &String| self.now.flags.iter().any(|it| it.name == *name);
         let name = (1..).map(|at| format!("flag{at}")).find(|it| !has(it)).unwrap_or_default();
         let color = COLORS[count % COLORS.len()];
-        self.edit("New flag", |set| {
+        self.edit("New Flag", |set| {
             set.flags.push(Flag { name, color, tiles: Default::default() });
         });
         count
@@ -147,7 +147,7 @@ impl TileDocument {
 
     /// Takes a flag away from all tiles.
     pub fn delete_flag(&mut self, at: usize) {
-        self.edit("Delete flag", |set| {
+        self.edit("Delete Flag", |set| {
             if at < set.flags.len() {
                 set.flags.remove(at);
             }

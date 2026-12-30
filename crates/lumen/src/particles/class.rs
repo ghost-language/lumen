@@ -9,6 +9,7 @@ use crate::color::Color;
 use crate::engine::Engine;
 use crate::image::Image;
 use crate::paint::{Area, Blend};
+use crate::resource::{self, Resource};
 use crate::sprite::{self, Sprite};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Value, nearest};
@@ -69,16 +70,28 @@ pub struct Particles {
 }
 
 impl Loaded {
-    /// The particles of a file, which is only read once. `above` are the files that lead to it.
-    fn open(engine: &Engine, path: &Path, above: &[&Path]) -> Result<Rc<Loaded>, String> {
+    /// The particles of a file, which is only read once unless it is to be read `again`. `above`
+    /// are the files that lead to it.
+    fn open(
+        engine: &Engine,
+        path: &Path,
+        above: &[&Path],
+        again: bool,
+        read: impl FnOnce() -> Result<Resource, String>,
+    ) -> Result<Rc<Loaded>, String> {
         let known = engine.particles.borrow().get(path).cloned();
         if let Some(loaded) = known {
+            if again {
+                let filed = Rc::new(Filed::read(engine, &read()?, above, true)?);
+                *loaded.now.borrow_mut() = filed;
+                return Ok(loaded);
+            }
             return match above.iter().any(|it| loaded.leads_to(it)) {
                 true => Err(ROUND.to_owned()),
                 false => Ok(loaded),
             };
         }
-        let now = RefCell::new(Rc::new(Filed::read(engine, path, above)?));
+        let now = RefCell::new(Rc::new(Filed::read(engine, &read()?, above, again)?));
         let loaded = Rc::new(Loaded { path: path.to_owned(), now });
         engine.particles.borrow_mut().insert(path.to_owned(), loaded.clone());
         Ok(loaded)
@@ -94,13 +107,20 @@ impl Loaded {
 const ROUND: &str = "it leads back to the same file";
 
 impl Filed {
-    fn read(engine: &Engine, path: &Path, above: &[&Path]) -> Result<Filed, String> {
-        let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-        let settings = file::read(&bytes)?;
-        let beside = |name: &str| tidy(&path.parent().unwrap_or(Path::new("")).join(name));
+    /// Reads them. If that is done `again`, what is inside of the file has changed with it.
+    fn read(
+        engine: &Engine,
+        resource: &Resource,
+        above: &[&Path],
+        again: bool,
+    ) -> Result<Filed, String> {
+        let settings = file::read(resource.about())?;
+        if let Some(name) = settings.image.as_ref().filter(|it| again && resource.has(it)) {
+            sprite::reread(engine, &resource.place(name), &resource.read(name)?)?;
+        }
         let source = match &settings.image {
             Some(name) => {
-                let loaded = sprite::Loaded::open(engine, name, &beside(name));
+                let loaded = sprite::Loaded::of(engine, name, resource);
                 let wrong = |why| format!("its image `{name}` can't be read: {why}");
                 Some(Source::Sprite(loaded.map_err(wrong)?))
             }
@@ -108,12 +128,13 @@ impl Filed {
         };
         let below = match &settings.sub_emitter {
             Some(name) => {
-                let place = beside(name);
-                let above: Vec<&Path> = above.iter().copied().chain([path]).collect();
+                let place = resource.place(name);
+                let above: Vec<&Path> = above.iter().copied().chain([resource.path()]).collect();
                 let loaded = if above.contains(&&*place) {
                     Err(ROUND.to_owned())
                 } else {
-                    Loaded::open(engine, &place, &above)
+                    let read = || resource.read_resource(name, resource::PARTICLES);
+                    Loaded::open(engine, &place, &above, again && resource.has(name), read)
                 };
                 let wrong = |why| format!("its sub-emitter `{name}` can't be read: {why}");
                 Some(loaded.map_err(wrong)?)
@@ -124,28 +145,14 @@ impl Filed {
     }
 }
 
-/// A path without the steps back in it, so that a file is the same one for everything that
-/// names it.
-fn tidy(path: &Path) -> PathBuf {
-    let mut tidy = PathBuf::new();
-    for part in path.components() {
-        let is_named = tidy.file_name().is_some();
-        if part == std::path::Component::ParentDir && is_named {
-            tidy.pop();
-        } else {
-            tidy.push(part);
-        }
-    }
-    tidy
-}
-
 /// Reads particles again whose file has changed, and answers whether a game uses it.
 pub fn reread(engine: &Engine, path: &Path) -> Result<bool, String> {
     let known: Vec<Rc<Loaded>> = engine.particles.borrow().values().cloned().collect();
     let mut is_known = false;
     for loaded in known.iter().filter(|it| assets::is_same(&it.path, path)) {
         is_known = true;
-        let filed = Rc::new(Filed::read(engine, &loaded.path, &[])?);
+        let resource = Resource::open(&loaded.path, resource::PARTICLES)?;
+        let filed = Rc::new(Filed::read(engine, &resource, &[], true)?);
         *loaded.now.borrow_mut() = filed;
     }
     Ok(is_known)
@@ -264,7 +271,9 @@ impl Particles {
         let is_file = call.count() > 0 && matches!(call.value(0)?, Value::String(_));
         let (name, (origin, system)) = if is_file {
             let path = assets::path(engine, call, 0)?;
-            let loaded = Loaded::open(engine, &path, &[]);
+            let loaded = Loaded::open(engine, &path, &[], false, || {
+                Resource::open(&path, resource::PARTICLES)
+            });
             let loaded = loaded.map_err(|why| assets::failure(call, 0, &path, &why))?;
             (Some(call.string(0)?.to_owned()), Origin::of_file(loaded))
         } else if call.count() > 1 {

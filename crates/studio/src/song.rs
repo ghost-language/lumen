@@ -373,8 +373,8 @@ impl SongEditor {
         let value = dial.keep(value);
         let (track, pad) = (self.track, self.pad);
         let name = match turned {
-            Turned::Dial(part, _) => format!("{} of {}", dial.name, part.name()),
-            Turned::Volume(at) => format!("Volume of track {}", at + 1),
+            Turned::Dial(part, _) => format!("{} {}", part.name(), dial.name),
+            Turned::Volume(at) => format!("Track {} Volume", at + 1),
             Turned::Whole => "Volume".to_owned(),
         };
         self.pull(&name, |song| match turned {
@@ -402,7 +402,7 @@ impl SongEditor {
     /// Turns a part on or off.
     pub fn switch(&mut self, part: Part) {
         let (is_on, at) = (!self.is_on(part), [self.track, self.pad]);
-        let name = format!("Turn {} {}", part.name(), if is_on { "on" } else { "off" });
+        let name = format!("Turn {} {}", if is_on { "On" } else { "Off" }, part.name());
         self.edit(&name, |song| turn_on(song, at, part, is_on));
     }
 
@@ -733,7 +733,7 @@ impl SongEditor {
             }
         }
         self.notes.extend(&now);
-        self.change_notes("Move notes", true, |it| it.notes = notes);
+        self.change_notes("Move Notes", true, |it| it.notes = notes);
         self.notes = now;
     }
 
@@ -747,7 +747,7 @@ impl SongEditor {
             note.length = (i64::from(note.length) + by).max(least.min(note.length.into())) as u32;
             last = Some(note.length);
         }
-        let name = if self.document.is_busy() { "Write a note" } else { "Length of notes" };
+        let name = if self.document.is_busy() { "Draw Note" } else { "Note Length" };
         self.change_notes(name, true, |it| it.notes = notes);
         last
     }
@@ -824,7 +824,7 @@ impl SongEditor {
 
     pub fn delete_notes(&mut self) {
         let chosen = std::mem::take(&mut self.notes);
-        self.change_notes("Delete notes", false, |it| {
+        self.change_notes("Delete Notes", false, |it| {
             it.notes.retain(|it| !chosen.contains(&(it.at, it.key)));
         });
     }

@@ -7,7 +7,7 @@ step.
 lumen examples/70_rts
 ```
 
-It needs Lumen 1.0.0 or newer. With an older one, it stops with *A tilemap has no method `setAutoTile`*.
+It needs Lumen 1.2.0 or newer, as its tilesets have their picture inside.
 To run it with the Lumen in this repository, use `make run EXAMPLE=70_rts`.
 
 ![The game](../../docs/tutorials/rts/finished.png)
@@ -37,7 +37,7 @@ To run it with the Lumen in this repository, use `make run EXAMPLE=70_rts`.
 
 ## Assets
 
-The terrain in `ground.png` is from [Sunnyside World](https://danieldiggle.itch.io/sunnyside) by Daniel Diggle. It is
+The terrain in `ground.tiles` is from [Sunnyside World](https://danieldiggle.itch.io/sunnyside) by Daniel Diggle. It is
 here because this is a tutorial. For a game of your own, get the pack from its page and read what the artist allows
 there: this repository's license doesn't cover it.
 

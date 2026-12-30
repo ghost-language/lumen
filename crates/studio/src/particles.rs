@@ -14,6 +14,8 @@ use lumen::sprite::{self, About};
 use rune::{Pixels, Tx};
 use rune_kit::Hsv;
 use studio_core::File;
+use studio_core::pack::{self, Pack};
+use studio_core::zip::Entry;
 
 use crate::app::App;
 use crate::camera::Camera;
@@ -49,14 +51,43 @@ pub struct Image {
 
 impl Image {
     fn read(place: &Path) -> Result<Image, String> {
-        let bytes = std::fs::read(place).map_err(|why| match why.kind() {
-            std::io::ErrorKind::NotFound => "it doesn't exist".to_owned(),
-            _ => why.to_string(),
-        })?;
-        let ((wide, tall, pixels), about) = sprite::read(&bytes)?;
+        Image::of(&bytes_at(place)?, place)
+    }
+
+    fn of(bytes: &[u8], place: &Path) -> Result<Image, String> {
+        let ((wide, tall, pixels), about) = sprite::read(bytes)?;
         let changed = changed(place);
         Ok(Image { place: place.to_owned(), changed, size: [wide, tall], pixels, about })
     }
+
+    /// The one that a file of particles names, which can be inside of it. That is at `place`.
+    fn named(name: &str, inside: &[Entry], place: &Path) -> Result<Rc<Image>, String> {
+        let read = match pack::get(inside, name) {
+            Some(bytes) => Image::of(bytes, &place.join(name)),
+            None => Image::read(&beside(place, name)),
+        };
+        read.map(Rc::new)
+    }
+}
+
+/// An image that particles are to show.
+#[derive(Clone)]
+pub enum Shows {
+    /// A file as they name it, which is linked, or one that is inside already.
+    Named(String),
+    /// A picture from anywhere, by the name and with the bytes of its file. It is copied.
+    Copy(String, Rc<Vec<u8>>),
+}
+
+fn beside(place: &Path, name: &str) -> PathBuf {
+    place.parent().unwrap_or(Path::new("")).join(name)
+}
+
+fn bytes_at(place: &Path) -> Result<Vec<u8>, String> {
+    pack::read(place).map_err(|why| match why.kind() {
+        std::io::ErrorKind::NotFound => "it doesn't exist".to_owned(),
+        _ => why.to_string(),
+    })
 }
 
 fn changed(place: &Path) -> Option<SystemTime> {
@@ -79,19 +110,19 @@ impl Below {
         if above.iter().any(|it| real(it) == real(place)) {
             return Err("it leads back to the same file".to_owned());
         }
-        let bytes = std::fs::read(place).map_err(|why| match why.kind() {
-            std::io::ErrorKind::NotFound => "it doesn't exist".to_owned(),
-            _ => why.to_string(),
-        })?;
-        let settings = lumen::particles::file::read(&bytes)?;
-        let folder = place.parent().unwrap_or(Path::new(""));
+        let Pack { text, inside } = Pack::read(&bytes_at(place)?, pack::PARTICLES)?;
+        let settings = lumen::particles::file::read(text.as_bytes())?;
         let above: Vec<&Path> = above.iter().copied().chain([place]).collect();
         let below = settings.sub_emitter.as_ref();
         Ok(Below {
             place: place.to_owned(),
             changed: changed(place),
-            image: settings.image.as_ref().map(|it| Image::read(&folder.join(it)).map(Rc::new)),
-            below: below.map(|it| Below::read(&folder.join(it), &above).map(Box::new)),
+            image: settings.image.as_ref().map(|it| Image::named(it, &inside, place)),
+            below: below.map(|it| {
+                let is_inside = pack::get(&inside, it).is_some();
+                let to = if is_inside { place.join(it) } else { beside(place, it) };
+                Below::read(&to, &above).map(Box::new)
+            }),
             settings,
         })
     }
@@ -161,9 +192,10 @@ impl Default for ParticleArt {
 
 pub struct ParticleEditor {
     pub document: Document<Settings>,
-    /// Its file, and the folder of that, from which it names others.
-    place: PathBuf,
-    folder: PathBuf,
+    /// Its file, from the folder of which it names others.
+    pub place: PathBuf,
+    /// The files that are inside of it, which is the image that it shows.
+    pub inside: Vec<Entry>,
     pub system: System,
     /// The image that it names, or why there is none.
     pub image: Option<Result<Rc<Image>, String>>,
@@ -195,13 +227,13 @@ pub struct ParticleEditor {
 
 impl ParticleEditor {
     /// Those of a file, wherever that is.
-    pub fn new(settings: Settings, place: PathBuf) -> ParticleEditor {
+    pub fn new(settings: Settings, inside: Vec<Entry>, place: PathBuf) -> ParticleEditor {
         let middle = WORLD.map(|side| side as f32 / 2.0);
         let mut editor = ParticleEditor {
             system: System::new(settings.clone(), None),
             document: Document::new(settings),
-            folder: place.parent().unwrap_or(Path::new("")).to_owned(),
             place,
+            inside,
             image: None,
             named: None,
             below: None,
@@ -295,11 +327,20 @@ impl ParticleEditor {
         self.restart();
     }
 
-    /// Has them show an image, named as from their folder, or none. If there was none, it is seen
-    /// as somebody drew it: as large as it is, and without other colors over it.
-    pub fn show_image(&mut self, named: Option<String>) {
+    /// Has them show an image, or none. If there was none, it is seen as somebody drew it: as
+    /// large as it is, and without other colors over it.
+    pub fn show_image(&mut self, to: Option<Shows>) {
         let is_first = self.settings().image.is_none();
-        let image = named.as_ref().and_then(|it| Image::read(&self.folder.join(it)).ok());
+        let named = to.map(|it| match it {
+            Shows::Named(it) => it,
+            Shows::Copy(name, bytes) => {
+                let is_same = pack::get(&self.inside, &name) == Some(&bytes[..]);
+                let name = if is_same { name } else { pack::free_name(&self.inside, &name) };
+                pack::put(&mut self.inside, &name, bytes.to_vec());
+                name
+            }
+        });
+        let image = named.as_ref().and_then(|it| Image::named(it, &self.inside, &self.place).ok());
         self.edit("Image", |it| {
             it.image = named;
             it.animation = None;
@@ -345,13 +386,17 @@ impl ParticleEditor {
     fn read_image(&mut self) {
         self.system.look = None;
         self.seen = None;
-        self.image = self.named.as_ref().map(|it| Image::read(&self.folder.join(it)).map(Rc::new));
+        let named = self.named.as_ref();
+        self.image = named.map(|it| Image::named(it, &self.inside, &self.place));
     }
 
     fn read_below(&mut self) {
         let named = self.below_named.as_ref();
-        self.below =
-            named.map(|it| Below::read(&self.folder.join(it), &[&self.place]).map(Box::new));
+        self.below = named.map(|it| {
+            let is_inside = pack::get(&self.inside, it).is_some();
+            let to = if is_inside { self.place.join(it) } else { beside(&self.place, it) };
+            Below::read(&to, &[&self.place]).map(Box::new)
+        });
         self.system.below = system_of(self.below.as_ref());
         self.seen = None;
     }
@@ -364,6 +409,23 @@ impl ParticleEditor {
         if !is_right(self.below.as_ref(), |it| it.is_right()) {
             self.read_below();
         }
+    }
+
+    /// Has a picture inside that was beside it, as older files have it. Answers which one it was.
+    /// A sprite stays what it is, as it is worked on by itself.
+    pub fn take_in(&mut self) -> Option<String> {
+        let name = self.settings().image.clone()?;
+        let is_picture = name.to_lowercase().ends_with(".png");
+        if !is_picture || pack::get(&self.inside, &name).is_some() {
+            return None;
+        }
+        let bytes = bytes_at(&beside(&self.place, &name)).ok()?;
+        let own = name.rsplit_once('/').map_or(&*name, |it| it.1);
+        let own = pack::free_name(&self.inside, own);
+        pack::put(&mut self.inside, &own, bytes);
+        self.edit("Image", |it| it.image = Some(own));
+        self.look_again();
+        Some(name)
     }
 
     // What changes over the life of a particle.
@@ -570,7 +632,13 @@ impl Work for ParticleEditor {
     }
 
     fn bytes(&self) -> Result<Vec<u8>, String> {
-        Ok(lumen::particles::file::write(self.settings()).into_bytes())
+        let settings = self.settings();
+        let text = lumen::particles::file::write(settings);
+        // What nothing names any more could only be undone while it is open.
+        let is_named =
+            |it: &&Entry| [&settings.image, &settings.sub_emitter].contains(&&Some(it.0.clone()));
+        let inside = self.inside.iter().filter(is_named).cloned().collect();
+        Pack { text, inside }.write(pack::PARTICLES)
     }
 
     fn upkeep(&self) -> &Upkeep {

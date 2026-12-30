@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use studio_core::{Project, write_file};
+use studio_core::{Project, pack, write_file};
 
 /// How many lines and letters of a file are read at once, and how many places a search finds.
 const LINES: usize = 1500;
@@ -290,7 +290,7 @@ impl Hands {
 
     fn others(&mut self, tool: &lumen_tools::Tool, given: &Value) -> Shown {
         // Those that write say in which file.
-        let changes = matches!(tool.name, "format_code" | "write_sprite");
+        let changes = matches!(tool.name, "format_code" | "write_sprite" | "write_resource");
         let place = if changes { Some(self.place(given)?) } else { None };
         let before = place.as_ref().map(|it| fs::read(it).ok());
         let answer = self.tools.call(tool.name, given);
@@ -344,7 +344,7 @@ impl Hands {
             std::io::ErrorKind::NotFound => format!("there is no file `{name}`"),
             _ => format!("can't read `{name}`: {why}"),
         })?;
-        match String::from_utf8(bytes) {
+        match pack::text_of(&name, bytes) {
             Ok(text) => Ok((place, name, text)),
             Err(_) => Err(format!("`{name}` isn't text; try `view_file`")),
         }
@@ -381,7 +381,8 @@ impl Hands {
         let (project, inside) = (Project::open(&self.folder)?, inside(given));
         let (mut found, mut count) = (Vec::new(), 0);
         for file in project.files.iter().filter(|it| it.path.starts_with(&inside)) {
-            let Ok(text) = fs::read_to_string(project.place(file)) else { continue };
+            let Ok(bytes) = fs::read(project.place(file)) else { continue };
+            let Ok(text) = pack::text_of(&file.path, bytes) else { continue };
             for (at, line) in text.lines().enumerate() {
                 if !line.to_lowercase().contains(&wanted) {
                     continue;
@@ -434,7 +435,8 @@ impl Hands {
             }
         }
         let first = all.find(&old).map_or(1, |at| all[..at].matches('\n').count() + 1);
-        self.put(&place, &name, Some(all.clone().into_bytes()), &all.replace(&old, &new))?;
+        let before = fs::read(&place).ok();
+        self.put(&place, &name, before, &all.replace(&old, &new))?;
         Ok(match count {
             1 => format!("Edited `{name}` at line {first}."),
             _ => format!("Edited `{name}` in {count} places."),
@@ -450,7 +452,7 @@ impl Hands {
         let text = given.get("text").and_then(Value::as_str).unwrap_or_default();
         let before = fs::read(&place).ok();
         // A picture that is overwritten with words is a mistake.
-        if before.as_ref().is_some_and(|it| std::str::from_utf8(it).is_err()) {
+        if before.as_ref().is_some_and(|it| pack::text_of(&name, it.clone()).is_err()) {
             return Err(format!("`{name}` isn't a text file"));
         }
         let is_new = before.is_none();
@@ -459,10 +461,14 @@ impl Hands {
     }
 
     fn put(&self, place: &Path, name: &str, before: Before, text: &str) -> Result<(), String> {
+        let wrong = |why: String| format!("can't write `{name}`: {why}");
+        // What is inside of a map or a tileset stays there.
+        let bytes = pack::with_text(name, before.as_deref().unwrap_or_default(), text);
+        let bytes = bytes.map_err(wrong)?;
         let folder = place.parent().map_or(Ok(()), fs::create_dir_all);
-        let done = folder.and_then(|()| write_file(place, text.as_bytes()));
-        done.map_err(|why| format!("can't write `{name}`: {why}"))?;
-        if before.as_deref() != Some(text.as_bytes()) {
+        let done = folder.and_then(|()| write_file(place, &bytes));
+        done.map_err(|why| wrong(why.to_string()))?;
+        if before.as_ref() != Some(&bytes) {
             self.edits().note(name, before);
         }
         Ok(())

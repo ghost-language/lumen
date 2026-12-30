@@ -779,7 +779,10 @@ enum May {
 
 /// Whether a tool writes the file that it is given.
 fn changes(call: &Call) -> bool {
-    matches!(&*call.name, "edit_file" | "write_file" | "format_code" | "write_sprite")
+    matches!(
+        &*call.name,
+        "edit_file" | "write_file" | "format_code" | "write_sprite" | "write_resource"
+    )
 }
 
 fn only_reads(mode: Mode) -> String {

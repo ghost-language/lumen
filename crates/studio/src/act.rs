@@ -67,7 +67,6 @@ pub enum Act {
     MirrorDown,
     Tiles,
     InTile,
-    MarkTiles,
     Reference,
     Size,
     Scale,
@@ -246,7 +245,6 @@ pub const ALL: &[Row] = &[
     (Act::MirrorDown, "Vertical Symmetry", &icons::MIRROR_DOWN, None),
     (Act::Tiles, "Tiled Mode", &icons::TILES, shift('t')),
     (Act::InTile, "Lock to Tile", &icons::IN_TILE, shift('i')),
-    (Act::MarkTiles, "Edit Tileset", &icons::EDIT_TILES, None),
     (Act::Reference, "Reference Image…", &icons::PICTURE, None),
     (Act::Size, "Canvas Size…", &icons::CROP, key('c')),
     (Act::Scale, "Sprite Size…", &icons::FIT, None),
@@ -384,9 +382,12 @@ impl Act {
             Act::Reverse | Act::Link => document.frames().len() > 1,
             Act::Unlink => sprite.is_shared(document.layer(), document.frame()),
             Act::MergeDown => document.layer() > 0,
+            // A tileset has one picture, and no frames.
+            Act::NewFrame | Act::EmptyFrame | Act::LinkedFrame | Act::Split | Act::Animation => {
+                editor.sheet.is_none()
+            }
             Act::DeleteLayer => sprite.layers.len() > 1,
             Act::InTile => editor.sheet.is_some(),
-            Act::MarkTiles => editor.is_picture || editor.file.exports.is_some(),
             _ => true,
         }
     }
@@ -398,11 +399,13 @@ impl Act {
         }
         match self {
             Act::ExportSheet => return app.export_sheet(tx),
-            Act::MarkTiles => return app.mark_picture(),
             Act::ExportGif => return app.export_gif(tx),
             Act::Preview => return app.show_or_hide(Panel::Preview),
             Act::Reference => return app.ask_reference(tx),
             _ => {}
+        }
+        if matches!(self, Act::Undo | Act::Redo) {
+            app.go_with_tiles(self == Act::Undo);
         }
         app.change_sprite(|editor, art| {
             (art.note, art.said) = (None, None);
@@ -585,7 +588,7 @@ impl Act {
                 }
                 document.edit("Palette", |sprite| sprite.palette = colors);
             }
-            Act::ExportSheet | Act::ExportGif | Act::MarkTiles | Act::Preview | Act::Reference => {}
+            Act::ExportSheet | Act::ExportGif | Act::Preview | Act::Reference => {}
         }
         Ok(())
     }

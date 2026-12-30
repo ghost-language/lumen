@@ -65,8 +65,8 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
 fn head(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let trigger = look.icon_button("new-layer", &icons::PLUS, "New Layer", |_, _| {});
     let menu = popup_menu(app, "new-layer", MapPopup::NewLayer, trigger).min_width(210.0);
-    let menu = tile_items(app, menu.group_label("Tileset"), |app, path| {
-        app.add_layer(Some(path));
+    let menu = tile_items(app, menu.group_label("Tileset"), |app, tiles| {
+        app.add_layer(Some(tiles));
     });
     let menu = menu.separator().item(act_item(app, MapAct::Objects));
     row()
@@ -85,9 +85,10 @@ fn menu(app: &App, look: &Look, list: El, layer: &mut Vec<El>) -> El {
     if app.map_art.menu.is_none() {
         return list;
     }
-    let groups: [&[MapAct]; 3] = [
+    let groups: [&[MapAct]; 4] = [
         &[MapAct::HideLayer, MapAct::CopyLayer],
-        &[MapAct::Objects, MapAct::OpenTiles],
+        &[MapAct::Objects],
+        &[MapAct::OpenTiles, MapAct::ShareTiles, MapAct::KeepTiles],
         &[MapAct::DeleteLayer],
     ];
     let menu = context_menu("map-layer-menu", list, app.map_art.menu)
@@ -130,9 +131,10 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
     } else {
         small("lock", &icons::LOCK_OPEN, "Lock Layer", look.faint).group_opacity(0.0, 1.0)
     };
+    let turn = if it.is_locked { "Unlock Layer" } else { "Lock Layer" };
     let lock = lock.on_press(move |app: &mut App| {
         app.change_map(|it| {
-            it.editor.document.edit_layer("Lock", at, |it| it.is_locked = !it.is_locked);
+            it.editor.document.edit_layer(turn, at, |it| it.is_locked = !it.is_locked);
         });
     });
     let color = match (it.is_visible, is_here) {
@@ -485,7 +487,7 @@ pub fn of_object(
         app.change_map(|it| it.editor.document.rename_object(words));
     });
     let kind = field(app, look, "object-kind", "Kind, such as door", &it.kind, |app, words| {
-        change(app, "Kind of object", |it| it.kind = words.to_owned());
+        change(app, "Change Object Kind", |it| it.kind = words.to_owned());
     });
     let side = |key: &'static str,
                 name: &'static str,
@@ -524,7 +526,7 @@ pub fn of_object(
         .icon_only(true)
         .fit()
         .on_pick(move |app: &mut App, at, _| {
-            change(app, "Shape of object", |it| {
+            change(app, "Change Object Shape", |it| {
                 if at == 0 {
                     return it.resize([0, 0]);
                 }
@@ -546,7 +548,7 @@ pub fn of_object(
     others.dedup();
     let links = Some((&*others, layer));
     let values = values(app, look, "object", &it.values, links, |app, edit| {
-        change(app, "Values", |it| edit(&mut it.values));
+        change(app, "Change Values", |it| edit(&mut it.values));
     });
     let column = || col().gap(8.0).px(14.0).py(12.0);
     let is = column()

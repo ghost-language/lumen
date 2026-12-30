@@ -62,7 +62,9 @@ what it has to look like.
   Never touch its login, and never build what it does itself. `chatting.rs` in the app is what the window knows of it. Tests talk to a server on this computer: none may
   ever ask a provider.
 - `crates/studio-core` knows of games and their files and has no interface. Documents,
-  tools, undo and file formats go here, with tests.
+  tools, undo and file formats go here, with tests. `pack.rs` is a file with others inside, as a map has its tileset, and
+  `lumen::resource` the same for a game. A file is one thing with all it needs: nothing writes a second one beside it. A path goes
+  on into a file (`town.map/tilesets/ground.tiles`), so read with `pack::read` and write with `pack::write`.
 - `crates/studio` is the app. `app.rs` is its state and what can be done to it,
   `view/` the toolbar, page, panels and dialogs, `parts.rs` the small things they are made of, and
   `files.rs` reads what is shown.
@@ -104,6 +106,9 @@ what it has to look like.
 - `new_tab.rs` is the page of a new tab, which stands in `Tabs` under a path that no file can have (`is_own`).
 - `menus.rs` makes the menu bar of a Mac from the commands, and the menu of a text. A new command belongs in one of its menus,
   which a test holds it to: what is done to the open file in *Editor*. A name says what will happen now (`name`), and never *Toggle*.
+- `tiles.rs` is a tileset that is open, a `TilesEditor`. It has its image as an `Editor`, that of a sprite, which draws it in
+  the mode *Draw*. `sheets.rs` is all that is done with images of tiles, `maps.rs` which tilesets are in a map, beside it or lent
+  from another tab, and `saving.rs` writes one that is inside of a file into that file.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a

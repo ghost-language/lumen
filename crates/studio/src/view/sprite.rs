@@ -50,7 +50,7 @@ pub fn page(
         .key("sprite")
         .w_full()
         .h_full()
-        .children(editor.upkeep.bar.as_ref().map(|it| bar(it, look)))
+        .children(app.work().and_then(|it| it.upkeep().bar.as_ref()).map(|it| bar(it, look)))
         .child(options::options(app, editor, look, layer))
         .child(
             row()
@@ -246,7 +246,9 @@ pub fn kept(title: &'static str) -> &'static str {
 
 /// A button for something that can be done to the sprite.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: Act, is_on: bool) -> El {
-    toggle(look, key, act.icon(), kept(act.title()), is_on, move |app, tx| act.run(app, tx))
+    let name = Command::Sprite(act).step(app);
+    let name = name.as_deref().unwrap_or(kept(act.title()));
+    toggle(look, key, act.icon(), name, is_on, move |app, tx| act.run(app, tx))
         .help_keys(act.keys())
         .disabled(!act.can(app))
 }

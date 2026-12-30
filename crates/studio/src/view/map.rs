@@ -9,14 +9,16 @@ mod sheet;
 pub use layers::values;
 use rune::{Cx, El, Shape, col, el, icon, row, text};
 use rune_kit::{Menu, MenuItem};
+use studio_core::File;
 use studio_core::map::{MapTool, Stamp};
 
 use super::sprite::{FIELD, bar};
 use crate::app::App;
 use crate::camera::Camera;
+use crate::commands::Command;
 use crate::icons;
 use crate::map_act::{MapAct, TOOLS};
-use crate::maps::{MapEditor, MapPopup};
+use crate::maps::{MapEditor, MapPopup, Tiles};
 use crate::parts::{is_harmful, line, told};
 use crate::theme::*;
 use crate::view::keys::roams;
@@ -172,11 +174,12 @@ fn status(app: &App, editor: &MapEditor, look: &Look) -> El {
 
 /// A button for something that can be done to the map.
 pub fn act_button(app: &App, look: &Look, key: &'static str, act: MapAct, is_on: bool) -> El {
+    let name = Command::Map(act).step(app);
     super::sprite::toggle(
         look,
         key,
         act.icon(),
-        super::sprite::kept(act.title()),
+        name.as_deref().unwrap_or(super::sprite::kept(act.title())),
         is_on,
         move |app, tx| {
             act.run(app, tx);
@@ -223,26 +226,40 @@ pub fn popup_menu(app: &App, key: &'static str, popup: MapPopup, trigger: El) ->
     )
 }
 
-/// The files that tiles can come from, in a menu.
+/// Where tiles can come from, in a menu: what the map has inside, the tilesets of the game, its
+/// images, a blank one, and an image from anywhere.
 pub fn tile_items(
     app: &App,
     mut menu: Menu,
-    act: impl Fn(&mut App, &str) + Clone + 'static,
+    act: impl Fn(&mut App, &Tiles) + Clone + 'static,
 ) -> Menu {
     let [sheets, pictures] = app.tile_files();
-    let has_both = !sheets.is_empty() && !pictures.is_empty();
-    for (at, files) in [sheets, pictures].into_iter().enumerate() {
-        if at == 1 && has_both {
+    let of_game = |all: Vec<&File>| all.iter().map(|it| Tiles::File(it.path.clone())).collect();
+    let own = app.map().filter(|_| app.over.is_none()).map(|it| it.own_sheets());
+    let own = own.into_iter().flatten().map(Tiles::Own).collect();
+    let groups: [Vec<Tiles>; 4] = [own, of_game(sheets), of_game(pictures), vec![Tiles::Blank]];
+    for (at, group) in groups.into_iter().filter(|it| !it.is_empty()).enumerate() {
+        if at > 0 {
             menu = menu.separator();
         }
-        let image = if at == 0 { &icons::EDIT_TILES } else { &icons::PICTURE };
-        for file in files {
-            let (path, act) = (file.path.clone(), act.clone());
-            let item = MenuItem::new(file.name()).icon(image);
-            menu = menu.item(item.on_select(move |app: &mut App| act(app, &path)));
+        for tiles in group {
+            let image = match &tiles {
+                Tiles::Blank => &icons::PLUS,
+                it if it.is_copied() && !matches!(it, Tiles::Own(_)) => &icons::PICTURE,
+                _ => &icons::EDIT_TILES,
+            };
+            let (item, act) = (MenuItem::new(tiles.name().to_owned()).icon(image), act.clone());
+            menu = menu.item(item.on_select(move |app: &mut App| act(app, &tiles)));
         }
     }
-    menu
+    let item = MenuItem::new("Import Image…").icon(&icons::PICTURE);
+    menu.item(item.on_select_tx(move |app: &mut App, tx| {
+        app.map_art.popup = None;
+        let act = act.clone();
+        app.ask_for_image("Choose an Image for the Tiles", tx, move |app, taken| {
+            act(app, &Tiles::Image(taken));
+        });
+    }))
 }
 
 /// The tiles that a brush puts down, as large as there is room.

@@ -160,9 +160,9 @@ impl Shown {
         let beside = || place.parent().unwrap_or(&place).to_owned();
         match &mut self.opened.content {
             Content::Text(it) => it.path = file.path.clone(),
-            Content::Map(it) => it.folder = beside(),
+            Content::Map(it) => it.place = place.clone(),
             Content::Tiles(it) => it.folder = beside(),
-            Content::Sprite(it) => it.goes_to(&place),
+            Content::Particles(it) => it.place = place.clone(),
             _ => {}
         }
         if let Some(work) = self.opened.content.work_mut() {

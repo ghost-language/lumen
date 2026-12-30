@@ -125,7 +125,7 @@ impl<T: Clone + PartialEq> Document<T> {
 
     /// It is another one, and its file doesn't have it.
     pub fn take(&mut self, new: T) {
-        self.edit("What wasn't saved", |it| *it = new);
+        self.edit("Restore Unsaved Changes", |it| *it = new);
         self.is_changed = true;
     }
 }

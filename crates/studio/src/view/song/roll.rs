@@ -490,9 +490,8 @@ fn drag(app: &mut App, drag: &mut Drag, tx: &mut Tx) {
                     return;
                 }
                 let long = if is_drum && snap > 0 { snap } else { length.max(1) };
-                editor.change_notes("Write a note", true, |it| {
-                    it.notes.push(Note::new(at, long, key))
-                });
+                editor
+                    .change_notes("Draw Note", true, |it| it.notes.push(Note::new(at, long, key)));
                 editor.notes = BTreeSet::from([(at, key)]);
                 editor.strike(key);
                 let all = editor.pattern().map(|it| it.notes.clone()).unwrap_or_default();

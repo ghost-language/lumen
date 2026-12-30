@@ -21,17 +21,15 @@ pub const LETTERS: &str = "letters";
 const ANTS: Duration = Duration::from_millis(120);
 
 impl App {
-    /// The sprite that is seen.
+    /// The sprite that is seen, or the picture of a tileset that is drawn on.
     pub fn sprite(&self) -> Option<&Editor> {
-        match &self.opened()?.content {
-            Content::Sprite(editor) => Some(editor),
-            _ => None,
-        }
+        self.opened()?.content.drawn()
     }
 
     pub fn sprite_mut(&mut self) -> Option<&mut Editor> {
         match &mut self.tabs.shown_mut()?.opened.content {
             Content::Sprite(editor) => Some(editor),
+            Content::Tiles(it) if it.is_drawing => it.drawing.as_deref_mut(),
             _ => None,
         }
     }
@@ -41,6 +39,9 @@ impl App {
         let shown = self.tabs.shown_mut()?;
         match &mut shown.opened.content {
             Content::Sprite(editor) => Some((editor, &mut self.art, shown.camera.as_mut()?)),
+            Content::Tiles(it) if it.is_drawing => {
+                Some((it.drawing.as_deref_mut()?, &mut self.art, shown.camera.as_mut()?))
+            }
             _ => None,
         }
     }
@@ -152,7 +153,7 @@ impl App {
                 Ok(it) => Image::from_bytes(it.width, it.height, &it.pixels),
                 Err(why) => return art.note = Some(format!("can't open the image: {why}")),
             };
-            editor.document.edit("Reference image", |sprite| {
+            editor.document.edit("Add Reference Image", |sprite| {
                 sprite.reference = Some(Reference::new(image, sprite.area()));
             });
             art.asking = Some(Asking::Reference);

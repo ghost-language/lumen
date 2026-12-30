@@ -61,6 +61,39 @@ pub fn page(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &
         .child(status(app, editor, look))
 }
 
+/// Whether the tiles are drawn, or it is said what they are. It is in the same place for both.
+pub fn modes(app: &App, look: &Look) -> El {
+    let is_drawing = app.is_drawing_tiles() == Some(true);
+    let mode = |(name, command, is_it): (&'static str, Command, bool)| {
+        let it = row()
+            .key(format!("mode {name}"))
+            .role("tab")
+            .focusable(true)
+            .label(command.title())
+            .a11y_selected(is_it)
+            .help(command.title())
+            .h(24.0)
+            .px(10.0)
+            .items_center()
+            .radius(6.0)
+            .child(text(name).font(SMALL).color(if is_it { look.ink } else { look.muted }))
+            .on_press(move |app: &mut App| match command {
+                Command::DrawTiles => app.draw_tiles(),
+                _ => app.set_up_tiles(),
+            });
+        if is_it { look.raise(it, 6.0) } else { it.hover(look.hover) }
+    };
+    roams(row().key("tile-modes"))
+        .role("tablist")
+        .label("Tileset mode")
+        .gap(2.0)
+        .children([
+            mode(("Draw", Command::DrawTiles, is_drawing)),
+            mode(("Set Up", Command::SetUpTiles, !is_drawing)),
+        ])
+        .shrink_by(0.0)
+}
+
 fn options(app: &App, look: &Look) -> El {
     // Each is as wide as its name, so that all of them fit beside the buttons.
     let mark = |(mark, name, key): &(Mark, &'static str, char)| {
@@ -86,14 +119,9 @@ fn options(app: &App, look: &Look) -> El {
         .label("Tile properties")
         .gap(2.0)
         .children(Mark::ALL.iter().map(mark));
-    let draw = look.icon_button("draw-tiles", &icons::PENCIL, "Edit Image", |app, _| {
-        app.draw_tiles();
-    });
     let right = row()
         .key("options-right")
         .items_center()
-        .child(draw)
-        .child(divider(look))
         .child(
             look.icon_button("save", &icons::SAVE, "Save", |app, _| app.save_shown())
                 .help_keys(Command::Save.keys())
@@ -113,6 +141,8 @@ fn options(app: &App, look: &Look) -> El {
         .items_center()
         .fill(look.page)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
+        .child(modes(app, look))
+        .child(divider(look))
         .child(
             row()
                 .key("options-left")
@@ -173,7 +203,7 @@ fn sizes(app: &App, set: &TileSet, look: &Look) -> El {
         let it = Number { key, name, value, range: [least, 1024], wide: 76.0, unit: "px" };
         let field = number(app, look, it, move |app, value| {
             app.change_tiles(|it, _, _| {
-                it.document.edit("Tile size", |set| change(set, value));
+                it.document.edit("Tile Size", |set| change(set, value));
             });
         });
         row()
@@ -529,7 +559,7 @@ fn depth(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let foot = number(app, look, foot, move |app, value| {
         app.change_tiles(|it, _, _| {
             let Some(chosen) = it.chosen else { return };
-            it.document.edit("Foot", |set| set.set_foot(chosen, columns, value));
+            it.document.edit("Base Offset", |set| set.set_foot(chosen, columns, value));
         });
     });
     let count = if all.len() == 1 { "1 tile".to_owned() } else { format!("{} tiles", all.len()) };
@@ -611,7 +641,7 @@ fn moving(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let time = number(app, look, time, move |app, value| {
         app.change_tiles(|editor, tools, _| {
             let tiles = editor.together(tools.together);
-            editor.document.edit("Animation time", |set| {
+            editor.document.edit("Animation Time", |set| {
                 for it in tiles {
                     if let Some(it) = set.moving.get_mut(&it) {
                         it.time = value as u32;
@@ -696,7 +726,7 @@ fn of_tile(app: &App, editor: &TilesEditor, look: &Look) -> El {
     let all = editor.document.set().values.get(&chosen).unwrap_or(&none);
     let list = values(app, look, &format!("tile {chosen}"), all, None, move |app, edit| {
         app.change_tiles(|editor, _, _| {
-            editor.document.edit("Values", |set| {
+            editor.document.edit("Change Values", |set| {
                 let all = set.values.entry(chosen).or_default();
                 edit(all);
                 if all.is_empty() {
@@ -1024,7 +1054,6 @@ fn status(app: &App, editor: &TilesEditor, look: &Look) -> El {
         .fill(look.shell)
         .border_sides([1.0, 0.0, 0.0, 0.0], look.line)
         .child(left)
-        .child(word(set.picture.clone()))
         .child(word(format!("{columns} × {rows} tiles")))
 }
 

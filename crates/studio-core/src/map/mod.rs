@@ -5,6 +5,7 @@
 mod auto;
 mod document;
 mod draw;
+mod file;
 mod history;
 mod model;
 mod object;
@@ -20,6 +21,7 @@ mod tiles;
 pub use auto::Made;
 pub use document::{MapDocument, MapTool, MapTools, Press};
 pub use draw::{Sheet, SheetError, Sheets, draw, tile_image};
+pub use file::TilesFile;
 pub use history::History;
 pub use model::{
     Brush, Cell, Collision, Content, MAP_ENDING, MOST_PARALLAX, MOST_TILES, Map, MapLayer, NO_TINT,

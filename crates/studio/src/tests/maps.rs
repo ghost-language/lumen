@@ -1,6 +1,7 @@
 //! Makes maps and marks tiles in a window.
 
-use studio_core::map::{Collision, Content as Tiles, Map, MapTool, MapValue, TileSet};
+use studio_core::map::{Collision, Content as Tiles, Map, MapTool, MapValue, TileSet, TilesFile};
+use studio_core::pack;
 use studio_core::sprite::Area;
 
 use super::*;
@@ -32,6 +33,9 @@ pub(super) fn with_map(game: &Game) -> Runtime<App> {
     settle(&mut window);
     window.update(|app, _| app.map_art.new.size = [10, 8]);
     letters(&mut window, "town");
+    assert!(matches!(window.state.map_art.new.tiles, Some(crate::maps::Tiles::Blank)));
+    press(&mut window, "first-tiles");
+    choose(&mut window, "land.png");
     press(&mut window, "Create");
     assert_eq!(opened(&window), "resources/town.map");
     window
@@ -98,11 +102,26 @@ fn take(window: &mut Runtime<App>, from: [i32; 2], to: [i32; 2]) {
 }
 
 fn map(game: &Game) -> Map {
-    Map::read(&fs::read_to_string(game.0.join("resources/town.map")).unwrap()).unwrap()
+    let bytes = fs::read(game.0.join("resources/town.map")).unwrap();
+    Map::read(&pack::text_of("town.map", bytes).unwrap()).unwrap()
 }
 
+/// The tileset that the map of the tests has inside.
+const LAND: &str = "resources/town.map/tilesets/land.tiles";
+
 fn set(game: &Game) -> TileSet {
-    TileSet::read(&fs::read_to_string(game.0.join("resources/land.tiles")).unwrap()).unwrap()
+    file(game, LAND).set
+}
+
+fn file(game: &Game, path: &str) -> TilesFile {
+    let place = game.0.join(path);
+    TilesFile::read(&pack::read(&place).unwrap(), place.parent().unwrap()).unwrap()
+}
+
+/// Opens the tileset of the layer.
+fn open_land(window: &mut Runtime<App>) {
+    open(window, "resources/town.map");
+    press(window, "open-tiles");
 }
 
 fn open(window: &mut Runtime<App>, path: &str) {
@@ -114,13 +133,26 @@ fn open(window: &mut Runtime<App>, path: &str) {
     settle(window);
 }
 
+/// Both read these files, and neither crate knows the other.
+#[test]
+fn a_game_has_the_same_names_inside_files() {
+    use lumen::resource;
+    assert_eq!(
+        [pack::TILESET, pack::MAP, pack::PARTICLES],
+        [resource::TILESET, resource::MAP, resource::PARTICLES]
+    );
+}
+
 #[test]
 fn a_map_is_made_and_drawn_on() {
     let game = game("map");
     let mut window = with_map(&game);
     let names: Vec<_> = map(&game).layers.iter().map(|it| it.name.clone()).collect();
     assert_eq!(names, ["Ground", "Above", "Objects"]);
-    assert_eq!(set(&game).picture, "land.png", "the sheet was made of the picture");
+    let land = file(&game, LAND);
+    assert!(land.is_whole, "the map has its tileset, and that its image");
+    assert_eq!(land.drawing.unwrap().sprite.area(), Area::new(0, 0, 64, 32));
+    assert!(!game.0.join("resources/land.tiles").exists(), "nothing is beside the image");
 
     // A block of tiles is stamped, and a line of it erased.
     take(&mut window, [1, 0], [2, 1]);
@@ -280,7 +312,7 @@ fn what_is_known_of_tiles_is_marked_and_the_map_has_it() {
     assert!(!is_solid(&window));
 
     press(&mut window, "open-tiles");
-    assert_eq!(opened(&window), "resources/land.tiles");
+    assert_eq!(opened(&window), LAND);
     tiles(&mut window, [2, 1], [3, 1]);
     type_key(&mut window, Key::Command('s'));
     assert_eq!(set(&game).solid.into_iter().collect::<Vec<_>>(), [6, 7]);
@@ -288,7 +320,7 @@ fn what_is_known_of_tiles_is_marked_and_the_map_has_it() {
     assert!(is_solid(&window), "the map has seen it");
 
     // A terrain from a block, and what it is drawn with on the map.
-    open(&mut window, "resources/land.tiles");
+    open_land(&mut window);
     type_key(&mut window, Key::Text("3".to_owned()));
     assert_eq!(window.state.map_art.mark, Mark::Terrain);
     type_key(&mut window, Key::Text("u".to_owned()));
@@ -457,8 +489,8 @@ fn tiles_are_drawn_and_the_map_shows_it_at_once() {
     // From the map to what is known of its tiles, and from there to drawing one of them.
     press(&mut window, "open-tiles");
     tiles(&mut window, [1, 0], [1, 0]);
-    press(&mut window, "draw-tiles");
-    assert_eq!(opened(&window), "resources/land.png");
+    press(&mut window, "mode Draw");
+    assert_eq!(opened(&window), LAND);
     assert_eq!(window.state.sprite().unwrap().sheet.as_ref().unwrap().tile, [1, 0]);
     window.update(|app, _| app.art.tools.front = [250, 10, 20, 255]);
     pull(&mut window, [18.5, 2.5], [40.5, 2.5]);
@@ -470,15 +502,73 @@ fn tiles_are_drawn_and_the_map_shows_it_at_once() {
     // The map shows it though it isn't saved, and as it was once it is taken back.
     open(&mut window, "resources/town.map");
     assert_eq!(color(&window), [250, 10, 20, 255]);
-    open(&mut window, "resources/land.png");
+    open_land(&mut window);
     type_key(&mut window, Key::Command('z'));
     open(&mut window, "resources/town.map");
     assert_eq!(color(&window), before);
 
-    open(&mut window, "resources/land.png");
-    press(&mut window, "mark-tiles");
-    assert_eq!(opened(&window), "resources/land.tiles");
+    open_land(&mut window);
+    press(&mut window, "mode Set Up");
     assert_eq!(window.state.tiles().unwrap().chosen, Some(1));
+}
+
+#[test]
+fn a_tileset_is_shared_with_other_maps_or_the_own_of_one() {
+    let game = game("map-share");
+    let mut window = with_map(&game);
+    take(&mut window, [1, 0], [1, 0]);
+    tiles(&mut window, [2, 2], [2, 2]);
+    window.update(|app, tx| MapAct::ShareTiles.run(app, tx));
+    settle(&mut window);
+    let named = |window: &Runtime<App>| {
+        let map = window.state.map().unwrap();
+        let (path, sheet) = map.sheet().unwrap();
+        (path.to_owned(), sheet.is_ok())
+    };
+    assert_eq!(named(&window), ("land.tiles".to_owned(), true));
+    assert!(file(&game, "resources/land.tiles").is_whole);
+    type_key(&mut window, Key::Command('s'));
+    assert!(pack::read(&game.0.join(LAND)).is_err(), "the map has it no longer");
+
+    // It can be undone, though the map was saved without it.
+    window.update(|app, tx| MapAct::KeepTiles.run(app, tx));
+    settle(&mut window);
+    // The one of before is still there to be undone, so this one has another name.
+    assert_eq!(named(&window), ("tilesets/land-2.tiles".to_owned(), true));
+    type_key(&mut window, Key::Command('s'));
+    assert!(file(&game, "resources/town.map/tilesets/land-2.tiles").is_whole);
+    assert!(game.0.join("resources/land.tiles").exists());
+}
+
+#[test]
+fn a_tileset_of_before_becomes_one_file() {
+    let game = game("map-older");
+    let text = TileSet::new("land.png", [16, 16]).write();
+    fs::write(game.0.join("resources/land.tiles"), text).unwrap();
+    let mut window = window_of(&game);
+    open(&mut window, "resources/land.tiles");
+    assert!(!window.state.is_changed());
+    tiles(&mut window, [0, 0], [0, 0]);
+    type_key(&mut window, Key::Command('s'));
+    let said = window.state.art.said.clone().unwrap();
+    assert!(said.contains("You can delete land.png"), "{said}");
+    fs::remove_file(game.0.join("resources/land.png")).unwrap();
+    let file = file(&game, "resources/land.tiles");
+    assert_eq!((file.is_whole, file.set.solid.len()), (true, 1));
+    assert_eq!(file.drawing.unwrap().sprite.area(), Area::new(0, 0, 64, 32));
+
+    // Another picture takes its place, which is a step like any other.
+    let taken = |width| crate::sheets::Taken {
+        name: "other.png".to_owned(),
+        image: studio_core::sprite::Image::new(width, 16),
+    };
+    window.update(|app, _| app.replace_tiles(taken(32)));
+    settle(&mut window);
+    assert_eq!(window.state.tiles().unwrap().grid(), [2, 1]);
+    press(&mut window, "mode Draw");
+    type_key(&mut window, Key::Command('z'));
+    press(&mut window, "mode Set Up");
+    assert_eq!(window.state.tiles().unwrap().grid(), [4, 2]);
 }
 
 #[test]
@@ -490,12 +580,23 @@ fn a_sheet_is_made_to_be_drawn_on() {
     window.update(|app, _| app.art.new_tiles = [[8, 8], [4, 3]]);
     letters(&mut window, "cave");
     press(&mut window, "Create");
-    assert_eq!(opened(&window), "resources/cave.png");
+    assert_eq!(opened(&window), "resources/cave.tiles");
     let editor = window.state.sprite().unwrap();
     assert_eq!(editor.sprite().area(), Area::new(0, 0, 32, 24));
     assert_eq!(editor.document.lattice().unwrap().tile, [8, 8]);
-    let text = fs::read_to_string(game.0.join("resources/cave.tiles")).unwrap();
-    assert_eq!(TileSet::read(&text).unwrap().picture, "cave.png");
+    assert!(file(&game, "resources/cave.tiles").is_whole);
+    assert!(!game.0.join("resources/cave.png").exists());
+
+    // One that begins with an image has a copy of it.
+    window.update(|app, tx| Command::NewTiles.run(app, tx));
+    settle(&mut window);
+    press(&mut window, "first-image");
+    choose(&mut window, "land.png");
+    assert_eq!(window.state.typed.text, "land");
+    press(&mut window, "Create");
+    assert_eq!(opened(&window), "resources/land.tiles");
+    let land = file(&game, "resources/land.tiles").drawing.unwrap();
+    assert_eq!(land.sprite.area(), Area::new(0, 0, 64, 32));
 }
 
 #[test]
@@ -534,7 +635,7 @@ fn a_tree_is_said_to_stand() {
     assert_eq!(depth(&window).len(), 4);
     press(&mut window, "tile-foot");
     window.update(|app, _| {
-        app.change_tiles(|it, _, _| it.document.edit("Foot", |set| set.set_foot(2, 4, 3)));
+        app.change_tiles(|it, _, _| it.document.edit("Base Offset", |set| set.set_foot(2, 4, 3)));
     });
     assert_eq!(depth(&window), [(1, 13), (2, 13), (5, -3), (6, -3)]);
     type_key(&mut window, Key::Command('s'));
@@ -609,16 +710,16 @@ fn the_missing_tiles_are_drawn_into_the_picture() {
     // Everything behind the last tile, which was full, so that rows are added.
     assert_eq!(window.state.tiles().unwrap().grid(), [6, 9]);
 
-    // The picture is changed where it can be undone, and saved with what is known of it.
-    let picture = |window: &Runtime<App>| {
-        let mut all = window.state.tabs.all().iter();
-        all.find(|it| it.path().ends_with("pond.png")).unwrap().is_changed()
-    };
-    assert!(picture(&window));
+    // They are taken out of the picture with the same step, and are saved with it.
+    type_key(&mut window, Key::Command('z'));
+    assert_eq!(window.state.tiles().unwrap().grid(), [6, 3]);
+    window.update(|app, tx| MapAct::Redo.run(app, tx));
+    settle(&mut window);
+    assert_eq!((tiles_now(&window), window.state.tiles().unwrap().grid()), (set.clone(), [6, 9]));
     type_key(&mut window, Key::Command('s'));
-    assert!(!picture(&window) && !window.state.is_changed());
-    let bytes = fs::read(game.0.join("resources/pond.png")).unwrap();
-    let saved = studio_core::sprite::from_png(&bytes).unwrap();
+    assert!(!window.state.is_changed());
+    let saved = file(&game, "resources/pond.tiles").drawing.unwrap().sprite;
+    let saved = saved.flatten(0, saved.area());
     assert_eq!([saved.width(), saved.height()], [96, 144]);
     assert_eq!(saved.get([20, 20]), color([20, 20]));
     assert!(!saved.part(Area::new(0, 48, 96, 80)).is_clear());

@@ -23,8 +23,10 @@ pub const ENDING: &str = "sprite";
 /// What is written now. What is newer isn't read, because it would lose something.
 const VERSION: u64 = 1;
 
-const ABOUT: &str = "sprite.json";
-const SHEET: &str = "sheet.png";
+/// What the JSON of a sprite is called in its file.
+pub const ABOUT: &str = "sprite.json";
+/// What the picture with every frame is called in there.
+pub const SHEET: &str = "sheet.png";
 const CELS: &str = "cels/";
 /// In a folder, so that a game leaves it alone.
 const REFERENCE: &str = "editor/reference.png";
@@ -118,8 +120,18 @@ impl SpriteFile {
         SpriteFile { sprite, exports: None, rest: Rest::default() }
     }
 
+    /// The same, with other files that stay with it.
+    pub fn with(self, files: Vec<zip::Entry>) -> SpriteFile {
+        SpriteFile { rest: Rest { files, ..self.rest }, ..self }
+    }
+
     /// The bytes of the file.
     pub fn write(&self) -> Result<Vec<u8>, String> {
+        zip::write(&self.files()?)
+    }
+
+    /// What is in the file.
+    pub fn files(&self) -> Result<Vec<zip::Entry>, String> {
         let sprite = &self.sprite;
         // Cels that several frames show are one picture, and those that are clear are none.
         let mut pictures: BTreeMap<Id, (usize, [i32; 2])> = BTreeMap::new();
@@ -190,7 +202,7 @@ impl SpriteFile {
             vec![(ABOUT.to_owned(), about.into_bytes()), (SHEET.to_owned(), png(&sprite.sheet())?)];
         all.append(&mut files);
         all.extend(self.rest.files.iter().cloned());
-        zip::write(&all)
+        Ok(all)
     }
 
     fn layer(&self, layer: &Layer, pictures: &BTreeMap<Id, (usize, [i32; 2])>) -> Value {
@@ -231,7 +243,11 @@ impl SpriteFile {
 
     /// Reads a file.
     pub fn read(bytes: &[u8]) -> Result<SpriteFile, String> {
-        let mut files = zip::read(bytes)?;
+        SpriteFile::of(zip::read(bytes)?)
+    }
+
+    /// The sprite that is in some files. What is no part of it stays with it.
+    pub fn of(mut files: Vec<zip::Entry>) -> Result<SpriteFile, String> {
         let about = files.iter().position(|it| it.0 == ABOUT);
         let about = about.ok_or_else(|| format!("there is no `{ABOUT}` in it"))?;
         let about = String::from_utf8(files.remove(about).1)

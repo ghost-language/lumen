@@ -8,6 +8,7 @@ use std::fmt::Write;
 use std::path::Path;
 use studio_core::code::{self, Indent};
 use studio_core::map::{Map, Sheet, TileSet};
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::SpriteFile;
 use studio_core::{File, Kind, Project, write_file};
 
@@ -58,15 +59,19 @@ pub fn check(folder: &Path) -> Result<String, String> {
 fn check_file(project: &Project, file: &File) -> Result<(), String> {
     let path = project.place(file);
     let bytes = || std::fs::read(&path).map_err(|why| format!("can't be read: {why}"));
-    let words = || String::from_utf8(bytes()?).map_err(|_| "it is not text".to_owned());
+    let words = || pack::text_of(&file.path, bytes()?);
     if file.is_sprite() {
         SpriteFile::read(&bytes()?)?;
     } else if file.is_map() {
         let map = Map::read(&words()?)?;
+        let inside = Pack::read(&bytes()?, pack::MAP)?.inside;
         let beside = path.parent().unwrap_or(&project.folder);
         for layer in &map.layers {
             let Some(tiles) = layer.tiles() else { continue };
-            let sheet = Sheet::read(beside, tiles)?;
+            let sheet = match pack::get(&inside, tiles) {
+                Some(bytes) => Sheet::of(bytes, beside, tiles)?,
+                None => Sheet::read(beside, tiles)?,
+            };
             let missing = map.area().pixels().filter_map(|at| layer.cell(at).tile());
             if let Some(tile) = missing.max().filter(|it| *it >= sheet.count()) {
                 return Err(format!(
@@ -83,7 +88,7 @@ fn check_file(project: &Project, file: &File) -> Result<(), String> {
     } else if file.is_song() {
         lumen::synth::file::read(&bytes()?)?;
     } else if file.is_particles() {
-        lumen::particles::file::read(&bytes()?)?;
+        lumen::particles::file::read(words()?.as_bytes())?;
     } else if file.is_pixel_font() {
         lumen::pixel_font::file::read(&bytes()?)?;
     } else if file.kind == Kind::Picture {

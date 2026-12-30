@@ -331,7 +331,7 @@ impl MapDocument {
     pub fn delete_layer(&mut self) {
         let at = self.now.layer;
         if at < self.now.map.layers.len() {
-            self.edit("Delete layer", |map| drop(map.layers.remove(at)));
+            self.edit("Delete Layer", |map| drop(map.layers.remove(at)));
         }
     }
 
@@ -339,7 +339,7 @@ impl MapDocument {
     pub fn move_layer(&mut self, from: usize, to: usize) {
         let count = self.now.map.layers.len();
         if from != to && from < count && to < count {
-            self.edit("Move layer", |map| {
+            self.edit("Move Layer", |map| {
                 let layer = map.layers.remove(from);
                 map.layers.insert(to, layer);
             });
@@ -391,7 +391,7 @@ impl MapDocument {
     pub fn delete(&mut self, tools: &MapTools, sheets: &Sheets) {
         let layer = self.now.layer;
         if let Some(object) = self.now.object {
-            self.edit("Delete object", |map| {
+            self.edit("Delete Object", |map| {
                 if let Some(objects) = map.layers[layer].objects_mut() {
                     objects.remove(object);
                 }
@@ -862,7 +862,7 @@ impl MapDocument {
         let was = State { object: self.now.object, ..self.now.clone() };
         self.revision += 1;
         if press.alt && was.map != before.map {
-            self.history.remember("Duplicate object", before);
+            self.history.remember("Duplicate Object", before);
         }
         self.busy = Some((was, busy));
         Ok(())
@@ -886,13 +886,13 @@ impl MapDocument {
                 corners.remove(corner);
             }
         });
-        self.remember("Delete corner", before);
+        self.remember("Delete Corner", before);
     }
 
     /// Gives the object that is chosen another name. What leads to it still does.
     pub fn rename_object(&mut self, name: &str) {
         let (layer, Some(object)) = (self.now.layer, self.now.object) else { return };
-        self.edit("Rename object", |map| map.rename_object(layer, object, name));
+        self.edit("Rename Object", |map| map.rename_object(layer, object, name));
     }
 
     // Brushes.
@@ -904,12 +904,12 @@ impl MapDocument {
         if stamp.is_empty() || self.now.map.brushes.contains(&brush) {
             return false;
         }
-        self.edit("Save brush", |map| map.brushes.push(brush))
+        self.edit("Save Brush", |map| map.brushes.push(brush))
     }
 
     /// Forgets a brush.
     pub fn delete_brush(&mut self, at: usize) {
-        self.edit("Delete brush", |map| {
+        self.edit("Delete Brush", |map| {
             if at < map.brushes.len() {
                 map.brushes.remove(at);
             }
@@ -935,7 +935,7 @@ impl MapDocument {
         if let Some(it) = self.now.map.layers[layer].objects_mut().and_then(|it| it.last_mut()) {
             it.at = [it.at[0] + tile[0], it.at[1] + tile[1]];
         }
-        self.remember("Duplicate object", before);
+        self.remember("Duplicate Object", before);
     }
 
     /// Moves what is chosen a little: an object by pixels, or by whole tiles, as tiles are.
@@ -944,7 +944,7 @@ impl MapDocument {
         let tile = self.now.map.tile;
         if self.now.object.is_some() {
             let by = [0, 1].map(|side| by[side] * if is_far { tile[side] } else { 1 });
-            return self.edit_object("Move object", |it| {
+            return self.edit_object("Move Object", |it| {
                 it.at = [it.at[0] + by[0], it.at[1] + by[1]];
             });
         }
@@ -1045,10 +1045,10 @@ fn name_of(busy: &Busy) -> &'static str {
         Busy::Picks { .. } => "Pick",
         Busy::Chooses { .. } => "Selection",
         Busy::Moves { .. } => "Move",
-        Busy::Pulls { sides: [0, 0], .. } => "Move object",
-        Busy::Pulls { .. } => "Size object",
-        Busy::Bends { .. } => "Move corner",
-        Busy::Makes { .. } => "New object",
+        Busy::Pulls { sides: [0, 0], .. } => "Move Object",
+        Busy::Pulls { .. } => "Resize Object",
+        Busy::Bends { .. } => "Move Corner",
+        Busy::Makes { .. } => "New Object",
     }
 }
 
@@ -1060,6 +1060,25 @@ impl Map {
         all.dedup();
         all.retain(|it| !it.is_empty());
         all
+    }
+
+    /// The paths of the sheets that it uses or has a brush of, each once.
+    pub fn named_sheets(&self) -> Vec<&str> {
+        let mut all = self.sheets();
+        all.extend(self.brushes.iter().map(|it| &*it.tiles).filter(|it| !it.is_empty()));
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Has everything that names a sheet name another one.
+    pub fn rename_sheet(&mut self, from: &str, to: &str) {
+        let layers = self.layers.iter_mut().filter_map(|it| match &mut it.content {
+            Content::Tiles { tiles, .. } => Some(tiles),
+            Content::Objects(_) => None,
+        });
+        let brushes = self.brushes.iter_mut().map(|it| &mut it.tiles);
+        layers.chain(brushes).filter(|it| *it == from).for_each(|it| *it = to.to_owned());
     }
 
     /// How many tiles there are on a layer.
@@ -1291,7 +1310,7 @@ mod tests {
             .unwrap();
         let at = |table: &Table| table.document.at_object().map(|it| (it.at, it.size));
         assert_eq!(at(&table), Some(([8, 8], [16, 8])));
-        assert_eq!(table.document.can_undo(), Some("New object"));
+        assert_eq!(table.document.can_undo(), Some("New Object"));
         // By its lower right corner, and then as a whole.
         table
             .stroke_with(MapTool::Object, &[[24.0, 16.0], [41.0, 30.0]], Press::default())
@@ -1301,7 +1320,7 @@ mod tests {
             .stroke_with(MapTool::Select, &[[20.0, 20.0], [25.0, 24.0]], Press::default())
             .unwrap();
         assert_eq!(at(&table), Some(([12, 12], [32, 24])));
-        assert_eq!(table.document.can_undo(), Some("Move object"));
+        assert_eq!(table.document.can_undo(), Some("Move Object"));
         table.document.edit_object("Name", |it| it.name = "door".to_owned());
         // A press makes a point.
         table.stroke_with(MapTool::Object, &[[61.0, 62.0]], Press::default()).unwrap();

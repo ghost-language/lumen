@@ -38,6 +38,9 @@ pub enum MapAct {
     Moving,
     Tiles,
     OpenTiles,
+    /// Has the tileset of the layer be a file that other maps can use too, or the map's own.
+    ShareTiles,
+    KeepTiles,
     Size,
     Export,
 }
@@ -70,6 +73,8 @@ pub const ALL: &[Row] = &[
     (MapAct::Moving, "Play Tile Animations", &icons::PLAY, None),
     (MapAct::Tiles, "Show or Hide Tileset", &icons::SIDE_BOTTOM, cmd_shift('j')),
     (MapAct::OpenTiles, "Edit Tileset", &icons::EDIT_TILES, None),
+    (MapAct::ShareTiles, "Share Tileset with Other Maps", &icons::EXPORT, None),
+    (MapAct::KeepTiles, "Copy Tileset into Map", &icons::COPY, None),
     (MapAct::Size, "Map Size…", &icons::CROP, key('c')),
     (MapAct::Export, "Export as Image…", &icons::PICTURE, None),
 ];
@@ -180,6 +185,10 @@ impl MapAct {
             }
             MapAct::CopyObject => document.object().is_some() && document.why_not().is_none(),
             MapAct::OpenTiles => editor.sheet().is_some(),
+            MapAct::ShareTiles => editor.sheet().is_some_and(|it| editor.has_inside(it.0)),
+            MapAct::KeepTiles => {
+                editor.sheet().is_some_and(|it| it.1.is_ok() && !editor.has_inside(it.0))
+            }
             _ => true,
         }
     }
@@ -193,6 +202,8 @@ impl MapAct {
         match self {
             MapAct::Export => return app.export_map(tx),
             MapAct::OpenTiles => return app.open_sheet(),
+            MapAct::ShareTiles => return app.share_sheet(),
+            MapAct::KeepTiles => return app.keep_sheet(),
             MapAct::Objects => return app.add_layer(None),
             MapAct::Paste => {
                 // What was copied is put down where somebody wants it, as often as they want.
@@ -213,8 +224,9 @@ impl MapAct {
         }
         let is_back = self == MapAct::Undo;
         if matches!(self, MapAct::Undo | MapAct::Redo)
-            && app.change_tiles(|it, _, _| it.document.go(is_back)).is_some()
+            && app.change_tiles(|it, _, _| it.go(is_back)).is_some()
         {
+            app.fit_camera();
             return;
         }
         app.change_map(|it| self.act(it));
@@ -263,6 +275,8 @@ impl MapAct {
             | MapAct::Paste
             | MapAct::Objects
             | MapAct::OpenTiles
+            | MapAct::ShareTiles
+            | MapAct::KeepTiles
             | MapAct::Export => {}
         }
     }

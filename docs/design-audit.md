@@ -106,7 +106,8 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
   ([Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai))
 - [ ] **29. Nobody hears that a long build or a chat is done** while they are in another app.
   *Do:* a bounce of the icon in the Dock (`request_attention`), and nothing more. It needs the handle of the main window, and a Mac to try it on.
-- [ ] **30. *Undo* doesn't say what it undoes**, as in *Undo Move Layer*. The editors know it already.
+- [ ] **30. *Undo* doesn't say what it undoes**, as in *Undo Move Layer*. The tooltips, the menus of the editors and the palette
+  say it now. The menu bar of a Mac still doesn't, as Rune has these two there.
 - [ ] **31. The app icon has one look.** macOS now also has dark, clear and tinted icons, made of layers in Icon Composer.
   ([App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons))
 

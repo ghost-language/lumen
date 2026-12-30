@@ -12,6 +12,7 @@ use crate::commands::Command;
 use crate::icons;
 use crate::theme::*;
 use crate::view::field::field;
+use crate::view::tiles::modes;
 
 /// How tall the band is.
 const TALL: f32 = 38.0;
@@ -150,12 +151,6 @@ pub fn options(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> 
         )
         .child(act_button(app, look, "tiles", Act::Tiles, again.tiles_across))
         .child(act_button(app, look, "grid", Act::Grid, art.has_grid))
-        .children(
-            editor
-                .sheet
-                .as_ref()
-                .map(|_| act_button(app, look, "mark-tiles", Act::MarkTiles, false)),
-        )
         .child(more_menu(app, look, layer));
     row()
         .key("options")
@@ -167,6 +162,8 @@ pub fn options(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> 
         .items_center()
         .fill(look.page)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
+        .children(editor.sheet.as_ref().map(|_| modes(app, look)))
+        .children(editor.sheet.as_ref().map(|_| divider(look)))
         .child(left)
         .child(right)
 }
@@ -179,7 +176,7 @@ fn slice(app: &App, editor: &Editor, look: &Look) -> Vec<El> {
     };
     let key = format!("slice-name {}", editor.document.slice().unwrap_or(0));
     let name = field(app, look, &key, "Name", &it.name, move |app, words| {
-        change(app, "Rename slice", &|it| it.name = words.to_owned());
+        change(app, "Rename Slice", &|it| it.name = words.to_owned());
     });
     let side = |part: usize| {
         let Area { x, y, w, h } = it.area;
@@ -194,7 +191,7 @@ fn slice(app: &App, editor: &Editor, look: &Look) -> Vec<El> {
             unit: "",
         };
         let number = number(app, look, it, move |app, value| {
-            let name = if part < 2 { "Move slice" } else { "Resize slice" };
+            let name = if part < 2 { "Move Slice" } else { "Resize Slice" };
             change(app, name, &|it| {
                 let area = &mut it.area;
                 *[&mut area.x, &mut area.y, &mut area.w, &mut area.h][part] = value;
@@ -524,7 +521,7 @@ fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         &[Act::Adjust, Act::Replace, Act::Outline, Act::Colors],
         &[Act::ChooseAll, Act::Invert, Act::Grow, Act::Shrink, Act::Border, Act::ToBrush],
         &[Act::Reference, Act::Onion, Act::Preview, Act::Timeline],
-        &[Act::Split, Act::MarkTiles],
+        &[Act::Split],
         &[Act::ExportSheet, Act::ExportGif],
     ];
     for (at, group) in groups.into_iter().enumerate() {
@@ -533,6 +530,11 @@ fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         }
         for act in group {
             menu = menu.item(act_item(app, *act));
+        }
+        if group.contains(&Act::Split) {
+            let of_tiles = [Command::MarkTiles, Command::ReplaceTiles];
+            let can = of_tiles.into_iter().filter(|it| it.can(app));
+            menu = can.fold(menu, |menu, it| menu.item(it.item(app)));
         }
     }
     menu.build(&look.kit, layer)

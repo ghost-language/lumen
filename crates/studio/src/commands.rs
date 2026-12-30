@@ -108,6 +108,11 @@ pub enum Command {
     FromTiled,
     /// Says of the tiles in the picture that is seen which are in the way, and more.
     MarkTiles,
+    /// Goes from what is known of the tiles that are seen to drawing them, and back.
+    DrawTiles,
+    SetUpTiles,
+    /// Takes another picture for them.
+    ReplaceTiles,
     /// Begins to talk about something else.
     NewChat,
     /// Adds what is selected to the next message, or the file.
@@ -156,7 +161,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 60] = [
+    const OWN: [Command; 63] = [
         Play,
         Stop,
         Save,
@@ -175,6 +180,9 @@ impl Command {
         NewFont,
         FromTiled,
         MarkTiles,
+        DrawTiles,
+        SetUpTiles,
+        ReplaceTiles,
         Open,
         OpenPackage,
         ClearGames,
@@ -249,6 +257,35 @@ impl Command {
             .chain(of_fonts)
     }
 
+    /// What *Undo* and *Redo* are called where there is room to say what they do: *Undo Move
+    /// Layer*. A text doesn't know what its steps are.
+    pub fn step(self, app: &App) -> Option<String> {
+        let is_back = match self {
+            Sprite(Act::Undo) | Map(MapAct::Undo) | Song(SongAct::Undo) => true,
+            Particles(ParticleAct::Undo) | Font(FontAct::Undo) => true,
+            Sprite(Act::Redo) | Map(MapAct::Redo) | Song(SongAct::Redo) => false,
+            Particles(ParticleAct::Redo) | Font(FontAct::Redo) => false,
+            _ => return None,
+        };
+        /// What is taken back or done again in what is open.
+        macro_rules! of {
+            ($it:expr) => {
+                if is_back { $it.document.can_undo()? } else { $it.document.can_redo()? }
+            };
+        }
+        let step = match self {
+            Sprite(_) => of!(app.sprite()?),
+            Map(_) => match app.tiles() {
+                Some(it) => of!(it),
+                None => of!(app.map()?),
+            },
+            Song(_) => of!(app.song()?),
+            Particles(_) => of!(app.particles()?),
+            _ => of!(app.pixel_font()?),
+        };
+        Some(format!("{} {step}", if is_back { "Undo" } else { "Redo" }))
+    }
+
     /// What it is called. Some do the opposite when they are used again.
     pub fn name(self, app: &App) -> &'static str {
         let either = |is: bool, one, other| if is { one } else { other };
@@ -264,7 +301,8 @@ impl Command {
             NewSong => "New Song…",
             NewParticles => "New Particles…",
             NewFont => "New Font…",
-            FromTiled | MarkTiles | Docs | SearchDocs | Welcome | GoToFiles => self.title(),
+            FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | Docs | SearchDocs
+            | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
             SplitRight | SplitDown | NextPage | LastPage | JoinPages => self.title(),
             Larger | Smaller | UsualSize => self.title(),
@@ -383,6 +421,9 @@ impl Command {
             NewFont => "New Font",
             FromTiled => "Convert to Lumen Map",
             MarkTiles => "New Tileset from Image",
+            DrawTiles => "Draw Tiles",
+            SetUpTiles => "Set Up Tiles",
+            ReplaceTiles => "Replace Tileset Image…",
             Sprite(act) => act.title(),
             Map(act) => act.title(),
             Text(act) => act.title(),
@@ -436,7 +477,9 @@ impl Command {
             NewSong => &icons::MUSIC,
             NewParticles => &icons::PARTICLES,
             NewFont => &icons::FONT,
-            MarkTiles => &icons::EDIT_TILES,
+            MarkTiles | SetUpTiles => &icons::EDIT_TILES,
+            DrawTiles => &icons::PENCIL,
+            ReplaceTiles => &icons::PICTURE,
             Sprite(act) => act.icon(),
             Map(act) => act.icon(),
             Text(act) => act.icon(),
@@ -520,7 +563,7 @@ impl Command {
             // Its keys are in the list of what can be done to one.
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
-            | MarkTiles | NewTiles | JoinPages => &[],
+            | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | NewTiles | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
@@ -621,6 +664,9 @@ impl Command {
             Command::File(act) => act.can(&app.meant_files()),
             FromTiled => app.is_tiled(),
             MarkTiles => app.opened().is_some_and(|it| it.file.is_png()),
+            DrawTiles => app.tiles().is_some_and(|it| it.drawing.is_some()),
+            SetUpTiles => app.is_drawing_tiles() == Some(true),
+            ReplaceTiles => app.is_drawing_tiles().is_some(),
             Stop => app.is_running(),
             Keep => app.live.as_ref().is_some_and(Live::has_unkept),
             Save => app.is_changed(),
@@ -695,6 +741,11 @@ impl Command {
             NewFont => app.show_over(Some(Over::NewFont), tx),
             FromTiled => app.take_from_tiled(),
             MarkTiles => app.mark_picture(),
+            DrawTiles => app.draw_tiles(),
+            SetUpTiles => app.set_up_tiles(),
+            ReplaceTiles => app.ask_for_image("Choose an Image for the Tileset", tx, |app, it| {
+                app.replace_tiles(it);
+            }),
             Sprite(act) => act.run(app, tx),
             Map(act) => act.run(app, tx),
             Text(act) => act.run(app, tx),

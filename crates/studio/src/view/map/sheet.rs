@@ -9,7 +9,7 @@ use studio_core::map::{Brush, Cell, MapTool, Sheet, Stamp};
 use studio_core::sprite::{Area, Mask};
 
 use super::layers::of_object;
-use super::{act_button, popup_menu, swatch, tile_items};
+use super::{act_button, act_item, popup_menu, swatch, tile_items};
 use crate::app::App;
 use crate::camera::Camera;
 use crate::icons;
@@ -132,7 +132,9 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
         let name = path.rsplit_once('/').map_or(path, |it| it.1);
         let trigger = drop_down(look, name, "Layer tileset").key("sheet");
         let menu = popup_menu(app, "sheet-menu", MapPopup::Sheet, trigger).min_width(200.0);
-        let menu = tile_items(app, menu, App::change_sheet);
+        let menu = tile_items(app, menu, App::change_sheet).separator();
+        let kept = if MapAct::ShareTiles.can(app) { MapAct::ShareTiles } else { MapAct::KeepTiles };
+        let menu = menu.item(act_item(app, kept));
         left = left.child(menu.build(&look.kit, layer));
         if let Ok(sheet) = sheet {
             left = left.children(terrains(app, editor, sheet, look));
@@ -398,25 +400,4 @@ fn look_at<T>(app: &App, path: &str, sheet: &Sheet, see: impl FnOnce(&Camera) ->
     let new =
         |[wide, tall]: [u32; 2], zoom: Option<f32>| Camera::list(wide, tall, zoom.unwrap_or(2.0));
     app.map_art.looking.at(path, size, new, see)
-}
-
-impl App {
-    /// Takes the tiles of the layer from another sheet, or from a picture.
-    fn change_sheet(&mut self, path: &str) {
-        self.map_art.popup = None;
-        let tile = self.map().map_or([16, 16], |it| it.map().tile);
-        let folder = self.opened().map(|it| it.file.folder().to_owned()).unwrap_or_default();
-        let path = match self.sheet_for(path, tile) {
-            Ok(path) => studio_core::map::path_from(&folder, &path),
-            Err(why) => return self.art.note = Some(why),
-        };
-        self.change_map(|it| {
-            let at = it.editor.document.layer();
-            it.editor.document.edit_layer("Tiles", at, |layer| {
-                if let studio_core::map::Content::Tiles { tiles, .. } = &mut layer.content {
-                    *tiles = path;
-                }
-            });
-        });
-    }
 }

@@ -1,7 +1,6 @@
 //! The sprite that is open, and how somebody has set the tools to draw on it.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -15,7 +14,7 @@ use studio_core::sprite::{
 use crate::camera::Camera;
 use crate::lettering::{Font, Lettering};
 use crate::saving::{Upkeep, Work};
-use crate::sheets::OnSheet;
+use crate::sheets::{OnSheet, Taken};
 
 /// A picture with more colours than this was not drawn with a palette.
 const MOST_COLORS: usize = 256;
@@ -96,6 +95,8 @@ pub struct Art {
     pub new_size: [i32; 2],
     /// How large new tiles are to be, and how many across and down.
     pub new_tiles: [[i32; 2]; 2],
+    /// The picture that a new tileset is to begin with, if it isn't a blank one.
+    pub taken: Option<Taken>,
     pub popup: Option<Popup>,
     pub asking: Option<Asking>,
     /// The name or code that is being typed, by its key, and what is typed.
@@ -146,6 +147,7 @@ impl Default for Art {
             said: None,
             new_size: [32, 32],
             new_tiles: [[16, 16], [8, 8]],
+            taken: None,
             popup: None,
             asking: None,
             typing: None,
@@ -285,8 +287,6 @@ pub struct Editor {
     pub upkeep: Upkeep,
     /// Whether a tile that moves is another one than when that was asked last.
     pub has_moved: bool,
-    /// Where its file is.
-    pub place: Option<PathBuf>,
     /// What is known of its tiles, if it is a sheet of them.
     pub sheet: Option<OnSheet>,
 }
@@ -321,12 +321,7 @@ impl Editor {
     /// Opens a picture as a sprite.
     pub fn of_picture(image: Image) -> Editor {
         let mut sprite = Sprite::from_image(image);
-        let colors = palette::of_image(&sprite.flatten(0, sprite.area()));
-        let first = palette::preset(0);
-        // What was only begun to be drawn with a palette keeps all of it.
-        let is_begun = colors.iter().all(|it| first.contains(it));
-        let is_drawn = (1..=MOST_COLORS).contains(&colors.len()) && !is_begun;
-        sprite.palette = if is_drawn { colors } else { first };
+        sprite.palette = colors_of(&sprite);
         Editor { is_picture: true, ..Editor::of_file(SpriteFile::new(sprite)) }
     }
 
@@ -350,23 +345,10 @@ impl Editor {
             preview_of: (0, 0),
             upkeep: Upkeep::default(),
             has_moved: false,
-            place: None,
             sheet: None,
         };
         editor.refresh(&Art::default());
         editor
-    }
-
-    /// The same, in a file at a place.
-    pub fn at(mut self, place: &Path) -> Editor {
-        self.place = Some(place.to_owned());
-        self.look_for_tiles();
-        self
-    }
-
-    pub fn goes_to(&mut self, place: &Path) {
-        self.place = Some(place.to_owned());
-        self.look_for_tiles();
     }
 
     pub fn sprite(&self) -> &Sprite {
@@ -546,6 +528,16 @@ impl Editor {
         file.sprite = self.sprite().clone();
         file
     }
+}
+
+/// The palette for a sprite that has none: the colors that are in it.
+pub fn colors_of(sprite: &Sprite) -> Vec<Rgba> {
+    let colors = palette::of_image(&sprite.flatten(0, sprite.area()));
+    let first = palette::preset(0);
+    // What was only begun to be drawn with a palette keeps all of it.
+    let is_begun = colors.iter().all(|it| first.contains(it));
+    let is_drawn = (1..=MOST_COLORS).contains(&colors.len()) && !is_begun;
+    if is_drawn { colors } else { first }
 }
 
 /// Where something is on a sprite that is seen at a place on the canvas.

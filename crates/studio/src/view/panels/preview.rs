@@ -37,6 +37,10 @@ pub fn preview(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
         Content::Sprite(editor) if editor.sheet.is_some() => tile(app, editor, &path, look, cx),
         Content::Sprite(editor) => sprite(app, editor, &path, None, look, cx),
         Content::Map(editor) => map(app, editor, &path, true, look, cx),
+        Content::Tiles(it) if it.is_drawing => match &it.drawing {
+            Some(editor) => tile(app, editor, &path, look, cx),
+            None => Inside::new(el()),
+        },
         Content::Tiles(editor) => of_sheet(app, editor, &path, look, cx),
         Content::Text(editor) if editor.has_page() => {
             let known = editor.known();

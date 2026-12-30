@@ -10,6 +10,7 @@ pub mod game_docs;
 pub mod map;
 mod moves;
 mod new_game;
+pub mod pack;
 mod page;
 mod pages;
 mod panels;

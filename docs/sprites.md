@@ -84,13 +84,14 @@ opacity. It is saved in the `.sprite`, and never exported.
 
 ## Tilesets
 
-An image with a `.tiles` file next to it opens as a tileset, and tools stay inside the tile you draw on.
-See [Maps and tiles](maps.md).
+A tileset has its image inside. Click *Draw* above it to use all of these tools on it, which then stay inside the tile you
+draw on. See [Maps and tiles](maps.md).
 
 ## Saving
 
-Press ⌘S. A PNG stays a PNG until you add layers or frames. It is then saved as a `.sprite`, which also
-updates the PNG for the game. New sprites export a PNG by default. Turn that off in the *Details* panel.
+Press ⌘S. A `.sprite` has everything a game needs, so there is no other file. A PNG stays a PNG until you add layers or
+frames. It is then saved as a `.sprite`, which also updates the PNG, as your game may use it. Turn that on or off for any
+sprite with *Export PNG* in the *Details* panel.
 
 With several frames, the PNG is a sprite sheet with equal cells:
 
@@ -154,4 +155,4 @@ hero.sprite
 
 Frames count from 0, durations are in milliseconds, and layers are listed from bottom to top. Cels with the same
 picture are linked. `slices` has the `name`, `x`, `y`, `width` and `height` of each slice, and `reference` describes the
-reference image. Fields from newer versions are kept when the file is saved.
+reference image. `export` is only there if a PNG is saved next to the sprite. Fields from newer versions are kept when the file is saved.

@@ -293,14 +293,14 @@ fn reference(app: &App, editor: &Editor, look: &Look) -> Option<El> {
             unit: "",
         };
         let field = number(app, look, it, move |app, value| match part {
-            2 => change(app, "Scale reference image", |it| {
+            2 => change(app, "Scale Reference Image", |it| {
                 // It grows from its middle.
                 let was = it.area();
                 it.width = value;
                 let is = it.area();
                 it.at = [was.x + (was.w - is.w) / 2, was.y + (was.h - is.h) / 2];
             }),
-            _ => change(app, "Move reference image", |it| it.at[part] = value),
+            _ => change(app, "Move Reference Image", |it| it.at[part] = value),
         });
         let name = text(["X", "Y", "W"][part]).font(SMALL).color(look.muted);
         row().gap(5.0).items_center().child(name).child(field)
@@ -308,7 +308,7 @@ fn reference(app: &App, editor: &Editor, look: &Look) -> Option<El> {
     let opacity = f32::from(it.opacity) * 100.0 / 255.0;
     let opacity =
         slide(look, "reference-opacity", "Opacity", opacity.round(), [0.0, 100.0], |app, value| {
-            change(app, "Reference opacity", |it| {
+            change(app, "Reference Image Opacity", |it| {
                 it.opacity = (value * 255.0 / 100.0).round() as u8;
             });
         });
@@ -327,18 +327,20 @@ fn reference(app: &App, editor: &Editor, look: &Look) -> Option<El> {
         .child(button("reference-remove", "Remove", |app, _| {
             app.change_sprite(|editor, art| {
                 art.asking = None;
-                editor.document.edit("Remove reference image", |sprite| sprite.reference = None);
+                editor.document.edit("Remove Reference Image", |sprite| sprite.reference = None);
             });
         }));
     let words = "Drag on the canvas to move it. It isn't exported.";
+    let is_visible = it.is_visible;
     Some(
         col()
             .w_full()
             .gap(12.0)
             .child(row().w_full().justify_between().children((0..3).map(side)))
             .child(opacity)
-            .child(switch(look, "reference-shown", "Visible", it.is_visible, |app| {
-                change(app, "Reference visibility", |it| it.is_visible = !it.is_visible);
+            .child(switch(look, "reference-shown", "Visible", is_visible, move |app| {
+                let name = if is_visible { "Hide Reference Image" } else { "Show Reference Image" };
+                change(app, name, |it| it.is_visible = !is_visible);
             }))
             .child(more)
             .child(text(words).font(SMALL).color(look.muted).wrap()),
