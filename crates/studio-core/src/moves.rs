@@ -163,8 +163,8 @@ impl Project {
             let text = pack::text_of(&file.path, bytes.clone()).unwrap_or_default();
             let mut edits = edits_of(&text, &file.path, it, |path| paths.contains(path));
             // What a file has inside goes with it, whatever else has that name.
-            if let Some(about) = pack::about_of(&file.path) {
-                let pack = Pack::read(&bytes, about).unwrap_or_default();
+            if pack::is_pack(&file.path) {
+                let pack = Pack::read(&bytes).unwrap_or_default();
                 edits.retain(|it| pack.get(&it.old).is_none());
             }
             edits
@@ -322,7 +322,7 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pack::{self, Pack};
+    use crate::pack::Pack;
 
     const THERE: [&str; 8] = [
         "main.gs",
@@ -413,7 +413,7 @@ mod tests {
         let inside = vec![("tilesets/own.tiles".to_owned(), b"own".to_vec())];
         let packed = Pack { text: layers("../art/ground.tiles"), inside };
         fs::create_dir(folder.join("maps")).unwrap();
-        fs::write(folder.join("maps/town.map"), packed.write(pack::MAP).unwrap()).unwrap();
+        fs::write(folder.join("maps/town.map"), packed.write().unwrap()).unwrap();
         fs::write(folder.join("art/ground.tiles"), "{}").unwrap();
         let game = Project::open(&folder).unwrap();
         game.make_file("enemies/bat.gs", "").unwrap();
@@ -442,7 +442,7 @@ mod tests {
         let it = Move { from: "art/ground.tiles".to_owned(), to: "maps/ground.tiles".to_owned() };
         crate::write_edits(&folder, &game.edits_after(&it)).unwrap();
         let bytes = fs::read(folder.join("maps/town.map")).unwrap();
-        let packed = Pack::read(&bytes, pack::MAP).unwrap();
+        let packed = Pack::read(&bytes).unwrap();
         assert_eq!(packed.text, layers("ground.tiles"));
         assert_eq!(packed.get("tilesets/own.tiles"), Some(&b"own"[..]));
         let into = |from: &str, to: &str| Move { from: from.to_owned(), to: to.to_owned() };

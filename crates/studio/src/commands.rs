@@ -113,6 +113,8 @@ pub enum Command {
     SetUpTiles,
     /// Takes another picture for them.
     ReplaceTiles,
+    /// Edits the image that is seen in another app.
+    EditOutside,
     /// Begins to talk about something else.
     NewChat,
     /// Adds what is selected to the next message, or the file.
@@ -161,7 +163,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 63] = [
+    const OWN: [Command; 64] = [
         Play,
         Stop,
         Save,
@@ -183,6 +185,7 @@ impl Command {
         DrawTiles,
         SetUpTiles,
         ReplaceTiles,
+        EditOutside,
         Open,
         OpenPackage,
         ClearGames,
@@ -301,8 +304,8 @@ impl Command {
             NewSong => "New Song…",
             NewParticles => "New Particles…",
             NewFont => "New Font…",
-            FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | Docs | SearchDocs
-            | Welcome | GoToFiles => self.title(),
+            FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | Docs
+            | SearchDocs | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
             SplitRight | SplitDown | NextPage | LastPage | JoinPages => self.title(),
             Larger | Smaller | UsualSize => self.title(),
@@ -424,6 +427,7 @@ impl Command {
             DrawTiles => "Draw Tiles",
             SetUpTiles => "Set Up Tiles",
             ReplaceTiles => "Replace Tileset Image…",
+            EditOutside => "Edit Image in Another App",
             Sprite(act) => act.title(),
             Map(act) => act.title(),
             Text(act) => act.title(),
@@ -480,6 +484,7 @@ impl Command {
             MarkTiles | SetUpTiles => &icons::EDIT_TILES,
             DrawTiles => &icons::PENCIL,
             ReplaceTiles => &icons::PICTURE,
+            EditOutside => &icons::OPEN_OUTSIDE,
             Sprite(act) => act.icon(),
             Map(act) => act.icon(),
             Text(act) => act.icon(),
@@ -563,7 +568,8 @@ impl Command {
             // Its keys are in the list of what can be done to one.
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
-            | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | NewTiles | JoinPages => &[],
+            | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | NewTiles
+            | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
@@ -667,6 +673,7 @@ impl Command {
             DrawTiles => app.tiles().is_some_and(|it| it.drawing.is_some()),
             SetUpTiles => app.is_drawing_tiles() == Some(true),
             ReplaceTiles => app.is_drawing_tiles().is_some(),
+            EditOutside => app.can_edit_outside(),
             Stop => app.is_running(),
             Keep => app.live.as_ref().is_some_and(Live::has_unkept),
             Save => app.is_changed(),
@@ -743,6 +750,7 @@ impl Command {
             MarkTiles => app.mark_picture(),
             DrawTiles => app.draw_tiles(),
             SetUpTiles => app.set_up_tiles(),
+            EditOutside => app.edit_outside(tx),
             ReplaceTiles => app.ask_for_image("Choose an Image for the Tileset", tx, |app, it| {
                 app.replace_tiles(it);
             }),

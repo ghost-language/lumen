@@ -124,7 +124,8 @@ with `chmod +x`.
 
 *File → Open Package…* extracts the game in a `.lumen` file to a new folder and opens it, so that you can play
 and edit it. You can also double-click the file on a Mac, or drag it onto the window. A package contains
-the game's code and assets as they are, and so does every other build.
+the game's code and assets, and so does every other build. To keep them small, they don't contain the layers and reference
+images of sprites and tilesets, so those open with a single layer.
 
 ## Sharing a game
 

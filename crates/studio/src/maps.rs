@@ -224,7 +224,7 @@ impl Work for MapEditor {
         let named = map.named_sheets();
         let is_used = |it: &&Entry| !it.0.ends_with(TILES_ENDING) || named.contains(&it.0.as_str());
         let inside = self.inside.iter().filter(is_used).cloned().collect();
-        Pack { text: map.write(), inside }.write(pack::MAP)
+        Pack { text: map.write(), inside }.write()
     }
 
     fn upkeep(&self) -> &Upkeep {
@@ -569,9 +569,8 @@ impl App {
         first: &str,
         tile: [i32; 2],
     ) -> Result<(String, Option<Vec<u8>>), String> {
-        let own = |stem: &str, image: Image| {
-            let bytes = TilesFile::new(tile, image).bytes()?;
-            Ok((inner(&format!("{stem}.{TILES_ENDING}")), Some(bytes)))
+        let own = |stem: &str, file: TilesFile| {
+            Ok((inner(&format!("{stem}.{TILES_ENDING}")), Some(file.bytes()?)))
         };
         match tiles {
             Tiles::Own(name) => Ok((name.clone(), None)),
@@ -580,12 +579,13 @@ impl App {
             }
             Tiles::File(path) => {
                 let it = self.take_image(path)?;
-                own(it.stem(), it.image.clone())
+                own(it.stem(), it.tiles(tile, folder))
             }
-            Tiles::Image(it) => own(it.stem(), it.image.clone()),
+            Tiles::Image(it) => own(it.stem(), it.tiles(tile, folder)),
             Tiles::Blank => {
                 let [_, count] = self.art.new_tiles;
-                own(first, Image::new(tile[0] * count[0], tile[1] * count[1]))
+                let image = Image::new(tile[0] * count[0], tile[1] * count[1]);
+                own(first, TilesFile::new(tile, image))
             }
         }
     }
@@ -700,7 +700,13 @@ impl App {
         let place = editor.folder().join(&path);
         let bytes = pack::read(&place).map_err(|why| why.to_string()).and_then(|it| {
             // One of Lumen 1.1 has its picture beside it.
-            TilesFile::read(&it, place.parent().unwrap_or(&place))?.bytes()
+            let mut file = TilesFile::read(&it, place.parent().unwrap_or(&place))?;
+            // The image it was copied from is somewhere else, seen from here.
+            if let Some(source) = &mut file.set.source {
+                let from = path.rsplit_once('/').map_or("", |it| it.0);
+                source.file = studio_core::map::path_beside(from, &source.file);
+            }
+            file.bytes()
         });
         match bytes {
             Ok(bytes) => {
@@ -803,7 +809,7 @@ impl App {
     /// Writes a new map.
     fn put_map(&mut self, path: &str, map: &Map, inside: Vec<Entry>) -> Result<File, String> {
         let folder = self.project.as_ref().map(|it| it.folder.clone()).ok_or("no game is open")?;
-        let bytes = Pack { text: map.write(), inside }.write(pack::MAP)?;
+        let bytes = Pack { text: map.write(), inside }.write()?;
         write_file(&folder.join(path), &bytes)
             .map_err(|why| format!("can't write `{path}`: {why}"))?;
         self.catch_up();

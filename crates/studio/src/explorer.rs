@@ -664,6 +664,7 @@ impl App {
             shown.goes_to(&folder, file);
         }
         self.tabs.closed_moved(&it);
+        self.move_outside(&it);
         self.explorer.choice.moved(&it);
         let searched = &mut self.searching.folder;
         if let Some(now) = searched.as_deref().and_then(|path| it.of(path)) {

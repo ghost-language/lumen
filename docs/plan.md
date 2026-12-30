@@ -41,7 +41,8 @@ runs. These follow from that, and every feature is measured against them:
 
 1. The editor opens any folder with a `main.gs`. There is no import and no project file.
 2. It writes files that a game could have had without it: `.png`, `.wav`, `.json`, `.gs`. A
-   `.sprite`, `.tiles`, `.map` or `.particles` is JSON, or a ZIP of such files.
+   `.tiles`, `.map` or `.particles` is JSON, with images as base64, so that git can compare and merge what several people
+   do. A `.sprite` is a ZIP of such files, as almost all of it is pixels.
    Deleting the editor, or anything it keeps for itself, never breaks a game.
    **One file is one thing, with all that it needs.** What comes from elsewhere, such as a PNG, is copied into the file
    that uses it. What is Lumen's own, such as a `.tiles` or a `.sprite`, is inside of it or a file that several share, as
@@ -50,7 +51,8 @@ runs. These follow from that, and every feature is measured against them:
 3. It adds no scene tree, components or inspector that a game has to be written for.
    Lumen has callbacks, and a map or a sprite is a file that they load.
 4. A file that was changed elsewhere, in VS Code or Aseprite, shows up at once. Nobody has
-   to use all of its tools to use one.
+   to use all of its tools to use one. What is inside of a file goes to another app and back with *Edit Image in Another
+   App*, and a tileset tells when the image it was copied from has changed.
 5. One page has the keys, and the panels are about it. One that has nothing to say about it isn't
    there. The other files that are open are tabs over the page, or on pages beside it. What is used rarely is in the command palette and not on the screen.
 

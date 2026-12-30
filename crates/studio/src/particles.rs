@@ -110,7 +110,7 @@ impl Below {
         if above.iter().any(|it| real(it) == real(place)) {
             return Err("it leads back to the same file".to_owned());
         }
-        let Pack { text, inside } = Pack::read(&bytes_at(place)?, pack::PARTICLES)?;
+        let Pack { text, inside } = Pack::read(&bytes_at(place)?)?;
         let settings = lumen::particles::file::read(text.as_bytes())?;
         let above: Vec<&Path> = above.iter().copied().chain([place]).collect();
         let below = settings.sub_emitter.as_ref();
@@ -638,7 +638,7 @@ impl Work for ParticleEditor {
         let is_named =
             |it: &&Entry| [&settings.image, &settings.sub_emitter].contains(&&Some(it.0.clone()));
         let inside = self.inside.iter().filter(is_named).cloned().collect();
-        Pack { text, inside }.write(pack::PARTICLES)
+        Pack { text, inside }.write()
     }
 
     fn upkeep(&self) -> &Upkeep {

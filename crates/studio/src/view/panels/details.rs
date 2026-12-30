@@ -66,6 +66,9 @@ pub fn details(app: &App, look: &Look) -> El {
             if !editor.is_whole {
                 facts.push(("Image", set.picture.clone()));
             }
+            if let Some(source) = &set.source {
+                facts.push(("Copied from", source.file.clone()));
+            }
         }
         Content::Sprite(editor) => {
             let (sprite, area) = (editor.sprite(), editor.sprite().area());

@@ -9,7 +9,7 @@ use crate::color::Color;
 use crate::engine::Engine;
 use crate::image::Image;
 use crate::paint::{Area, Blend};
-use crate::resource::{self, Resource};
+use crate::resource::Resource;
 use crate::sprite::{self, Sprite};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Value, nearest};
@@ -133,7 +133,7 @@ impl Filed {
                 let loaded = if above.contains(&&*place) {
                     Err(ROUND.to_owned())
                 } else {
-                    let read = || resource.read_resource(name, resource::PARTICLES);
+                    let read = || resource.read_resource(name);
                     Loaded::open(engine, &place, &above, again && resource.has(name), read)
                 };
                 let wrong = |why| format!("its sub-emitter `{name}` can't be read: {why}");
@@ -151,7 +151,7 @@ pub fn reread(engine: &Engine, path: &Path) -> Result<bool, String> {
     let mut is_known = false;
     for loaded in known.iter().filter(|it| assets::is_same(&it.path, path)) {
         is_known = true;
-        let resource = Resource::open(&loaded.path, resource::PARTICLES)?;
+        let resource = Resource::open(&loaded.path)?;
         let filed = Rc::new(Filed::read(engine, &resource, &[], true)?);
         *loaded.now.borrow_mut() = filed;
     }
@@ -271,9 +271,7 @@ impl Particles {
         let is_file = call.count() > 0 && matches!(call.value(0)?, Value::String(_));
         let (name, (origin, system)) = if is_file {
             let path = assets::path(engine, call, 0)?;
-            let loaded = Loaded::open(engine, &path, &[], false, || {
-                Resource::open(&path, resource::PARTICLES)
-            });
+            let loaded = Loaded::open(engine, &path, &[], false, || Resource::open(&path));
             let loaded = loaded.map_err(|why| assets::failure(call, 0, &path, &why))?;
             (Some(call.string(0)?.to_owned()), Origin::of_file(loaded))
         } else if call.count() > 1 {

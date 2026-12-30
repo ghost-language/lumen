@@ -1,11 +1,10 @@
-//! Reads and writes the JSON of a map, a tileset and particles, which are archives as soon as they
-//! have something inside: a tileset its image, a map tilesets of its own, particles their image.
+//! Reads and writes the JSON of a map, a tileset and particles without what they have inside: a tileset its image, a map tilesets of its own, particles their image.
 
 use std::path::Path;
 
 use lumen::particles;
 use rune_json::Value;
-use studio_core::map::{Map, TILES_ENDING, TileSet, TilesFile};
+use studio_core::map::{MAP_ENDING, Map, TILES_ENDING, TileSet, TilesFile};
 use studio_core::pack::{self, Pack};
 use studio_core::sprite::{Image, Sprite, SpriteFile, png};
 use studio_core::write_file;
@@ -13,8 +12,10 @@ use studio_core::write_file;
 use crate::Tools;
 use crate::values::{list, text};
 
-fn about(path: &Path, name: &str) -> Result<&'static str, String> {
-    path.to_str().and_then(pack::about_of).ok_or_else(|| {
+/// How the file ends, which says what it is.
+fn ending<'a>(path: &'a Path, name: &str) -> Result<&'a str, String> {
+    let path = path.to_str().filter(|it| pack::is_pack(it));
+    path.and_then(|it| Some(it.rsplit_once('.')?.1)).ok_or_else(|| {
         format!("`{name}` isn't a `.map`, a `.tiles` or a `.particles`; other files are text")
     })
 }
@@ -23,10 +24,10 @@ fn about(path: &Path, name: &str) -> Result<&'static str, String> {
 pub fn read(tools: &Tools, given: &Value) -> Result<String, String> {
     let path = tools.file(given)?;
     let name = tools.named(&path);
-    let about = about(&path, &name)?;
+    ending(&path, &name)?;
     let wrong = |why: String| format!("can't read `{name}`: {why}");
     let bytes = pack::read(&path).map_err(|why| wrong(why.to_string()))?;
-    let Pack { text, inside } = Pack::read(&bytes, about).map_err(wrong)?;
+    let Pack { text, inside } = Pack::read(&bytes).map_err(wrong)?;
     let inside: Vec<String> = inside.iter().map(|it| format!("`{}`", it.0)).collect();
     Ok(match &inside[..] {
         [] => text,
@@ -49,13 +50,13 @@ fn image(place: &Path, name: &str) -> Result<Image, String> {
 pub fn write(tools: &Tools, given: &Value) -> Result<String, String> {
     let path = tools.file(given)?;
     let name = tools.named(&path);
-    let about = about(&path, &name)?;
+    let ending = ending(&path, &name)?;
     let wrong = |why: String| format!("can't write `{name}`: {why}");
     let before = path.exists().then(|| pack::read(&path)).transpose();
     let before = before.map_err(|why| wrong(why.to_string()))?;
     let is_new = before.is_none();
     let text = text(given, "text");
-    if is_new && text.is_none() && about != pack::TILESET {
+    if is_new && text.is_none() && ending != TILES_ENDING {
         return Err(format!("`{name}` is new, so it needs a `text`"));
     }
     let mut adds = Vec::new();
@@ -66,7 +67,7 @@ pub fn write(tools: &Tools, given: &Value) -> Result<String, String> {
     }
 
     let folder = path.parent().unwrap_or(Path::new("."));
-    let bytes = if about == pack::TILESET {
+    let bytes = if ending == TILES_ENDING {
         let mut file = match (&before, &adds[..]) {
             (Some(bytes), _) => TilesFile::read(bytes, folder).map_err(wrong)?,
             (None, [_]) => TilesFile::new([16, 16], Image::new(1, 1)),
@@ -90,14 +91,14 @@ pub fn write(tools: &Tools, given: &Value) -> Result<String, String> {
         file.bytes().map_err(wrong)?
     } else {
         let mut pack = match &before {
-            Some(bytes) => Pack::read(bytes, about).map_err(wrong)?,
+            Some(bytes) => Pack::read(bytes).map_err(wrong)?,
             None => Pack::default(),
         };
         if let Some(text) = text {
             text.clone_into(&mut pack.text);
         }
         for (place, name) in &adds {
-            let (own, bytes) = if about == pack::PARTICLES {
+            let (own, bytes) = if ending == particles::file::ENDING {
                 let stem = name.rsplit_once('.').map_or(&**name, |it| it.0);
                 (format!("{stem}.png"), png(&image(place, name)?)?)
             } else if name.ends_with(TILES_ENDING) {
@@ -111,12 +112,12 @@ pub fn write(tools: &Tools, given: &Value) -> Result<String, String> {
             pack::put(&mut pack.inside, &own, bytes);
         }
         // What can't be read is never written.
-        if about == pack::MAP {
+        if ending == MAP_ENDING {
             Map::read(&pack.text).map_err(wrong)?;
         } else {
             particles::file::read(pack.text.as_bytes()).map_err(wrong)?;
         }
-        pack.write(about).map_err(wrong)?
+        pack.write().map_err(wrong)?
     };
     std::fs::create_dir_all(folder).map_err(|why| wrong(why.to_string()))?;
     write_file(&path, &bytes).map_err(|why| wrong(why.to_string()))?;

@@ -1,7 +1,7 @@
 //! Makes maps and marks tiles in a window.
 
 use studio_core::map::{Collision, Content as Tiles, Map, MapTool, MapValue, TileSet, TilesFile};
-use studio_core::pack;
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::Area;
 
 use super::*;
@@ -135,12 +135,16 @@ fn open(window: &mut Runtime<App>, path: &str) {
 
 /// Both read these files, and neither crate knows the other.
 #[test]
-fn a_game_has_the_same_names_inside_files() {
-    use lumen::resource;
-    assert_eq!(
-        [pack::TILESET, pack::MAP, pack::PARTICLES],
-        [resource::TILESET, resource::MAP, resource::PARTICLES]
-    );
+fn a_game_reads_what_is_inside_as_the_editor_does() {
+    let inside = vec![("a.png".to_owned(), vec![137, 80, 0]), ("b.tiles".to_owned(), b"{}".into())];
+    let pack = Pack { text: "{ \"version\": 1 }".to_owned(), inside };
+    let folder = std::env::temp_dir().join(format!("lumen-both-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("town.map"), pack.write().unwrap()).unwrap();
+    let read = lumen::resource::Resource::open(&folder.join("town.map")).unwrap();
+    assert_eq!(&*read.read("a.png").unwrap(), pack.get("a.png").unwrap());
+    assert_eq!(read.read_resource("b.tiles").unwrap().about(), b"{}");
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
@@ -561,13 +565,12 @@ fn a_tileset_of_before_becomes_one_file() {
     let taken = |width| crate::sheets::Taken {
         name: "other.png".to_owned(),
         image: studio_core::sprite::Image::new(width, 16),
+        source: None,
     };
     window.update(|app, _| app.replace_tiles(taken(32)));
     settle(&mut window);
     assert_eq!(window.state.tiles().unwrap().grid(), [2, 1]);
-    press(&mut window, "mode Draw");
     type_key(&mut window, Key::Command('z'));
-    press(&mut window, "mode Set Up");
     assert_eq!(window.state.tiles().unwrap().grid(), [4, 2]);
 }
 

@@ -87,6 +87,20 @@ opacity. It is saved in the `.sprite`, and never exported.
 A tileset has its image inside. Click *Draw* above it to use all of these tools on it, which then stay inside the tile you
 draw on. See [Maps and tiles](maps.md).
 
+## Edit in another app
+
+*File → Edit Image in Another App* opens what you see in the image editor of your choice, such as Aseprite or Photoshop. Save it
+there, and it's updated in Lumen Studio, as one step that you can undo. Keep Lumen Studio open meanwhile, as it doesn't look for
+older changes when it starts. It works for:
+
+- **A PNG of the game**, which opens as it is.
+- **A sprite or a tileset.** The other app gets the current layer in the current frame as a PNG. It has to stay the same size,
+  unless there is only one layer and one frame.
+- **Particles** with an image inside.
+
+Images open in your system's default app for PNG files. To use another one, choose *Image editor* under *Settings →
+General*.
+
 ## Saving
 
 Press ⌘S. A `.sprite` has everything a game needs, so there is no other file. A PNG stays a PNG until you add layers or
@@ -123,6 +137,9 @@ hero.sprite
   cels/2.png
   editor/reference.png  the reference image, if there is one
 ```
+
+If a sprite has only one layer and one frame, its pixels are in `sheet.png` alone. Images with up to 256 colors are saved
+with a palette, which makes them small and loses nothing. A sprite without its `cels` still opens, as one layer.
 
 ```json
 {

@@ -4,16 +4,19 @@
 //! each cel, and `sheet.png`, which has every frame as a game shows them. So whoever wants to get
 //! at a sprite without this editor needs nothing but an unzipper.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use rune_codecs::DecodeLimits;
-use rune_codecs::png::{decode_rgba8, encode_rgba8};
+use rune_codecs::png::{
+    BitDepth, ColorType, EncodeOptions, FilterStrategy, decode_rgba8, encode_raw, encode_rgba8,
+};
+use rune_codecs::{CodecError, DecodeLimits};
 use rune_json::{Value, parse_owned};
 
 use super::blend::Blend;
 use super::image::{Area, Image, Rgba};
 use super::model::{Animation, Cel, Frame, Id, Layer, MOST_SIDE, Sprite, USUAL_TIME, Way};
+use super::palette::colors_of;
 use super::slices::{Reference, Slice};
 use crate::zip;
 
@@ -92,10 +95,57 @@ pub fn color(text: &str) -> Option<Rgba> {
     }
 }
 
-/// A picture as a PNG.
+/// A picture as a PNG. One with few colors, as pixel art is, has a list of them and numbers in it,
+/// which is much smaller.
 pub fn png(image: &Image) -> Result<Vec<u8>, String> {
-    encode_rgba8(image.width() as u32, image.height() as u32, &image.bytes())
-        .map_err(|why| format!("can't write an image: {why}"))
+    let (wide, tall) = (image.width() as u32, image.height() as u32);
+    let bytes = image.bytes();
+    let written = match palette(&bytes) {
+        Some(colors) => indexed(wide, tall, &bytes, &colors),
+        None => encode_rgba8(wide, tall, &bytes),
+    };
+    written.map_err(|why| format!("can't write an image: {why}"))
+}
+
+/// The colors of a picture, if a list of them can have all. Those that aren't solid come first,
+/// as only they say how much of them is seen.
+fn palette(bytes: &[u8]) -> Option<Vec<Rgba>> {
+    let mut colors = BTreeSet::new();
+    let mut last = None;
+    for &[r, g, b, a] in bytes.as_chunks().0 {
+        let it = [a, r, g, b];
+        if last.replace(it) != Some(it) && colors.insert(it) && colors.len() > 256 {
+            return None;
+        }
+    }
+    let colors = colors.into_iter().map(|[a, r, g, b]| [r, g, b, a]);
+    Some(colors.collect()).filter(|it: &Vec<Rgba>| !it.is_empty())
+}
+
+fn indexed(wide: u32, tall: u32, bytes: &[u8], colors: &[Rgba]) -> Result<Vec<u8>, CodecError> {
+    let (depth, bits) = match colors.len() {
+        ..=2 => (BitDepth::One, 1),
+        3..=4 => (BitDepth::Two, 2),
+        5..=16 => (BitDepth::Four, 4),
+        _ => (BitDepth::Eight, 8),
+    };
+    let numbers: HashMap<&Rgba, u8> =
+        colors.iter().enumerate().map(|(at, it)| (it, at as u8)).collect();
+    // Each row begins in a byte of its own.
+    let row = |row: &[u8]| {
+        let mut out = vec![0_u8; (wide as usize * bits).div_ceil(8)];
+        for (x, it) in row.as_chunks::<4>().0.iter().enumerate() {
+            out[x * bits / 8] |= numbers[it] << (8 - bits - x * bits % 8);
+        }
+        out
+    };
+    let rows: Vec<u8> = bytes.chunks_exact(wide as usize * 4).flat_map(row).collect();
+    let solid: Vec<[u8; 3]> = colors.iter().map(|[r, g, b, _]| [*r, *g, *b]).collect();
+    let seen: Vec<u8> = colors.iter().map(|it| it[3]).take_while(|it| *it < 255).collect();
+    let seen = Some(&seen[..]).filter(|it| !it.is_empty());
+    let options =
+        EncodeOptions { compression: 9, filter: FilterStrategy::None, ..EncodeOptions::default() };
+    encode_raw(wide, tall, ColorType::Indexed, depth, &rows, Some(&solid), seen, &options)
 }
 
 /// The picture that a PNG shows.
@@ -134,17 +184,25 @@ impl SpriteFile {
     pub fn files(&self) -> Result<Vec<zip::Entry>, String> {
         let sprite = &self.sprite;
         // Cels that several frames show are one picture, and those that are clear are none.
-        let mut pictures: BTreeMap<Id, (usize, [i32; 2])> = BTreeMap::new();
+        let mut pictures: BTreeMap<Id, (String, [i32; 2])> = BTreeMap::new();
+        let sheet = sprite.sheet();
         let mut files = Vec::new();
         for (id, cel) in &sprite.cels {
             let bounds = cel.bounds();
             if bounds.is_empty() {
                 continue;
             }
-            let number = pictures.len() + 1;
+            // The only one there is looks like the whole, and isn't in the file twice.
+            let all = sprite.area();
+            let is_all = |it: &Cel| it.image.part(all.moved([-it.at[0], -it.at[1]])) == sheet;
+            if sprite.frames.len() == 1 && bounds.and(all) == bounds && is_all(cel) {
+                pictures.insert(*id, (SHEET.to_owned(), [0, 0]));
+                continue;
+            }
+            let name = format!("{CELS}{}.png", files.len() + 1);
             let image = cel.image.part(bounds.moved([-cel.at[0], -cel.at[1]]));
-            files.push((format!("{CELS}{number}.png"), png(&image)?));
-            pictures.insert(*id, (number, [bounds.x, bounds.y]));
+            files.push((name.clone(), png(&image)?));
+            pictures.insert(*id, (name, [bounds.x, bounds.y]));
         }
         let frames = sprite.frames.iter().map(|it| Value::from(vec![entry("duration", it.time)]));
         let animations = sprite.animations.iter().map(|it| {
@@ -199,22 +257,37 @@ impl SpriteFile {
         let about = Value::from(about).to_string_pretty();
         let about = about.map_err(|why| format!("can't write what is in the sprite: {why}"))?;
         let mut all =
-            vec![(ABOUT.to_owned(), about.into_bytes()), (SHEET.to_owned(), png(&sprite.sheet())?)];
+            vec![(ABOUT.to_owned(), about.into_bytes()), (SHEET.to_owned(), png(&sheet)?)];
         all.append(&mut files);
         all.extend(self.rest.files.iter().cloned());
         Ok(all)
     }
 
-    fn layer(&self, layer: &Layer, pictures: &BTreeMap<Id, (usize, [i32; 2])>) -> Value {
+    /// The same for a file that has this as its picture. That is only the sheet if there is one
+    /// layer, as a new sprite has it, and nobody chose the colors.
+    pub fn picture_files(&self) -> Result<Vec<zip::Entry>, String> {
+        let mut files = self.files()?;
+        let sprite = &self.sprite;
+        let (own, usual) = (&sprite.layers[0], &Sprite::new(1, 1).layers[0]);
+        let is_usual = sprite.is_plain()
+            && own.name == usual.name
+            && [own.is_locked, own.is_linked] == [usual.is_locked, usual.is_linked]
+            && !files.iter().any(|it| it.0.starts_with(CELS));
+        let is_known = self.rest.fields.is_empty() && self.rest.layers.is_empty();
+        let colors = &sprite.palette;
+        let has_own_colors = !colors.is_empty() && *colors != colors_of(sprite);
+        if is_usual && is_known && self.exports.is_none() && !has_own_colors {
+            files.retain(|it| it.0 != ABOUT);
+        }
+        Ok(files)
+    }
+
+    fn layer(&self, layer: &Layer, pictures: &BTreeMap<Id, (String, [i32; 2])>) -> Value {
         let cels = layer.cels.iter().enumerate().filter_map(|(frame, id)| {
             let id = (*id)?;
-            let (number, [x, y]) = pictures.get(&id)?;
-            let mut cel = vec![
-                entry("frame", frame),
-                entry("x", *x),
-                entry("y", *y),
-                entry("image", format!("{CELS}{number}.png")),
-            ];
+            let (image, [x, y]) = pictures.get(&id)?;
+            let mut cel =
+                vec![entry("frame", frame), entry("x", *x), entry("y", *y), entry("image", image)];
             let opacity = self.sprite.cels[&id].opacity;
             if opacity < 255 {
                 cel.push(entry("opacity", opacity));
@@ -289,7 +362,16 @@ impl SpriteFile {
         sprite.slices = list(&about, "slices").iter().filter_map(|it| slice(it, &sprite)).collect();
         sprite.reference = reference(&about, &files)?;
         let mut rest = Rest::default();
-        read_layers(&mut sprite, &about, &files, &mut rest)?;
+        // A game that was built comes without its layers. Then there is one, with all that is seen.
+        let has_layers = files.iter().any(|it| it.0.starts_with(CELS));
+        let sheet = files.iter().find(|it| it.0 == SHEET).filter(|_| !has_layers);
+        match sheet.filter(|_| names_cels(&about)) {
+            Some(sheet) => {
+                let image = from_png(&sheet.1).map_err(|why| format!("`{SHEET}` in it {why}"))?;
+                sprite.take_sheet(&image);
+            }
+            None => read_layers(&mut sprite, &about, &files, &mut rest)?,
+        }
         let is_known = |it: &zip::Entry| {
             [SHEET, REFERENCE].contains(&&*it.0)
                 || (it.0.starts_with(CELS) && it.0.ends_with(".png"))
@@ -352,6 +434,13 @@ fn reference(about: &Value, files: &[zip::Entry]) -> Result<Option<Reference>, S
         opacity: byte(it, "opacity"),
         is_visible: it.get("visible").and_then(Value::as_bool).unwrap_or(true),
     }))
+}
+
+/// Whether a sprite has more than the picture of it as a whole.
+fn names_cels(about: &Value) -> bool {
+    let cels = list(about, "layers").iter().flat_map(|it| list(it, "cels"));
+    let mut names = cels.filter_map(|it| it.get("image")?.as_str());
+    names.any(|it| it.starts_with(CELS))
 }
 
 fn read_layers(
@@ -526,6 +615,55 @@ mod tests {
         let file = changed("\"type\": \"layer\",", "\"type\": \"layer\", \"z\": 4,").unwrap();
         let files = zip::read(&file.write().unwrap()).unwrap();
         assert!(std::str::from_utf8(&files[0].1).unwrap().contains("\"z\": 4"));
+    }
+
+    #[test]
+    fn a_picture_is_the_same_after_writing_it() {
+        for count in [1, 2, 3, 16, 17, 256, 257, 400] {
+            // Some are clear in part, and the rows don't end with a byte.
+            let color = |at: i32| [at as u8, (at / 256) as u8, 7, (at * 90).min(255) as u8];
+            let image = Image::from_fn(21, 23, |[x, y]| color((y * 21 + x) % count));
+            assert_eq!(from_png(&png(&image).unwrap()).unwrap(), image, "{count} colors");
+        }
+        let flat = Image::from_fn(64, 64, |[x, y]| if x > y { RED } else { [0; 4] });
+        assert!(png(&flat).unwrap().len() < 300);
+    }
+
+    #[test]
+    fn what_is_drawn_on_one_layer_is_in_it_once() {
+        let mut image = Image::new(6, 5);
+        image.set([2, 3], RED);
+        let file = SpriteFile::new(Sprite::from_image(image.clone()));
+        let names = |it: &SpriteFile| -> Vec<String> {
+            it.files().unwrap().into_iter().map(|it| it.0).collect()
+        };
+        assert_eq!(names(&file), [ABOUT, SHEET]);
+        let count = |it: &SpriteFile| it.picture_files().unwrap().len();
+        assert_eq!(count(&file), 1, "the sheet says all of it");
+        let mut other = file.clone();
+        other.sprite.palette = vec![[9; 4]];
+        assert_eq!(count(&other), 2);
+        let mut other = file.clone();
+        other.sprite.layers[0].name = "Grass".to_owned();
+        assert_eq!(count(&other), 2);
+        let mut again = SpriteFile::read(&file.write().unwrap()).unwrap();
+        assert_eq!(seen(&again.sprite), seen(&file.sprite));
+        // What is beside the canvas would be lost.
+        again.sprite.put(0, 0, Cel { at: [3, 0], image: image.clone(), opacity: 255 });
+        again.sprite.put(0, 0, Cel { at: [5, 0], image, opacity: 255 });
+        assert_eq!(names(&again), [ABOUT, SHEET, "cels/1.png"]);
+    }
+
+    #[test]
+    fn a_sprite_without_its_layers_shows_the_same() {
+        let whole = hero();
+        let mut files = whole.files().unwrap();
+        files.retain(|it| !it.0.contains('/'));
+        let less = SpriteFile::of(files).unwrap();
+        assert_eq!((less.sprite.layers.len(), less.sprite.frames.len()), (1, 3));
+        assert_eq!(less.sprite.sheet(), whole.sprite.sheet());
+        assert_eq!(less.sprite.animations, whole.sprite.animations);
+        assert_eq!(less.sprite.reference, None);
     }
 
     #[test]

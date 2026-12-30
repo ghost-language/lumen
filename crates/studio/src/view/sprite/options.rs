@@ -532,7 +532,7 @@ fn more_menu(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
             menu = menu.item(act_item(app, *act));
         }
         if group.contains(&Act::Split) {
-            let of_tiles = [Command::MarkTiles, Command::ReplaceTiles];
+            let of_tiles = [Command::MarkTiles, Command::ReplaceTiles, Command::EditOutside];
             let can = of_tiles.into_iter().filter(|it| it.can(app));
             menu = can.fold(menu, |menu, it| menu.item(it.item(app)));
         }

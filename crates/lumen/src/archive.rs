@@ -2,7 +2,7 @@
 //! its end.
 
 use crate::players::System;
-use crate::{assets, mach};
+use crate::{assets, mach, resource};
 use rune_deflate::{compress_raw, crc32, decompress_raw_limit};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -505,7 +505,9 @@ pub fn pack(folder: &Path, target: &Path, hear: Hear) -> Result<Vec<u8>, String>
         }
         let bytes = std::fs::read(&path)
             .map_err(|why| format!("can't read `{}`: {}", path.display(), assets::reason(&why)))?;
-        zip.add(&name, &bytes).ok_or_else(too_large)?;
+        // The layers of drawings and pictures to draw from are nobody's business.
+        let less = resource::for_players(&name, &bytes);
+        zip.add(&name, less.as_ref().unwrap_or(&bytes)).ok_or_else(too_large)?;
         done += bytes.len() as u64;
     }
     zip.end().ok_or_else(too_large)

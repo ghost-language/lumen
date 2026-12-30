@@ -27,9 +27,34 @@ pub fn path_in(folder: &str, path: &str) -> Option<String> {
     Some(all.join("/"))
 }
 
+/// What a path is from here if another folder has written it down, and that is `folder` from here.
+pub fn path_beside(folder: &str, path: &str) -> String {
+    let mut all: Vec<&str> = folder.split('/').filter(|it| !it.is_empty()).collect();
+    for part in path.split('/') {
+        match all.last() {
+            Some(&last) if part == ".." && last != ".." => _ = all.pop(),
+            _ => all.push(part),
+        }
+    }
+    all.join("/")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_is_told_from_elsewhere() {
+        let all = [
+            ("", "a.png", "a.png"),
+            ("../tiles", "../art/a.png", "../art/a.png"),
+            ("..", "../a.png", "../../a.png"),
+            ("tiles", "a.png", "tiles/a.png"),
+        ];
+        for (folder, path, here) in all {
+            assert_eq!(path_beside(folder, path), here);
+        }
+    }
 
     #[test]
     fn says_where_a_file_is_and_finds_it_again() {

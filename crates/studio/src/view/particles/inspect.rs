@@ -10,6 +10,7 @@ use rune_kit::{Menu, MenuItem, NumberField, NumberFieldState, ScrollBar, ScrubPh
 use studio_core::sprite::ENDING;
 
 use crate::app::App;
+use crate::commands::Command;
 use crate::icons;
 use crate::particles::{PLAYBACKS, ParticleEditor, Shows};
 use crate::parts::{line, sentence};
@@ -135,7 +136,7 @@ struct List<'a> {
     look: &'a Look,
     layer: &'a mut Vec<El>,
     /// What else the next one has, under everything.
-    more: Option<MenuItem>,
+    more: Vec<MenuItem>,
 }
 
 impl List<'_> {
@@ -178,8 +179,9 @@ impl List<'_> {
                 app.change_particles(&set);
             }));
         }
-        if let Some(more) = self.more.take() {
-            menu = menu.separator().item(more);
+        let more = std::mem::take(&mut self.more);
+        if !more.is_empty() {
+            menu = more.into_iter().fold(menu.separator(), |menu, it| menu.item(it));
         }
         menu.build(&self.look.kit, self.layer)
     }
@@ -214,7 +216,7 @@ pub fn inspector(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Ve
 
 fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let settings = editor.settings();
-    let mut list = List { app, look, layer, more: None };
+    let mut list = List { app, look, layer, more: Vec::new() };
     let image = settings.image.as_deref();
     let name_of = |path: &str| path.rsplit_once('/').map_or(path, |it| it.1).to_owned();
     let now = image.map_or_else(|| "None".to_owned(), name_of);
@@ -249,7 +251,10 @@ fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<E
             }
         });
     });
-    list.more = Some(import);
+    list.more = vec![import];
+    if Command::EditOutside.can(app) {
+        list.more.push(Command::EditOutside.item(app));
+    }
     let mut part = section(look, "Appearance", true).child(named(
         look,
         "Image",
@@ -411,7 +416,7 @@ fn sub_emitter(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<
         (path, is_it, set(Some(named)))
     });
     let wide = if chosen.is_some() { ROOM - GAP - 24.0 } else { ROOM };
-    let mut list = List { app, look, layer, more: None };
+    let mut list = List { app, look, layer, more: Vec::new() };
     let list = list.build_wide(KEY, "Sub-emitter", now, wide, std::iter::once(none).chain(others));
     let open = chosen.map(|_| {
         look.icon_button("open-below", &icons::PENCIL, "Edit Sub-Emitter", |app, _| {

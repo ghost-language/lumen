@@ -5,9 +5,12 @@ use std::collections::HashMap;
 use super::adjust::{light, to_hsv};
 use super::format::{color, hex};
 use super::image::{Image, Rgba};
+use super::model::Sprite;
 
 /// How many colours one can have.
 pub const MOST_COLORS: usize = 1024;
+/// A picture with more colours than this was not drawn with a palette.
+const MOST_DRAWN: usize = 256;
 
 /// Those that come with the editor, each with who made it.
 pub const PRESETS: [(&str, &str, &str); 7] = [
@@ -141,6 +144,16 @@ pub fn read(text: &str) -> Result<Vec<Rgba>, String> {
 /// A list as a `.hex` file.
 pub fn write(colors: &[Rgba]) -> String {
     colors.iter().map(|it| hex(*it).trim_start_matches('#').to_owned() + "\n").collect()
+}
+
+/// The palette for a sprite that has none: the colors that are in it.
+pub fn colors_of(sprite: &Sprite) -> Vec<Rgba> {
+    let colors = of_image(&sprite.flatten(0, sprite.area()));
+    let first = preset(0);
+    // What was only begun to be drawn with a palette keeps all of it.
+    let is_begun = colors.iter().all(|it| first.contains(it));
+    let is_drawn = (1..=MOST_DRAWN).contains(&colors.len()) && !is_begun;
+    if is_drawn { colors } else { first }
 }
 
 #[cfg(test)]

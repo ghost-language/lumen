@@ -13,7 +13,7 @@ use crate::engine::Engine;
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
 use crate::quick::{QuickMap, QuickSet};
-use crate::resource::{self, Resource};
+use crate::resource::Resource;
 use crate::{assets, picture, sprite};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Kept, Value, nearest};
@@ -226,7 +226,7 @@ fn values(from: Option<&Json>) -> Value {
 impl Map {
     /// Reads a map. `changed` is the file that is another one now than when it was read before.
     fn read(engine: &Engine, path: &Path, changed: Option<&Path>) -> Result<Map, String> {
-        let resource = Resource::open(path, resource::MAP)?;
+        let resource = Resource::open(path)?;
         let from = about(&resource)?;
         let size = [side(&from, "width")?, side(&from, "height")?];
         let mut map = Map {
@@ -284,7 +284,7 @@ impl Map {
             return Ok(at);
         }
         let wrong = |why: String| format!("`{name}`, which it uses, can't be read: {why}");
-        let resource = within.read_resource(name, resource::TILESET);
+        let resource = within.read_resource(name);
         let sheet = resource.and_then(|it| Sheet::read(engine, &it, changed));
         self.sheets.push(sheet.map_err(wrong)?);
         Ok(self.sheets.len() - 1)

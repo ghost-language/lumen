@@ -13,6 +13,9 @@ Press ⇧⌘M to create a map, and choose its tileset:
 A tileset that isn't a file of its own is inside the map. To use it in other maps too, choose *Share Tileset with Other
 Maps* in the menu of the map, which saves it as a `.tiles` file. *Copy Tileset into Map* is the way back.
 
+A tileset remembers which image of the game it was copied from. When that image changes, for example because you
+edited it in another app, the tileset says so when you open it, and *Update Image* copies it again.
+
 *New Tileset…* in the command palette (⌘K) creates a `.tiles` file, blank or from an image. To use a map made with Tiled,
 open it and click *Convert to Lumen Map*. The original file isn't changed. On Windows and Linux, use Ctrl instead of ⌘.
 
@@ -29,7 +32,8 @@ and the properties of its tiles. *Draw* is the sprite editor, with layers and ex
 - **Snap to Tiles** makes selections and moves snap to whole tiles.
 
 Open maps show your changes before you save. To use another image, choose *Replace Tileset Image…* in the command palette.
-What you set up stays with the tiles in the same places.
+What you set up stays with the tiles in the same places. To draw in another app, see
+[Edit in another app](sprites.md#edit-in-another-app).
 
 ## Set up tiles
 
@@ -138,35 +142,14 @@ Save the map or its tileset while the game runs to update it there. See the refe
 
 ## The file formats
 
-A `.tiles` is a ZIP file. It has the image like a [`.sprite`](sprites.md#the-sprite-format), and what is known of its tiles:
-
-```
-island.tiles
-  tileset.json     the properties of the tiles
-  sheet.png        the image, flattened
-  sprite.json      its layers and palette
-  cels/1.png       the pixels of one layer
-```
-
-A `.map` with a tileset inside is a ZIP file too:
-
-```
-island.map
-  map.json              the layers and objects
-  tilesets/island.tiles
-```
-
-A map without one is only the JSON. A name in a file is looked for inside the file first, and then next to it. So a map can
-use the tileset inside it, one next to it, or both, and tilesets from before Lumen 1.2 still work: those are only the JSON,
-with the name of an image next to them. When you save one in Lumen Studio, it takes the image in, and you can delete the
-other file if nothing else uses it.
-
-This is a `tileset.json`:
+A `.map`, a `.tiles` and a `.particles` are JSON, with everything they need inside. What other files would hold is under
+`files`, at the end:
 
 ```json
 {
   "version": 1,
   "image": "sheet.png",
+  "source": { "file": "island.png", "checksum": "8c1f03de" },
   "tileWidth": 16,
   "tileHeight": 16,
   "solid": [5, 8, 42],
@@ -176,17 +159,36 @@ This is a `tileset.json`:
   "animations": [{ "tile": 5, "frames": [5, 6, 7, 6], "duration": 260 }],
   "autoTiles": [{ "name": "Path", "color": "#c79a62", "tiles": { "12": "e se s" } }],
   "depth": { "32": 16, "42": 0 },
-  "values": { "46": { "says": "Welcome" } }
+  "values": { "46": { "says": "Welcome" } },
+  "files": {
+    "sheet.png": "iVBORw0KGgoAAAANSUhEUg…"
+  }
 }
 ```
+
+That is a `.tiles`. An image is one line of base64, and a tileset with layers also has a `sprite.json` and its `cels`, as a
+[`.sprite`](sprites.md#the-sprite-format) does. In a `.map`, the tilesets inside are under `files` too, as the same JSON.
+
+A name in a file is looked for inside the file first, and then next to it. So a map can use the tileset inside it, one next
+to it, or both, and tilesets from before Lumen 1.2 still work: those have no `files`, and the name of an image next to them.
+When you save one in Lumen Studio, it takes the image in, and you can delete the other file if nothing else uses it.
 
 Tiles count from 0, left to right and top to bottom. A solid tile without a shape blocks as a whole, and a shape is
 a list of corners in pixels. An auto tile lists the sides and corners on which each tile connects. Its optional fields are
 `probability`, `connectsTo`, `generated` (the tiles that Lumen Studio created) and `thumbnail`. `depth` is how many pixels the base of a tile is below its bottom edge, and can be negative. `margin` and
 `spacing` are there if the image has space around or between its tiles.
 
-In a `map.json`, each layer has a `name`, a `type` of `tiles` or `objects`, `visible`, `locked` and `opacity`. A tile layer names its
+`source` is the image of the game that was copied, with a CRC-32 of that file. It is there only for Lumen Studio.
+
+In a `.map`, each layer has a `name`, a `type` of `tiles` or `objects`, `visible`, `locked` and `opacity`. A tile layer names its
 `tileset`, has a `collision` of `tileset`, `all`, `none` or `walkable`, and has one string for each row, with a number for each tile and `.` for empty cells. An object layer
 has a list of objects, with `points` relative to the object for a polygon. `tint` and `parallax` are left out when they have
 their default values, and a link is `{ "object": "gate" }`. `brushes` has the saved brushes with their `tileset` and `rows`. Fields from newer
 versions are kept when a file is saved.
+
+### Work together with git
+
+As these files are text, git can compare and merge them. If two people change different layers of a map, or one draws and
+the other sets up collisions, both changes are usually kept. An image is a single line, so if two people draw on the same
+image, git reports a conflict. Open the file as text, keep one of the two lines, and remove the markers. Lumen Studio
+doesn't open a file with conflicts in it, and says why.

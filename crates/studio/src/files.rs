@@ -172,15 +172,13 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
         }
         Kind::Code | Kind::Data | Kind::Other => {
             if file.is_map() {
-                let Pack { text, inside } =
-                    Pack::read(&bytes(MOST_PICTURE)?, pack::MAP).map_err(why)?;
+                let Pack { text, inside } = Pack::read(&bytes(MOST_PICTURE)?).map_err(why)?;
                 let map = Map::read(&text).map_err(why)?;
                 let editor = MapEditor::new(map, inside, path.to_owned());
                 return Ok(Content::Map(Box::new(editor)));
             }
             if file.is_particles() {
-                let Pack { text, inside } =
-                    Pack::read(&bytes(MOST_PICTURE)?, pack::PARTICLES).map_err(why)?;
+                let Pack { text, inside } = Pack::read(&bytes(MOST_PICTURE)?).map_err(why)?;
                 let settings = lumen::particles::file::read(text.as_bytes()).map_err(why)?;
                 let editor = ParticleEditor::new(settings, inside, path.to_owned());
                 return Ok(Content::Particles(Box::new(editor)));

@@ -30,8 +30,8 @@ pub use model::{
 pub use object::{MOST_POINTS, MapObject, MapValue};
 pub use paint::CELLS;
 pub use patch::{Sides, fit};
-pub use paths::{path_from, path_in};
+pub use paths::{path_beside, path_from, path_in};
 pub use set::TileDocument;
 pub use shape::{Blocker, MOST_CORNERS, Ready, TileShape};
 pub use tiled::{from_tiled, is_tiled, name_of};
-pub use tiles::{Flag, Moving, TILES_ENDING, Terrain, TileSet};
+pub use tiles::{Flag, Moving, Source, TILES_ENDING, Terrain, TileSet, checksum};

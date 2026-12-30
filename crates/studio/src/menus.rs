@@ -84,7 +84,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     file.extend([Gap, act(New), act(Open), act(OpenPackage), More("Open Recent", games)]);
     file.extend([Gap, act(Save), act(SaveAll), Gap]);
     file.extend(acts(&[FileAct::Rename, FileAct::Duplicate, FileAct::Trash].map(Command::File)));
-    file.extend([Gap, act(Command::File(FileAct::Reveal)), act(OpenOutside)]);
+    file.extend([Gap, act(Command::File(FileAct::Reveal)), act(OpenOutside), act(EditOutside)]);
     file.extend(acts(&[FileAct::CopyWholePath, FileAct::CopyPath].map(Command::File)));
     file.extend([Gap, act(CloseFile), act(OpenClosed)]);
     let mut edit = vec![Gap];

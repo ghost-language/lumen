@@ -31,6 +31,7 @@ mod map_act;
 mod maps;
 mod menus;
 mod new_tab;
+mod outside;
 mod pages;
 mod particle_act;
 mod particles;

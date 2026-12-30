@@ -1,16 +1,17 @@
 //! What is known of the tiles in a picture, as it is open, and what a press on one of them says.
 
-use std::path::PathBuf;
-use std::time::Instant;
+use std::path::{Path, PathBuf};
+use std::time::{Instant, SystemTime};
 
 use rune::{Icon, Pixels};
 use studio_core::map::{
-    CELLS, Cell, Map, Sheet, Sides, TileDocument, TileShape, TilesFile, draw, fit,
+    CELLS, Cell, Map, Sheet, Sides, Source, TileDocument, TileShape, TilesFile, checksum, draw, fit,
 };
+use studio_core::sprite::palette::colors_of;
 use studio_core::sprite::{Area, Image, Sprite, SpriteFile, line};
 
 use crate::app::App;
-use crate::art::{Art, Editor, colors_of};
+use crate::art::{Art, Editor};
 use crate::camera::Camera;
 use crate::files::Content;
 use crate::icons;
@@ -70,6 +71,10 @@ impl Painter {
 
 /// The step that makes tiles, in what is known of them and in the picture.
 pub const MADE: &str = "Auto Tiles";
+/// The step that takes another picture.
+const REPLACED: &str = "Replace Image";
+/// The step that takes back what another app has done to the picture.
+pub const OUTSIDE: &str = "Edit in Another App";
 
 /// How many places there are to try a terrain, across and down.
 pub const TRIAL: [i32; 2] = [13, 9];
@@ -150,6 +155,8 @@ pub struct TilesEditor {
     pub is_drawing: bool,
     /// Whether the picture is in the file already. It is beside it in files of Lumen 1.1.
     pub is_whole: bool,
+    /// The image it was copied from as it was looked at last, and whether that is another one.
+    source: Option<(Source, Option<SystemTime>, bool)>,
     /// How far the drawing was when it was looked at last.
     followed: Option<u64>,
     /// The folder it is in, from which an older file has its picture.
@@ -212,6 +219,7 @@ impl TilesEditor {
             drawing: None,
             is_drawing: false,
             is_whole: file.is_whole,
+            source: None,
             followed: None,
             folder,
             picture: Err(String::new()),
@@ -256,10 +264,14 @@ impl TilesEditor {
     }
 
     /// Takes the picture in the place of the one that there is, as one step.
-    pub fn replace_picture(&mut self, image: Image) {
+    pub fn replace_picture(&mut self, image: Image, source: Option<Source>) {
         match &mut self.drawing {
             Some(it) => {
-                it.document.edit("Replace Image", |sprite| sprite.replace(image));
+                if it.document.edit(REPLACED, |sprite| sprite.replace(image)) {
+                    self.document.mark(REPLACED, |set| set.source = source);
+                } else {
+                    self.document.edit(REPLACED, |set| set.source = source);
+                }
                 it.refresh(&Art::default());
             }
             None => {
@@ -267,9 +279,24 @@ impl TilesEditor {
                 if let Some(it) = &mut self.drawing {
                     it.document.set_unsaved();
                 }
+                self.document.edit(REPLACED, |set| set.source = source);
             }
         }
         self.follow();
+    }
+
+    /// Whether a file is another one than when the picture was copied from it. It is only read
+    /// if it has changed since it was looked at last.
+    pub fn is_other(&mut self, source: &Source, place: &Path) -> bool {
+        let changed = std::fs::metadata(place).ok().and_then(|it| it.modified().ok());
+        if let Some((_, _, is_other)) =
+            self.source.as_ref().filter(|it| it.0 == *source && it.1 == changed)
+        {
+            return *is_other;
+        }
+        let is_other = std::fs::read(place).is_ok_and(|it| checksum(&it) != source.checksum);
+        self.source = Some((source.clone(), changed, is_other));
+        is_other
     }
 
     /// Reads the picture of an older file again, which somebody can have changed beside it.
@@ -302,23 +329,23 @@ impl TilesEditor {
         Some(Sheet { set: self.document.set().clone(), picture: self.image.clone() })
     }
 
-    /// Whether the next step back or forth is of tiles that were made, which is one in what is
-    /// known of them and one in the picture.
-    fn is_made(&self, is_back: bool) -> bool {
+    /// Whether the next step back or forth is one of those that are one in what is known of the
+    /// tiles and one in the picture.
+    fn is_of_both(&self, is_back: bool) -> bool {
         let drawn = self.drawing.as_ref().map(|it| &it.document);
         let (own, drawn) = if is_back {
             (self.document.can_undo(), drawn.and_then(|it| it.can_undo()))
         } else {
             (self.document.can_redo(), drawn.and_then(|it| it.can_redo()))
         };
-        [own, drawn] == [Some(MADE); 2]
+        own == drawn && own.is_some_and(|it| [MADE, REPLACED, OUTSIDE].contains(&it))
     }
 
     /// Goes one step back or forth.
     pub fn go(&mut self, is_back: bool) {
-        let is_made = self.is_made(is_back) && !self.document.is_busy();
+        let is_of_both = self.is_of_both(is_back) && !self.document.is_busy();
         self.document.go(is_back);
-        if let Some(it) = self.drawing.as_mut().filter(|_| is_made) {
+        if let Some(it) = self.drawing.as_mut().filter(|_| is_of_both) {
             if is_back {
                 it.document.undo()
             } else {
@@ -605,14 +632,15 @@ impl TilesEditor {
 }
 
 impl App {
-    /// Has what is known of tiles that were made go with their picture, before that goes a step.
+    /// Has what is known of the tiles go with their picture where a step is of both, before that
+    /// goes a step.
     pub fn go_with_tiles(&mut self, is_back: bool) {
         let Some(Content::Tiles(it)) = self.tabs.shown_mut().map(|it| &mut it.opened.content)
         else {
             return;
         };
         let is_busy = it.drawing.as_ref().is_some_and(|it| it.is_busy());
-        if it.is_drawing && it.is_made(is_back) && !is_busy {
+        if it.is_drawing && it.is_of_both(is_back) && !is_busy {
             it.document.go(is_back);
         }
     }

@@ -1,6 +1,7 @@
 //! What the editor knows of games and their files. It has no interface, so that all of it can
 //! be tested without one.
 
+pub mod base64;
 mod changed;
 pub mod code;
 pub mod docs;
