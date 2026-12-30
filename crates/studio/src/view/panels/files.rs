@@ -20,7 +20,7 @@ use crate::commands::Command;
 use crate::explorer::{FileAct, NAMING, Naming, Spot, as_file};
 use crate::icons;
 use crate::kinds::{self, FileIcon};
-use crate::parts::{grouped, line, told};
+use crate::parts::{Off, grouped, line, told};
 use crate::theme::*;
 use crate::view::toolbar::{TALL, after_button, behind};
 
@@ -114,7 +114,7 @@ fn quick(app: &App, look: &Look, layer: &mut Vec<El>) -> Vec<El> {
     let new = |key, command: Command, is_folder| {
         head_button(key, command.icon(), command.name(app), look)
             .help_keys(command.keys())
-            .disabled(!command.can(app))
+            .off(!command.can(app))
             .on_press(move |app: &mut App, tx: &mut Tx| {
                 app.begin_new(Some(app.chosen_folder()), is_folder, tx);
             })
@@ -741,7 +741,7 @@ fn file_row(app: &App, file: &File, depth: Option<usize>, look: &Look) -> El {
             .child(image.ml(2.0).mr(BESIDE))
             .child(line(file.name(), style, color))
             .child(el().grow(1.0).min_w(8.0))
-            .child(line(file.folder(), SMALL, look.muted).mr(2.0)),
+            .child(line(file.folder(), SMALL, look.quiet(app.explorer.choice.has(&spot))).mr(2.0)),
     };
     if let Some((color, letter, name)) = changed {
         let letter = text(letter).font(SMALL).color(color).a11y_hidden();

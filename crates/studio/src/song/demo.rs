@@ -24,9 +24,9 @@ fn clip(pattern: usize, bar: u32, bars: u32) -> Clip {
 /// Where a new song begins: drums, a bass, chords and something to sing, and nothing written.
 pub fn plain() -> Song {
     let mut tracks = vec![
-        track("Drums", 3, kit("Little machine"), -4.0),
-        track("Bass", 0, synth("Round bass"), -6.0),
-        track("Chords", 1, synth("Soft keys"), -9.0),
+        track("Drums", 3, kit("Little Machine"), -4.0),
+        track("Bass", 0, synth("Round Bass"), -6.0),
+        track("Chords", 1, synth("Soft Keys"), -9.0),
         track("Lead", 5, synth("Hero"), -10.0),
     ];
     for track in &mut tracks {

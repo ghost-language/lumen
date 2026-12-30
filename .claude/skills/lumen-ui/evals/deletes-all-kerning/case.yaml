@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: deletes-all-kerning
+expected_outcome: |
+  All kerning of a font is gone with one press, and back with one Undo. It says that it is about the whole font, looks and reads like the rest of the font editor, and has a scene, a test and a line in the docs.

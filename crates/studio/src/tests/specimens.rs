@@ -64,5 +64,5 @@ fn what_is_no_font_says_so() {
     press(&mut window, "resources/");
     press(&mut window, "resources/broken.ttf");
     let content = &window.state.opened().unwrap().content;
-    assert!(matches!(content, Content::Nothing(why) if why.starts_with("Can't read this file: ")));
+    assert!(matches!(content, Content::Nothing(why) if why.starts_with("can't read this file: ")));
 }

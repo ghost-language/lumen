@@ -16,6 +16,9 @@ Three pages have the details:
 
 [design-audit.md](design-audit.md) lists where the app doesn't follow these pages yet.
 
+What can be measured is: the tests in `crates/studio/src/tests/consistent.rs` look at every scene of the app, and
+`.claude/skills/lumen-ui` says how to run them and how to look at the rest.
+
 ## Principles
 
 1. **What somebody makes comes first.** The page is the largest thing in the window. Nothing is drawn over it, and
@@ -293,6 +296,7 @@ Each of these is on purpose. Add a row only when it was decided, with the reason
 
 ## Before a change is done
 
+- [ ] `.claude/skills/lumen-ui/scripts/check.sh` says that all is right, and it has a scene.
 - [ ] It uses parts, colors, sizes and words that exist.
 - [ ] It is a command, in the menu bar, with the right name.
 - [ ] It works with only the keyboard, and Tab goes through it in order.

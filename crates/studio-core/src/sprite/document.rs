@@ -395,6 +395,15 @@ impl Document {
         true
     }
 
+    /// Leaves only what is in an area, with nothing chosen any more. It is taken back at once.
+    pub fn crop(&mut self, area: Area) {
+        self.settle();
+        let before = self.now.clone();
+        self.now.sprite.crop(area);
+        self.now.chosen = None;
+        self.remember("Crop", before);
+    }
+
     /// The same for a value that is pulled, which is a single change for as long as it goes on.
     pub fn slide(&mut self, name: &'static str, edit: impl FnOnce(&mut Sprite)) {
         self.settle();
@@ -477,21 +486,26 @@ impl Document {
 
     /// Chooses pixels, or none.
     pub fn choose(&mut self, mask: Option<Mask>) {
+        let step = if mask.is_some() { "Selection" } else { "Deselect" };
+        self.choose_as(step, mask);
+    }
+
+    fn choose_as(&mut self, step: &'static str, mask: Option<Mask>) {
         self.settle();
         let before = self.now.clone();
         self.now.chosen = mask.filter(|it| !it.is_empty());
-        self.remember("Selection", before);
+        self.remember(step, before);
     }
 
     /// Chooses all of them.
     pub fn choose_all(&mut self) {
-        self.choose(Some(Mask::all(self.now.sprite.area())));
+        self.choose_as("Select All", Some(Mask::all(self.now.sprite.area())));
     }
 
     /// Chooses those again that were chosen last.
     pub fn choose_again(&mut self) {
         if self.now.chosen.is_none() {
-            self.choose(self.last_chosen.clone());
+            self.choose_as("Reselect", self.last_chosen.clone());
         }
     }
 
@@ -499,7 +513,7 @@ impl Document {
     pub fn invert(&mut self) {
         let whole = self.now.sprite.area();
         let mask = self.now.chosen.as_ref().map_or(Mask::all(whole), |it| it.inverted(whole));
-        self.choose(Some(mask));
+        self.choose_as("Invert Selection", Some(mask));
     }
 
     /// Chooses what is drawn on a layer.
@@ -644,10 +658,19 @@ impl Document {
 
     /// Takes away what is chosen, or all of the cels that are picked.
     pub fn delete(&mut self) -> Result<(), String> {
+        self.take_away("Delete")
+    }
+
+    /// The same, for what was copied before.
+    pub fn cut(&mut self) -> Result<(), String> {
+        self.take_away("Cut")
+    }
+
+    fn take_away(&mut self, step: &'static str) -> Result<(), String> {
         self.free_layer()?;
         let mask = self.now.chosen.clone();
         let places = self.scope();
-        self.edit("Delete", |sprite| {
+        self.edit(step, |sprite| {
             for (layer, frame) in places {
                 match &mask {
                     Some(mask) => change_cel(sprite, layer, frame, Some(mask), &|_, _| CLEAR),

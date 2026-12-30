@@ -20,7 +20,7 @@ use crate::app::App;
 use crate::font_act::FontAct;
 use crate::icons;
 use crate::pages::on_page;
-use crate::parts::{line, told};
+use crate::parts::{Off, line, told};
 use crate::pixel_fonts::{FontEditor, pixels_of};
 use crate::saving::Work;
 use crate::specimen::{BLOCKS, SAMPLE};
@@ -97,7 +97,7 @@ fn tools(app: &App, editor: &FontEditor, look: &Look) -> El {
         let is_on = act.tool() == Some(editor.tool);
         one_of(look, key, act.icon(), act.title(), is_on, move |app, tx| act.run(app, tx))
             .help_keys(act.keys())
-            .disabled(!act.can(app))
+            .off(!act.can(app))
     };
     let words = TextInput::new(&app.specimen.typed)
         .label("Preview text")
@@ -397,7 +397,7 @@ fn cell(editor: &FontEditor, it: char, look: &Look) -> El {
                 .pixels(&pixels)
                 .image_filter(filter)
         }
-        None => text(it.to_string()).font(BODY).color(look.muted).group_opacity(0.7, 0.7),
+        None => text(it.to_string()).font(BODY).color(look.muted),
     };
     let cell = row()
         .key(format!("character {:x}", it as u32))

@@ -111,7 +111,7 @@ pub fn page(
         sheet = sheet.children(swatches(app, editor, &known, &layout, look));
     }
     if app.settings.code.says_problems {
-        sheet = sheet.children(said(app, editor, &known, &layout, look));
+        sheet = sheet.children(said(app, editor, &known, &layout, wrap, look));
     }
     let spot = editor.spot.unwrap_or(editor.edit.focus).min(editor.text().len());
     let [x, y] = layout.position_for_byte(spot);
@@ -547,7 +547,14 @@ fn swatches(
 }
 
 /// What is wrong, at the end of its line. It opens the report.
-fn said(app: &App, editor: &TextEditor, known: &Known, layout: &Layout, look: &Look) -> Vec<El> {
+fn said(
+    app: &App,
+    editor: &TextEditor,
+    known: &Known,
+    layout: &Layout,
+    wrap: Option<f32>,
+    look: &Look,
+) -> Vec<El> {
     // The line that is still being written isn't done, and nobody has to be told.
     let written = app.names().map(|it| known.line_of(it.from));
     let mut last = None;
@@ -569,9 +576,12 @@ fn said(app: &App, editor: &TextEditor, known: &Known, layout: &Layout, look: &L
         let is_open = editor.open == Some(at);
         let words = problem.said.lines().next().unwrap_or_default();
         let tint = look.of_problem(problem);
+        // Where nothing scrolls sideways, it has what is left of the line.
+        let most = wrap.map_or(f32::MAX, |wide| (wide + PAD[0] - x - 22.0 - more).max(24.0));
         all.push(
             row()
                 .key(format!("said {at}"))
+                .max_w(most)
                 .role("button")
                 .label(problem.said.clone())
                 .pin(Some(x + 22.0 + more), Some(y), None, None)
@@ -584,7 +594,7 @@ fn said(app: &App, editor: &TextEditor, known: &Known, layout: &Layout, look: &L
                 .hover(tint.back)
                 .cursor(Cursor::Pointer)
                 .child(icon(&icons::PROBLEM, 12.0).color(tint.ink).a11y_hidden())
-                .child(text(words).font(SMALL).color(tint.ink.alpha(0.85)).nowrap())
+                .child(crate::parts::line(words, SMALL, tint.ink))
                 .on_press(move |app: &mut App, tx: &mut Tx| {
                     if let Some(editor) = app.text_mut() {
                         if editor.open == Some(at) {
@@ -782,7 +792,7 @@ fn status(app: &App, editor: &TextEditor, known: &Known, look: &Look, layer: &mu
                 Command::Text(act).run(app, tx);
             })
     };
-    let mut left = row().gap(2.0).items_center().child(press(
+    let mut left = row().shrink().min_w(0.0).gap(2.0).items_center().child(press(
         "place",
         format!("Line {}, Column {column}", at + 1),
         TextAct::GoToLine,
@@ -798,7 +808,7 @@ fn status(app: &App, editor: &TextEditor, known: &Known, look: &Look, layer: &mu
         (count, 0) => Some(format!("{count} cursors")),
         (count, _) => Some(format!("{count} selections ({chosen} characters)")),
     };
-    left = left.children(said.map(|it| text(it).font(SMALL).color(look.soft).px(6.0)));
+    left = left.children(said.map(|it| line(&it, SMALL, look.soft).px(6.0)));
     if !known.problems.is_empty() {
         let count = known.problems.len();
         let words = if count == 1 { "1 problem".to_owned() } else { format!("{count} problems") };

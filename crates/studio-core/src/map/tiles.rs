@@ -356,7 +356,7 @@ impl TileSet {
         }
         for it in list(&from, "autoTiles") {
             let color = word(it, "color").and_then(color).unwrap_or([128, 128, 128, 255]);
-            let mut terrain = Terrain::new(word(it, "name").unwrap_or("Terrain"), color);
+            let mut terrain = Terrain::new(word(it, "name").unwrap_or("Auto Tiles"), color);
             let sides = |it: &Value| Sides::named(it.as_str().unwrap_or_default());
             terrain.tiles =
                 named(it.get("tiles")).into_iter().map(|(tile, it)| (tile, sides(&it))).collect();

@@ -26,7 +26,7 @@ use crate::files;
 use crate::fonts::{self, SIZES, Use};
 use crate::icons;
 use crate::particle_act;
-use crate::parts::{at_once, line};
+use crate::parts::{Off, at_once, line};
 use crate::song_act;
 use crate::terminal::letter_of;
 use crate::text_act;
@@ -122,23 +122,23 @@ impl Page {
     fn words(self) -> &'static str {
         match self {
             Page::General => {
-                "startup reopen last game welcome screen splash auto save files group folder type image editor external app aseprite photoshop"
+                "startup reopen last game show welcome screen splash auto save files group folder type image editor external app aseprite photoshop"
             }
             Page::Appearance => {
-                "theme color system light dark app icon wisp ghost dock interface size scale zoom larger text font letters"
+                "theme color system light dark app icon wisp ghost dock interface size scale zoom larger text font family letters"
             }
             Page::Shortcuts => "keyboard keys commands mouse trackpad zoom pan scroll",
             Page::Editor => {
-                "text font letters size weight line height word wrap format on save brackets quotes indentation tabs spaces guides sticky scroll minimap problems errors suggestions hints import hover documentation color swatches whitespace newline"
+                "text font family letters size weight line height word wrap format on save auto close brackets quotes detect indentation indent using tabs spaces guides sticky scroll minimap inline problems messages errors suggestions suggest as you type parameter hints auto import hover documentation color swatches trim trailing whitespace insert final newline"
             }
             Page::Terminal => {
-                "shell command line cursor block bar underline font letters size weight height zsh bash fish powershell"
+                "shell command line cursor block bar underline font family letters size weight height zsh bash fish powershell"
             }
             Page::Games => {
-                "new game location folder play run window tab output prints font letters size weight line height engine lumen"
+                "new game location folder play run open games window tab show output prints font family letters size weight line height engine lumen"
             }
             Page::Chat => {
-                "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent"
+                "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent play game delete files without asking"
             }
             Page::About | Page::Font(_) => "version source ghost problem report issue",
         }
@@ -158,7 +158,7 @@ impl Page {
     }
 
     /// Whether what is typed is in its name or on it.
-    fn fits(self, typed: &str) -> bool {
+    pub fn fits(self, typed: &str) -> bool {
         let words = format!("{} {}", self.name(), self.words()).to_lowercase();
         typed.to_lowercase().split_whitespace().all(|it| words.contains(it))
     }
@@ -230,7 +230,7 @@ fn room(app: &App) -> f32 {
 /// The name of the page, with what goes back to the one before.
 fn header(app: &App, look: &Look) -> El {
     let turn = |key, image, label: &str, is_back: bool, can: bool| {
-        look.icon_button(key, image, label, move |app, _| app.turn(is_back)).disabled(!can)
+        look.icon_button(key, image, label, move |app, _| app.turn(is_back)).off(!can)
     };
     let back = turn("back", &icons::CHEVRON_LEFT, "Back", true, !app.pages_before.is_empty());
     let on = turn("forward", &icons::CHEVRON_RIGHT, "Forward", false, !app.pages_after.is_empty());
@@ -281,7 +281,7 @@ fn sidebar(app: &App, has_buttons: bool, look: &Look) -> El {
             .w_full()
             .h(32.0)
             .px(7.0)
-            .gap(9.0)
+            .gap(8.0)
             .radius(CONTROL)
             .items_center()
             .child(look.solid(image, colors, 20.0))
@@ -328,7 +328,7 @@ fn setting(name: &str, more: &str, look: &Look, it: El) -> El {
         .w_full()
         .min_h(44.0)
         .px(INSET)
-        .py(9.0)
+        .py(8.0)
         .gap(16.0)
         .items_center()
         .child(words)
@@ -378,7 +378,7 @@ fn place(name: &str, path: Option<&Path>, look: &Look, buttons: Vec<El>) -> El {
         .w_full()
         .min_h(52.0)
         .px(14.0)
-        .py(9.0)
+        .py(8.0)
         .gap(8.0)
         .items_center()
         .child(words)
@@ -544,7 +544,7 @@ fn interface_size(app: &App, look: &Look) -> El {
             app.keep_settings();
         })
         .key(label.to_owned())
-        .disabled(to.is_none())
+        .off(to.is_none())
     };
     let words = text(format!("{size}%")).font(BODY).color(look.ink);
     let own = app.settings.interface_size.map(|_| {
@@ -572,7 +572,7 @@ fn tab_size(app: &App, look: &Look) -> El {
             app.indent_all();
         })
         .key(label.to_owned())
-        .disabled(!Indent::SIZES.contains(&to))
+        .off(!Indent::SIZES.contains(&to))
     };
     row()
         .gap(4.0)
@@ -744,12 +744,18 @@ fn added(it: &Added, look: &Look) -> El {
     };
     let (change, remove) = (it.provider.id.clone(), it.provider.id.clone());
     let buttons = row()
-        .child(look.icon_button("edit-provider", &icons::PENCIL, "Edit", move |app, tx| {
-            app.change_provider(&change, tx);
-        }))
-        .child(look.icon_button("remove-provider", &icons::DELETE, "Remove", move |app, _| {
-            app.remove_provider(&remove);
-        }));
+        .child(
+            look.icon_button("edit-provider", &icons::PENCIL, "Edit", move |app, tx| {
+                app.change_provider(&change, tx);
+            })
+            .label(format!("Edit {}", it.provider.name)),
+        )
+        .child(
+            look.icon_button("remove-provider", &icons::DELETE, "Remove", move |app, _| {
+                app.remove_provider(&remove);
+            })
+            .label(format!("Remove {}", it.provider.name)),
+        );
     setting(&it.provider.name, &format!("{opened}, {models}"), look, buttons)
         .key(it.provider.id.clone())
 }
@@ -867,7 +873,7 @@ fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
     let field = |name: &'static str, inside: El| {
         let name = text(name).font(SMALL).color(look.soft);
         let inside = row().h(28.0).items_center().child(inside);
-        col().grow(1.0).w(0.0).px(INSET).py(9.0).gap(3.0).child(name).child(inside)
+        col().grow(1.0).w(0.0).px(INSET).py(8.0).gap(3.0).child(name).child(inside)
     };
     let between = || el().w(1.0).h_full().fill(look.line).a11y_hidden();
     row()
@@ -902,7 +908,7 @@ fn steps(
         })
         .key(format!("{} {} {name}", word.to_lowercase(), it.name()))
         // A tenth isn't quite one, once it is added a few times.
-        .disabled(to < least - 0.01 || to > most + 0.01)
+        .off(to < least - 0.01 || to > most + 0.01)
     };
     row()
         .ml(-6.0)
@@ -1042,7 +1048,7 @@ fn family(it: Use, name: Option<&'static str>, at: usize, app: &App, look: &Look
         .focusable(true)
         .w_full()
         .px(10.0)
-        .gap(9.0)
+        .gap(8.0)
         .radius(CONTROL)
         .items_center()
         .hover(look.hover)
@@ -1126,7 +1132,7 @@ fn small([wide, tall]: [f32; 2], look: &Look) -> El {
     let files = col()
         .w(36.0)
         .px(6.0)
-        .pt(9.0)
+        .pt(8.0)
         .gap(6.0)
         .children(files.map(|width| bar(width, look.muted.alpha(0.35))));
     let code = &look.theme.code;
@@ -1147,7 +1153,7 @@ fn small([wide, tall]: [f32; 2], look: &Look) -> El {
         .fill(look.page)
         .border(1.0, look.line)
         .px(8.0)
-        .pt(9.0)
+        .pt(8.0)
         .gap(6.0)
         .children(code);
     row()
@@ -1289,7 +1295,7 @@ fn about(app: &App, look: &Look) -> Vec<El> {
         .child(text("Lumen Studio").font(HERO).color(look.ink).mt(14.0))
         .child(text(version).font(BODY).color(look.muted).selectable(true).mt(3.0));
     let link = |name: &'static str, url: &'static str| {
-        let arrow = icon(&icons::OPEN_OUTSIDE, 14.0).color(look.faint).a11y_hidden();
+        let arrow = icon(&icons::OPEN_OUTSIDE, 14.0).color(look.muted).a11y_hidden();
         setting(name, "", look, arrow)
             .role("link")
             .label(name)

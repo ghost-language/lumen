@@ -10,7 +10,7 @@ use rune_kit::{ScrollBar, TextInput};
 use super::sprite::divider;
 use crate::app::App;
 use crate::icons;
-use crate::parts::line;
+use crate::parts::{Off, line};
 use crate::specimen::{Drawn, FontView, How, SAMPLE, SIZES};
 use crate::theme::*;
 
@@ -101,7 +101,7 @@ fn tools(app: &App, font: &FontView, look: &Look) -> El {
                 font.step(is_up);
             }
         })
-        .disabled(font.size == end)
+        .off(font.size == end)
     };
     let smooth = look.switch(font.is_smooth, "Smooth", |app| {
         if let Some(font) = app.font_mut() {

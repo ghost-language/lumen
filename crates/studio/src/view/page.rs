@@ -132,7 +132,8 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),
         Content::Nothing(why) => {
-            let empty = look.empty(kinds::of(&opened.file).image, "Can't show this file", why);
+            let empty =
+                look.empty(kinds::of(&opened.file).image, "Can't show this file", &told(why));
             col().key("nothing").w_full().h_full().center().pb(TALL).child(empty)
         }
     };

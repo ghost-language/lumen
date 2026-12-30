@@ -51,10 +51,13 @@ Each part below says, in this order, what it is for and when to take another one
 and what it is called in the code. It only says what is different from this:
 
 - **States** look as the [style guide](style-guide.md#states) says. A part that can be pressed has at least four: at rest, under the pointer, held down, with the keys.
-  What can't be used now is `.disabled(true)`: it stays where it is, at half its strength.
+  What can't be used now is `.off(true)` from `parts.rs`: it stays where it is, at half its strength. Rune's `.disabled(true)` alone only tells VoiceOver. A `Button` of
+  Rune's kit dims itself.
 - **The ring** of what has the keys is drawn by Rune. Only a key brings it, never a click.
 - **Keys:** Tab goes to it, Space presses it, Escape closes what it opened. Many that belong together are one stop, with `keys::roams`, and the arrows go through them.
 - **VoiceOver** hears a role, a label and a state. In code: `.role()`, `.label()`, and one of `.checked()`, `.a11y_selected()`, `.expanded()`.
+- **What explains in a row** has the color `look.quiet(is_chosen)`, which is stronger on the fill of a row that is chosen. What is cut off has a tooltip with all of it: `line` does
+  that by itself, and `.help_when_truncated(…)` elsewhere.
 - **What is chosen is told as well as shown.** A fill alone says nothing to somebody who can't see it.
 - **A label is a name**, and never how to use the thing: that goes in the tooltip. Either the name changes, *Hide Layer* and then *Show Layer*, or it stays and the state is
   told, *Mute* that is on. Never both, or it says the opposite of what is so.
@@ -102,6 +105,7 @@ and what it is called in the code. It only says what is different from this:
 - **For** deleting what is inside a file, or moving a file to the trash. Most of it can be undone, so it is done at once. If it can't come back, a [question](#question)
   goes before it.
 - **Made of** an item in a menu, the last one, in a group of its own and red. In a bar it is the usual icon button with the bin, at the end.
+  If more goes than is seen beside it, its name has *All*, and the line at the bottom says how much it was.
 - **States** Disabled when nothing is chosen, but left out of a context menu.
 - **Keys and VoiceOver** ⌫ or ⌦ while the thing has the keys. The label names what goes: *Delete Layer*.
 - **In the code** `MenuItem::danger(true)`, as `FileAct::item` in `explorer.rs` has it.
@@ -276,7 +280,7 @@ and what it is called in the code. It only says what is different from this:
 - **For** what goes with the open file and is needed beside it. What is needed once is a [dialog](#dialog), and what belongs to a tool is in its [options
   bar](#options-bar).
 - **Made of** a head with its tab and the few buttons that are used most, what is in it, and sometimes a foot. The rest is in a menu at the end of the head. A foot only
-  tells, or changes the view. *Size:* Head 35, buttons in it 28. Everything in it begins 12 from its side. Where it is narrow, words get shorter and buttons stay.
+  tells, or changes the view. *Size:* Head 35, buttons in it 28. A heading in it is a row of 24, and a button at its end is 28 wide and as tall as the row. Everything in it begins 12 from its side. Where it is narrow, words get shorter and buttons stay.
 - **States** Empty: one sentence that says what goes there. The number of problems is on its tab.
 - **Keys and VoiceOver** Each has a command that shows and hides it. Its group is a `region` with its name.
 - **In the code** A file in `view/panels/`, which answers an `Inside` with its buttons and its body. It needs an entry in `studio_core::panels`, `docks.rs` and
@@ -358,7 +362,7 @@ and what it is called in the code. It only says what is different from this:
 ### Card on the canvas
 
 - **For** what changes the picture or the map while it is seen: *Canvas Size…*, *Adjust Colors…*. The change is shown before it is made, so a dialog over the middle
-  would hide it.
+  would hide it. Nothing else lies over what somebody makes, and this only for as long as it asks.
 - **Made of** a title, what it applies to, fields, and *Cancel* and the main button. *Size:* 236 wide, 10 from the corner, where what is changed isn't.
 - **States** Everything in it shows at once on the canvas. *Cancel* takes all of it back, and the main button makes it one step to undo.
 - **Keys and VoiceOver** Enter and Escape, also while the canvas has the keys. Role `dialog`, with its title.
@@ -473,12 +477,14 @@ and what it is called in the code. It only says what is different from this:
 3. **Give it one place.** What more than one view uses is in `parts.rs`, as a method of `Look`. What only one editor has stays in its file. The second view that needs
    it moves it, and doesn't copy it.
 4. **Give it everything at once:** all states, the keys, a role, a label and a state for VoiceOver, light and dark. `keys::presses`, `turns` and `roams` do most of it.
-5. **Hold it to the tests.** `tests/keyboard.rs` in `crates/studio/src` finds what Tab can't reach, and `tests/motion.rs` what moves for too long. If the part is in no
-   picture, add a scene to `SCENES` in `app.rs`.
+5. **Hold it to the tests.** `tests/keyboard.rs` in `crates/studio/src` finds what Tab can't reach, and `tests/motion.rs` what moves for too long. `tests/consistent.rs` measures
+   what is in a scene and says which part is in none: add one to `SCENES` in `app.rs` then, for each state that looks different.
 6. **Write it down here**, in the order of the others, with a row in the first table.
 7. **Replace what it is better than** in the same change. Two parts for one thing are worse than the old one alone.
 
 ## Before a change is done
+
+`.claude/skills/lumen-ui/scripts/check.sh` holds what can be measured to these guides, in every scene, and the skill there says how to look at the rest.
 
 - [ ] Each control is one from this page, from `parts.rs` or from Rune's kit. None was drawn by hand.
 - [ ] There is one main button at most, on the right, and Enter presses it.

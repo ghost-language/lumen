@@ -746,7 +746,7 @@ impl App {
             text: "".into(),
             thoughts: String::new(),
             steps: Vec::new(),
-            doing: only_shortens.then(|| "Compacting conversation".to_owned()),
+            doing: only_shortens.then(|| "Compacting chat".to_owned()),
             leave: None,
             waiting: Vec::new(),
             calls: Vec::new(),

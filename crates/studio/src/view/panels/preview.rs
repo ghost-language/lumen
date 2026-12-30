@@ -16,7 +16,7 @@ use crate::camera::Camera;
 use crate::files::Content;
 use crate::icons;
 use crate::maps::MapEditor;
-use crate::parts::line;
+use crate::parts::{line, told};
 use crate::previewing::Ground;
 use crate::theme::*;
 use crate::tiles::{Mark, TilesEditor};
@@ -270,7 +270,7 @@ fn of_sheet(app: &App, editor: &TilesEditor, key: &str, look: &Look, cx: &Cx<App
     }
     let chosen = editor.chosen.filter(|_| matches!(mark, Mark::Moving | Mark::Values));
     let Some(at) = chosen.or(editor.hovered()) else {
-        return nothing("Hover over a tile to preview it.", look);
+        return nothing("Point at a tile to preview it.", look);
     };
     let times =
         if mark == Mark::Moving && chosen.is_some() { app.map_art.together } else { [1, 1] };
@@ -302,7 +302,7 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
             let buttons = vec![ground(app, look)];
             Inside { wide: BUTTON, buttons, body: whole(stage, foot) }
         }
-        Content::Nothing(why) => nothing(why, look),
+        Content::Nothing(why) => nothing(&told(why), look),
         _ => Inside::new(el()),
     };
     let mut others: Vec<String> = Vec::new();
@@ -334,7 +334,7 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
         let chips = chips
             .key("named")
             .role("tablist")
-            .label("Pictures")
+            .label("Images")
             .border_sides([1.0, 0.0, 0.0, 0.0], look.line);
         inside.body = col()
             .w_full()

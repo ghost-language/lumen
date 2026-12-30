@@ -18,7 +18,7 @@ use crate::art::{Editor, Popup};
 use crate::camera::Camera;
 use crate::commands::Command;
 use crate::icons;
-use crate::parts::{is_harmful, line, told};
+use crate::parts::{Off, is_harmful, line, told};
 use crate::pixel_fonts::FontEditor;
 use crate::saving::Bar;
 use crate::theme::*;
@@ -192,7 +192,7 @@ fn status(app: &App, editor: &Editor, look: &Look) -> El {
                     .key("chosen")
                     .gap(4.0)
                     .items_center()
-                    .child(icon(&icons::SELECT, 11.0).color(look.faint))
+                    .child(icon(&icons::SELECT, 11.0).color(look.muted))
                     .child(word(format!("{} × {}", area.w, area.h))),
             );
         }
@@ -204,16 +204,19 @@ fn status(app: &App, editor: &Editor, look: &Look) -> El {
             left = left.child(
                 row()
                     .key("color")
+                    .shrink()
+                    .min_w(0.0)
                     .gap(5.0)
                     .items_center()
                     .child(el().size(10.0, 10.0).radius(3.0).fill(srgb(color)))
-                    .child(text(hex).font(SMALL).color(look.muted)),
+                    .child(line(&hex, SMALL, look.muted)),
             );
         }
     }
     let layer = &sprite.layers[document.layer()].name;
     let frame = &sprite.frames[document.frame()];
-    let mut right = row().gap(14.0).items_center().child(line(layer, SMALL, look.muted));
+    let mut right =
+        row().shrink().min_w(0.0).gap(14.0).items_center().child(line(layer, SMALL, look.muted));
     if sprite.frames.len() > 1 {
         let count = sprite.frames.len();
         right = right.child(word(format!("Frame {} of {count}", document.frame() + 1)));
@@ -276,7 +279,7 @@ pub fn act_button(app: &App, look: &Look, key: &'static str, act: Act, is_on: bo
     let name = name.as_deref().unwrap_or(kept(act.title()));
     toggle(look, key, act.icon(), name, is_on, move |app, tx| act.run(app, tx))
         .help_keys(act.keys())
-        .disabled(!act.can(app))
+        .off(!act.can(app))
 }
 
 /// Something that can be done, in a menu.
@@ -343,7 +346,7 @@ pub fn drop_down(look: &Look, words: &str, label: &str) -> El {
         .border(1.0, look.line)
         .hover(look.hover)
         .child(line(words, SMALL, look.soft).grow(1.0))
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
 }
 
 /// A number that can be typed or pulled.
@@ -366,7 +369,9 @@ pub fn number(
     let Number { key, name, value, range: [least, most], wide, unit } = it;
     let shown = Some(f64::from(value));
     let new = NumberFieldState::new(shown);
-    let state = app.art.numbers.get(key).unwrap_or(&new);
+    // Two pages can have the same field, and only one of them has the keys.
+    let place = format!("{} {key}", app.tabs.scope());
+    let state = app.art.numbers.get(&place).unwrap_or(&new);
     let (scrub, commit) = (set.clone(), set);
     let within = move |value: f64| (value.round() as i32).clamp(least, most);
     let mut field = NumberField::new(state)
@@ -383,7 +388,7 @@ pub fn number(
         .width(Some(wide))
         .on_edit_opt(move |app: &mut App| {
             let new = || NumberFieldState::new(shown);
-            Some(app.art.numbers.entry(key.to_owned()).or_insert_with(new))
+            Some(app.art.numbers.entry(place.clone()).or_insert_with(new))
         })
         .on_scrub(move |app: &mut App, value, phase: ScrubPhase, _: &mut Tx| {
             scrub(app, within(value));

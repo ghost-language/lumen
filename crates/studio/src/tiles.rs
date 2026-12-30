@@ -258,7 +258,7 @@ impl TilesEditor {
             Err(why) => {
                 self.drawing = None;
                 self.is_drawing = false;
-                self.picture = Err(format!("The image can't be opened: {why}."));
+                self.picture = Err(format!("can't open the image: {why}"));
             }
         }
     }

@@ -7,7 +7,7 @@ use studio_chat::{Opened, Speaks};
 use crate::app::App;
 use crate::chatting::{Adding, FIRST};
 use crate::icons;
-use crate::parts::told;
+use crate::parts::{Off, told};
 use crate::theme::*;
 
 /// Where one gets Claude Code.
@@ -47,7 +47,7 @@ fn signs_in(adding: &Adding, look: &Look) -> Option<El> {
         .build(&look.kit)
         .key("sign-in")
         .w_full()
-        .disabled(adding.busy.is_some());
+        .off(adding.busy.is_some());
     let rule = || el().grow(1.0).h(1.0).fill(look.line);
     let under = if is_waiting {
         row()
@@ -207,7 +207,7 @@ fn foot(adding: &Adding, look: &Look) -> El {
                 .on_press(|app: &mut App| app.add_typed())
                 .build(&look.kit)
                 .key("Add")
-                .disabled(!adding.can())
+                .off(!adding.can())
                 .default_button(),
         )
 }

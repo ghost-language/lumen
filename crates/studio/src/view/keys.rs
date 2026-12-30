@@ -1,7 +1,7 @@
 //! What is reached, pressed and turned with the keys. A press with the pointer never takes them, so
 //! none of this is in the way of whoever draws.
 
-use rune::{El, FocusGroupAxis, Key, KeyEvent, Tx};
+use rune::{El, FocusGroupAxis, Key, KeyEvent, ScrollFade, Tx};
 
 use crate::app::App;
 
@@ -21,6 +21,24 @@ pub enum Turn {
 /// Many that belong together: Tab stops there once, and the arrows go from one to the next.
 pub fn roams(it: El) -> El {
     it.focus_group().focus_group_axis(FocusGroupAxis::Horizontal).directional_focus()
+}
+
+/// A row that can have more in it than there is room for. It fades out where there is more, and goes along with a wheel.
+/// It has no bar, which `tests/scrolling.rs` knows by the *row of* that its key begins with.
+pub fn across(key: &str, it: El) -> El {
+    let to = key.to_owned();
+    it.key(key.to_owned())
+        .scroll_x()
+        .scroll_fade(ScrollFade::strength(20.0))
+        .scroll_margin(24.0)
+        .on_wheel_any(move |mut wheel, tx| {
+            // A wheel that only goes up and down goes along the row.
+            if wheel.dx == 0.0 {
+                wheel.dx = std::mem::take(&mut wheel.dy);
+            }
+            tx.forward_wheel_event_to(to.clone(), wheel);
+            true
+        })
 }
 
 /// Space presses what has the keys, as in every app of a Mac. Return is for the button that a dialog

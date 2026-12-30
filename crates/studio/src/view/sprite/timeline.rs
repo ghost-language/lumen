@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::art::{Editor, Listed, Popup};
 use crate::icons;
 use crate::pages::on_page;
-use crate::parts::{grouped, line};
+use crate::parts::{Off, grouped, line};
 use crate::theme::*;
 use crate::view::keys::{presses, roams};
 
@@ -48,9 +48,11 @@ pub fn timeline(app: &App, editor: &Editor, look: &Look, most: f32, layer: &mut 
     // The uppermost layer is the first one.
     let listed = (0..sprite.layers.len()).rev().filter(|at| sprite.is_listed(*at));
     let rows = in_sight(editor.sight[1], sprite.layers.len());
+    // A layer in a closed group is found at the group, which stands right over what is in it.
+    let shown = (document.layer()..sprite.layers.len()).find(|at| sprite.is_listed(*at));
     for (row, at) in listed.enumerate() {
         table = table.child(track(app, editor, look, at, rows.contains(&row)));
-        if document.layer() == at && editor.play.is_none() {
+        if shown == Some(at) && editor.play.is_none() {
             // Going to a cel brings it out from under the names and the numbers.
             let top = if sprite.animations.is_empty() { 0.0 } else { TAGS };
             let here = el()
@@ -128,9 +130,10 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
     let play = look
         .icon_button("play-frames", image, name, |app, tx| Act::Play.run(app, tx))
         .help_keys(Act::Play.keys())
-        .disabled(!Act::Play.can(app));
+        .off(!Act::Play.can(app));
+    // A little narrower than the names, so that all of the middle has room where both sides are open.
     let left = row()
-        .w(NAMES)
+        .w(NAMES - 12.0)
         .items_center()
         .child(button("new-layer", Act::NewLayer))
         .child(button("new-group", Act::NewGroup))
@@ -192,6 +195,7 @@ fn buttons(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> El {
         unit: "%",
     };
     let right = row()
+        .pl(8.0)
         .gap(4.0)
         .items_center()
         .child(blends.build(&look.kit, layer))
@@ -411,7 +415,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
             .key(key.to_owned())
             .role("button")
             .focusable(true)
-            .label(names[usize::from(!is_on)].to_owned())
+            .label(format!("{} {}", names[usize::from(!is_on)], it.name))
             .help(names[usize::from(!is_on)].to_owned())
             .size(20.0, 20.0)
             .center()
@@ -588,7 +592,8 @@ fn cell(editor: &Editor, look: &Look, at: usize, frame: usize) -> El {
         let next = Some(frame + 1).filter(|it| *it < sprite.frames.len());
         same(next)
     });
-    let color = if is_here { Color::WHITE } else { look.soft };
+    // The blue can be read on the page, so the page's color can be seen on the blue, in every theme.
+    let color = if is_here { look.page } else { look.soft };
     let (x, y) = (FRAME / 2.0, ROW / 2.0);
     let mut shape = Shape::new();
     // Cels that are one have a line between them.

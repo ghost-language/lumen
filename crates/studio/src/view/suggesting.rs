@@ -528,9 +528,9 @@ fn entry(names: &Names, at: usize, look: &Look) -> El {
                 .w(0.0)
                 .clip_rounded(0.0)
                 .child(text(meaning.name.clone()).font(CODE).color(look.ink).nowrap().spans(marks))
-                .child(line(rest, CODE, look.muted)),
+                .child(line(rest, CODE, look.quiet(is_chosen))),
         )
-        .child(line(more, SMALL, if is_chosen { look.soft } else { look.muted }).max_w(140.0))
+        .child(line(more, SMALL, look.quiet(is_chosen)).max_w(140.0))
         .cursor(Cursor::Pointer)
         .on_press(move |app: &mut App, tx: &mut Tx| app.accept_name(at, tx));
     if is_chosen { it.fill(look.select) } else { it.hover(look.hover) }

@@ -65,7 +65,7 @@ pub fn writing(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .w_full()
         .px(6.0)
         .pb(6.0)
-        .gap(1.0)
+        .gap(2.0)
         .items_center()
         .child(add(app, look, layer))
         .child(modes(app, look, layer))
@@ -181,10 +181,10 @@ fn fullness(app: &App, look: &Look) -> Option<El> {
     let full = chat.talk()?.full(chat.choices.model(chat.chosen())?.1)?;
     let color = match full {
         ..50 => return None,
-        50..80 => look.faint,
+        50..80 => look.muted,
         _ => look.amber.ink,
     };
-    let help = "Context used. Type /compact to free up space";
+    let help = "Context used. Type /compact to free up space.";
     Some(text(format!("{full}%")).font(SMALL).color(color).px(5.0).help(help))
 }
 
@@ -196,7 +196,7 @@ fn modes(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .key("mode")
         .label(format!("Mode: {}", mode.title()))
         .help("Choose Mode")
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
         .on_press(open(Shown::Mode));
     if !is_open {
         return button;
@@ -286,9 +286,9 @@ fn attached(app: &App, look: &Look) -> Option<El> {
         let color = if is_out { look.muted } else { look.soft };
         let name = open.name();
         let (image, help) = if is_out {
-            (mark(&icons::EYE_OFF), "Not included. Click to include the open file")
+            (mark(&icons::EYE_OFF), "Not included. Click to include the open file.")
         } else {
-            (kinds::at(app, &open.path).drawn(12.0, look), "Open file. Click to leave it out")
+            (kinds::at(app, &open.path).drawn(12.0, look), "Open file. Click to leave it out.")
         };
         chips.push(
             chip(image, &name, color, look)
@@ -318,6 +318,7 @@ fn attached(app: &App, look: &Look) -> Option<El> {
             .role("button")
             .focusable(true)
             .label(format!("Remove {name}"))
+            .help("Remove")
             .size(20.0, 20.0)
             .center()
             .radius(4.0)
@@ -464,12 +465,18 @@ fn file(app: &App, it: &FileDiff, is_idle: bool, look: &Look) -> El {
     let path = path_of(it).to_owned();
     let (undo, keep, shown) = (path.clone(), path.clone(), path.clone());
     let acts = row()
-        .child(look.icon_button("undo-file", &icons::UNDO, "Undo", move |app, _| {
-            app.undo_changes(Some(&undo));
-        }))
-        .child(look.icon_button("keep-file", &icons::CHECK, "Keep", move |app, _| {
-            app.keep_changes(Some(&keep));
-        }));
+        .child(
+            look.icon_button("undo-file", &icons::UNDO, "Undo", move |app, _| {
+                app.undo_changes(Some(&undo));
+            })
+            .label(format!("Undo {path}")),
+        )
+        .child(
+            look.icon_button("keep-file", &icons::CHECK, "Keep", move |app, _| {
+                app.keep_changes(Some(&keep));
+            })
+            .label(format!("Keep {path}")),
+        );
     row()
         .key(path.clone())
         .role("button")

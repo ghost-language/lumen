@@ -496,7 +496,7 @@ impl App {
             self.project.as_ref().map(|it| it.free_path(&format!("{stem}.{}", file::ENDING)));
         let done = made.and_then(|font| self.write_font(&font, &path.unwrap_or_default()));
         match done {
-            Err(why) => self.problem = Some(format!("Can't edit this font: {why}.")),
+            Err(why) => self.problem = Some(format!("can't edit this font: {why}")),
             Ok(()) if copied < all => {
                 self.art.said = Some(format!("Copied {copied} of {all} characters."));
             }
@@ -523,7 +523,7 @@ impl App {
         }
         match studio_core::write_file(&place, &bytes) {
             Ok(()) => {
-                (self.art.note, self.art.said) = (None, Some(format!("Exported {name}.")));
+                (self.art.note, self.art.said) = (None, Some(format!("Exported `{name}`.")));
                 self.catch_up();
             }
             Err(why) => self.art.note = Some(format!("can't write `{name}`: {why}")),

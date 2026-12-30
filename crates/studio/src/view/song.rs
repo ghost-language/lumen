@@ -20,7 +20,7 @@ use crate::parts::{line, told};
 use crate::song::make::{self, Sort};
 use crate::song::{Lower, SongEditor, Turned};
 use crate::theme::*;
-use crate::view::keys::{Turn, roams, turns};
+use crate::view::keys::{Turn, across, roams, turns};
 pub use arrange::{HeldClip, LANE, tracks_key};
 use knob::knob;
 pub use roll::Held;
@@ -71,7 +71,7 @@ fn small_button(words: &str, label: &str, look: &Look) -> El {
         .radius(6.0)
         .hover(look.hover)
         .child(line(words, SMALL, look.soft))
-        .child(icon(&icons::CHEVRON_DOWN, 10.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 10.0).color(look.muted).a11y_hidden())
 }
 
 /// A button that stays pressed while something is on.
@@ -209,15 +209,22 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut 
         )
         .child(divider(look))
         .child(el().size(8.0, 8.0).radius(4.0).fill(color).mr(4.0))
-        .child(line(name, SMALL, look.soft))
-        .child(el().grow(1.0));
+        .child(line(name, SMALL, look.soft));
     let head = match art.lower {
         Lower::Notes => {
             let is_narrow = app.page_width() < NARROW;
             let zoom = viewport::controls(&editor.roll, Sight::Notes, is_narrow, look);
-            head.children(roll::tools(app, editor, look, layer)).child(divider(look)).child(zoom)
+            head.child(el().grow(1.0))
+                .children(roll::tools(app, editor, look, layer))
+                .child(divider(look))
+                .child(zoom)
         }
-        Lower::Instrument => head.children(device::head(app, editor, look, layer)),
+        Lower::Instrument if editor.pads().is_some() => {
+            head.children(device::head(app, editor, look, layer))
+        }
+        Lower::Instrument => {
+            head.child(el().grow(1.0)).children(device::head(app, editor, look, layer))
+        }
     };
     let grip = el()
         .key("lower-grip")
@@ -326,7 +333,7 @@ fn transport(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -
         .px(8.0)
         .gap(8.0)
         .items_center()
-        .child(left.grow(1.0).w(0.0).clip_rounded(0.0))
+        .child(across("row of ways to play", left).grow(1.0).w(0.0))
         .child(right)
 }
 
@@ -404,7 +411,7 @@ fn status(app: &App, editor: &SongEditor, look: &Look) -> El {
         let words =
             format!("Play notes with the Z and Q rows. Octave {octave}, change it with - and =.");
         let words = line(&words, SMALL, look.muted);
-        left = left.child(icon(&icons::KEYBOARD, 13.0).color(look.faint)).child(words);
+        left = left.child(icon(&icons::KEYBOARD, 13.0).color(look.muted)).child(words);
     }
     let chosen = editor.notes.len();
     let right = if chosen > 0 {

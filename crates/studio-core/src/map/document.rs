@@ -319,8 +319,20 @@ impl MapDocument {
 
     /// Puts a layer above the one that is worked on, and goes to it.
     pub fn add_layer(&mut self, layer: MapLayer) {
+        self.put_layer("New Layer", layer);
+    }
+
+    /// Puts another one like the layer that is worked on above it.
+    pub fn copy_layer(&mut self) {
+        if let Some(mut layer) = self.at_layer().cloned() {
+            layer.name = self.map().free_name(&format!("{} copy", layer.name));
+            self.put_layer("Duplicate Layer", layer);
+        }
+    }
+
+    fn put_layer(&mut self, step: &'static str, layer: MapLayer) {
         let at = (self.now.layer + 1).min(self.now.map.layers.len());
-        self.edit("New Layer", |map| {
+        self.edit(step, |map| {
             let name = map.free_name(&layer.name);
             map.layers.insert(at, MapLayer { name, ..layer });
         });
@@ -360,22 +372,27 @@ impl MapDocument {
 
     /// Chooses places, or none.
     pub fn choose(&mut self, mask: Option<Mask>) {
+        let step = if mask.is_some() { "Selection" } else { "Deselect" };
+        self.choose_as(step, mask);
+    }
+
+    fn choose_as(&mut self, step: &'static str, mask: Option<Mask>) {
         self.settle();
         let before = self.now.clone();
         self.now.chosen = mask.filter(|it| !it.is_empty());
-        self.remember("Selection", before);
+        self.remember(step, before);
     }
 
     /// Chooses the whole map.
     pub fn choose_all(&mut self) {
-        self.choose(Some(Mask::all(self.now.map.area())));
+        self.choose_as("Select All", Some(Mask::all(self.now.map.area())));
     }
 
     /// Chooses the places that aren't.
     pub fn invert(&mut self) {
         let whole = self.now.map.area();
         let mask = self.now.chosen.as_ref().map_or(Mask::all(whole), |it| it.inverted(whole));
-        self.choose(Some(mask));
+        self.choose_as("Invert Selection", Some(mask));
     }
 
     /// The tiles that are chosen, to put them down somewhere else.
@@ -389,9 +406,18 @@ impl MapDocument {
 
     /// Takes away what is chosen: an object, or the tiles.
     pub fn delete(&mut self, tools: &MapTools, sheets: &Sheets) {
+        self.take_away(["Delete", "Delete Object"], tools, sheets);
+    }
+
+    /// The same, for what was copied before.
+    pub fn cut(&mut self, tools: &MapTools, sheets: &Sheets) {
+        self.take_away(["Cut", "Cut Object"], tools, sheets);
+    }
+
+    fn take_away(&mut self, steps: [&'static str; 2], tools: &MapTools, sheets: &Sheets) {
         let layer = self.now.layer;
         if let Some(object) = self.now.object {
-            self.edit("Delete Object", |map| {
+            self.edit(steps[1], |map| {
                 if let Some(objects) = map.layers[layer].objects_mut() {
                     objects.remove(object);
                 }
@@ -404,7 +430,7 @@ impl MapDocument {
         self.settle();
         let before = self.now.clone();
         self.cover(tools, sheets, mask.area().pixels().map(|at| (at, Cell::EMPTY)).collect());
-        self.remember("Delete", before);
+        self.remember(steps[0], before);
     }
 
     // The pointer.

@@ -170,7 +170,7 @@ fn system_of(below: Option<&Result<Box<Below>, String>>) -> Option<Box<System>> 
 }
 
 fn cannot_open(name: &str, why: &str) -> String {
-    format!("Can't open `{name}`: {why}.")
+    format!("can't open `{name}`: {why}")
 }
 
 /// How the tools are set. It belongs to the app, and is the same for all particles.

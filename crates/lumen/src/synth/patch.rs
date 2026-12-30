@@ -4,7 +4,7 @@
 use super::dial::{Dial, Unit};
 
 /// The waves there are.
-pub const WAVES: &[&str] = &["Sine", "Triangle", "Saw", "Square", "Organ", "Noise", "Chip noise"];
+pub const WAVES: &[&str] = &["Sine", "Triangle", "Saw", "Square", "Organ", "Noise", "Chip Noise"];
 
 /// Dials that belong together.
 #[derive(Debug)]

@@ -1031,7 +1031,7 @@ impl App {
         }
         match studio_core::write_file(&folder.join(&name), &wav) {
             Ok(()) => {
-                (self.art.note, self.art.said) = (None, Some(format!("Exported {name}.")));
+                (self.art.note, self.art.said) = (None, Some(format!("Exported `{name}`.")));
                 self.catch_up();
             }
             Err(why) => self.art.note = Some(format!("can't write `{name}`: {why}")),

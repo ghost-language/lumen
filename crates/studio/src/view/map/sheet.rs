@@ -174,7 +174,7 @@ fn terrains(app: &App, editor: &MapEditor, sheet: &Sheet, look: &Look) -> Option
             .checked(is_taken)
             .h(24.0)
             .px(6.0)
-            .gap(5.0)
+            .gap(6.0)
             .items_center()
             .radius(6.0)
             .child(spot)

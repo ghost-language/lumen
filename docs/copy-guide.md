@@ -53,8 +53,8 @@ Names of others are written as they write them: *Aseprite*, *Tiled*, *Claude Cod
 | Tabs, segments and choices in a menu: *New Window*, *Color Dodge* | Errors and notes |
 | Titles of dialogs that are named after their command: *New Sprite* | Titles of dialogs that are a question |
 
-In Title Case, small words stay small unless they are first or last: *a, and, as, at, by, for, from, in, of, on, or, the, to,
-with*. *Go to File*, *New Layer via Copy*, *Reveal in Finder*. The second half of a word with a hyphen has a capital:
+In Title Case, small words stay small unless they are first or last: *a, an, and, as, at, by, for, from, in, into, of, on, or,
+the, to, via, with*. *Go to File*, *New Layer via Copy*, *Reveal in Finder*. The second half of a word with a hyphen has a capital:
 *Pixel-Perfect*.
 
 What Lumen, Ghost or a file calls something stays as it is, also at the start: `update()`, `main.gs`.
@@ -97,7 +97,7 @@ Use digits, also for small numbers. In a sentence a unit is a word: *Built 2 fil
 
 - The app makes these from the command. Never write a shortcut into a text of the app by hand.
 - Keys that have a word are written with it in a sentence: *Enter*, *Escape*, *Tab*, *Space*, *Delete*, *Shift*. Not
-  *Enter*, *Esc* or *Del*.
+  *Return*, *Esc* or *Del*.
 - You *press* a key, *hold* one while you do something else, and *type* a text.
 - With the pointer: *click*, *double-click*, *right-click*, *Shift-click*, *drag*. You *point at* something
   and don't *hover* over it, but for the setting *Documentation on hover*, whose name people know.
@@ -266,7 +266,8 @@ Never leave it blank, and never write *Nothing to show*.
 - A label is a name and not a sentence: *Volume*, *Hide Layer*. What it does is its help.
 - It says what it is, not what it looks like, and never its role: *Play*, not *Play button* or *Triangle*.
 - What is in a row of equal things says which one: *Hide Layer Shadow*, *Close player.gs*.
-- A value is its own part and isn't written into the label.
+- A value is its own part and isn't written into the label. A pop-up button has no such part, so its label has both: *Key: C*.
+- What needs explaining is in the tooltip, which says nothing that the name has said already.
 
 ## Documentation
 
@@ -293,7 +294,7 @@ Never leave it blank, and never write *Nothing to show*.
 | *user* | *you*, or *players* for who plays the game |
 | *invalid*, *illegal*, *fatal*, *abort* | What is wrong, and *stop* |
 | *currently*, *at this time*, *any more* | *now*, *no longer*, or nothing |
-| *Unlock*, *Supercharge*, "It's not a tool. It's a studio." | Nothing, or one plain sentence |
+| *Unlock* for what you can do now, *Supercharge*, "It's not a tool. It's a studio." | Nothing, or one plain sentence |
 | Three of something because it sounds good | As many as there are |
 
 ## Word list
@@ -345,7 +346,8 @@ One word for each thing and each action. If something isn't here, add it with th
 
 | Use | For | Not |
 |---|---|---|
-| **New** | Making something | Create, Insert (in a menu) |
+| **New** | Making something | Create |
+| **Insert** | What goes in where the cursor is: *Insert Line Below*. Also the button of a text for a sprite | |
 | **Create** | The button that ends a dialog for something new | OK, Make |
 | **Add** | Putting one more into a list | Append |
 | **Delete** | What is inside a file, and is gone then: a layer, a note | Erase, Remove |
@@ -360,6 +362,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | **Turn on**, **turn off** | A setting, in a text | Enable, Disable |
 | **Play**, **Stop** | The game, a sound, an animation | Run, Launch, Kill |
 | **Restart** | *Play* while the game runs | Reload |
+| **Reload** | Reading a file again: *Reload from Disk*. *Reloaded* also when a running game takes a change. A list is *refreshed*: *Refresh Files* | |
 | **Build** | Making a game for players | Export, Package, Compile |
 | **Export**, **Import** | Another format out of a file, or into one | Load |
 | **Convert** | Turning a file into another kind | Migrate, Upgrade |

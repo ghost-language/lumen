@@ -393,8 +393,8 @@ fn declared(app: &App, found: &Found, entry: &Entry, is_chosen: bool, look: &Loo
         .child(icon(image, 15.0).color(color).a11y_hidden())
         .child(line(words, CODE, look.ink))
         .child(el().grow(1.0).min_w(8.0))
-        .child(line(&more, SMALL, look.muted))
-        .child(text(number.to_string()).font(SMALL).color(look.muted));
+        .child(line(&more, SMALL, look.quiet(is_chosen)))
+        .child(text(number.to_string()).font(SMALL).color(look.quiet(is_chosen)));
     let it = if is_chosen { it.fill(look.select) } else { it.hover(look.hover) };
     it.on_press(move |app: &mut App, tx: &mut Tx| choose(app, Some(found.clone()), tx))
 }
@@ -429,9 +429,9 @@ fn said(spot: Spot, is_chosen: bool, app: &App, look: &Look) -> El {
         .child(row().grow(1.0).w(0.0).child(line(
             &pages::plain(pages::first(brief)),
             SMALL,
-            look.muted,
+            look.quiet(is_chosen),
         )))
-        .children(from.map(|it| line(it, SMALL, look.muted)));
+        .children(from.map(|it| line(it, SMALL, look.quiet(is_chosen))));
     let it = if is_chosen { it.fill(look.select) } else { it.hover(look.hover) };
     let found = Found::Doc(spot);
     it.on_press(move |app: &mut App, tx: &mut Tx| choose(app, Some(found.clone()), tx))
@@ -501,9 +501,9 @@ pub fn entry(app: &App, found: &Found, is_chosen: bool, look: &Look) -> El {
         .child(tile)
         .child(line(&name, BODY, look.ink))
         .child(el().grow(1.0).min_w(8.0))
-        .child(line(&more, SMALL, look.muted));
+        .child(line(&more, SMALL, look.quiet(is_chosen)));
     if let Some(keys) = keys {
-        it = it.child(look.keycap(&keys));
+        it = it.child(look.key_in(&keys, look.quiet(is_chosen)));
     }
     it = if is_chosen { it.fill(look.select) } else { it.hover(look.hover) };
     it.on_press(move |app: &mut App, tx: &mut Tx| choose(app, Some(found.clone()), tx))

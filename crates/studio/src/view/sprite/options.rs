@@ -7,11 +7,12 @@ use studio_core::sprite::{Area, Brush, Ink, Join, MOST_SIZE, Slice, Tip, Tool};
 use super::{
     FIELD, Number, act_button, act_item, divider, drop_down, number, one_of, popup_menu, toggle,
 };
-use crate::act::{Act, tip_name};
+use crate::act::{Act, held, tip_name};
 use crate::app::App;
 use crate::art::{Editor, Popup};
 use crate::commands::Command;
 use crate::icons;
+use crate::parts::Off;
 use crate::theme::*;
 use crate::view::field::field;
 use crate::view::keys::roams;
@@ -87,7 +88,7 @@ pub fn options(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> 
                     wide: 50.0,
                     unit: "",
                 };
-                all.push(icon(&icons::ROUND, 13.0).color(look.muted).ml(4.0));
+                all.push(icon(&icons::ROUND, 14.0).color(look.muted).ml(4.0));
                 all.push(number(app, look, it, |app, value| app.art.tools.round = value));
             }
             all
@@ -139,7 +140,7 @@ pub fn options(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> 
         .child(
             look.icon_button("save", &icons::SAVE, "Save", |app, _| app.save_shown())
                 .help_keys(Command::Save.keys())
-                .disabled(!app.is_changed()),
+                .off(!app.is_changed()),
         )
         .child(act_button(app, look, "undo", Act::Undo, false))
         .child(act_button(app, look, "redo", Act::Redo, false))
@@ -267,7 +268,7 @@ fn brush(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .border(1.0, look.line)
         .hover(look.hover)
         .child(tip(brush, look, 14.0))
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint))
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted))
         .on_press(|app: &mut App| {
             let is_open = app.art.popup == Some(Popup::Brush);
             app.art.popup = (!is_open).then_some(Popup::Brush);
@@ -373,12 +374,7 @@ fn brush_page(app: &App, brush: &Brush, look: &Look) -> El {
                 .child(el().grow(1.0))
                 .child(pen.key("pen")),
         )
-        .child(
-            text("Select an area and press Shift+B to use it as a brush.")
-                .font(SMALL)
-                .color(look.muted)
-                .wrap(),
-        )
+        .child(text(from_selection()).font(SMALL).color(look.muted).wrap())
 }
 
 fn ink(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
@@ -470,7 +466,7 @@ fn flood(app: &App, look: &Look) -> El {
         .child(toggle(look, "joined", &icons::JOIN, "Contiguous", flood.is_joined, |app, _| {
             app.art.tools.flood.is_joined = !app.art.tools.flood.is_joined
         }))
-        .child(slanted.disabled(!flood.is_joined))
+        .child(slanted.off(!flood.is_joined))
         .child(all_layers(app, look))
 }
 
@@ -493,18 +489,25 @@ fn gradient(app: &App, look: &Look) -> El {
     row().gap(8.0).items_center().child(kind).child(pattern)
 }
 
+/// How a brush is made of what is drawn, with the keys that do it.
+fn from_selection() -> String {
+    let keys = Command::Sprite(Act::ToBrush).keys().unwrap_or_default();
+    format!("Select an area and press {keys} to use it as a brush.")
+}
+
 fn joins(app: &App, look: &Look) -> El {
     let button = |key, image: &'static Icon, name, join: Join| {
         one_of(look, key, image, name, app.art.tools.join == join, move |app, _| {
             app.art.tools.join = join;
         })
+        .help_keys(held(join))
     };
     row()
         .key("joins")
         .items_center()
         .child(button("join-new", &icons::SELECT, "New Selection", Join::Replace))
-        .child(button("join-add", &icons::JOIN, "Add to Selection (Shift)", Join::Add))
-        .child(button("join-take", &icons::TAKE, "Subtract from Selection (Alt)", Join::Take))
+        .child(button("join-add", &icons::JOIN, "Add to Selection", Join::Add))
+        .child(button("join-take", &icons::TAKE, "Subtract from Selection", Join::Take))
         .child(button("join-both", &icons::BOTH, "Intersect with Selection", Join::Both))
 }
 

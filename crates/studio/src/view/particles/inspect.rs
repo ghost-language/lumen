@@ -34,6 +34,8 @@ const DIAL: f32 = 58.0;
 pub struct Value {
     pub key: &'static str,
     pub name: &'static str,
+    /// What it does, where the name isn't enough.
+    pub help: &'static str,
     pub value: f32,
     pub range: [f32; 2],
     pub wide: f32,
@@ -50,11 +52,14 @@ pub fn value(
     it: Value,
     set: impl Fn(&mut ParticleEditor, f32) + Clone + 'static,
 ) -> El {
-    let Value { key, name, value, range: [least, most], wide, before, unit, decimals, step } = it;
+    let Value { key, name, help, value, range: [least, most], wide, before, unit, decimals, step } =
+        it;
     let round = 10_f64.powi(i32::from(decimals));
     let shown = Some((f64::from(value) * round).round() / round);
     let new = NumberFieldState::new(shown);
-    let state = app.art.numbers.get(key).unwrap_or(&new);
+    // Two pages can have the same field, and only one of them has the keys.
+    let place = format!("{} {key}", app.tabs.scope());
+    let state = app.art.numbers.get(&place).unwrap_or(&new);
     let (scrub, commit) = (set.clone(), set);
     let within = move |value: f64| (value as f32).clamp(least, most);
     let mut field = NumberField::new(state)
@@ -71,7 +76,7 @@ pub fn value(
         .width(Some(wide))
         .on_edit_opt(move |app: &mut App| {
             let new = || NumberFieldState::new(shown);
-            Some(app.art.numbers.entry(key.to_owned()).or_insert_with(new))
+            Some(app.art.numbers.entry(place.clone()).or_insert_with(new))
         })
         .on_scrub(move |app: &mut App, value, phase: ScrubPhase, _: &mut Tx| {
             app.change_particles(|it| {
@@ -95,7 +100,8 @@ pub fn value(
     if !unit.is_empty() {
         field = field.suffix(unit);
     }
-    let field = field.build(&look.kit).key(key).help(name);
+    let field = field.build(&look.kit).key(key).label(name);
+    let field = field.help(if help.is_empty() { name } else { help });
     // Return is done with it, so that the keys are those of the page again.
     field.chain_on_key_preview(|_: &mut App, key: &rune::KeyEvent, tx: &mut Tx| {
         let is_done = key.key == rune::Key::Enter;
@@ -301,7 +307,8 @@ fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<E
     let blends = list.build("particle-blend", "Blend mode", now, blends);
     let less = Value {
         key: "size-variation",
-        name: "How much smaller a particle can be",
+        name: "Size variation",
+        help: "How much smaller a particle can be",
         value: settings.size_variation * 100.0,
         range: [0.0, 100.0],
         wide: ROOM,
@@ -431,7 +438,8 @@ fn trail(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     let settings = editor.settings();
     let long = Value {
         key: "trail",
-        name: "How long the trail stays visible",
+        name: "Trail duration",
+        help: "How long the trail stays visible",
         value: settings.trail,
         range: [0.0, 60.0],
         wide: ROOM,
@@ -447,7 +455,8 @@ fn trail(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     }
     let wide = Value {
         key: "trail-width",
-        name: "Trail width, compared with the particle",
+        name: "Trail width",
+        help: "Compared with the particle",
         value: settings.trail_width * 100.0,
         range: [1.0, 1_000.0],
         wide: ROOM,
@@ -498,7 +507,8 @@ fn motion(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     let pull = both(app, editor, look, parts, pull, |it| &mut it.gravity);
     let drag = Value {
         key: "drag",
-        name: "How quickly particles slow down",
+        name: "Drag",
+        help: "How quickly particles slow down",
         value: settings.drag,
         range: [0.0, 100.0],
         wide: ROOM,
@@ -509,7 +519,8 @@ fn motion(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     let drag = value(app, look, drag, |it, to| it.pull("Drag", |it| it.drag = to));
     let strength = Value {
         key: "turbulence",
-        name: "How strongly swirling air pushes particles",
+        name: "Turbulence",
+        help: "How strongly swirling air pushes particles",
         value: settings.turbulence,
         range: [0.0, 10_000.0],
         wide: ROOM,
@@ -520,7 +531,7 @@ fn motion(app: &App, editor: &ParticleEditor, look: &Look) -> El {
     let size = (settings.turbulence > 0.0).then(|| {
         let size = Value {
             key: "swirl-size",
-            name: "Size of the swirls",
+            name: "Swirl size",
             value: settings.turbulence_size,
             range: [1.0, 10_000.0],
             wide: ROOM,

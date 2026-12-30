@@ -35,10 +35,9 @@ impl Sound {
         let answer = Arc::clone(&heard);
         thread::spawn(move || {
             let read = || {
-                let bytes =
-                    fs::read(path).map_err(|why| format!("Can't read this file: {why}."))?;
+                let bytes = fs::read(path).map_err(|why| format!("can't read this file: {why}"))?;
                 let clip = AudioClip::decode(bytes)
-                    .map_err(|why| format!("Can't read this file: {why}."))?;
+                    .map_err(|why| format!("can't read this file: {why}"))?;
                 let peaks = wave::peaks(clip.samples(), clip.channels().into(), PEAKS);
                 Ok(Heard { clip, peaks })
             };

@@ -13,7 +13,7 @@ use super::Inside;
 use crate::app::App;
 use crate::icons;
 use crate::kinds;
-use crate::parts::line;
+use crate::parts::{Off, line};
 use crate::searching::{Row, WORDS};
 use crate::theme::*;
 use crate::view::sprite::toggle;
@@ -92,7 +92,7 @@ fn fields(app: &App, look: &Look) -> El {
             .icon_button("replace-everywhere", &icons::REPLACE_ALL, "Replace All", |app, _| {
                 app.replace_matches(None);
             })
-            .disabled(!app.can_replace_matches());
+            .off(!app.can_replace_matches());
         row()
             .w_full()
             .gap(2.0)
@@ -335,7 +335,7 @@ fn file_row(app: &App, at: usize, look: &Look) -> El {
         .focusable(true)
         .hover(look.hover)
         .hover_group_pointer()
-        .child(icon(arrow, 12.0).color(look.faint).a11y_hidden())
+        .child(icon(arrow, 12.0).color(look.muted).a11y_hidden())
         .child(kinds::at(app, path).drawn(14.0, look))
         .child(line(name, BODY, look.ink))
         .child(el().grow(1.0).w(0.0).child(line(folder, SMALL, look.muted)))
@@ -351,12 +351,19 @@ fn match_row(app: &App, file: usize, number: usize, finder: Option<&Finder>, loo
     let found = app.searching.looked.files.get(file).and_then(|it| it.1.get(number));
     let Some(Match { line: at, before, words, after, is_sure, .. }) = found else { return el() };
     let part = |it: &str, color| text(it.to_owned()).font(CODE).color(color).shrink_by(0.0);
-    let mark = |it: El, fill| it.fill(fill).radius(3.0);
     // What is going to be there instead stands beside what is there.
     let with = &app.searching.with.text;
     // In a pattern it can name what was found.
     let with = finder.map_or_else(|| with.clone(), |it| it.instead(words, &(0..words.len()), with));
     let is_replacing = is_replacing(app) && !with.is_empty();
+    let whole = if is_replacing {
+        format!("{before}{words}{after}\n{before}{with}{after}")
+    } else {
+        format!("{before}{words}{after}")
+    };
+    // What comes after it gives way first, then what is before, and only then what was found.
+    let gives_way = |it: El, by: f32| it.shrink_by(by).truncate().help_when_truncated(&*whole);
+    let mark = |it: El, fill| gives_way(it.fill(fill).radius(3.0), 1.0);
     let there = if is_replacing {
         let it = part(words, look.red.ink).strike(0, words.len(), Some(look.red.ink));
         mark(it, look.red.back)
@@ -371,10 +378,10 @@ fn match_row(app: &App, file: usize, number: usize, finder: Option<&Finder>, loo
         .h_full()
         .items_center()
         .clip_rounded(0.0)
-        .child(part(before, look.muted))
+        .child(gives_way(part(before, look.muted), 1e3))
         .child(there)
         .children(instead)
-        .child(part(after, look.muted));
+        .child(gives_way(part(after, look.muted), 1e6));
     let it = row()
         .role("treeitem")
         .label(format!("Line {at}: {before}{words}{after}"))
@@ -389,7 +396,7 @@ fn match_row(app: &App, file: usize, number: usize, finder: Option<&Finder>, loo
         .hover(look.hover)
         .hover_group_pointer()
         .child(inside)
-        .child(end(app, Row::Match(file, number), *at, "Replace", look));
+        .child(end(app, Row::Match(file, number), *at, &format!("Replace in Line {at}"), look));
     let it = if *is_sure { it } else { it.help("Possible match: the type isn't known here.") };
     let is_seen = app.searching.at == Some((file, number));
     let it = if is_seen { it.fill(look.select) } else { it };

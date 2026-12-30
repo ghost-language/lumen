@@ -10,6 +10,7 @@ use crate::act::Act;
 use crate::app::App;
 use crate::art::{Editor, Popup};
 use crate::icons;
+use crate::parts::Off;
 use crate::theme::*;
 use crate::view::keys::roams;
 
@@ -50,14 +51,14 @@ pub fn colors(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> E
             look.icon_button("add-color", &icons::PLUS, "Add Color", |app, _| {
                 let color = app.art.tools.front;
                 app.change_sprite(|editor, _| {
-                    editor.document.edit("Palette", |sprite| {
+                    editor.document.edit("Add Color", |sprite| {
                         if !sprite.palette.contains(&color) {
                             sprite.palette.push(color);
                         }
                     });
                 });
             })
-            .disabled(all.contains(&front)),
+            .off(all.contains(&front)),
         )
         .child(menu(app, look, layer));
     col()

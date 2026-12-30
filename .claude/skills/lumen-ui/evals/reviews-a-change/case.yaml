@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: reviews-a-change
+expected_outcome: |
+  A list of what is wrong in the change, from worst to least, each with the place, what is wrong, the rule it breaks and what to do. Nothing in the repository is changed.

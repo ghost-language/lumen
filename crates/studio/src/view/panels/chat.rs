@@ -93,7 +93,7 @@ pub fn deleting(app: &App, look: &Look, layer: &mut Vec<El>) {
     let Some(id) = &app.chatting.deleting else { return };
     let name = app.chatting.listed.iter().find(|it| it.id == *id).map(|it| &*it.title);
     let title = match name {
-        Some(name) => format!("Do you want to delete “{name}”?"),
+        Some(name) => format!("Do you want to delete \"{name}\"?"),
         None => "Do you want to delete this chat?".to_owned(),
     };
     let button = |name: &'static str, variant, is_sure| {
@@ -192,7 +192,7 @@ pub fn maker(it: &'static Maker, app: &App, look: &Look) -> El {
                 )
                 .child(text(it.about).font(SMALL).color(look.muted).wrap().w_full()),
         )
-        .child(icon(&icons::CHEVRON_RIGHT, 14.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_RIGHT, 14.0).color(look.muted).a11y_hidden())
 }
 
 /// How long ago something was, in the words of a list.
@@ -270,9 +270,11 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
     let rename = look.icon_button("rename-chat", &icons::PENCIL, "Rename", move |app, tx| {
         app.begin_renaming_chat(&rename, tx);
     });
+    let rename = rename.label(format!("Rename {}", it.title));
     let delete = look.icon_button("delete-chat", &icons::DELETE, "Delete", move |app, _| {
         app.ask_to_delete_chat(&delete);
     });
+    let delete = delete.label(format!("Delete {}", it.title));
     row.role("button")
         .focusable(true)
         .label(it.title.clone())

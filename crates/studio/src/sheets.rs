@@ -84,7 +84,7 @@ impl Taken {
     /// the game: whoever takes one from there is told when it changes.
     pub fn read(place: &Path, game: Option<&Path>) -> Result<Taken, String> {
         let name = place.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let wrong = |why: String| format!("Can't open {name}: {why}.");
+        let wrong = |why: String| format!("can't open `{name}`: {why}");
         let bytes = std::fs::read(place).map_err(|why| wrong(why.to_string()))?;
         let image = if studio_core::zip::is_zip(&bytes) {
             SpriteFile::read(&bytes).map_err(wrong)?.sprite.sheet()
@@ -219,7 +219,7 @@ impl App {
             let made = set.make_missing(editor.terrain, &editor.image)?;
             let columns = editor.grid()[0];
             let places: Vec<_> = made.tiles.iter().map(|it| set.place(it.0, columns)).collect();
-            let drawing = editor.drawing.as_mut().ok_or("There is no image to draw them in.")?;
+            let drawing = editor.drawing.as_mut().ok_or("there is no image to draw them in")?;
             drawing.document.paint_in(made.height, &places, &made.tiles)?;
             drawing.refresh(art);
             editor.document.edit(MADE, |set| set.take_made(&made));
@@ -263,7 +263,7 @@ impl App {
                     Taken::read(&path, game.as_deref())
                 }
                 Ok(None) => return,
-                Err(why) => Err(format!("Can't open the file dialog: {why}.")),
+                Err(why) => Err(format!("can't open the file dialog: {why}")),
             };
             match taken {
                 Ok(it) => act(app, it),
@@ -347,7 +347,7 @@ impl App {
 
     /// Reads a picture of the game.
     pub fn take_image(&self, path: &str) -> Result<Taken, String> {
-        let project = self.project.as_ref().ok_or("No game is open.")?;
+        let project = self.project.as_ref().ok_or("no game is open")?;
         Taken::read(&project.folder.join(path), Some(&project.folder))
     }
 

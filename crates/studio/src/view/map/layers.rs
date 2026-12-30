@@ -106,7 +106,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
             .key(key)
             .role("button")
             .focusable(true)
-            .label(name)
+            .label(format!("{name} {}", it.name))
             .help(name)
             .size(20.0, 20.0)
             .center()
@@ -293,7 +293,7 @@ fn tint(app: &App, look: &Look, tint: Rgba, layer: &mut Vec<El>) -> El {
         .border(1.0, look.line)
         .hover(look.hover)
         .child(el().size(26.0, 14.0).radius(4.0).fill(srgb(tint)).border(1.0, look.edge))
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.faint).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
         .on_press(move |app: &mut App| {
             let tools = &mut app.map_art;
             let is_open = tools.popup == Some(MapPopup::Tint);
@@ -372,7 +372,8 @@ fn of_tiles(
             it.editor.document.slide_layer("Opacity", |it| it.opacity = to);
         });
     });
-    let trigger = drop_down(look, short(collision), "Which tiles on this layer block movement")
+    let trigger = drop_down(look, short(collision), "Collision")
+        .help("Which tiles on this layer block movement")
         .key("collision")
         .max_w(116.0);
     let mut menu = popup_menu(app, "collision", MapPopup::Collision, trigger).min_width(250.0);
@@ -669,7 +670,7 @@ pub fn values(
             .help("Delete Value")
             .size(20.0, 24.0)
             .center()
-            .child(icon(&icons::CLOSE, 11.0).color(look.faint))
+            .child(icon(&icons::CLOSE, 11.0).color(look.muted))
             .on_press(move |app: &mut App| {
                 // What is still typed into it goes with it, and not to the one that comes after.
                 app.art.typing = None;
@@ -741,28 +742,6 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
             .child(text(it.name).font(SMALL).color(look.soft).grow(1.0))
             .child(field)
     };
-    let spot = |x: i32, y: i32| {
-        let is_it = at == [x, y];
-        let rows = ["Top", "Center", "Bottom"];
-        let columns = ["left", "middle", "right"];
-        row()
-            .key(format!("spot {x} {y}"))
-            .role("radio")
-            .focusable(true)
-            .label(format!("{} {}", rows[y as usize], columns[x as usize]))
-            .checked(is_it)
-            .size(26.0, 20.0)
-            .center()
-            .radius(5.0)
-            .hover(look.hover)
-            .child(el().size(12.0, 12.0).radius(3.5).fill(if is_it {
-                look.blue.ink
-            } else {
-                look.select
-            }))
-            .on_press(move |app: &mut App| set(app, (size, [x, y])))
-    };
-    let spots = (0..3).map(|y| row().children((0..3).map(|x| spot(x, y))));
     let signed = |it: i32| if it > 0 { format!("+{it}") } else { it.to_string() };
     let more = format!("{} × {}", signed(size[0] - was[0]), signed(size[1] - was[1]));
     let stays = row()
@@ -774,7 +753,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
                 .child(text("Anchor").font(SMALL).color(look.soft))
                 .child(text(more).font(SMALL).color(look.muted)),
         )
-        .child(roams(col()).role("radiogroup").label("Anchor").children(spots));
+        .child(look.anchor(at, move |app, at| set(app, (size, at))));
     let button = |name: &'static str, variant, act: fn(&mut App)| {
         Button::new(name)
             .variant(variant)

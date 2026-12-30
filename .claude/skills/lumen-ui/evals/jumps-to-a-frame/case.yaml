@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: jumps-to-a-frame
+expected_outcome: |
+  Somebody can type the number of a frame and gets there, from the menu, the palette, the keys and the timeline. It looks and reads like the rest of Lumen Studio in both themes and in every state, was given a scene, and the tests and the guides are still right.

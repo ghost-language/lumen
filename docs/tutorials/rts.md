@@ -2713,7 +2713,7 @@ export function drawNews() {
 }
 ```
 
-It wants a sound called `ready`. Make one: *New Sound…*, and this time try the preset *Coin* or *Power-up*. A few notes
+It wants a sound called `ready`. Make one: *New Sound…*, and this time try the preset *Coin* or *Power-Up*. A few notes
 that go up say "done" in every language.
 
 ![Notes that go up](rts/8-ready.png)

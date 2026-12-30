@@ -36,11 +36,11 @@ pub struct Pack {
 impl Pack {
     /// Reads a file.
     pub fn read(bytes: &[u8]) -> Result<Pack, String> {
-        let is_text = |it: Vec<u8>| String::from_utf8(it).map_err(|_| "it is not text".to_owned());
+        let is_text = |it: Vec<u8>| String::from_utf8(it).map_err(|_| "it isn't text".to_owned());
         if zip::is_zip(bytes) {
             let mut inside = zip::read(bytes)?;
             let at = inside.iter().position(|it| ABOUTS.contains(&&*it.0));
-            let at = at.ok_or("it is an archive of something else")?;
+            let at = at.ok_or("it is a zip file with something else in it")?;
             return Ok(Pack { text: is_text(inside.remove(at).1)?, inside });
         }
         let text = is_text(bytes.to_vec())?;
@@ -76,7 +76,7 @@ impl Pack {
         if self.inside.is_empty() {
             return Ok(self.text.clone().into_bytes());
         }
-        let members = members(&self.text).ok_or("its text is not a JSON object")?;
+        let members = members(&self.text).ok_or("its text isn't a JSON object")?;
         let files = self
             .inside
             .iter()
@@ -221,7 +221,7 @@ pub fn text_of(path: &str, bytes: Vec<u8>) -> Result<String, String> {
     if is_pack(path) {
         return Pack::read(&bytes).map(|it| it.text);
     }
-    String::from_utf8(bytes).map_err(|_| "it is not text".to_owned())
+    String::from_utf8(bytes).map_err(|_| "it isn't text".to_owned())
 }
 
 /// The same file with another text, and still with what is inside of it.
@@ -298,10 +298,7 @@ mod tests {
         assert_eq!(text_of("town.map", bytes.clone()).unwrap(), text);
         let other = with_text("town.map", &bytes, "{ }").unwrap();
         assert_eq!(Pack::read(&other).unwrap().inside, pack.inside);
-        assert_eq!(
-            with_text("town.map", &bytes, "{").unwrap_err(),
-            "its text is not a JSON object"
-        );
+        assert_eq!(with_text("town.map", &bytes, "{").unwrap_err(), "its text isn't a JSON object");
         assert_eq!(with_text("a.gs", b"x", "y").unwrap(), b"y");
         let folders = ["a/b/c.tiles", "a/b.map/tilesets/c.tiles", "c.tiles", "b.map/c.tiles"];
         assert_eq!(folders.map(folder_of), ["a/b", "a", "", ""]);

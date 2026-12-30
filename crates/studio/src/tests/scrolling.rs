@@ -35,6 +35,7 @@ fn without_a_bar(show: fn(&mut App)) -> Vec<String> {
         // have a bar at the lower edge of what is seen of them.
         let is_known = [
             "tabs of pane",
+            "row of",
             "options-left",
             "tools",
             "timeline-tools",
