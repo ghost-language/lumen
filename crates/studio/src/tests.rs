@@ -18,7 +18,7 @@ use rune_kit::syntax::Syntax;
 use lumen::panel::{Control, ControlKind};
 #[cfg(unix)]
 use studio_core::print::{Item, Note, NoteKind, Report};
-use studio_core::sprite::{Begin, Image, SpriteFile, Tool, from_png, gif, png};
+use studio_core::sprite::{Begin, Image, Picked, SpriteFile, Tool, from_png, gif, png};
 use studio_core::{Dock, End, Panel, Settings, Side};
 
 use crate::act::Act;
@@ -2157,6 +2157,146 @@ fn a_long_animation_is_only_made_where_it_is_seen() {
     press(&mut window, "cel 0 198");
     let editor = window.state.sprite().unwrap();
     assert_eq!(editor.document.frame(), 198);
+}
+
+/// A window with an animation of 60 frames, and what `⌃G` does there, which is Ctrl and G elsewhere.
+fn long_animation(game: &Game) -> Runtime<App> {
+    let mut window = sprite(game);
+    window.update(|app, _| {
+        app.change_sprite(|editor, _| {
+            editor.document.edit("Frames", |sprite| {
+                (0..59).for_each(|at| sprite.add_frame(at, Begin::Copy));
+            });
+            editor.document.go_to_frame(4);
+        });
+    });
+    settle(&mut window);
+    window
+}
+
+fn ask_for_frame(window: &mut Runtime<App>) {
+    let is_mac = cfg!(target_os = "macos");
+    let key = if is_mac { Key::Text("g".to_owned()) } else { Key::Command('g') };
+    window.key(KeyEvent { key, mods: Mods { ctrl: true, cmd: !is_mac, ..Mods::default() } });
+    settle(window);
+}
+
+/// The number of the frame that is seen, and whether the field for another is open.
+fn frame(window: &Runtime<App>) -> (usize, bool) {
+    let frame = window.state.sprite().unwrap().document.frame() + 1;
+    (frame, window.find("to-frame").is_some())
+}
+
+#[test]
+fn a_frame_is_gone_to_by_its_number() {
+    let game = Game::new("to-frame");
+    let mut window = long_animation(&game);
+    let steps = window.state.sprite().unwrap().document.can_undo().map(str::to_owned);
+    assert!(window.find("frame 36").is_none(), "it is too far away to be seen");
+    ask_for_frame(&mut window);
+    assert_eq!(frame(&window), (5, true));
+    // The number that is there is selected, so what is typed takes its place.
+    letters(&mut window, "37");
+    assert_eq!(frame(&window), (37, true));
+    // It is in sight, and so are some of those after it.
+    let [left, _, wide, _] = rect(&window, "timeline-scroll");
+    for at in ["frame 36", "frame 39"] {
+        let (x, _) = window.find(at).unwrap();
+        assert!(left < x && x < left + wide, "{at} is at {x}");
+    }
+    type_key(&mut window, Key::Enter);
+    assert_eq!(frame(&window), (37, false));
+    // The canvas has the keys again, and nothing was changed that could be undone.
+    type_key(&mut window, Key::Text(".".to_owned()));
+    assert_eq!(frame(&window), (38, false));
+    assert_eq!(window.state.sprite().unwrap().document.can_undo().map(str::to_owned), steps);
+    assert_eq!(window.state.art.tools.tool, Tool::Pencil, "G alone takes another tool");
+}
+
+#[test]
+fn a_number_that_no_frame_has_goes_to_the_nearest() {
+    let game = Game::new("no-frame");
+    let mut window = long_animation(&game);
+    for (typed, is) in [("999", 60), ("0", 1), ("x", 1)] {
+        ask_for_frame(&mut window);
+        letters(&mut window, typed);
+        type_key(&mut window, Key::Enter);
+        assert_eq!(frame(&window), (is, false), "{typed}");
+    }
+}
+
+#[test]
+fn the_field_for_a_frame_is_left() {
+    let game = Game::new("left-frame");
+    let mut window = long_animation(&game);
+    // Escape goes back to where it began, also if it was asked for twice.
+    ask_for_frame(&mut window);
+    letters(&mut window, "20");
+    ask_for_frame(&mut window);
+    letters(&mut window, "30");
+    type_key(&mut window, Key::Escape);
+    assert_eq!(frame(&window), (5, false));
+    // A press on the canvas takes it, and so does going to another control.
+    ask_for_frame(&mut window);
+    letters(&mut window, "41");
+    press(&mut window, "stage");
+    assert_eq!(frame(&window), (41, false));
+    ask_for_frame(&mut window);
+    letters(&mut window, "42");
+    type_key(&mut window, Key::Tab);
+    assert_eq!(frame(&window), (42, false));
+    // What plays stops, or it would go on from there.
+    window.update(|app, tx| Act::Play.run(app, tx));
+    ask_for_frame(&mut window);
+    assert!(window.state.sprite().unwrap().play.is_none());
+    // It is about the file that is seen, so it closes with another one.
+    window.update(|app, _| app.open_and_keep("main.gs"));
+    settle(&mut window);
+    window.update(|app, _| app.go_to_tab("resources/hero.png"));
+    settle(&mut window);
+    assert_eq!(frame(&window), (42, false));
+}
+
+#[test]
+fn what_was_picked_elsewhere_is_not_after_going_to_a_frame() {
+    let game = Game::new("picked-frame");
+    let mut window = long_animation(&game);
+    let picks = |window: &mut Runtime<App>| {
+        window.update(|app, _| {
+            app.change_sprite(|editor, _| {
+                let layers = vec![editor.sprite().layers[0].id];
+                editor.document.pick(Some(Picked { layers, from: 1, to: 4 }));
+            });
+        });
+        ask_for_frame(window);
+        letters(window, "50");
+    };
+    let frames = |window: &Runtime<App>| window.state.sprite().unwrap().document.frames();
+    picks(&mut window);
+    type_key(&mut window, Key::Escape);
+    assert_eq!(frames(&window), 1..5);
+    picks(&mut window);
+    type_key(&mut window, Key::Enter);
+    assert_eq!(frames(&window), 49..50);
+}
+
+#[test]
+fn only_what_has_frames_can_go_to_one() {
+    let game = Game::new("one-frame");
+    let mut window = sprite(&game);
+    assert!(!Act::ToFrame.can(&window.state));
+    let keys = if cfg!(target_os = "macos") { "⌃G" } else { "Ctrl G" };
+    assert_eq!(Act::ToFrame.keys().as_deref(), Some(keys));
+    ask_for_frame(&mut window);
+    assert_eq!(frame(&window), (1, false));
+    // Without room for the timeline it can be used just as well.
+    let mut window = long_animation(&game);
+    window.update(|app, tx| Act::Timeline.run(app, tx));
+    settle(&mut window);
+    ask_for_frame(&mut window);
+    letters(&mut window, "12");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(frame(&window), (12, false));
 }
 
 #[test]

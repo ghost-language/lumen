@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
-use studio_core::code::Search;
+use studio_core::code::{Caret, Search};
 
 use crate::app::App;
 use crate::text::TextEditor;
@@ -27,6 +27,8 @@ pub struct Finding {
     from: usize,
     /// The number of a line to go to, while it is typed.
     pub line: Option<TextEdit>,
+    /// Where the carets were before, which Escape goes back to.
+    line_from: Vec<Caret>,
 }
 
 /// What was found: every one, which of them is selected, and why nothing can be.
@@ -178,12 +180,29 @@ impl App {
     // Going to a line.
 
     pub fn ask_for_line(&mut self, tx: &mut Tx) {
+        // Asked once more, it still goes back to where it began.
+        if self.finding.line.is_none() {
+            self.finding.line_from = self.text().map(TextEditor::carets).unwrap_or_default();
+        }
         let line = self.text().map(|it| it.known().line_of(it.edit.focus) + 1);
         let mut typed = TextEdit::new(line.unwrap_or(1).to_string());
         typed.set_selection(0, typed.text.len());
         self.finding.is_open = false;
         self.finding.line = Some(typed);
         tx.focus_when_shown("line-field", false);
+    }
+
+    /// Closes the field with the number. The line that is seen stays, or it is again the one from before.
+    pub fn end_line(&mut self, is_taken: bool, tx: &mut Tx) {
+        self.finding.line = None;
+        let from = std::mem::take(&mut self.finding.line_from);
+        if !is_taken && !from.is_empty() {
+            if let Some(editor) = self.text_mut() {
+                editor.set_carets(&from);
+            }
+            self.follow_spot(tx);
+        }
+        self.write_here(tx);
     }
 
     /// Goes to the line that is typed so far.

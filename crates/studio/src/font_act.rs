@@ -24,6 +24,7 @@ pub enum FontAct {
     FlipDown,
     Fit,
     Remove,
+    DeleteKerning,
     Export,
 }
 
@@ -44,6 +45,7 @@ pub const ALL: &[Row] = &[
     (FontAct::FlipDown, "Flip Vertical", &icons::FLIP_DOWN, None),
     (FontAct::Fit, "Fit Width to Pixels", &icons::FIT_WIDTH, None),
     (FontAct::Remove, "Delete Character", &icons::DELETE, None),
+    (FontAct::DeleteKerning, "Delete All Kerning", &icons::DELETE, None),
     (FontAct::Export, "Export as TrueType", &icons::EXPORT, None),
 ];
 
@@ -86,6 +88,7 @@ impl FontAct {
             }
             FontAct::Copy | FontAct::Remove => editor.glyph().is_some(),
             FontAct::Fit => editor.can_fit(),
+            FontAct::DeleteKerning => !editor.font().kerning.is_empty(),
             _ => true,
         })
     }
@@ -95,6 +98,7 @@ impl FontAct {
         if !self.can(app) {
             return;
         }
+        (app.art.note, app.art.said) = (None, None);
         app.change_font(FontEditor::let_go);
         let title = self.title();
         match self {
@@ -113,6 +117,7 @@ impl FontAct {
                     });
                 });
             }
+            FontAct::DeleteKerning => return app.delete_kerning(),
             FontAct::Export => return app.export_font(),
             _ => {}
         }

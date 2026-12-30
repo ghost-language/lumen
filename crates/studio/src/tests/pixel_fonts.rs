@@ -157,6 +157,38 @@ fn its_width_and_kerning_are_changed() {
 }
 
 #[test]
+fn all_kerning_is_deleted_in_one_step() {
+    let game = Game::new("pixel-font-kerning");
+    let mut window = made(&game, First::Silver);
+    assert!(!FontAct::DeleteKerning.can(&window.state), "there is none yet");
+    press(&mut window, "delete-kerning");
+    assert!(!window.state.is_changed() && window.state.art.said.is_none());
+
+    // It is about the pairs of every character, not only of the one that is seen.
+    window.update(|app, _| {
+        app.change_font(|it| {
+            let pairs = [(('A', 'V'), -2), (('A', 'T'), -1), (('T', 'o'), -2)];
+            it.edit("Kerning", |font| font.kerning.extend(pairs));
+        });
+    });
+    settle(&mut window);
+    let before = editor(&window).font().clone();
+    press(&mut window, "delete-kerning");
+    assert_eq!(editor(&window).font().kerning.len(), 0);
+    assert_eq!(editor(&window).font().glyphs, before.glyphs);
+    assert_eq!(window.state.art.said.as_deref(), Some("Deleted 3 kerning pairs."));
+    let undo = Command::Font(FontAct::Undo).step(&window.state);
+    assert_eq!(undo.as_deref(), Some("Undo Delete All Kerning"));
+
+    // One step brings back all of them, and what was said is no longer so.
+    command(&mut window, 'z', false);
+    assert_eq!(*editor(&window).font(), before);
+    assert!(window.state.art.said.is_none());
+    command(&mut window, 'z', true);
+    assert!(editor(&window).font().kerning.is_empty());
+}
+
+#[test]
 fn it_is_written_as_a_truetype_unless_that_is_of_somebody_else() {
     let game = Game::new("pixel-font-export");
     let mut window = made(&game, First::Silver);

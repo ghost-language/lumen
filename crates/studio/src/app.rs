@@ -18,7 +18,7 @@ use studio_core::code::{Ask, Change, Problem};
 use studio_core::docs::Docs;
 use studio_core::map::{self, MapTool, Source, Stamp};
 use studio_core::print::{NoteKind, Output, Place, Said, place_in};
-use studio_core::sprite::{Adjust, Area, Image, Mask, Reference, Slice, Tool};
+use studio_core::sprite::{Adjust, Area, Begin, Image, Mask, Reference, Slice, Tool};
 use studio_core::{
     Changed, Dock, Edge, End, File, Kind, Letters, OpenTab, Panel, Player, Project, Run, Settings,
     Side, Spot, Start, folders_of, home, new_game, why_not,
@@ -26,7 +26,7 @@ use studio_core::{
 
 use crate::act;
 use crate::app_icon::AppIcon;
-use crate::art::{self, Art, Asking, Editor, Popup};
+use crate::art::{self, Art, Asking, Editor, Going, Popup};
 use crate::building::{Building, Made};
 use crate::camera::Camera;
 use crate::chatting::{self, Chatting};
@@ -1182,6 +1182,7 @@ impl App {
         // What was found is of another text.
         self.finding.within = None;
         self.finding.line = None;
+        self.art.going = None;
         self.check_soon();
         self.lend_tiles();
     }
@@ -1865,6 +1866,13 @@ pub const SCENES: &[Scene] = &[
             it.hover = Some([3, 4]);
         });
     }),
+    ("pixel-font-kerning", |app| {
+        app.sample_pixel_font(First::Silver, |it| {
+            it.edit("Kerning", |font| font.kerning.extend([(('T', 'o'), -2), (('A', 'V'), -1)]));
+            it.choose('T');
+        });
+        app.delete_kerning();
+    }),
     ("pixel-font-empty", |app| {
         app.sample_pixel_font(First::Small, |it| {
             let rows = [".##.", "#..#", "####", "#..#", "#..#", "#..#", "....", "...."];
@@ -2212,6 +2220,26 @@ pub const SCENES: &[Scene] = &[
     ("sprite-size", |app| {
         app.sample_sprite(0);
         app.art.asking = Some(Asking::Size([48, 48], [1, 2]));
+    }),
+    ("sprite-frame", |app| {
+        app.sample_sprite(0);
+        app.change_sprite(|editor, art| {
+            editor.document.edit("Sample", |sprite| {
+                // It hops on, until it is so long that the timeline has to be scrolled.
+                let hop = sprite.frames.len();
+                for at in hop..60 {
+                    sprite.add_frame(at - 1, Begin::Empty);
+                    sprite.frames[at].time = sprite.frames[at - hop].time;
+                    for layer in 0..sprite.layers.len() {
+                        if let Some(cel) = sprite.cel(layer, at - hop).cloned() {
+                            sprite.put(layer, at, (*cel).clone());
+                        }
+                    }
+                }
+            });
+            editor.document.go_to_frame(36);
+            art.going = Some(Going { typed: TextEdit::new("37"), from: 0 });
+        });
     }),
     ("sprite-brush", |app| {
         app.sample_sprite(0);

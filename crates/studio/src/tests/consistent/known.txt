@@ -197,7 +197,7 @@ height | sprite | a button is 26 tall. The nearest in the style guide is 24 | co
 height | tabs and heads | a button is 26 tall. The nearest in the style guide is 24 | group Bottom N > files-more-menu-trigger > files-more; group Left N > files-more-menu-trigger > files-more; group Right N > files-more-menu-trigger > files-more; room N > group Bottom N > close-folders; room N > group Bottom N > new-file; room N > group Bottom N > new-folder; room N > group Left N > close-folders; room N > group Left N > new-file; room N > group Left N > new-folder; room N > group Right N > close-folders; room N > group Right N > new-file; room N > group Right N > new-folder
 height | text | a button is 26 tall. The nearest in the style guide is 24 | open-report > fixes > fix N
 height | text | a button is 38 tall. The nearest in the style guide is 32 | docs-all > docs-hero > docs-search
-height | text | a field is 26 tall. The nearest in the style guide is 24 | code-room > to-line > line-field; text > finding > find-words; text > finding > replace-words
+height | text | a field is 26 tall. The nearest in the style guide is 24 | text > finding > find-words; text > finding > replace-words
 height | text | a row is 26 tall. The nearest in the style guide is 24 | names > name-rows > name N
 height | tiles-page | a button is 22 tall. The nearest in the style guide is 24 | tiles-page > bar > Keep Current; tiles-page > bar > Update Image
 height | tiles-page | a button is 26 tall. The nearest in the style guide is 24 | tiles-side > Auto tiles > add-terrain; tiles-side > Flags > add-flag

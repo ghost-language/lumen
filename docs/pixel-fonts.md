@@ -41,7 +41,8 @@ To see accented letters, Greek, Cyrillic, arrows and more, choose them in the *S
 - **Letter spacing** is the space after every character, and **Line spacing** the space between lines.
 - **Ascent** and **Descent** are the number of rows above and below the baseline.
 - **Kerning** changes the space between two characters, such as `T` and `o`. Go to the first character, then type the
-  second one next to *Add pair*.
+  second one next to *Add pair*. To start over, click the trash can next to *Kerning*, or choose *Delete All Kerning* in the
+  *Editor* menu: this deletes the pairs of every character in the font, not only those you see. You can undo it.
 
 The text at the top shows the font as your game draws it. Type your own words in the toolbar.
 

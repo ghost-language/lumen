@@ -1,10 +1,10 @@
 //! The small things that the window is made of, as Lumen's error window has them.
 
 use rune::{
-    Align, Color, El, Icon, ScrollSpec, Shadow, Shape, TextStyle, Transition, Tx, col, el, icon,
-    row, text,
+    Align, Color, El, Icon, ScrollSpec, Shadow, Shape, TextEdit, TextStyle, Transition, Tx, col,
+    el, icon, row, text,
 };
-use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, ScrollBar, Switch};
+use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, ScrollBar, Switch, TextInput};
 
 use crate::app::App;
 use crate::commands::Command;
@@ -324,6 +324,30 @@ impl Look {
         };
         let rows = (0..3).map(|y| row().children((0..3).map(|x| place(x, y))));
         roams(col()).role("radiogroup").label("Anchor").children(rows)
+    }
+
+    /// The card for the number of a place to go to, over a corner of what has the places: *Line 12 of 340*. `title`
+    /// is that of the command. Whoever shows it says which corner.
+    pub fn place_card(&self, title: &str, name: &str, field: El, count: usize) -> El {
+        let it = row()
+            .transition(Transition::none())
+            .role("dialog")
+            .label(title)
+            .h(40.0)
+            .px(12.0)
+            .gap(8.0)
+            .items_center()
+            // What is under it hears nothing of a press on it.
+            .hit()
+            .child(text(name.to_owned()).font(BODY).color(self.ink))
+            .child(field)
+            .child(text(format!("of {count}")).font(SMALL).color(self.muted));
+        self.float().into_iter().fold(self.raise(it, BLOCK), El::box_shadow)
+    }
+
+    /// The field on that card.
+    pub fn place_field(&self, name: &str, typed: &TextEdit) -> TextInput {
+        TextInput::new(typed).label(name).text_style(BODY).height(24.0).width(None)
     }
 
     /// A line that keeps two things apart.

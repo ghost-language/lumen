@@ -178,6 +178,7 @@ fn asks(window: &Runtime<App>) -> bool {
         || app.art.asking.is_some()
         || app.map_art.asking.is_some()
         || app.finding.line.is_some()
+        || app.art.going.is_some()
 }
 
 /// What would be undone now.
