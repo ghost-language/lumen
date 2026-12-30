@@ -12,6 +12,7 @@ use crate::json::{self, Value as Json};
 use crate::paint::Area;
 use crate::particles::Frames;
 use crate::picture::{self, Pixels};
+use crate::resource::Resource;
 use crate::{archive, assets};
 use ghost_lang::fault::Kind;
 use ghost_lang::host::{Answer, Call, Class, Value, nearest};
@@ -218,8 +219,24 @@ impl Loaded {
         if let Some(loaded) = known {
             return Ok(loaded);
         }
-        let loaded = Rc::new(open(engine, name, path)?);
+        let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
+        let loaded = Rc::new(open(engine, name, path, &bytes)?);
         engine.sprites.borrow_mut().insert(path.to_owned(), loaded.clone());
+        Ok(loaded)
+    }
+
+    /// The sprite that a file names, which can be inside of it.
+    pub fn of(engine: &Engine, name: &str, within: &Resource) -> Result<Rc<Loaded>, String> {
+        let place = within.place(name);
+        if !within.has(name) {
+            return Loaded::open(engine, name, &place);
+        }
+        let known = engine.sprites.borrow().get(&place).cloned();
+        if let Some(loaded) = known {
+            return Ok(loaded);
+        }
+        let loaded = Rc::new(open(engine, name, &place, &within.read(name)?)?);
+        engine.sprites.borrow_mut().insert(place, loaded.clone());
         Ok(loaded)
     }
 
@@ -367,9 +384,32 @@ impl Sprite {
     }
 }
 
-fn open(engine: &Engine, name: &str, path: &Path) -> Result<Loaded, String> {
-    let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-    let (sheet, about) = read(&bytes)?;
+/// Reads a sprite again, or a picture, for everything that shows it. Answers whether anything does.
+pub fn reread(engine: &Engine, path: &Path, bytes: &[u8]) -> Result<bool, String> {
+    let pictures = engine.canvas.borrow().pictures_of(path);
+    if pictures.is_empty() {
+        return Ok(false);
+    }
+    let sprites = engine.sprites.borrow();
+    let sprites: Vec<_> =
+        sprites.iter().filter(|(known, _)| assets::is_same(known, path)).collect();
+    let decoded = if sprites.is_empty() {
+        picture::decode(bytes)?
+    } else {
+        let (sheet, about) = read(bytes)?;
+        let about = Rc::new(about);
+        sprites.iter().for_each(|(_, sprite)| sprite.renew(about.clone()));
+        sheet
+    };
+    let mut canvas = engine.canvas.borrow_mut();
+    for picture in pictures {
+        canvas.repaint(&picture, decoded.clone())?;
+    }
+    Ok(true)
+}
+
+fn open(engine: &Engine, name: &str, path: &Path, bytes: &[u8]) -> Result<Loaded, String> {
+    let (sheet, about) = read(bytes)?;
     // An image of the same file shares its picture.
     let picture = engine.canvas.borrow_mut().picture(path.to_owned(), |_| Ok(sheet))?;
     let image = Rc::new(Image::of(name.to_owned(), picture));

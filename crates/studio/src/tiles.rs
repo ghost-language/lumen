@@ -1,23 +1,21 @@
 //! What is known of the tiles in a picture, as it is open, and what a press on one of them says.
 
-use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
 use rune::{Icon, Pixels};
 use studio_core::map::{
-    CELLS, Cell, Map, Sheet, Sides, TileDocument, TileSet, TileShape, draw, fit,
+    CELLS, Cell, Map, Sheet, Sides, TileDocument, TileShape, TilesFile, draw, fit,
 };
-use studio_core::sprite::{Area, Image, from_png, line};
+use studio_core::sprite::{Area, Image, Sprite, SpriteFile, line};
 
 use crate::app::App;
-use crate::art::Art;
+use crate::art::{Art, Editor, colors_of};
 use crate::camera::Camera;
 use crate::files::Content;
 use crate::icons;
 use crate::maps::MapArt;
 use crate::saving::{Upkeep, Work};
-use crate::sheets::Lent;
 
 /// What a press on a tile says of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +67,9 @@ impl Painter {
         (Painter::Fill, "Fill Tile", &icons::BUCKET, 'g'),
     ];
 }
+
+/// The step that makes tiles, in what is known of them and in the picture.
+pub const MADE: &str = "Auto Tiles";
 
 /// How many places there are to try a terrain, across and down.
 pub const TRIAL: [i32; 2] = [13, 9];
@@ -140,10 +141,18 @@ pub enum Marking {
     Moving { from: [i32; 2], is_away: bool },
 }
 
-/// The file of a sheet that is open.
+/// A tileset that is open: what is known of its tiles, and the picture that they are in.
 pub struct TilesEditor {
     pub document: TileDocument,
-    /// The folder it is in, from which its picture is found.
+    /// The picture as it is drawn on, if there is one.
+    pub drawing: Option<Box<Editor>>,
+    /// Whether the picture is drawn on now, and not said what its tiles are.
+    pub is_drawing: bool,
+    /// Whether the picture is in the file already. It is beside it in files of Lumen 1.1.
+    pub is_whole: bool,
+    /// How far the drawing was when it was looked at last.
+    followed: Option<u64>,
+    /// The folder it is in, from which an older file has its picture.
     pub folder: PathBuf,
     /// The picture as large as it is, or why there is none.
     pub picture: Result<([i32; 2], Pixels), String>,
@@ -152,10 +161,6 @@ pub struct TilesEditor {
     pub trial: Trial,
     /// Whether the next press takes the tile that stands for the terrain.
     pub is_picking: bool,
-    /// The picture that tiles were made in, which is saved with this.
-    pub makes_in: Option<String>,
-    /// Whether that is one that isn't saved yet.
-    is_lent: bool,
     /// Where the pointer is, in pixels of the picture.
     pub hover: Option<[f32; 2]>,
     pub marking: Option<Marking>,
@@ -174,19 +179,21 @@ pub struct TilesEditor {
 
 impl Work for TilesEditor {
     fn is_changed(&self) -> bool {
-        self.document.is_changed()
+        self.document.is_changed() || self.drawing.as_ref().is_some_and(|it| it.is_changed())
     }
 
     fn revision(&self) -> u64 {
-        self.document.revision()
+        let drawn = self.drawing.as_ref().map_or(0, |it| it.revision());
+        (self.document.revision() << 32) + drawn
     }
 
     fn is_busy(&self) -> bool {
-        self.document.is_busy()
+        self.document.is_busy() || self.drawing.as_ref().is_some_and(|it| it.is_busy())
     }
 
     fn bytes(&self) -> Result<Vec<u8>, String> {
-        Ok(self.document.set().write().into_bytes())
+        let drawing = self.drawing.as_ref().map(|it| it.file());
+        TilesFile::write(self.document.set(), drawing.as_ref())
     }
 
     fn upkeep(&self) -> &Upkeep {
@@ -199,16 +206,18 @@ impl Work for TilesEditor {
 }
 
 impl TilesEditor {
-    pub fn new(set: TileSet, folder: PathBuf) -> TilesEditor {
+    pub fn new(file: TilesFile, folder: PathBuf) -> TilesEditor {
         let mut editor = TilesEditor {
-            document: TileDocument::new(set),
+            document: TileDocument::new(file.set),
+            drawing: None,
+            is_drawing: false,
+            is_whole: file.is_whole,
+            followed: None,
             folder,
             picture: Err(String::new()),
             image: Image::new(0, 0),
             trial: Trial::new(),
             is_picking: false,
-            makes_in: None,
-            is_lent: false,
             hover: None,
             marking: None,
             stroke: Vec::new(),
@@ -218,7 +227,7 @@ impl TilesEditor {
             since: Instant::now(),
             upkeep: Upkeep::default(),
         };
-        editor.read_picture();
+        editor.take_drawing(file.drawing);
         let mut set = editor.document.set().clone();
         if set.paint_makers(editor.grid()[0]) {
             editor.document = TileDocument::new(set);
@@ -227,19 +236,96 @@ impl TilesEditor {
         editor
     }
 
-    /// Reads its picture, which can have changed.
+    /// Has another picture, which nothing was done to yet.
+    fn take_drawing(&mut self, drawing: Result<SpriteFile, String>) {
+        match drawing {
+            Ok(mut file) => {
+                if file.sprite.palette.is_empty() {
+                    file.sprite.palette = colors_of(&file.sprite);
+                }
+                self.drawing = Some(Box::new(Editor::of_file(file)));
+                self.followed = None;
+                self.follow();
+            }
+            Err(why) => {
+                self.drawing = None;
+                self.is_drawing = false;
+                self.picture = Err(format!("The image can't be opened: {why}."));
+            }
+        }
+    }
+
+    /// Takes the picture in the place of the one that there is, as one step.
+    pub fn replace_picture(&mut self, image: Image) {
+        match &mut self.drawing {
+            Some(it) => {
+                it.document.edit("Replace Image", |sprite| sprite.replace(image));
+                it.refresh(&Art::default());
+            }
+            None => {
+                self.take_drawing(Ok(SpriteFile::new(Sprite::from_image(image))));
+                if let Some(it) = &mut self.drawing {
+                    it.document.set_unsaved();
+                }
+            }
+        }
+        self.follow();
+    }
+
+    /// Reads the picture of an older file again, which somebody can have changed beside it.
     pub fn read_picture(&mut self) {
-        let name = &self.document.set().picture;
-        let bytes = fs::read(self.folder.join(name)).map_err(|why| match why.kind() {
-            std::io::ErrorKind::NotFound => format!("Can't find `{name}` next to it."),
-            _ => format!("Can't read the image `{name}`: {why}."),
-        });
-        let read = |bytes: Vec<u8>| {
-            from_png(&bytes).map_err(|why| format!("Can't read the image `{name}`: {why}."))
+        if self.is_whole || self.drawing.as_ref().is_some_and(|it| it.is_changed()) {
+            return;
+        }
+        let read = TilesFile::beside(self.document.set(), &self.folder);
+        let flat = |it: &SpriteFile| it.sprite.flatten(0, it.sprite.area());
+        // What can be undone in one that is still the same stays.
+        let is_same =
+            read.as_ref().is_ok_and(|it| self.drawing.is_some() && flat(it) == self.image);
+        if !is_same {
+            self.take_drawing(read);
+        }
+    }
+
+    /// Has the tiles be as they are drawn now.
+    pub fn follow(&mut self) {
+        let Some(drawing) = &self.drawing else { return };
+        if self.followed.replace(drawing.revision()) != Some(drawing.revision()) {
+            let sprite = drawing.sprite();
+            self.take_picture(sprite.flatten(0, sprite.area()));
+        }
+    }
+
+    /// It as a map has it, though it may not be saved.
+    pub fn sheet(&self) -> Option<Sheet> {
+        self.drawing.as_ref()?;
+        Some(Sheet { set: self.document.set().clone(), picture: self.image.clone() })
+    }
+
+    /// Whether the next step back or forth is of tiles that were made, which is one in what is
+    /// known of them and one in the picture.
+    fn is_made(&self, is_back: bool) -> bool {
+        let drawn = self.drawing.as_ref().map(|it| &it.document);
+        let (own, drawn) = if is_back {
+            (self.document.can_undo(), drawn.and_then(|it| it.can_undo()))
+        } else {
+            (self.document.can_redo(), drawn.and_then(|it| it.can_redo()))
         };
-        match bytes.and_then(read) {
-            Ok(it) => self.take_picture(it),
-            Err(why) => self.picture = Err(why),
+        [own, drawn] == [Some(MADE); 2]
+    }
+
+    /// Goes one step back or forth.
+    pub fn go(&mut self, is_back: bool) {
+        let is_made = self.is_made(is_back) && !self.document.is_busy();
+        self.document.go(is_back);
+        if let Some(it) = self.drawing.as_mut().filter(|_| is_made) {
+            if is_back {
+                it.document.undo()
+            } else {
+                it.document.redo()
+            }
+            it.refresh(&Art::default());
+            self.follow();
         }
     }
 
@@ -280,22 +366,6 @@ impl TilesEditor {
             Some(Pixels::from_rgba(size[0] as u32, size[1] as u32, bytes))
         };
         (self.trial.seen, self.trial.chart) = (drawn(&map), drawn(&chart));
-    }
-
-    /// Shows its picture as it is drawn on now, though that isn't saved.
-    pub fn borrow_picture(&mut self, lent: &Lent) {
-        let place = fs::canonicalize(self.folder.join(&self.document.set().picture)).ok();
-        match place.and_then(|it| lent.get(&it)) {
-            Some(it) => {
-                self.take_picture(it.clone());
-                self.is_lent = true;
-            }
-            None if self.is_lent => {
-                self.is_lent = false;
-                self.read_picture();
-            }
-            None => {}
-        }
     }
 
     pub fn camera(&self) -> Camera {
@@ -535,10 +605,22 @@ impl TilesEditor {
 }
 
 impl App {
-    /// The file of a sheet that is seen.
+    /// Has what is known of tiles that were made go with their picture, before that goes a step.
+    pub fn go_with_tiles(&mut self, is_back: bool) {
+        let Some(Content::Tiles(it)) = self.tabs.shown_mut().map(|it| &mut it.opened.content)
+        else {
+            return;
+        };
+        let is_busy = it.drawing.as_ref().is_some_and(|it| it.is_busy());
+        if it.is_drawing && it.is_made(is_back) && !is_busy {
+            it.document.go(is_back);
+        }
+    }
+
+    /// The tileset that is seen, unless its picture is drawn on.
     pub fn tiles(&self) -> Option<&TilesEditor> {
         match &self.opened()?.content {
-            Content::Tiles(editor) => Some(editor),
+            Content::Tiles(editor) if !editor.is_drawing => Some(editor),
             _ => None,
         }
     }
@@ -550,6 +632,9 @@ impl App {
     ) -> Option<T> {
         let shown = self.tabs.shown_mut()?;
         let Content::Tiles(editor) = &mut shown.opened.content else { return None };
+        if editor.is_drawing {
+            return None;
+        }
         let before = (editor.document.revision(), editor.terrain, editor.trial.is_on.clone());
         let answer = act(editor, &mut self.map_art, &mut self.art);
         editor.terrain = editor.terrain.min(editor.document.set().terrains.len().max(1) - 1);
@@ -557,7 +642,7 @@ impl App {
         if before != (editor.document.revision(), editor.terrain, editor.trial.is_on.clone()) {
             editor.try_out();
         }
-        shown.is_kept |= editor.document.is_changed();
+        shown.is_kept |= editor.is_changed();
         Some(answer)
     }
 }

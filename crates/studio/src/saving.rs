@@ -2,11 +2,13 @@
 //! aside so that nothing is lost when the app ends by itself.
 
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use rune::Tx;
-use studio_core::map::{Map, MapDocument, TileDocument, TileSet};
+use studio_core::map::{Map, MapDocument, TilesFile};
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::{ENDING, Sprite, SpriteFile, png};
 use studio_core::{File, Kind, write_file};
 
@@ -14,6 +16,7 @@ use crate::app::App;
 use crate::art::Editor;
 use crate::files::{self, Content};
 use crate::tabs::Shown;
+use crate::tiles::TilesEditor;
 
 /// How long something is only in the window before it is put aside.
 const SOON: Duration = Duration::from_secs(4);
@@ -124,6 +127,21 @@ pub fn why_no_name(name: &str) -> Option<String> {
 
 /// What a file is after it was written.
 pub fn file_at(folder: &Path, path: &str) -> File {
+    if pack::outer(&folder.join(path)).is_some() {
+        // What is inside of another file has no time of its own, only its bytes.
+        let bytes = pack::read(&folder.join(path)).ok();
+        let sum = bytes.as_ref().map(|it| {
+            let mut hasher = DefaultHasher::new();
+            it.hash(&mut hasher);
+            hasher.finish() as u32
+        });
+        return File {
+            path: path.to_owned(),
+            kind: Kind::of(path),
+            size: bytes.map_or(0, |it| it.len() as u64),
+            changed: sum.map(|it| UNIX_EPOCH + Duration::from_nanos(it.into())),
+        };
+    }
     let about = fs::metadata(folder.join(path)).ok();
     File {
         path: path.to_owned(),
@@ -238,7 +256,12 @@ impl App {
             let written = write_file(&place, text.as_bytes());
             written.map_err(|why| format!("can't write `{path}`: {why}"))
         };
-        let mut makes_in = None;
+        let put_bytes = |bytes: Vec<u8>| {
+            let written = pack::write(&place, &bytes);
+            written.map_err(|why| format!("can't write `{path}`: {why}"))
+        };
+        // The picture of an older tileset, which is in the file from now on.
+        let mut taken_in = None;
         let written = match &mut shown.opened.content {
             Content::Sprite(editor) => {
                 editor.document.settle();
@@ -249,14 +272,25 @@ impl App {
             }
             Content::Map(editor) => {
                 editor.document.settle();
-                let written = put(editor.document.map().write());
+                let written = editor.bytes().and_then(put_bytes);
                 written.map(|()| editor.document.set_saved(true)).map(|()| path.to_owned())
             }
             Content::Tiles(editor) => {
                 editor.document.settle();
-                let written = put(editor.document.set().write());
-                makes_in = editor.makes_in.take();
-                written.map(|()| editor.document.set_saved(true)).map(|()| path.to_owned())
+                if let Some(it) = &mut editor.drawing {
+                    it.document.settle();
+                }
+                editor.bytes().and_then(put_bytes).map(|()| {
+                    editor.document.set_saved(true);
+                    if let Some(it) = &mut editor.drawing {
+                        it.document.set_saved();
+                        it.refresh(art);
+                        if !std::mem::replace(&mut editor.is_whole, true) {
+                            taken_in = Some(editor.document.set().picture.clone());
+                        }
+                    }
+                    path.to_owned()
+                })
             }
             Content::Text(editor) => {
                 let settings = &self.settings.code;
@@ -282,7 +316,8 @@ impl App {
             }
             Content::Particles(editor) => {
                 editor.settle();
-                let written = put(lumen::particles::file::write(editor.settings()));
+                taken_in = editor.take_in();
+                let written = editor.bytes().and_then(put_bytes);
                 written.map(|()| editor.document.set_saved()).map(|()| path.to_owned())
             }
             _ => return false,
@@ -300,18 +335,37 @@ impl App {
                          updated too."
                     )
                 });
+                if let Some(name) = taken_in {
+                    let name = name.rsplit_once('/').map_or(&*name, |it| it.1);
+                    self.art.said = Some(format!(
+                        "The image is in this file now. You can delete {name} if nothing else \
+                         uses it."
+                    ));
+                }
                 if gone.is_there {
                     self.forget_aside(path);
                 }
+                self.tell_outer(&folder, path);
                 self.catch_up();
-                // Tiles that are marked and not in the picture would be holes in a map.
-                let picture = makes_in
-                    .filter(|it| self.tabs.every().any(|tab| tab.path() == it && tab.is_changed()));
-                picture.is_none_or(|it| self.save(&it))
+                true
             }
             Err(why) => {
                 self.art.note = Some(format!("can't save: {why}"));
                 false
+            }
+        }
+    }
+
+    /// Has the map know its tileset as that was saved, if it is one that is inside of a map.
+    fn tell_outer(&mut self, folder: &Path, path: &str) {
+        let Some((outer, name)) = pack::outer(&folder.join(path)) else { return };
+        let is_it = |it: &str| folder.join(it) == outer;
+        let Some(bytes) = pack::read(&folder.join(path)).ok() else { return };
+        for shown in self.tabs.every_mut().filter(|it| is_it(it.path())) {
+            if let Content::Map(editor) = &mut shown.opened.content {
+                editor.put_inside(&name, bytes.clone());
+                // Nobody else has changed it.
+                shown.opened.file = file_at(folder, &shown.opened.file.path);
             }
         }
     }
@@ -323,8 +377,8 @@ impl App {
         let path = self.shown_path().to_owned();
         self.forget_aside(&path);
         let Some(project) = &self.project else { return };
-        let Some(file) = project.files.iter().find(|it| it.path == path) else { return };
-        let opened = files::open(project, file);
+        let file = file_at(&project.folder, &path);
+        let opened = files::open(project, &file);
         if let Some(shown) = self.tabs.shown_mut() {
             shown.take(opened);
         }
@@ -462,7 +516,15 @@ impl App {
     /// Opens a file, with what was done to it and never saved.
     pub fn read_file(&self, file: &File) -> Option<Shown> {
         let project = self.project.as_ref()?;
-        let mut opened = files::open(project, file);
+        let place = project.place(file);
+        // A tileset of a map that is open can be another one there than on the disk.
+        let mut opened = match self.inside_open(&file.path) {
+            Some(bytes) => {
+                let content = files::tiles(&bytes, &place).unwrap_or_else(Content::Nothing);
+                files::Opened { file: file.clone(), content }
+            }
+            None => files::open(project, file),
+        };
         if let Content::Text(editor) = &mut opened.content {
             editor.indent_like(&self.settings.code);
         }
@@ -486,6 +548,15 @@ impl App {
             editor.upkeep.bar = made_by(&project.folder, &file.path).map(Bar::MadeBy);
         }
         Some(Shown::new(opened))
+    }
+
+    /// What is inside of a map that is open, by its whole path.
+    pub fn inside_open(&self, path: &str) -> Option<Vec<u8>> {
+        self.tabs.every().find_map(|it| {
+            let Content::Map(editor) = &it.opened.content else { return None };
+            let name = path.strip_prefix(it.path())?.strip_prefix('/')?;
+            pack::get(&editor.inside, name).map(<[u8]>::to_vec)
+        })
     }
 
     // New ones.
@@ -523,7 +594,7 @@ impl App {
         }
         let folder = project.folder.join(self.sprites_folder());
         let is_there = |ending: &str| folder.join(format!("{name}.{ending}")).exists();
-        if is_there(ENDING) || is_there("png") {
+        if is_there(ENDING) {
             return Some(format!("`{name}` already exists."));
         }
         None
@@ -538,8 +609,7 @@ impl App {
         let [wide, tall] = self.art.new_size;
         let mut sprite = Sprite::new(wide, tall);
         sprite.palette = studio_core::sprite::palette::preset(0);
-        let mut file = SpriteFile::new(sprite);
-        file.exports = Some(format!("{name}.png"));
+        let file = SpriteFile::new(sprite);
         let path = if inside.is_empty() {
             format!("{name}.{ENDING}")
         } else {
@@ -553,8 +623,7 @@ impl App {
                 self.catch_up();
                 self.open_file(&file);
                 self.tabs.keep(&path);
-                let png = path.replace(&format!(".{ENDING}"), ".png");
-                self.note_made(&[path, png], "New Sprite");
+                self.note_made(&[path], "New Sprite");
             }
             Err(why) => self.no_game = Some(why),
         }
@@ -578,22 +647,24 @@ fn go_on_with(content: &mut Content, kept: &[u8]) -> bool {
     match content {
         Content::Sprite(editor) => {
             let Ok(file) = SpriteFile::read(kept) else { return false };
-            // It still is that file, which the maps and sheets with its picture go by.
-            let (is_picture, place) = (editor.is_picture, editor.place.take());
+            // It still is that file.
+            let is_picture = editor.is_picture;
             **editor = Editor::of_file(file);
-            (editor.is_picture, editor.place) = (is_picture, place);
-            editor.look_for_tiles();
+            editor.is_picture = is_picture;
             editor.document.set_unsaved();
         }
         Content::Map(editor) => {
-            let Some(map) = text().and_then(|it| Map::read(it).ok()) else { return false };
+            let Ok(Pack { text, inside }) = Pack::read(kept, pack::MAP) else { return false };
+            let Ok(map) = Map::read(&text) else { return false };
             editor.document = MapDocument::new(map);
+            editor.inside = inside;
             editor.document.set_saved(false);
             editor.read_sheets();
         }
         Content::Tiles(editor) => {
-            let Some(set) = text().and_then(|it| TileSet::read(it).ok()) else { return false };
-            editor.document = TileDocument::new(set);
+            let folder = editor.folder.clone();
+            let Ok(file) = TilesFile::read(kept, &folder) else { return false };
+            **editor = TilesEditor::new(file, folder);
             editor.document.set_saved(false);
         }
         Content::Song(editor) => {
@@ -605,7 +676,11 @@ fn go_on_with(content: &mut Content, kept: &[u8]) -> bool {
             editor.document.take(font);
         }
         Content::Particles(editor) => {
-            let Ok(settings) = lumen::particles::file::read(kept) else { return false };
+            let Ok(Pack { text, inside }) = Pack::read(kept, pack::PARTICLES) else {
+                return false;
+            };
+            let Ok(settings) = lumen::particles::file::read(text.as_bytes()) else { return false };
+            editor.inside = inside;
             editor.go_on_with(settings);
         }
         Content::Text(editor) => {

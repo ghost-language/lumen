@@ -921,6 +921,9 @@ impl App {
         if over == Some(Over::NewMap) {
             self.begin_map();
         }
+        if over == Some(Over::NewTiles) {
+            self.art.taken = None;
+        }
         if over == Some(Over::Themes) {
             self.was_dark = self.theme.get().is_dark;
             self.chosen = palette::place_of(self.theme.get());
@@ -1170,7 +1173,7 @@ impl App {
         self.finding.within = None;
         self.finding.line = None;
         self.check_soon();
-        self.lend_pictures();
+        self.lend_tiles();
     }
 
     /// Opens a folder of the tree, or closes it.
@@ -1220,8 +1223,21 @@ impl App {
         if is_same && project.folders == old.folders {
             return;
         }
+        // What is inside of a map isn't in the list of files. As long as the map has it, it is
+        // there, though that may not be saved.
+        let is_inside =
+            |it: &File| it.is_tiles() && !project.files.iter().any(|f| f.path == it.path);
+        let open = self.tabs.every().map(|it| &it.opened.file).filter(|it| is_inside(it));
+        let inside: Vec<File> = open
+            .filter_map(|it| {
+                let file = crate::saving::file_at(&project.folder, &it.path);
+                let is_open = || self.inside_open(&it.path).is_some().then(|| it.clone());
+                if file.changed.is_some() { Some(file) } else { is_open() }
+            })
+            .collect();
         let now = |path: &str| {
-            let file = || project.files.iter().find(|file| file.path == path).cloned();
+            let files = || project.files.iter().chain(&inside);
+            let file = || files().find(|file| file.path == path).cloned();
             new_tab::own_file(&self.docs, path).or_else(file)
         };
         self.tabs.read_again(is_all, now, |file| files::open(&project, file));
@@ -1583,7 +1599,7 @@ impl App {
         let file = File { path: path.clone(), kind: Kind::Data, size: 412, changed: None };
         let place = self.project.as_ref().map(|it| it.folder.join(&path));
         let settings = template.settings();
-        let mut editor = ParticleEditor::new(settings, place.unwrap_or_default());
+        let mut editor = ParticleEditor::new(settings, Vec::new(), place.unwrap_or_default());
         editor.stand_at(seconds);
         let content = Content::Particles(Box::new(editor));
         self.tabs.open(Shown::new(Opened { file, content }));
@@ -1856,7 +1872,7 @@ pub const SCENES: &[Scene] = &[
         app.sample_particles(Template::Confetti, 0.6);
         app.change_particles(|it| {
             it.edit("Burst", |it| it.burst = 24);
-            it.show_image(Some("cat.sprite".to_owned()));
+            it.show_image(Some(particles::Shows::Named("cat.sprite".to_owned())));
             it.restart();
             it.stand_at(1.2);
         });

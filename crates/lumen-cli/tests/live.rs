@@ -352,6 +352,109 @@ function draw() { town.draw(); window.setTitle(`${town.isSolid(1, 1)}`); }
     assert_eq!(look(&mut played), [green; 3]);
 }
 
+/// A file with others inside of it.
+fn packed(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let files: Vec<_> = files.iter().map(|(name, it)| ((*name).to_owned(), it.to_vec())).collect();
+    lumen::archive::write_zip(&files).unwrap()
+}
+
+fn painted([r, g, b, a]: [u8; 4]) -> Vec<u8> {
+    lumen::picture::encode(8, 8, &[r, g, b, a].repeat(64)).unwrap()
+}
+
+#[test]
+fn a_map_has_what_it_needs_inside() {
+    let tiles = |color: [u8; 4], solid: &str| {
+        let about = format!(
+            r#"{{ "version": 1, "image": "sheet.png", "tileWidth": 8, "tileHeight": 8, "solid": [{solid}] }}"#
+        );
+        packed(&[("tileset.json", about.as_bytes()), ("sheet.png", &painted(color))])
+    };
+    let map = |own: &[u8]| {
+        let layer = |name: &str, tileset: &str, rows: &str| {
+            format!(
+                r#"{{ "name": "{name}", "type": "tiles", "tileset": "{tileset}", "rows": ["{rows}"] }}"#
+            )
+        };
+        let (own_one, shared) =
+            (layer("own", "own.tiles", "0 . ."), layer("shared", "shared.tiles", ". 0 ."));
+        let about = format!(
+            r#"{{ "version": 1, "width": 3, "height": 1, "tileWidth": 8, "tileHeight": 8, "layers": [{own_one}, {shared}] }}"#
+        );
+        packed(&[("map.json", about.as_bytes()), ("own.tiles", own)])
+    };
+    let folder = Folder::new("packed-map");
+    let save = |folder: &Folder, name: &str, bytes: &[u8]| {
+        std::fs::write(folder.0.join(name), bytes).unwrap();
+    };
+    save(&folder, "shared.tiles", &tiles(GREEN, ""));
+    save(&folder, "town.map", &map(&tiles(RED, "")));
+    folder.save(
+        "main.gs",
+        r#"
+import { Tilemap } from "lumen:map";
+import "lumen:window";
+let town = new Tilemap("town.map");
+function draw() { town.draw(); window.setTitle(`${town.isSolid(1, 1)}`); }
+"#,
+    );
+    let mut played = Played::new(folder);
+    let look = |played: &mut Played| [2, 10, 18].map(|x| played.pixel(x, 2));
+    let [none, red, green] = [[0, 0, 0], [255, 0, 0], [0, 255, 0]];
+    assert_eq!(look(&mut played), [red, green, none]);
+    assert_eq!(played.title(), "false");
+
+    // What is inside changes with the file that it is in, and the other one with its own.
+    save(&played.folder, "town.map", &map(&tiles(GREEN, "0")));
+    assert_eq!(played.follow(&["town.map"]), went_on(&["town.map"]));
+    assert_eq!(look(&mut played), [green, green, none]);
+    assert_eq!(played.title(), "true");
+    save(&played.folder, "shared.tiles", &tiles(RED, ""));
+    assert_eq!(played.follow(&["shared.tiles"]), went_on(&["shared.tiles"]));
+    assert_eq!(look(&mut played), [green, red, none]);
+}
+
+#[test]
+fn particles_have_what_they_need_inside() {
+    let file = |image: [u8; 4], below: &str| {
+        let about = |rest: &str| {
+            format!(
+                r##"{{ "format": "lumen-particles", "version": 1, "sizes": [8], "speed": 0,
+                    "rate": 0, "burst": 1, "colors": ["#ffffff"], {rest} }}"##
+            )
+        };
+        let first =
+            about(r#""lifetime": 0.01, "image": "own.png", "subEmitter": "spark.particles""#);
+        let spark = about(&format!(r##""lifetime": 100, "image": "own.png", "sizes": [{below}]"##));
+        let spark = packed(&[("particles.json", spark.as_bytes()), ("own.png", &painted(image))]);
+        packed(&[
+            ("particles.json", first.as_bytes()),
+            ("own.png", &painted(RED)),
+            ("spark.particles", &spark),
+        ])
+    };
+    let folder = Folder::new("packed-particles");
+    std::fs::write(folder.0.join("rocket.particles"), file(GREEN, "8")).unwrap();
+    folder.save(
+        "main.gs",
+        r#"
+import { Particles } from "lumen:canvas";
+let rocket = new Particles("rocket.particles");
+function load() { rocket.setPosition(20, 20); rocket.emit(1); }
+function update(dt) { rocket.update(dt); }
+function draw() { rocket.draw(); }
+"#,
+    );
+    let mut played = Played::new(folder);
+    for _ in 0..5 {
+        played.pixel(0, 0);
+    }
+    assert_eq!(played.pixel(20, 20), [0, 255, 0], "it has a picture of its own with that name");
+    std::fs::write(played.folder.0.join("rocket.particles"), file(RED, "8")).unwrap();
+    assert_eq!(played.follow(&["rocket.particles"]), went_on(&["rocket.particles"]));
+    assert_eq!(played.pixel(20, 20), [255, 0, 0]);
+}
+
 #[test]
 fn particles_go_on_as_their_file_says_now() {
     let folder = Folder::new("particles");

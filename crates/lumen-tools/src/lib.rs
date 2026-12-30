@@ -10,6 +10,7 @@ mod figures;
 mod list;
 pub mod mcp;
 mod play;
+mod resources;
 mod sheets;
 mod sprites;
 pub mod values;
@@ -63,6 +64,8 @@ impl Tools {
             "view_file" => sheets::view(self, given),
             "read_sprite" => sprites::read(self, given).map(words),
             "write_sprite" => sprites::write(self, given),
+            "read_resource" => resources::read(self, given).map(words),
+            "write_resource" => resources::write(self, given).map(words),
             _ => Err(format!("there is no tool `{name}`")),
         }
     }
@@ -123,6 +126,16 @@ impl Tools {
             Ok(game) => self.place(&game.join(name).to_string_lossy()),
             Err(why) if text(given, "game").is_some() => Err(why),
             Err(_) => Ok(own),
+        }
+    }
+
+    /// A file that is named beside another one: in the folder of its game, or from the top.
+    fn beside(&self, other: &Path, name: &str) -> Result<PathBuf, String> {
+        let game = other.ancestors().skip(1).find(|it| it.join("main.gs").is_file());
+        let own = game.map(|it| it.join(name)).filter(|it| it.exists());
+        match own {
+            Some(it) => self.place(&it.to_string_lossy()),
+            None => self.place(name),
         }
     }
 

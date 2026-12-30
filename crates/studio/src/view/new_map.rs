@@ -8,7 +8,7 @@ use super::map::{popup_menu, tile_items};
 use super::sprite::{Number, drop_down, number};
 use crate::app::App;
 use crate::icons;
-use crate::maps::MapPopup;
+use crate::maps::{MapPopup, Tiles};
 use crate::parts::line;
 use crate::theme::*;
 
@@ -64,11 +64,11 @@ pub fn new_map(app: &App, look: &Look, layer: &mut Vec<El>) {
     let times = || text("×").font(BODY).color(look.muted);
     let folder = app.maps_folder();
     let folder = if folder.is_empty() { "Game folder" } else { &folder };
-    let name = new.tiles.as_deref().map(|it| it.rsplit_once('/').map_or(it, |it| it.1));
+    let name = new.tiles.as_ref().map(Tiles::name);
     let trigger = drop_down(look, name.unwrap_or("None"), "Tileset").key("first-tiles");
     let mut menu = popup_menu(app, "first-tiles", MapPopup::First, trigger).min_width(220.0);
-    menu = tile_items(app, menu, |app, path| {
-        app.choose_first_tiles(Some(path.to_owned()));
+    menu = tile_items(app, menu, |app, tiles| {
+        app.choose_first_tiles(Some(tiles.clone()));
     });
     let none = MenuItem::new("None").on_select(|it: &mut App| it.choose_first_tiles(None));
     let menu = menu.separator().item(none);
@@ -102,15 +102,18 @@ pub fn new_map(app: &App, look: &Look, layer: &mut Vec<El>) {
         .child(row().grow(1.0).w(0.0).child(said))
         .child(button("Cancel", ButtonVariant::Neutral, |app, tx| app.show_over(None, tx)))
         .child(button("Create", ButtonVariant::Contrast, App::make_map));
-    // A sheet that nobody has marked yet is made of the picture.
-    let is_picture = new.tiles.as_deref().is_some_and(|it| it.to_lowercase().ends_with(".png"));
-    let hint = is_picture.then(|| {
+    let hint = new.tiles.as_ref().map(|it| {
+        let words = match it {
+            Tiles::Blank => "The tileset is in the map. Draw its tiles there, or import an image.",
+            it if it.is_copied() => "The map gets its own copy of the image.",
+            _ => "Other maps can use this tileset too.",
+        };
         row()
             .gap(7.0)
             .px(4.0)
             .items_center()
             .child(icon(&icons::HELP, 13.0).color(look.muted))
-            .child(text("Creates a tileset file next to the image.").font(SMALL).color(look.muted))
+            .child(text(words).font(SMALL).color(look.muted))
     });
     let hero = look.hero(&icons::MAP, TEAL, "New Map", "A map with tile and object layers.");
     Dialog::new("new-map", "New Map")

@@ -1062,6 +1062,25 @@ impl Map {
         all
     }
 
+    /// The paths of the sheets that it uses or has a brush of, each once.
+    pub fn named_sheets(&self) -> Vec<&str> {
+        let mut all = self.sheets();
+        all.extend(self.brushes.iter().map(|it| &*it.tiles).filter(|it| !it.is_empty()));
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Has everything that names a sheet name another one.
+    pub fn rename_sheet(&mut self, from: &str, to: &str) {
+        let layers = self.layers.iter_mut().filter_map(|it| match &mut it.content {
+            Content::Tiles { tiles, .. } => Some(tiles),
+            Content::Objects(_) => None,
+        });
+        let brushes = self.brushes.iter_mut().map(|it| &mut it.tiles);
+        layers.chain(brushes).filter(|it| *it == from).for_each(|it| *it = to.to_owned());
+    }
+
     /// How many tiles there are on a layer.
     pub fn count(layer: &MapLayer) -> usize {
         match &layer.content {

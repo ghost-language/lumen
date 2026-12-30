@@ -1,20 +1,25 @@
 # Maps and tiles
 
-A map uses three files:
+A **map** has layers of tiles and objects. A **tileset** has the image with the tiles and everything about them:
+collision, flags, auto tiles, animations, depth and values. Each is one file.
 
-```
-island.png      the image with the tiles
-island.tiles    the tileset: collision, flags, auto tiles, animations, depth and values
-island.map      the map: layers of tiles and objects
-```
+Press ⇧⌘M to create a map, and choose its tileset:
 
-Press ⇧⌘M to create a map from an image or an existing tileset. *New Tileset…* in the command palette (⌘K) creates
-an empty image with a tileset. To use a map made with Tiled, open it and click *Convert to Lumen Map*. The original
-file isn't changed. On Windows and Linux, use Ctrl instead of ⌘.
+- **Blank** starts with an empty image, to draw your own tiles.
+- **An image**, from the game or from *Import Image…*, is copied into the map. The original file isn't changed, and the
+  map no longer needs it.
+- **A `.tiles` file** of the game stays a file of its own, which several maps can use. All of them show your changes to it.
+
+A tileset that isn't a file of its own is inside the map. To use it in other maps too, choose *Share Tileset with Other
+Maps* in the menu of the map, which saves it as a `.tiles` file. *Copy Tileset into Map* is the way back.
+
+*New Tileset…* in the command palette (⌘K) creates a `.tiles` file, blank or from an image. To use a map made with Tiled,
+open it and click *Convert to Lumen Map*. The original file isn't changed. On Windows and Linux, use Ctrl instead of ⌘.
 
 ## Draw tiles
 
-An image with a `.tiles` file next to it opens in the sprite editor with extra options for tiles:
+Open a tileset, or click *Edit Tileset* below the map. **Draw** and **Set Up** above the canvas switch between its image
+and the properties of its tiles. *Draw* is the sprite editor, with layers and extra options for tiles:
 
 - **Lock to Tile** (⇧I) keeps each stroke inside the tile where it started. This also applies to fills, symmetry,
   the magic wand and the Move tool. Turn it off to draw something larger than one tile.
@@ -23,10 +28,10 @@ An image with a `.tiles` file next to it opens in the sprite editor with extra o
 - **Animated tiles** play in the preview.
 - **Snap to Tiles** makes selections and moves snap to whole tiles.
 
-Click *Edit Tileset* above the canvas for the properties of the tiles, and *Edit Image* there to go back. Open maps
-show your changes before you save.
+Open maps show your changes before you save. To use another image, choose *Replace Tileset Image…* in the command palette.
+What you set up stays with the tiles in the same places.
 
-## Edit a tileset
+## Set up tiles
 
 | Shortcut | | |
 |---|---|---|
@@ -133,10 +138,35 @@ Save the map or its tileset while the game runs to update it there. See the refe
 
 ## The file formats
 
+A `.tiles` is a ZIP file. It has the image like a [`.sprite`](sprites.md#the-sprite-format), and what is known of its tiles:
+
+```
+island.tiles
+  tileset.json     the properties of the tiles
+  sheet.png        the image, flattened
+  sprite.json      its layers and palette
+  cels/1.png       the pixels of one layer
+```
+
+A `.map` with a tileset inside is a ZIP file too:
+
+```
+island.map
+  map.json              the layers and objects
+  tilesets/island.tiles
+```
+
+A map without one is only the JSON. A name in a file is looked for inside the file first, and then next to it. So a map can
+use the tileset inside it, one next to it, or both, and tilesets from before Lumen 1.2 still work: those are only the JSON,
+with the name of an image next to them. When you save one in Lumen Studio, it takes the image in, and you can delete the
+other file if nothing else uses it.
+
+This is a `tileset.json`:
+
 ```json
 {
   "version": 1,
-  "image": "island.png",
+  "image": "sheet.png",
   "tileWidth": 16,
   "tileHeight": 16,
   "solid": [5, 8, 42],
@@ -155,7 +185,7 @@ a list of corners in pixels. An auto tile lists the sides and corners on which e
 `probability`, `connectsTo`, `generated` (the tiles that Lumen Studio created) and `thumbnail`. `depth` is how many pixels the base of a tile is below its bottom edge, and can be negative. `margin` and
 `spacing` are there if the image has space around or between its tiles.
 
-In a `.map`, each layer has a `name`, a `type` of `tiles` or `objects`, `visible`, `locked` and `opacity`. A tile layer names its
+In a `map.json`, each layer has a `name`, a `type` of `tiles` or `objects`, `visible`, `locked` and `opacity`. A tile layer names its
 `tileset`, has a `collision` of `tileset`, `all`, `none` or `walkable`, and has one string for each row, with a number for each tile and `.` for empty cells. An object layer
 has a list of objects, with `points` relative to the object for a polygon. `tint` and `parallax` are left out when they have
 their default values, and a link is `{ "object": "gate" }`. `brushes` has the saved brushes with their `tileset` and `rows`. Fields from newer

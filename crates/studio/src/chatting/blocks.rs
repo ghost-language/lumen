@@ -136,8 +136,9 @@ fn words(tool: &str) -> [&'static str; 2] {
         "format_code" => ["Formatting", "Formatted"],
         "play_game" => ["Playing the game", "Played the game"],
         "view_file" => ["Looking at", "Looked at"],
-        "read_sprite" => ["Reading", "Read"],
+        "read_sprite" | "read_resource" => ["Reading", "Read"],
         "write_sprite" => ["Drawing", "Drew"],
+        "write_resource" => ["Writing", "Wrote"],
         // What only Claude Code has.
         "run_command" => ["Running", "Ran"],
         "fetch_page" => ["Opening", "Opened"],
@@ -153,9 +154,11 @@ fn words(tool: &str) -> [&'static str; 2] {
 fn image_of(tool: &str) -> &'static Icon {
     match tool {
         "list_files" => &icons::FOLDER,
-        "read_file" | "read_sprite" => &icons::FILE,
+        "read_file" | "read_sprite" | "read_resource" => &icons::FILE,
         "search_files" => &icons::SEARCH,
-        "edit_file" | "write_file" | "format_code" | "write_sprite" => &icons::PENCIL,
+        "edit_file" | "write_file" | "format_code" | "write_sprite" | "write_resource" => {
+            &icons::PENCIL
+        }
         "delete_file" => &icons::DELETE,
         "search_docs" | "read_docs" => &icons::PAGE,
         "check_game" => &icons::PROBLEM,

@@ -50,7 +50,7 @@ pub fn page(
         .key("sprite")
         .w_full()
         .h_full()
-        .children(editor.upkeep.bar.as_ref().map(|it| bar(it, look)))
+        .children(app.work().and_then(|it| it.upkeep().bar.as_ref()).map(|it| bar(it, look)))
         .child(options::options(app, editor, look, layer))
         .child(
             row()

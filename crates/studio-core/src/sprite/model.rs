@@ -220,6 +220,12 @@ impl Sprite {
         sprite
     }
 
+    /// Shows another picture, with nothing left of this one but its palette.
+    pub fn replace(&mut self, image: Image) {
+        let palette = std::mem::take(&mut self.palette);
+        *self = Sprite { palette, ..Sprite::from_image(image) };
+    }
+
     /// A frame.
     pub fn area(&self) -> Area {
         Area::new(0, 0, self.width, self.height)

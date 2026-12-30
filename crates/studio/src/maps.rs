@@ -11,9 +11,11 @@ use rune::{Pixels, PointerPress, Tx};
 use rune_kit::Hsv;
 use studio_core::map::{
     Cell, MAP_ENDING, Map, MapDocument, MapLayer, MapTools, Press, Sheet, Sheets, TILES_ENDING,
-    TileSet, TileShape, draw, from_tiled, name_of, path_from, path_in,
+    TileShape, TilesFile, draw, from_tiled, name_of, path_from, path_in,
 };
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::{Area, Image, png};
+use studio_core::zip::Entry;
 use studio_core::{File, write_file};
 
 use crate::app::App;
@@ -21,7 +23,7 @@ use crate::art::Art;
 use crate::camera::{Camera, Looking};
 use crate::files::Content;
 use crate::saving::{Upkeep, Work, file_at, why_no_name};
-use crate::sheets::Lent;
+use crate::sheets::{Lent, Taken};
 use crate::tiles::{Mark, Painter};
 
 /// How often tiles that move are looked at.
@@ -50,6 +52,38 @@ pub enum MapPopup {
     More,
     /// Which tiles a new map begins with.
     First,
+    /// Which picture a new tileset begins with.
+    Image,
+}
+
+/// Where the tiles of a layer are from.
+#[derive(Clone, Debug)]
+pub enum Tiles {
+    /// A blank picture in the map, to be drawn.
+    Blank,
+    /// A picture from anywhere, which is copied into the map.
+    Image(Taken),
+    /// A file of the game: a tileset, which other maps can use too, or a picture, which is copied
+    /// into the map.
+    File(String),
+    /// A tileset that the map has inside.
+    Own(String),
+}
+
+impl Tiles {
+    /// What it is called where it is chosen.
+    pub fn name(&self) -> &str {
+        match self {
+            Tiles::Blank => "Blank Tileset",
+            Tiles::Image(it) => &it.name,
+            Tiles::File(it) | Tiles::Own(it) => it.rsplit_once('/').map_or(it, |it| it.1),
+        }
+    }
+
+    /// Whether it becomes a part of the map.
+    pub fn is_copied(&self) -> bool {
+        !matches!(self, Tiles::File(it) if it.ends_with(TILES_ENDING))
+    }
 }
 
 /// How a new map is to be.
@@ -58,8 +92,8 @@ pub struct NewMap {
     /// How large it is, in tiles, and how large a tile is.
     pub size: [i32; 2],
     pub tile: [i32; 2],
-    /// The path of a sheet in the game, or of a picture that becomes one.
-    pub tiles: Option<String>,
+    /// The tiles that its first layers are drawn with.
+    pub tiles: Option<Tiles>,
 }
 
 /// How the tools are set. It belongs to the app, and is the same for every map.
@@ -147,15 +181,17 @@ pub struct Part {
 /// A map that is open.
 pub struct MapEditor {
     pub document: MapDocument,
-    /// The folder it is in, from which its sheets are found.
-    pub folder: PathBuf,
+    /// Where its file is, from which its sheets are found.
+    pub place: PathBuf,
+    /// The files that are inside of it, which are its own tilesets.
+    pub inside: Vec<Entry>,
     pub sheets: Sheets,
     stamps: BTreeMap<String, Stamp>,
     /// The pictures of the sheets, to be shown whole.
     pub pictures: BTreeMap<String, Pixels>,
     /// Counts up when a sheet was read again.
     read: u64,
-    /// Those whose pictures are seen as they are drawn on, and not as they are saved.
+    /// Those that are seen as they are worked on, and not as they are saved.
     lent: Vec<String>,
     /// Where the pointer is, in pixels of the map.
     pub hover: Option<[f32; 2]>,
@@ -183,7 +219,12 @@ impl Work for MapEditor {
     }
 
     fn bytes(&self) -> Result<Vec<u8>, String> {
-        Ok(self.document.map().write().into_bytes())
+        let map = self.document.map();
+        // What no layer names any more could only be undone while it is open.
+        let named = map.named_sheets();
+        let is_used = |it: &&Entry| !it.0.ends_with(TILES_ENDING) || named.contains(&it.0.as_str());
+        let inside = self.inside.iter().filter(is_used).cloned().collect();
+        Pack { text: map.write(), inside }.write(pack::MAP)
     }
 
     fn upkeep(&self) -> &Upkeep {
@@ -201,10 +242,11 @@ fn changed(path: &Path) -> Option<SystemTime> {
 }
 
 impl MapEditor {
-    pub fn new(map: Map, folder: PathBuf) -> MapEditor {
+    pub fn new(map: Map, inside: Vec<Entry>, place: PathBuf) -> MapEditor {
         let mut editor = MapEditor {
             document: MapDocument::new(map),
-            folder,
+            place,
+            inside,
             sheets: Sheets::new(),
             stamps: BTreeMap::new(),
             pictures: BTreeMap::new(),
@@ -230,52 +272,101 @@ impl MapEditor {
         Camera::new(wide, tall)
     }
 
+    /// The folder it is in.
+    pub fn folder(&self) -> &Path {
+        self.place.parent().unwrap_or(&self.place)
+    }
+
+    /// The sheets that it has inside.
+    pub fn own_sheets(&self) -> Vec<String> {
+        let names = self.inside.iter().map(|it| it.0.clone());
+        names.filter(|it| it.ends_with(TILES_ENDING)).collect()
+    }
+
+    /// A name for a sheet that is to be inside, which no other has, nor a file that it names.
+    fn free_name(&self, name: &str) -> String {
+        let named = self.map().named_sheets();
+        let mut taken = self.inside.clone();
+        taken.extend(named.into_iter().map(|it| (it.to_owned(), Vec::new())));
+        pack::free_name(&taken, &inner(name))
+    }
+
+    /// Whether it has a sheet inside.
+    pub fn has_inside(&self, path: &str) -> bool {
+        pack::get(&self.inside, path).is_some()
+    }
+
+    /// Puts a sheet inside, in the place of the one that has the name.
+    pub fn put_inside(&mut self, name: &str, bytes: Vec<u8>) {
+        pack::put(&mut self.inside, name, bytes);
+        self.stamps.remove(name);
+        self.read_sheets();
+    }
+
+    /// Where a sheet is that it names.
+    fn place_of(&self, path: &str) -> PathBuf {
+        if self.has_inside(path) {
+            return self.place.join(path);
+        }
+        lumen::assets::tidy(&self.folder().join(path))
+    }
+
     /// Reads the sheets that have changed, or that weren't there. Says whether any was.
     pub fn read_sheets(&mut self) -> bool {
         let before = self.read;
         let paths = self.map().layers.iter().filter_map(|it| it.tiles().map(str::to_owned));
         let paths: std::collections::BTreeSet<String> = paths.collect();
         for path in &paths {
-            let file = self.folder.join(path);
+            let own = pack::get(&self.inside, path);
+            let file = self.folder().join(path);
             let picture = |sheets: &Sheets| {
                 let sheet = sheets.get(path)?.as_ref().ok()?;
                 changed(&file.parent()?.join(&sheet.set.picture))
             };
-            let now = [changed(&file), picture(&self.sheets)];
+            let picture = |sheets| if own.is_some() { None } else { picture(sheets) };
+            let now = [own.map_or_else(|| changed(&file), |_| None), picture(&self.sheets)];
             let is_known = self.sheets.get(path).is_some_and(Result::is_ok);
             if is_known && self.stamps.get(path) == Some(&now) {
                 continue;
             }
-            let sheet = Sheet::read(&self.folder, path);
+            let sheet = match own {
+                Some(bytes) => Sheet::of(bytes, self.folder(), path),
+                None => Sheet::read(self.folder(), path),
+            };
+            let stamp = [
+                now[0],
+                sheet.as_ref().ok().and_then(|it| {
+                    let is_older = own.is_none();
+                    is_older.then(|| changed(&file.parent()?.join(&it.set.picture))).flatten()
+                }),
+            ];
             if let Ok(sheet) = &sheet {
                 let [wide, tall] = [sheet.picture.width(), sheet.picture.height()];
                 let pixels = Pixels::from_rgba(wide as u32, tall as u32, sheet.picture.bytes());
                 self.pictures.insert(path.clone(), pixels);
             }
             self.sheets.insert(path.clone(), sheet);
-            self.stamps.insert(path.clone(), [now[0], picture(&self.sheets)]);
+            self.stamps.insert(path.clone(), stamp);
             self.read += 1;
         }
         self.read != before
     }
 
-    /// Shows pictures as they are drawn on now, though they aren't saved.
-    pub fn borrow_pictures(&mut self, lent: &Lent) {
+    /// Shows sheets as they are worked on now, though they aren't saved.
+    pub fn borrow_sheets(&mut self, lent: &Lent) {
         for path in std::mem::take(&mut self.lent) {
             // It is read again, as it can have become what it was before.
             self.stamps.remove(&path);
         }
         self.read_sheets();
-        for (path, sheet) in &mut self.sheets {
-            let Ok(sheet) = sheet else { continue };
-            let place = self.folder.join(path).with_file_name(&sheet.set.picture);
-            let Some(image) = fs::canonicalize(place).ok().and_then(|it| lent.get(&it)) else {
-                continue;
-            };
-            let (wide, tall) = (image.width() as u32, image.height() as u32);
-            self.pictures.insert(path.clone(), Pixels::from_rgba(wide, tall, image.bytes()));
-            sheet.picture = image.clone();
-            self.lent.push(path.clone());
+        let paths: Vec<String> = self.sheets.keys().cloned().collect();
+        for path in paths {
+            let Some(sheet) = lent.get(&self.place_of(&path)) else { continue };
+            let (wide, tall) = (sheet.picture.width() as u32, sheet.picture.height() as u32);
+            let pixels = Pixels::from_rgba(wide, tall, sheet.picture.bytes());
+            self.pictures.insert(path.clone(), pixels);
+            self.sheets.insert(path.clone(), Ok(sheet.clone()));
+            self.lent.push(path);
             self.read += 1;
         }
     }
@@ -470,49 +561,83 @@ impl App {
         [sheets, files().filter(|it| it.is_png() && !known.contains(&stem(it))).collect()]
     }
 
-    /// The path of the sheet for a file, which is made if it is only a picture yet.
-    pub fn sheet_for(&mut self, path: &str, tile: [i32; 2]) -> Result<String, String> {
-        if path.ends_with(TILES_ENDING) {
-            return Ok(path.to_owned());
+    /// What a layer names to have its tiles from there, and the file that the map gets for that.
+    fn tiles_from(
+        &self,
+        tiles: &Tiles,
+        folder: &str,
+        first: &str,
+        tile: [i32; 2],
+    ) -> Result<(String, Option<Vec<u8>>), String> {
+        let own = |stem: &str, image: Image| {
+            let bytes = TilesFile::new(tile, image).bytes()?;
+            Ok((inner(&format!("{stem}.{TILES_ENDING}")), Some(bytes)))
+        };
+        match tiles {
+            Tiles::Own(name) => Ok((name.clone(), None)),
+            Tiles::File(path) if path.ends_with(TILES_ENDING) => {
+                Ok((path_from(folder, path), None))
+            }
+            Tiles::File(path) => {
+                let it = self.take_image(path)?;
+                own(it.stem(), it.image.clone())
+            }
+            Tiles::Image(it) => own(it.stem(), it.image.clone()),
+            Tiles::Blank => {
+                let [_, count] = self.art.new_tiles;
+                own(first, Image::new(tile[0] * count[0], tile[1] * count[1]))
+            }
         }
-        let folder = self.project.as_ref().map(|it| it.folder.clone()).ok_or("no game is open")?;
-        let stem = path.rsplit_once('.').map_or(path, |(stem, _)| stem);
-        let made = format!("{stem}.{TILES_ENDING}");
-        let place = folder.join(&made);
-        if !place.exists() {
-            let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-            let text = TileSet::new(name, tile).write();
-            write_file(&place, text.as_bytes())
-                .map_err(|why| format!("can't write `{made}`: {why}"))?;
-            self.catch_up();
+    }
+
+    /// The same for the map that is seen, which has the file inside then.
+    fn tiles_for_map(&mut self, tiles: &Tiles) -> Option<String> {
+        self.map_art.popup = None;
+        self.art.note = None;
+        let folder = self.opened()?.file.folder().to_owned();
+        let tile = self.map()?.map().tile;
+        match self.tiles_from(tiles, &folder, "tiles", tile) {
+            Ok((path, None)) => Some(path),
+            Ok((name, Some(bytes))) => {
+                let editor = self.map_mut()?;
+                let name = editor.free_name(name_in(&name));
+                editor.put_inside(&name, bytes);
+                Some(name)
+            }
+            Err(why) => {
+                self.art.note = Some(why);
+                None
+            }
         }
-        Ok(made)
     }
 
     /// Opens the sheet of the layer that is worked on.
     pub fn open_sheet(&mut self) {
-        let path = self.map().and_then(|it| it.sheet()).map(|it| it.0.to_owned());
-        let folder = self.opened().map(|it| it.file.folder().to_owned());
-        let path = folder.zip(path).and_then(|(folder, path)| path_in(&folder, &path));
-        let files = self.project.iter().flat_map(|it| &it.files);
-        let file = files.into_iter().find(|it| Some(&it.path) == path.as_ref()).cloned();
-        let kept = self.shown_path().to_owned();
-        if let Some(file) = file {
+        let Some(map) = self.opened().map(|it| it.file.clone()) else { return };
+        let Some(editor) = self.map() else { return };
+        let Some(path) = editor.sheet().map(|it| it.0.to_owned()) else { return };
+        let path = if editor.has_inside(&path) {
+            Some(format!("{}/{path}", map.path))
+        } else {
+            path_in(map.folder(), &path)
+        };
+        let folder = self.project.as_ref().map(|it| it.folder.clone());
+        if let Some((folder, path)) = folder.zip(path) {
             // Whoever goes there comes back to the map.
-            self.tabs.keep(&kept);
-            self.open_file(&file);
+            self.tabs.keep(&map.path);
+            self.open_file(&file_at(&folder, &path));
         }
     }
 
-    /// Adds a layer above the one that is worked on: for the tiles of a sheet or a picture of
-    /// the game, or for objects.
-    pub fn add_layer(&mut self, tiles: Option<&str>) {
+    /// Adds a layer above the one that is worked on: for tiles, or for objects.
+    pub fn add_layer(&mut self, tiles: Option<&Tiles>) {
         self.map_art.popup = None;
-        let folder = self.opened().map(|it| it.file.folder().to_owned()).unwrap_or_default();
-        let tile = self.map().map_or([16, 16], |it| it.map().tile);
-        let tiles = match tiles.map(|it| self.sheet_for(it, tile)).transpose() {
-            Ok(tiles) => tiles.map(|it| path_from(&folder, &it)),
-            Err(why) => return self.art.note = Some(why),
+        let tiles = match tiles {
+            Some(tiles) => match self.tiles_for_map(tiles) {
+                Some(path) => Some(path),
+                None => return,
+            },
+            None => None,
         };
         self.change_map(|it| {
             let map = it.editor.map();
@@ -524,6 +649,72 @@ impl App {
         });
     }
 
+    /// Takes the tiles of the layer from another sheet, or from a picture.
+    pub fn change_sheet(&mut self, tiles: &Tiles) {
+        let Some(path) = self.tiles_for_map(tiles) else { return };
+        self.change_map(|it| {
+            let at = it.editor.document.layer();
+            it.editor.document.edit_layer("Layer Tileset", at, |layer| {
+                if let studio_core::map::Content::Tiles { tiles, .. } = &mut layer.content {
+                    *tiles = path;
+                }
+            });
+        });
+    }
+
+    /// Gives the tileset of the layer a file of its own, for other maps to use too.
+    pub fn share_sheet(&mut self) {
+        self.map_art.popup = None;
+        let Some(map) = self.opened().map(|it| it.file.clone()) else { return };
+        let Some(editor) = self.map() else { return };
+        let Some(name) = editor.sheet().map(|it| it.0.to_owned()) else { return };
+        let Some(bytes) = pack::get(&editor.inside, &name).map(<[u8]>::to_vec) else { return };
+        let Some(project) = &self.project else { return };
+        let (root, folder) = (project.folder.clone(), map.folder());
+        let own = name_in(&name);
+        let path = if folder.is_empty() { own.to_owned() } else { format!("{folder}/{own}") };
+        let path = project.free_path(&path);
+        if let Err(why) = write_file(&root.join(&path), &bytes) {
+            return self.art.note = Some(format!("can't write `{path}`: {why}"));
+        }
+        let new = path_from(folder, &path);
+        self.change_map(|it| {
+            it.editor.document.edit("Share Tileset", |map| map.rename_sheet(&name, &new));
+        });
+        // Where it is open, that is the shared one now.
+        if let Some(shown) = self.tabs.find_mut(&format!("{}/{name}", map.path)) {
+            shown.goes_to(&root, file_at(&root, &path));
+        }
+        self.catch_up();
+        self.art.said = Some(format!("Other maps can use {} now.", name_in(&path)));
+    }
+
+    /// Copies the tileset of the layer into the map, which has one of its own then.
+    pub fn keep_sheet(&mut self) {
+        self.map_art.popup = None;
+        let Some(editor) = self.map() else { return };
+        let Some(path) = editor.sheet().map(|it| it.0.to_owned()) else { return };
+        if editor.has_inside(&path) {
+            return;
+        }
+        let place = editor.folder().join(&path);
+        let bytes = pack::read(&place).map_err(|why| why.to_string()).and_then(|it| {
+            // One of Lumen 1.1 has its picture beside it.
+            TilesFile::read(&it, place.parent().unwrap_or(&place))?.bytes()
+        });
+        match bytes {
+            Ok(bytes) => {
+                let name = editor.free_name(name_in(&path));
+                self.change_map(|it| {
+                    it.editor.put_inside(&name, bytes);
+                    let document = &mut it.editor.document;
+                    document.edit("Copy Tileset into Map", |map| map.rename_sheet(&path, &name));
+                });
+            }
+            Err(why) => self.art.note = Some(format!("can't read `{path}`: {why}")),
+        }
+    }
+
     // New ones.
 
     /// The folder that a new map goes to: where the others are, or the tiles.
@@ -533,31 +724,39 @@ impl App {
         }
         let files = || self.project.iter().flat_map(|it| &it.files);
         let other = files().find(|it| it.is_map());
-        let beside = self.map_art.new.tiles.as_deref();
-        let beside = beside.and_then(|path| files().find(|it| it.path == path));
+        let beside = match &self.map_art.new.tiles {
+            Some(Tiles::File(path)) => files().find(|it| it.path == *path),
+            _ => None,
+        };
         match other.or(beside) {
             Some(it) => it.folder().to_owned(),
             None => self.resources_folder(),
         }
     }
 
-    /// Gets ready to ask how a new map is to be.
+    /// Gets ready to ask how a new map is to be. Its tiles are those of the game, or blank ones.
     pub fn begin_map(&mut self) {
-        let [sheets, pictures] = self.tile_files();
-        let is_there = |path: &String| sheets.iter().chain(&pictures).any(|it| it.path == *path);
-        let first = sheets.first().or(pictures.first()).map(|it| it.path.clone());
-        let tiles = self.map_art.new.tiles.clone().filter(is_there).or(first);
-        self.choose_first_tiles(tiles);
+        let [sheets, _] = self.tile_files();
+        let is_there = |it: &Tiles| match it {
+            Tiles::File(path) => self.project.as_ref().is_some_and(|game| game.has(path)),
+            _ => false,
+        };
+        let first = sheets.first().map_or(Tiles::Blank, |it| Tiles::File(it.path.clone()));
+        let tiles = self.map_art.new.tiles.clone().filter(is_there).unwrap_or(first);
+        self.choose_first_tiles(Some(tiles));
     }
 
     /// Takes the tiles that a new map begins with, whose size it has too.
-    pub fn choose_first_tiles(&mut self, tiles: Option<String>) {
-        self.map_art.popup = None;
-        let read = |path: &String| {
-            let place = self.project.as_ref()?.folder.join(path);
-            Some(TileSet::read(&fs::read_to_string(place).ok()?).ok()?.tile)
+    pub fn choose_first_tiles(&mut self, tiles: Option<Tiles>) {
+        (self.map_art.popup, self.no_game) = (None, None);
+        let tile = match &tiles {
+            Some(Tiles::File(path)) if path.ends_with(TILES_ENDING) => self
+                .project
+                .as_ref()
+                .and_then(|it| Sheet::read(&it.folder, path).ok())
+                .map(|it| it.set.tile),
+            _ => None,
         };
-        let tile = tiles.as_ref().filter(|it| it.ends_with(TILES_ENDING)).and_then(read);
         let new = &mut self.map_art.new;
         new.tile = tile.unwrap_or(new.tile);
         new.tiles = tiles;
@@ -578,18 +777,20 @@ impl App {
         }
         let new = self.map_art.new.clone();
         let (name, folder) = (self.typed.text.trim().to_owned(), self.maps_folder());
-        let tiles = match new.tiles.as_deref().map(|it| self.sheet_for(it, new.tile)).transpose() {
+        let tiles = new.tiles.as_ref().map(|it| self.tiles_from(it, &folder, &name, new.tile));
+        let tiles = match tiles.transpose() {
             Ok(tiles) => tiles,
             Err(why) => return self.no_game = Some(why),
         };
+        let mut inside = Vec::new();
         let mut map = Map::new(new.size, new.tile);
-        if let Some(tiles) = tiles {
-            let tiles = path_from(&folder, &tiles);
+        if let Some((tiles, own)) = tiles {
+            inside.extend(own.map(|it| (tiles.clone(), it)));
             map.layers.push(map.tile_layer("Ground", &tiles));
             map.layers.push(map.tile_layer("Above", &tiles));
         }
         map.layers.push(Map::object_layer("Objects"));
-        match self.put_map(&path_in_folder(&folder, &name), &map) {
+        match self.put_map(&path_in_folder(&folder, &name), &map, inside) {
             Ok(file) => {
                 self.show_over(None, tx);
                 self.open_map(&file);
@@ -600,9 +801,10 @@ impl App {
     }
 
     /// Writes a new map.
-    fn put_map(&mut self, path: &str, map: &Map) -> Result<File, String> {
+    fn put_map(&mut self, path: &str, map: &Map, inside: Vec<Entry>) -> Result<File, String> {
         let folder = self.project.as_ref().map(|it| it.folder.clone()).ok_or("no game is open")?;
-        write_file(&folder.join(path), map.write().as_bytes())
+        let bytes = Pack { text: map.write(), inside }.write(pack::MAP)?;
+        write_file(&folder.join(path), &bytes)
             .map_err(|why| format!("can't write `{path}`: {why}"))?;
         self.catch_up();
         self.note_made(&[path.to_owned()], "New Map");
@@ -640,7 +842,8 @@ impl App {
             let place = beside.join(&path);
             // One that somebody has made better since is not written over.
             if !place.exists() {
-                write_file(&place, set.write().as_bytes())
+                let drawing = TilesFile::beside(&set, place.parent().unwrap_or(&beside));
+                write_file(&place, &TilesFile { set, drawing, is_whole: true }.bytes()?)
                     .map_err(|why| format!("can't write `{path}`: {why}"))?;
             }
         }
@@ -649,7 +852,7 @@ impl App {
         let others = (2..).map(|at| format!("{stem}-{at}.{MAP_ENDING}"));
         let mut paths = std::iter::once(first.clone()).chain(others);
         let path = paths.find(|it| !root.join(it).exists()).unwrap_or_default();
-        self.put_map(&path, &map)
+        self.put_map(&path, &map, Vec::new())
     }
 
     /// Writes the whole map into a picture.
@@ -667,6 +870,16 @@ impl App {
         let bytes = png(&Image::from_bytes(wide as u32, tall as u32, &bytes));
         self.export(bytes, "png", tx);
     }
+}
+
+/// What a sheet inside of a map is called there. They are in a folder of their own, so that none
+/// has the name of a file that is beside the map.
+fn inner(name: &str) -> String {
+    format!("tilesets/{name}")
+}
+
+fn name_in(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |it| it.1)
 }
 
 fn path_in_folder(folder: &str, name: &str) -> String {

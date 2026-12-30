@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
 use studio_core::map::{Content, Map, Sheet, Sheets, draw};
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::{Area, Image, Sprite, SpriteFile, png};
+use studio_core::zip::Entry;
 
 use crate::figures::{MOST, enlarged, numbered};
 use crate::values::whole;
@@ -19,9 +21,6 @@ pub fn view(tools: &Tools, given: &Value) -> Answer {
     let path = tools.file(given)?;
     let name = tools.named(&path);
     let read = || std::fs::read(&path).map_err(|why| format!("can't read `{name}`: {why}"));
-    let words = |bytes: Vec<u8>| {
-        String::from_utf8(bytes).map_err(|_| format!("can't read `{name}`: it is not text"))
-    };
     let wrong = |why: String| format!("can't read `{name}`: {why}");
     let beside = path.parent().unwrap_or(Path::new("."));
     let end = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
@@ -40,8 +39,9 @@ pub fn view(tools: &Tools, given: &Value) -> Answer {
             tileset(&Sheet::read(beside, &own)?)
         }
         "map" => {
-            let map = Map::read(&words(read()?)?).map_err(wrong)?;
-            draw_map(&map, beside, part(&map, given)?)
+            let Pack { text, inside } = Pack::read(&read()?, pack::MAP).map_err(wrong)?;
+            let map = Map::read(&text).map_err(wrong)?;
+            draw_map(&map, &inside, beside, part(&map, given)?)
         }
         _ => {
             return Err(format!(
@@ -85,9 +85,8 @@ fn tileset(sheet: &Sheet) -> (String, Image) {
     let [across, down] = sheet.grid();
     let [width, height] = set.tile;
     let mut about = format!(
-        "{} tiles of {width} by {height} pixels, {across} across and {down} down, from `{}`.",
-        sheet.count(),
-        set.picture
+        "{} tiles of {width} by {height} pixels, {across} across and {down} down.",
+        sheet.count()
     );
     let numbers = |tiles: &BTreeSet<u32>| {
         tiles.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
@@ -121,10 +120,13 @@ fn part(map: &Map, given: &Value) -> Result<Area, String> {
     Ok(area)
 }
 
-fn draw_map(map: &Map, beside: &Path, area: Area) -> (String, Image) {
+fn draw_map(map: &Map, inside: &[Entry], beside: &Path, area: Area) -> (String, Image) {
     let mut sheets = Sheets::new();
     for path in map.layers.iter().filter_map(|it| it.tiles()) {
-        sheets.entry(path.to_owned()).or_insert_with(|| Sheet::read(beside, path));
+        sheets.entry(path.to_owned()).or_insert_with(|| match pack::get(inside, path) {
+            Some(bytes) => Sheet::of(bytes, beside, path),
+            None => Sheet::read(beside, path),
+        });
     }
     let [width, height] = map.tile;
     let size = map.area();

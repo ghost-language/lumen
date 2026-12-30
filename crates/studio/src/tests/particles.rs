@@ -242,6 +242,24 @@ fn particles_show_a_sprite() {
 }
 
 #[test]
+fn particles_have_their_image_inside() {
+    let game = Game::new("particles-image");
+    let mut window = made(&game, Template::Confetti, "dots");
+    press(&mut window, "particle-image-button");
+    pick(&mut window, "resources/hero.png");
+    assert_eq!(settings(&window).image.as_deref(), Some("hero.png"));
+    type_key(&mut window, Key::Command('s'));
+    fs::remove_file(game.0.join("resources/hero.png")).unwrap();
+    window.update(|app, _| app.catch_up());
+    settle(&mut window);
+    assert_eq!(editor(&window).trouble(), None, "it has a copy");
+
+    // What a game plays has it as well.
+    let place = game.0.join("resources/dots.particles");
+    assert!(studio_core::pack::read(&place.join("hero.png")).is_ok());
+}
+
+#[test]
 fn the_emitter_is_moved_and_bursts_come_again() {
     let game = Game::new("particles-emitter");
     let mut window = made(&game, Template::Explosion, "bang");

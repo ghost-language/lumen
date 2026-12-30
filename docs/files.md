@@ -80,12 +80,12 @@ Drag files or folders onto another folder to move them. Hold ⌥ (Alt) to copy t
 copy them to Finder or another app. Drop files from elsewhere to copy them into the
 game. Drop a folder with a `main.gs` on the window to open it.
 
-A copy of a sprite exports an image of its own, named after the copy.
+If a sprite exports a PNG, its copy exports one of its own, named after the copy.
 
 ## References update automatically
 
 When you rename or move a file, everything that refers to it is updated: imports, image and sound paths in
-code, the tilesets of a map and the image of a tileset. This also works for whole folders and for files with
+code, and in maps, tilesets and particles. This also works for whole folders and for files with
 unsaved changes.
 
 Paths that your code builds while it runs can't be updated. `main.gs` can't be moved, because the game

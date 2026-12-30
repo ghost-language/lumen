@@ -109,7 +109,7 @@ fn every_version_is_spoken() {
     assert_eq!(hello["result"]["serverInfo"]["name"].as_str(), Some("lumen"));
     talk.say(r#"{"jsonrpc": "2.0", "method": "notifications/initialized"}"#);
     let tools = talk.ask(r#"{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}"#);
-    assert_eq!(tools["result"]["tools"].as_array().map(<[_]>::len), Some(9));
+    assert_eq!(tools["result"]["tools"].as_array().map(<[_]>::len), Some(11));
     assert!(tools["result"].get("resultType").is_none());
     let pong = talk.ask(r#"{"jsonrpc": "2.0", "id": 2, "method": "ping"}"#);
     assert_eq!(pong["result"].as_object().map(<[_]>::len), Some(0));
@@ -171,6 +171,35 @@ fn mistakes_are_found_in_every_file() {
     assert_eq!(said, "Formatted `main.gs`.");
     let (said, ..) = talk.call("format_code", r#"{"path": "main.gs"}"#);
     assert_eq!(said, "`main.gs` was formatted already.");
+}
+
+#[test]
+fn a_tileset_has_its_image_and_a_map_its_tileset() {
+    let mut talk = Talk::new("inside", &[("main.gs", "function draw() {}\n")]);
+    let drawn = r##"{"path": "art/ground.tiles", "palette": {"a": "#ffcc00"},
+        "frames": [{"rows": ["aa..", "aa.."]}]}"##;
+    let (said, is_error, pictures) = talk.call("write_sprite", drawn);
+    assert!(!is_error && pictures == 1, "{said}");
+    let set = r#"{"path": "art/ground.tiles", "text":
+        "{\"version\": 1, \"image\": \"sheet.png\", \"tileWidth\": 2, \"tileHeight\": 2, \"solid\": [0]}"}"#;
+    assert_eq!(talk.call("write_resource", set).0, "Saved `art/ground.tiles`.");
+    let (said, ..) = talk.call("view_file", r#"{"path": "art/ground.tiles"}"#);
+    assert!(said.contains("2 tiles of 2 by 2 pixels") && said.contains("Solid: 0"), "{said}");
+    let map = r#"{"path": "town.map", "add": ["art/ground.tiles"], "text":
+        "{\"version\": 1, \"width\": 1, \"height\": 1, \"tileWidth\": 2, \"tileHeight\": 2, \"layers\": [{\"name\": \"a\", \"type\": \"tiles\", \"tileset\": \"ground.tiles\", \"rows\": [\"1\"]}]}"}"#;
+    let (said, is_error, _) = talk.call("write_resource", map);
+    assert!(!is_error, "{said}");
+    assert_eq!(said, "Created `town.map`. It has its own copy of `ground.tiles` now.");
+    std::fs::remove_file(talk.folder.join("art/ground.tiles")).unwrap();
+    let (said, ..) = talk.call("read_resource", r#"{"path": "town.map"}"#);
+    assert!(said.ends_with("Inside of the file: `ground.tiles`."), "{said}");
+    assert_eq!(talk.call("check_game", "{}").0, "No problems in 2 files.");
+    assert!(!talk.call("view_file", r#"{"path": "town.map"}"#).0.contains("missing"));
+    // What a game couldn't read is not written.
+    let wrong = r#"{"path": "town.map", "text": "{}"}"#;
+    assert!(talk.call("write_resource", wrong).1);
+    let (said, is_error, _) = talk.call("write_resource", r#"{"path": "new.tiles"}"#);
+    assert!(is_error && said.contains("needs an image"), "{said}");
 }
 
 #[test]

@@ -451,6 +451,10 @@ fn a_sprite_that_is_copied_has_a_picture_of_its_own() {
     settle(&mut window);
     press(&mut window, "Create");
     let place = window.state.project.as_ref().unwrap().folder.join("coin.sprite");
+    window.update(|app, _| {
+        app.sprite_mut().unwrap().file.exports = Some("coin.png".to_owned());
+        assert!(app.save("coin.sprite"));
+    });
     window.update(|app, _| app.take_pasted(&[place], &Spot::folder("")));
     settle(&mut window);
     let copy =
@@ -618,6 +622,17 @@ fn every_command_is_in_the_menu_bar() {
         press(&mut window, "Create");
         settle(&mut window);
         found.extend(bar(&window));
+    }
+    window.update(|app, tx| Command::NewTiles.run(app, tx));
+    settle(&mut window);
+    window.update(|_, tx| tx.focus("typed", false));
+    settle(&mut window);
+    type_key(&mut window, Key::Text("it".to_owned()));
+    press(&mut window, "Create");
+    for command in [Command::SetUpTiles, Command::DrawTiles] {
+        found.extend(bar(&window));
+        window.update(|app, tx| command.run(app, tx));
+        settle(&mut window);
     }
     // Rune has these in *Edit*, for whatever has the keys.
     let is_in_edit = |it: &Command| ["Undo", "Redo", "Cut", "Copy", "Paste"].contains(&it.title());

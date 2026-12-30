@@ -65,8 +65,8 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
 fn head(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let trigger = look.icon_button("new-layer", &icons::PLUS, "New Layer", |_, _| {});
     let menu = popup_menu(app, "new-layer", MapPopup::NewLayer, trigger).min_width(210.0);
-    let menu = tile_items(app, menu.group_label("Tileset"), |app, path| {
-        app.add_layer(Some(path));
+    let menu = tile_items(app, menu.group_label("Tileset"), |app, tiles| {
+        app.add_layer(Some(tiles));
     });
     let menu = menu.separator().item(act_item(app, MapAct::Objects));
     row()
@@ -85,9 +85,10 @@ fn menu(app: &App, look: &Look, list: El, layer: &mut Vec<El>) -> El {
     if app.map_art.menu.is_none() {
         return list;
     }
-    let groups: [&[MapAct]; 3] = [
+    let groups: [&[MapAct]; 4] = [
         &[MapAct::HideLayer, MapAct::CopyLayer],
-        &[MapAct::Objects, MapAct::OpenTiles],
+        &[MapAct::Objects],
+        &[MapAct::OpenTiles, MapAct::ShareTiles, MapAct::KeepTiles],
         &[MapAct::DeleteLayer],
     ];
     let menu = context_menu("map-layer-menu", list, app.map_art.menu)

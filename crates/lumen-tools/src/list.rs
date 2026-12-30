@@ -118,7 +118,7 @@ pub const TOOLS: &[Tool] = &[
         about: "Read a sprite or a small PNG as text: a letter for each pixel and the color of each \
                 letter, as `write_sprite` takes it.",
         takes: r#"{"type": "object", "properties": {
-            "path": {"type": "string", "description": "A `.sprite` or `.png` file"},
+            "path": {"type": "string", "description": "A `.sprite`, `.tiles` or `.png` file"},
             "layer": {"type": "string", "description": "Only this layer. All of them together if left out"},
             "game": {"type": "string", "description": "The folder of the game that `path` is in, if there are several"}
         }, "required": ["path"]}"#,
@@ -129,10 +129,11 @@ pub const TOOLS: &[Tool] = &[
         title: "Draw Sprite",
         about: "Draw a sprite, with frames and animations, and see the result. It replaces what the \
                 sprite or the layer had. A `.sprite` can be edited in Lumen Studio and is loaded with \
-                `new Sprite(path)`; a `.png` has a single frame. Small sprites of 8 to 32 pixels \
+                `new Sprite(path)`; a `.png` has a single frame, and a `.tiles` too: that is the image of a \
+                tileset, with all tiles. Small sprites of 8 to 32 pixels \
                 with few colors look best.",
         takes: r##"{"type": "object", "properties": {
-            "path": {"type": "string", "description": "A file that ends with `.sprite` or `.png`"},
+            "path": {"type": "string", "description": "A file that ends with `.sprite`, `.tiles` or `.png`"},
             "palette": {"type": "object", "description": "A color for each letter in `rows`, such as {\"a\": \"#ff8800\"}. `.` is transparent", "additionalProperties": {"type": "string"}},
             "frames": {"type": "array", "items": {"type": "object", "properties": {
                 "rows": {"type": "array", "items": {"type": "string"}, "description": "One text for each row, with a letter for each pixel. All rows and frames have the same size"},
@@ -147,6 +148,33 @@ pub const TOOLS: &[Tool] = &[
             "layer": {"type": "string", "description": "The layer to draw on, if the sprite has several. A new name adds a layer on top"},
             "game": {"type": "string", "description": "The folder of the game that `path` is in, if there are several"}
         }, "required": ["path", "palette", "frames"]}"##,
+        only_reads: false,
+    },
+    Tool {
+        name: "read_resource",
+        title: "Read Map, Tileset or Particles",
+        about: "Read the JSON of a `.map`, a `.tiles` or a `.particles`, and what is inside of the \
+                file. These are archives as soon as they have something inside, so don't read \
+                them as text.",
+        takes: r#"{"type": "object", "properties": {
+            "path": {"type": "string", "description": "A `.map`, `.tiles` or `.particles` file"},
+            "game": {"type": "string", "description": "The folder of the game that `path` is in, if there are several"}
+        }, "required": ["path"]}"#,
+        only_reads: true,
+    },
+    Tool {
+        name: "write_resource",
+        title: "Write Map, Tileset or Particles",
+        about: "Write the JSON of a `.map`, a `.tiles` or a `.particles`, and copy files into it: \
+                an image into a tileset or particles, tilesets into a map that other maps don't \
+                use. What was inside stays there. `read_docs` has the formats at the end of \
+                `editor/maps.md` and `editor/particles.md`.",
+        takes: r#"{"type": "object", "properties": {
+            "path": {"type": "string", "description": "A file that ends with `.map`, `.tiles` or `.particles`"},
+            "text": {"type": "string", "description": "The JSON of all of it. What is there stays if left out"},
+            "add": {"type": "array", "items": {"type": "string"}, "description": "Files of the game to copy into it. The image of a tileset becomes its image; others are used by the name of the file"},
+            "game": {"type": "string", "description": "The folder of the game that `path` is in, if there are several"}
+        }, "required": ["path"]}"#,
         only_reads: false,
     },
 ];

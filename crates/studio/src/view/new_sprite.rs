@@ -1,13 +1,15 @@
 //! What asks for the name and the size of a new sprite, and what becomes of unsaved changes.
 
 use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Dialog, TextInput};
+use rune_kit::{Button, ButtonVariant, Dialog, Menu, MenuItem, TextInput};
 use studio_core::map::TILES_ENDING;
 use studio_core::sprite::{ENDING, MOST_SIDE};
 
-use super::sprite::{Number, number};
+use super::map::popup_menu;
+use super::sprite::{Number, drop_down, number};
 use crate::app::App;
 use crate::icons;
+use crate::maps::MapPopup;
 use crate::parts::line;
 use crate::theme::*;
 use crate::view::keys::roams;
@@ -87,10 +89,24 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
     ];
     if is_tiles {
         let [tile, count] = app.art.new_tiles;
-        let size = format!("{} × {} px", tile[0] * count[0], tile[1] * count[1]);
-        let size = text(size).font(SMALL).color(look.muted);
+        let taken = app.art.taken.as_ref();
+        let all = taken.map(|it| [it.image.width(), it.image.height()]);
+        let [wide, tall] = all.unwrap_or([0, 1].map(|side| tile[side] * count[side]));
+        let size = text(format!("{wide} × {tall} px")).font(SMALL).color(look.muted);
+        let now = taken.map_or("Blank", |it| &it.name);
+        let trigger = drop_down(look, now, "Image").key("first-image");
+        let menu = popup_menu(app, "first-image", MapPopup::Image, trigger).min_width(220.0);
+        let menu = image_items(app, menu);
+        fields.push(entry("Image").child(menu.build(&look.kit, layer)));
         fields.push(entry("Tile size").child(of_tiles(0, 0)).child(times()).child(of_tiles(0, 1)));
-        let count = entry("Tiles").child(of_tiles(1, 0)).child(times()).child(of_tiles(1, 1));
+        let count = match all {
+            // An image says itself how many there are.
+            Some(all) => {
+                let [across, down] = [0, 1].map(|side| all[side] / tile[side].max(1));
+                entry("Tiles").child(line(&format!("{across} × {down}"), BODY, look.muted))
+            }
+            None => entry("Tiles").child(of_tiles(1, 0)).child(times()).child(of_tiles(1, 1)),
+        };
         fields.push(count.child(el().grow(1.0)).child(size));
     } else {
         fields.push(entry("Size").child(side(0)).child(times()).child(side(1)));
@@ -137,12 +153,8 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         None => {
             let name = app.typed.text.trim();
             let name = if name.is_empty() { example } else { name };
-            let words = if is_tiles {
-                format!("Creates {name}.png and {name}.{TILES_ENDING}.")
-            } else {
-                format!("Creates {name}.{ENDING} and {name}.png.")
-            };
-            (words, look.muted)
+            let ending = if is_tiles { TILES_ENDING } else { ENDING };
+            (format!("Creates {name}.{ending}."), look.muted)
         }
     };
     let mut said = line(&words, SMALL, color).key("no-game");
@@ -182,6 +194,35 @@ pub fn new_sprite(app: &App, look: &Look, layer: &mut Vec<El>, is_tiles: bool) {
         .on_close_tx(|app: &mut App, tx| app.show_over(None, tx))
         .child(look.asking(col().w_full().gap(20.0).child(hero).child(fields).child(sizes), foot))
         .build(&look.kit, layer);
+}
+
+/// What a new tileset can begin with: nothing, an image of the game, or one from anywhere.
+fn image_items(app: &App, menu: Menu) -> Menu {
+    let close = |app: &mut App, taken| {
+        app.map_art.popup = None;
+        app.begin_with(taken);
+    };
+    let blank = MenuItem::new("Blank").icon(&icons::PLUS);
+    let mut menu = menu.item(blank.on_select(move |app: &mut App| close(app, None)));
+    let images = app.images();
+    if !images.is_empty() {
+        menu = menu.separator();
+    }
+    for path in images {
+        let name = path.rsplit_once('/').map_or(&*path, |it| it.1).to_owned();
+        let item = MenuItem::new(name).icon(&icons::PICTURE);
+        menu = menu.item(item.on_select(move |app: &mut App| match app.take_image(&path) {
+            Ok(it) => close(app, Some(it)),
+            Err(why) => app.no_game = Some(why),
+        }));
+    }
+    let item = MenuItem::new("Import Image…").icon(&icons::PICTURE);
+    menu.separator().item(item.on_select_tx(move |app: &mut App, tx| {
+        app.map_art.popup = None;
+        app.ask_for_image("Choose an Image for the Tiles", tx, move |app, it| {
+            close(app, Some(it));
+        });
+    }))
 }
 
 fn make(app: &mut App, tx: &mut Tx, is_tiles: bool) {

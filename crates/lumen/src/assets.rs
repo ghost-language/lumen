@@ -52,6 +52,21 @@ pub fn is_same(one: &Path, other: &Path) -> bool {
             && matches!((one.canonicalize(), other.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
+/// A path without the steps back in it, so that a file is the same one for everything that
+/// names it.
+pub fn tidy(path: &Path) -> PathBuf {
+    let mut tidy = PathBuf::new();
+    for part in path.components() {
+        let is_named = tidy.file_name().is_some();
+        if part == Component::ParentDir && is_named {
+            tidy.pop();
+        } else {
+            tidy.push(part);
+        }
+    }
+    tidy
+}
+
 /// Remembers what was made from a file, for as long as something uses it.
 pub fn remember<T>(known: &RefCell<Vec<(PathBuf, Weak<T>)>>, path: PathBuf, made: &Rc<T>) {
     let mut known = known.borrow_mut();

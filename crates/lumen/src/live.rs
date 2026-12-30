@@ -14,7 +14,7 @@ mod watch;
 use crate::game::Game;
 use crate::panel::{Control, ControlKind, Filling};
 use crate::terminal::{note, warn};
-use crate::{assets, particles, picture, shader, sprite, text, tilemap};
+use crate::{assets, particles, shader, sprite, text, tilemap};
 use ghost_lang::fault::{Fault, Frame};
 use ghost_lang::host::{Kept, Value};
 use link::{Link, Place, Row, Spot, ToEditor, ToGame};
@@ -231,27 +231,11 @@ impl Game {
         {
             return Ok(true);
         }
-        let pictures = self.engine.canvas.borrow().pictures_of(path);
-        if pictures.is_empty() {
+        if self.engine.canvas.borrow().pictures_of(path).is_empty() {
             return self.engine.sound.reread(path);
         }
         let bytes = std::fs::read(path).map_err(|why| assets::reason(&why))?;
-        let sprites = self.engine.sprites.borrow();
-        let sprites: Vec<_> =
-            sprites.iter().filter(|(known, _)| assets::is_same(known, path)).collect();
-        let decoded = if sprites.is_empty() {
-            picture::decode(&bytes)?
-        } else {
-            let (sheet, about) = sprite::read(&bytes)?;
-            let about = Rc::new(about);
-            sprites.iter().for_each(|(_, sprite)| sprite.renew(about.clone()));
-            sheet
-        };
-        let mut canvas = self.engine.canvas.borrow_mut();
-        for picture in pictures {
-            canvas.repaint(&picture, decoded.clone())?;
-        }
-        Ok(true)
+        sprite::reread(&self.engine, path, &bytes)
     }
 
     // The editor

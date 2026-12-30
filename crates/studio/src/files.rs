@@ -10,7 +10,8 @@ use rune::Pixels;
 use rune_codecs::{DecodeLimits, gif, png};
 use rune_kit::syntax::{Highlighter, Paint, Syntax, lang_for_path};
 use studio_core::code::{self, Part};
-use studio_core::map::{Map, TileSet, is_tiled};
+use studio_core::map::{Map, TilesFile, is_tiled};
+use studio_core::pack::{self, Pack};
 use studio_core::sprite::{self, SpriteFile};
 use studio_core::{File, Kind, Picture, Pictured, Project, palette};
 
@@ -99,12 +100,20 @@ impl Opened {
 }
 
 impl Content {
+    /// What is drawn on, pixel by pixel: a sprite, or the picture of a tileset.
+    pub fn drawn(&self) -> Option<&Editor> {
+        match self {
+            Content::Sprite(editor) => Some(editor),
+            Content::Tiles(it) if it.is_drawing => it.drawing.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Reads what it shows of other files again, where they have changed.
     pub fn look_again(&mut self) {
         match self {
             Content::Map(editor) => _ = editor.read_sheets(),
             Content::Tiles(editor) => editor.read_picture(),
-            Content::Sprite(editor) => editor.look_for_tiles(),
             Content::Particles(editor) => editor.look_again(),
             _ => {}
         }
@@ -122,17 +131,20 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
         if file.size > most {
             return Err(format!("This file is too large to open ({}).", file.size()));
         }
-        fs::read(path).map_err(|why| format!("Can't read this file: {why}."))
+        pack::read(path).map_err(|why| format!("Can't read this file: {why}."))
     };
+    if file.is_tiles() {
+        return tiles(&bytes(MOST_PICTURE)?, path);
+    }
     let why = |why| format!("Can't read this file: {why}.");
     match file.kind {
         Kind::Picture if file.is_sprite() => {
             let file = SpriteFile::read(&bytes(MOST_PICTURE)?).map_err(why)?;
-            Ok(Content::Sprite(Box::new(Editor::of_file(file).at(path))))
+            Ok(Content::Sprite(Box::new(Editor::of_file(file))))
         }
         Kind::Picture if file.is_png() => {
             let image = sprite::from_png(&bytes(MOST_PICTURE)?).map_err(why)?;
-            Ok(Content::Sprite(Box::new(Editor::of_picture(image).at(path))))
+            Ok(Content::Sprite(Box::new(Editor::of_picture(image))))
         }
         Kind::Picture => {
             let picture = decode(&bytes(MOST_PICTURE)?)
@@ -159,33 +171,39 @@ fn read(path: &Path, file: &File) -> Result<Content, String> {
             Ok(Content::Font(Box::new(FontView::read(bytes(MOST_FONT)?).map_err(why)?)))
         }
         Kind::Code | Kind::Data | Kind::Other => {
+            if file.is_map() {
+                let Pack { text, inside } =
+                    Pack::read(&bytes(MOST_PICTURE)?, pack::MAP).map_err(why)?;
+                let map = Map::read(&text).map_err(why)?;
+                let editor = MapEditor::new(map, inside, path.to_owned());
+                return Ok(Content::Map(Box::new(editor)));
+            }
+            if file.is_particles() {
+                let Pack { text, inside } =
+                    Pack::read(&bytes(MOST_PICTURE)?, pack::PARTICLES).map_err(why)?;
+                let settings = lumen::particles::file::read(text.as_bytes()).map_err(why)?;
+                let editor = ParticleEditor::new(settings, inside, path.to_owned());
+                return Ok(Content::Particles(Box::new(editor)));
+            }
             let text = String::from_utf8(bytes(MOST_TEXT)?)
                 .map_err(|_| "This isn't a text file.".to_owned())?;
-            let beside = || path.parent().unwrap_or(path).to_owned();
-            if file.is_map() {
-                let map = Map::read(&text).map_err(why)?;
-                return Ok(Content::Map(Box::new(MapEditor::new(map, beside()))));
-            }
-            if file.is_tiles() {
-                let set = TileSet::read(&text).map_err(why)?;
-                return Ok(Content::Tiles(Box::new(TilesEditor::new(set, beside()))));
-            }
             if file.is_pixel_font() {
                 let font = lumen::pixel_font::file::read(text.as_bytes()).map_err(why)?;
                 return Ok(Content::PixelFont(Box::new(FontEditor::new(font))));
-            }
-            if file.is_particles() {
-                let settings = lumen::particles::file::read(text.as_bytes()).map_err(why)?;
-                return Ok(Content::Particles(Box::new(ParticleEditor::new(
-                    settings,
-                    path.to_owned(),
-                ))));
             }
             let mut editor = TextEditor::new(&text, &file.path);
             editor.is_tiled = file.kind == Kind::Data && is_tiled(&text);
             Ok(Content::Text(Box::new(editor)))
         }
     }
+}
+
+/// A tileset with its picture, from a file that is at a place.
+pub fn tiles(bytes: &[u8], place: &Path) -> Result<Content, String> {
+    let folder = place.parent().unwrap_or(place);
+    let file =
+        TilesFile::read(bytes, folder).map_err(|why| format!("Can't read this file: {why}."))?;
+    Ok(Content::Tiles(Box::new(TilesEditor::new(file, folder.to_owned()))))
 }
 
 /// The colours of a program of Ghost.

@@ -27,7 +27,8 @@ The fields above the curve have the exact values of the selected point.
 
 ## Images and sprites
 
-Choose an image or a sprite of your game under *Image*. Particles then show it instead of a shape. If a sprite has more
+Choose an image or a sprite under *Image*. Particles then show it instead of a shape. An image is copied into the
+`.particles` file, which is then complete on its own. A sprite stays a file of its own, so you can go on drawing it. If a sprite has more
 than one frame, *Playback* sets how particles go through them:
 
 | Playback | |

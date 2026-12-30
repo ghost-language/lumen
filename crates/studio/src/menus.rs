@@ -140,7 +140,12 @@ fn of_open(app: &App, act: impl Fn(Command) -> Line) -> Vec<Line> {
         lines
     };
     if app.tiles().is_some() {
-        return vec![act(Map(MapAct::Grid))];
+        return vec![act(DrawTiles), act(ReplaceTiles), Line::Gap, act(Map(MapAct::Grid))];
+    }
+    if app.is_drawing_tiles().is_some() {
+        let mut lines = vec![act(SetUpTiles), act(ReplaceTiles), Line::Gap];
+        lines.extend(of_sprite(act));
+        return lines;
     }
     match app.opened().map(|it| &it.content) {
         Some(Content::Sprite(_)) => of_sprite(act),

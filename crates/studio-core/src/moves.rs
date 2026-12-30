@@ -5,6 +5,7 @@ use std::fs;
 use std::ops::Range;
 use std::path::Path;
 
+use crate::pack::{self, Pack};
 use crate::{Edit, File, Kind, Project};
 
 /// Files larger than this aren't looked through.
@@ -158,8 +159,15 @@ impl Project {
             self.files.iter().map(|it| it.path.as_str()).collect();
         let read = |file: &&File| names_of(&file.path).is_some() && file.size <= MOST_READ;
         let edits = |file: &File| {
-            let text = fs::read_to_string(self.place(file)).unwrap_or_default();
-            edits_of(&text, &file.path, it, |path| paths.contains(path))
+            let bytes = fs::read(self.place(file)).unwrap_or_default();
+            let text = pack::text_of(&file.path, bytes.clone()).unwrap_or_default();
+            let mut edits = edits_of(&text, &file.path, it, |path| paths.contains(path));
+            // What a file has inside goes with it, whatever else has that name.
+            if let Some(about) = pack::about_of(&file.path) {
+                let pack = Pack::read(&bytes, about).unwrap_or_default();
+                edits.retain(|it| pack.get(&it.old).is_none());
+            }
+            edits
         };
         self.files.iter().filter(read).flat_map(edits).collect()
     }
@@ -314,6 +322,7 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pack::{self, Pack};
 
     const THERE: [&str; 8] = [
         "main.gs",
@@ -399,6 +408,13 @@ mod tests {
         fs::write(folder.join("main.gs"), "import \"enemies/bat\";").unwrap();
         fs::write(folder.join("art/hero.png"), "h").unwrap();
         fs::write(folder.join("art/old/hero.png"), "o").unwrap();
+        // It has one tileset inside, and names another.
+        let layers = |tiles: &str| format!("{{\"layers\": [{{\"tileset\": \"{tiles}\"}}]}}");
+        let inside = vec![("tilesets/own.tiles".to_owned(), b"own".to_vec())];
+        let packed = Pack { text: layers("../art/ground.tiles"), inside };
+        fs::create_dir(folder.join("maps")).unwrap();
+        fs::write(folder.join("maps/town.map"), packed.write(pack::MAP).unwrap()).unwrap();
+        fs::write(folder.join("art/ground.tiles"), "{}").unwrap();
         let game = Project::open(&folder).unwrap();
         game.make_file("enemies/bat.gs", "").unwrap();
         assert_eq!(
@@ -422,6 +438,13 @@ mod tests {
         crate::write_edits(&folder, &edits).unwrap();
         assert_eq!(fs::read_to_string(folder.join("main.gs")).unwrap(), "import \"foes/bat\";");
         assert!(folder.join("foes/bat.gs").is_file() && !folder.join("enemies").exists());
+
+        let it = Move { from: "art/ground.tiles".to_owned(), to: "maps/ground.tiles".to_owned() };
+        crate::write_edits(&folder, &game.edits_after(&it)).unwrap();
+        let bytes = fs::read(folder.join("maps/town.map")).unwrap();
+        let packed = Pack::read(&bytes, pack::MAP).unwrap();
+        assert_eq!(packed.text, layers("ground.tiles"));
+        assert_eq!(packed.get("tilesets/own.tiles"), Some(&b"own"[..]));
         let into = |from: &str, to: &str| Move { from: from.to_owned(), to: to.to_owned() };
         assert!(game.put_elsewhere(&into("art", "art/old/art")).is_err());
         assert!(game.put_elsewhere(&into("art", "foes")).is_err());

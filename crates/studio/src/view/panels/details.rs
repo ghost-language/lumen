@@ -62,7 +62,10 @@ pub fn details(app: &App, look: &Look) -> El {
             let (set, [columns, rows]) = (editor.document.set(), editor.grid());
             facts.push(("Tiles", format!("{columns} × {rows}")));
             facts.push(("Tile size", format!("{} × {} px", set.tile[0], set.tile[1])));
-            facts.push(("Image", set.picture.clone()));
+            facts.push(("Pixels", format!("{} × {}", editor.image.width(), editor.image.height())));
+            if !editor.is_whole {
+                facts.push(("Image", set.picture.clone()));
+            }
         }
         Content::Sprite(editor) => {
             let (sprite, area) = (editor.sprite(), editor.sprite().area());

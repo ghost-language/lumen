@@ -174,6 +174,6 @@ objects on the layer `People`, so they are moved in the editor and not in code.
 
 ## Assets
 
-`tilesheet.png` and `characters.png` come from the `53_top_down` example. The
+The picture in `tilesheet.tiles` and `characters.png` come from the `53_top_down` example. The
 `.wav` effects are synthesised square waves, filtered noise, and sine
 arpeggios — placeholders, and small enough to keep in the repository.

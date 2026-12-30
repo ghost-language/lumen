@@ -39,6 +39,7 @@ pub mod play;
 pub mod players;
 mod quick;
 pub mod report;
+pub mod resource;
 pub mod shader;
 pub mod sound;
 pub mod sprite;

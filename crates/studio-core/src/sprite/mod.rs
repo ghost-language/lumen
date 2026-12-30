@@ -22,7 +22,7 @@ pub use blend::Blend;
 pub use document::{Clip, Document, Picked, Touch, change_cel};
 pub use draw::{Brush, Flood, MOST_SIZE, Tip, line, pattern};
 pub use float::{Grip, Held, Place};
-pub use format::{ENDING, SpriteFile, color, from_png, hex, png};
+pub use format::{ABOUT, ENDING, SHEET, SpriteFile, color, from_png, hex, png};
 pub use image::{Area, CLEAR, Image, Join, Mask, Rgba};
 pub use lattice::Lattice;
 pub use model::{

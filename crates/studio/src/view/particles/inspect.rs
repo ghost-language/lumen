@@ -1,15 +1,17 @@
 //! How particles look, how many there are and how they move, beside those that are seen.
 
 use std::f32::consts::{PI, TAU};
+use std::rc::Rc;
 
 use lumen::paint::Blend;
 use lumen::particles::{Range, SHAPES, Settings};
 use rune::{Cursor, Drag, El, Phase, ScrollSpec, Shape, Tx, col, el, row, text};
 use rune_kit::{Menu, MenuItem, NumberField, NumberFieldState, ScrollBar, ScrubPhase};
+use studio_core::sprite::ENDING;
 
 use crate::app::App;
 use crate::icons;
-use crate::particles::{PLAYBACKS, ParticleEditor};
+use crate::particles::{PLAYBACKS, ParticleEditor, Shows};
 use crate::parts::{line, sentence};
 use crate::theme::*;
 use crate::view::keys::{Turn, turns};
@@ -132,6 +134,8 @@ struct List<'a> {
     app: &'a App,
     look: &'a Look,
     layer: &'a mut Vec<El>,
+    /// What else the next one has, under everything.
+    more: Option<MenuItem>,
 }
 
 impl List<'_> {
@@ -174,6 +178,9 @@ impl List<'_> {
                 app.change_particles(&set);
             }));
         }
+        if let Some(more) = self.more.take() {
+            menu = menu.separator().item(more);
+        }
         menu.build(&self.look.kit, self.layer)
     }
 }
@@ -207,21 +214,42 @@ pub fn inspector(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Ve
 
 fn appearance(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let settings = editor.settings();
-    let mut list = List { app, look, layer };
+    let mut list = List { app, look, layer, more: None };
     let image = settings.image.as_deref();
     let name_of = |path: &str| path.rsplit_once('/').map_or(path, |it| it.1).to_owned();
-    let mut images = Vec::new();
+    let now = image.map_or_else(|| "None".to_owned(), name_of);
+    let show = |to: Option<Shows>| -> Set { Box::new(move |it| it.show_image(to.clone())) };
+    let mut images = vec![("None".to_owned(), image.is_none(), show(None))];
+    for (name, _) in editor.inside.iter().filter(|it| it.0.to_lowercase().ends_with(".png")) {
+        let is_it = image == Some(name);
+        images.push((name.clone(), is_it, show(Some(Shows::Named(name.clone())))));
+    }
     for (path, named) in app.images_for_particles() {
         let is_it = image == Some(&*named);
-        images.push((path, is_it, named));
+        // A sprite is worked on by itself, and is shown as it is there. A picture is copied.
+        let is_sprite = path.ends_with(ENDING);
+        let place = app.project.as_ref().map(|it| it.folder.join(&path)).unwrap_or_default();
+        let (name, to) = (name_of(&path), Shows::Named(named));
+        let set: Set = Box::new(move |it| {
+            let bytes = if is_sprite { None } else { std::fs::read(&place).ok() };
+            let copy = bytes.map(|bytes| Shows::Copy(name.clone(), Rc::new(bytes)));
+            it.show_image(Some(copy.unwrap_or_else(|| to.clone())));
+        });
+        images.push((path, is_it, set));
     }
-    let now = image.map_or_else(|| "None".to_owned(), name_of);
-    let none = ("None".to_owned(), image.is_none(), None);
-    let images = images.into_iter().map(|(path, is_it, named)| (path, is_it, Some(named)));
-    let images = std::iter::once(none).chain(images).map(|(words, is_it, named)| {
-        let set: Set = Box::new(move |it| it.show_image(named.clone()));
-        (words, is_it, set)
+    let import = MenuItem::new("Import Image…").on_select_tx(|app: &mut App, tx| {
+        app.particle_art.popup = None;
+        app.ask_for_image("Choose an Image for the Particles", tx, |app, taken| {
+            match studio_core::sprite::png(&taken.image) {
+                Ok(bytes) => {
+                    let to = Shows::Copy(format!("{}.png", taken.stem()), Rc::new(bytes));
+                    app.change_particles(|it| it.show_image(Some(to)));
+                }
+                Err(why) => app.art.note = Some(why.to_string()),
+            }
+        });
     });
+    list.more = Some(import);
     let mut part = section(look, "Appearance", true).child(named(
         look,
         "Image",
@@ -383,7 +411,7 @@ fn sub_emitter(app: &App, editor: &ParticleEditor, look: &Look, layer: &mut Vec<
         (path, is_it, set(Some(named)))
     });
     let wide = if chosen.is_some() { ROOM - GAP - 24.0 } else { ROOM };
-    let mut list = List { app, look, layer };
+    let mut list = List { app, look, layer, more: None };
     let list = list.build_wide(KEY, "Sub-emitter", now, wide, std::iter::once(none).chain(others));
     let open = chosen.map(|_| {
         look.icon_button("open-below", &icons::PENCIL, "Edit Sub-Emitter", |app, _| {

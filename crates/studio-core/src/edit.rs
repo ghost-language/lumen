@@ -6,6 +6,8 @@ use std::io;
 use std::ops::Range;
 use std::path::Path;
 
+use crate::pack;
+
 /// A piece of a file that is to be written differently.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edit {
@@ -39,8 +41,9 @@ pub fn write_edits(folder: &Path, edits: &[Edit]) -> Result<(), String> {
     let mut written = Vec::new();
     for (file, mut edits) in files {
         let path = folder.join(file);
-        let mut text =
-            fs::read_to_string(&path).map_err(|why| format!("can't read `{file}`: {why}"))?;
+        let wrong = |why: String| format!("can't read `{file}`: {why}");
+        let before = fs::read(&path).map_err(|why| wrong(why.to_string()))?;
+        let mut text = pack::text_of(file, before.clone()).map_err(wrong)?;
         // The last goes first, so that the others stay where they are.
         edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
         for edit in edits {
@@ -49,10 +52,10 @@ pub fn write_edits(folder: &Path, edits: &[Edit]) -> Result<(), String> {
             }
             text.replace_range(edit.range.clone(), &edit.new);
         }
-        written.push((file, path, text));
+        written.push((file, path, pack::with_text(file, &before, &text)?));
     }
-    for (file, path, text) in written {
-        write_file(&path, text.as_bytes()).map_err(|why| format!("can't write `{file}`: {why}"))?;
+    for (file, path, bytes) in written {
+        write_file(&path, &bytes).map_err(|why| format!("can't write `{file}`: {why}"))?;
     }
     Ok(())
 }

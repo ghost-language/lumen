@@ -4,6 +4,7 @@
 use rune_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
+use studio_core::map::{TILES_ENDING, TilesFile};
 use studio_core::sprite::{
     Animation, Begin, CLEAR, Cel, Frame, Image, Rgba, Sprite, SpriteFile, USUAL_TIME, Way, color,
     from_png, hex, png,
@@ -35,7 +36,25 @@ fn open(path: &Path, name: &str) -> Result<SpriteFile, String> {
         let image = from_png(&bytes).map_err(|why| format!("`{name}` {why}"))?;
         return Ok(SpriteFile::new(Sprite::from_image(image)));
     }
+    if name.ends_with(TILES_ENDING) {
+        return TilesFile::read(&bytes, path.parent().unwrap_or(path)).map_err(wrong)?.drawing;
+    }
     SpriteFile::read(&bytes).map_err(wrong)
+}
+
+/// The size of the tiles in a tileset that is only drawn yet.
+const TILE: [i32; 2] = [16, 16];
+
+/// The bytes of a sprite, or of a tileset with it as its image.
+fn bytes_of(path: &Path, name: &str, file: &SpriteFile) -> Result<Vec<u8>, String> {
+    if !name.ends_with(TILES_ENDING) {
+        return file.write();
+    }
+    let set = match std::fs::read(path) {
+        Ok(bytes) => TilesFile::read(&bytes, path.parent().unwrap_or(path))?.set,
+        Err(_) => TilesFile::new(TILE, Image::new(1, 1)).set,
+    };
+    TilesFile::write(&set, Some(file))
 }
 
 /// The layer with a name.
@@ -238,8 +257,12 @@ pub fn write(tools: &Tools, given: &Value) -> Answer {
         let sprite = Sprite::from_image(pictures[0].0.clone());
         return shown(&name, "", &sprite);
     }
-    if !name.ends_with(".sprite") {
-        return Err(format!("`{name}` has to end with `.sprite` or `.png`"));
+    let is_tiles = name.ends_with(".tiles");
+    if !name.ends_with(".sprite") && !is_tiles {
+        return Err(format!("`{name}` has to end with `.sprite`, `.tiles` or `.png`"));
+    }
+    if is_tiles && (pictures.len() > 1 || !animations.is_empty()) {
+        return Err(format!("`{name}` has one image with all of its tiles, and no frames"));
     }
 
     let is_new = !path.exists();
@@ -301,7 +324,7 @@ pub fn write(tools: &Tools, given: &Value) -> Answer {
             sprite.palette.push(color);
         }
     }
-    let bytes = file.write()?;
+    let bytes = bytes_of(&path, &name, &file)?;
     let folder = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(folder).map_err(|why| format!("can't write `{name}`: {why}"))?;
     put(&path, &name, &bytes)?;

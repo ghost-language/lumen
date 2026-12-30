@@ -105,6 +105,11 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
             Some(camera) => map::page(app, editor, camera, look, cx, layer),
             None => el(),
         },
+        Content::Tiles(it) if it.is_drawing => match shown.camera.as_ref().zip(it.drawing.as_ref())
+        {
+            Some((camera, drawing)) => sprite::page(app, drawing, camera, look, cx, layer),
+            None => el(),
+        },
         Content::Tiles(editor) => match &shown.camera {
             Some(camera) => tiles::page(app, editor, camera, look, cx),
             None => el(),

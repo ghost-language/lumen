@@ -109,8 +109,8 @@ An army takes weeks to draw, so most of the pictures are here already. Download 
 repository](https://github.com/ghost-language/lumen/archive/HEAD.zip), and drag these onto the list of files:
 
 - from `examples/70_rts/resources`, into a folder `resources`: the folders `blue`, `red` and `effects`, and the files
-  `icons.sprite`, `panel.png` and `walls.png`
-- from `docs/tutorials/rts`, into the same folder: `ground.png`
+  `icons.sprite` and `panel.png`
+- from `docs/tutorials/rts`, into the same folder: `ground.png` and `walls.png`
 
 The terrain is from [Sunnyside World](https://danieldiggle.itch.io/sunnyside) by Daniel Diggle. The vehicles, the
 buildings and the sidebar were drawn for this tutorial, in the colors of that pack so that they belong on its ground.
@@ -304,8 +304,9 @@ Open `resources/ground.png`.
 It is 16 tiles wide and 12 high, with 16 pixels to a tile. There are blocks of grass, of a hill, of a path and of a
 lake, then trees and small things, ore, and water. White is for the fog of war, which comes much later.
 
-Press ⌘K for the command palette, type `tileset`, and choose *New Tileset from Image*. That makes `ground.tiles` beside
-the picture and opens it. It has six pages, on the keys 1 to 6. You will need all of them.
+Press ⌘K for the command palette, type `tileset`, and choose *New Tileset from Image*. That makes `ground.tiles` and
+opens it. It has a copy of the picture inside, so you can delete `ground.png` now. *Draw* and *Set Up* at the top switch
+between the picture and what is known of its tiles. *Set Up* has six pages, on the keys 1 to 6. You will need all of them.
 
 ### Auto tiles
 
@@ -4009,7 +4010,7 @@ Open `resources/walls.png`. There are three blocks of 4 by 4 tiles: a blue wall,
 
 Make a tileset from it, like you did with the ground:
 
-1. ⌘K, *New Tileset from Image*. Set the height of a tile to 32.
+1. ⌘K, *New Tileset from Image*. Set the height of a tile to 32. `walls.png` can be deleted too.
 2. *Auto Tiles*: add `Blue wall`. With the Rectangle, drag from the center of its first tile to the center of the third
    one in the third row. The column on the right and the row at the bottom are walls that are one tile wide: drag from
    center to center of each, and click the center of the post in the corner. Then add `Red wall`, which begins at
