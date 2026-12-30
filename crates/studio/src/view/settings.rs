@@ -505,7 +505,7 @@ fn app_icons(app: &App, look: &Look) -> El {
         let gaps = |some: &[AppIcon]| (some.len()..ACROSS).map(|_| el().grow(1.0).w(0.0));
         let rows =
             rows.map(|some| row().w_full().children(some.iter().map(&of)).children(gaps(some)));
-        let name = text(name).font(SMALL).color(look.muted).px(INSET - 6.0);
+        let name = text(name).font(SMALL).color(look.soft).px(INSET - 6.0);
         col().w_full().gap(12.0).child(name).children(rows)
     };
     let (suns, wisps) = app_icon::ALL.split_at(app_icon::SUNS);
@@ -865,7 +865,7 @@ fn measures(it: Use, app: &App, look: &Look, over: &mut Vec<El>) -> El {
             letters.line = Some((line * 10.0).round() / 10.0);
         });
     let field = |name: &'static str, inside: El| {
-        let name = text(name).font(SMALL).color(look.muted);
+        let name = text(name).font(SMALL).color(look.soft);
         let inside = row().h(28.0).items_center().child(inside);
         col().grow(1.0).w(0.0).px(INSET).py(9.0).gap(3.0).child(name).child(inside)
     };

@@ -591,6 +591,11 @@ pub fn enough(ink: u32, on: u32, part: f32, least: f32) -> f32 {
 pub const LEAST: f32 = 4.5;
 pub const STRONG: f32 = 7.0;
 
+/// How well what the pointer is over and what is chosen are told from what is around them, if the
+/// system asks for more. Without that they are only a breath of the ink.
+pub const STRONG_HOVER: f32 = 1.25;
+pub const STRONG_SELECT: f32 = 1.6;
+
 /// A color that can be read on another: as it is, or as much lighter or darker as that needs.
 pub fn readable(color: u32, on: u32, least: f32) -> u32 {
     let end = if contrast(on, 0xffffff) > contrast(on, 0) { 0xffffff } else { 0 };

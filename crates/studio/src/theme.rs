@@ -18,7 +18,7 @@ use rune_kit::{
 
 use studio_core::code::Problem;
 
-use crate::themes::{LEAST, STRONG, Theme, enough, mix, readable};
+use crate::themes::{LEAST, STRONG, STRONG_HOVER, STRONG_SELECT, Theme, enough, mix, readable};
 
 /// The fonts, which are in the program.
 pub const FONTS: &[&[u8]] = &[
@@ -236,8 +236,8 @@ impl Look {
             faint: read(either(0.28, 0.27), 1.9, LEAST),
             line: thin(either(0.08, 0.06), 2.0),
             edge: thin(either(0.18, 0.16), 3.0),
-            hover: ink.alpha(either(0.045, 0.03)),
-            select: ink.alpha(either(0.08, 0.055)),
+            hover: thin(either(0.045, 0.03), STRONG_HOVER),
+            select: thin(either(0.08, 0.055), STRONG_SELECT),
             red: tint(0),
             amber: tint(1),
             green: tint(2),
@@ -489,6 +489,12 @@ mod tests {
             });
             assert!(a.iter().zip(&b).all(|(plain, strong)| strong >= plain), "{}", theme.name);
             assert!(b[5] > a[5] && b[6] > a[6], "{}", theme.name);
+            // What is chosen stands out from what the pointer is over, and both from the ground.
+            for ground in theme.grounds {
+                let [hover, select] = [strong.hover, strong.select].map(|it| told(it, ground));
+                assert!(hover >= STRONG_HOVER && select >= STRONG_SELECT, "{}", theme.name);
+                assert!(select > hover, "{}", theme.name);
+            }
         }
     }
 

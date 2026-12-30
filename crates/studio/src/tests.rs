@@ -42,6 +42,7 @@ use crate::windows::{Beside, last_place};
 mod chat;
 mod docs;
 mod explorer;
+mod heard;
 mod keyboard;
 mod large;
 mod maps;

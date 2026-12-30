@@ -14,7 +14,7 @@ use crate::theme::*;
 use crate::view::keys::roams;
 
 /// How wide the colours are, and what is beside them.
-pub const WIDE: f32 = 168.0;
+pub const WIDE: f32 = 181.0;
 const PAD: f32 = 10.0;
 /// How many colours are beside each other.
 const ACROSS: usize = 8;
@@ -23,7 +23,11 @@ pub fn colors(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> E
     let all = editor.colors();
     let side = (WIDE - 1.0 - 2.0 * PAD) / ACROSS as f32;
     let front = app.art.tools.front;
-    let mut rows = roams(col().key("palette-rows").w_full());
+    let mut rows = roams(col().key("palette-rows").w_full())
+        .role("group")
+        .label("Palette")
+        // What else a press does is said once, in the line at the bottom.
+        .on_hover_change(|app: &mut App, is_over, _| app.art.is_over_colors = is_over);
     if let Some(at) = all.iter().position(|it| *it == front) {
         rows = rows.focus_group_active(format!("color {at}"));
     }
@@ -40,7 +44,7 @@ pub fn colors(app: &App, editor: &Editor, look: &Look, layer: &mut Vec<El>) -> E
         .pl(PAD + 1.0)
         .pr(4.0)
         .items_center()
-        .child(text("Palette").font(HEADING).color(look.muted))
+        .child(text("Palette").font(HEADING).color(look.soft))
         .child(el().grow(1.0))
         .child(
             look.icon_button("add-color", &icons::PLUS, "Add Color", |app, _| {
@@ -90,10 +94,8 @@ fn swatch(app: &App, look: &Look, at: usize, it: Rgba, is_front: bool, side: f32
         .role("button")
         .focusable(true)
         .label(hex(it))
-        .help(format!(
-            "{}\nRight-click to set the background color, Shift-click to select.",
-            hex(it)
-        ))
+        .a11y_selected(is_marked || is_front)
+        .help(hex(it))
         .size(side, side)
         .radius(4.0)
         .padding(1.0)

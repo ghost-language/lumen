@@ -173,7 +173,7 @@ pub fn details(app: &App, look: &Look) -> El {
     if used.is_empty() {
         return table;
     }
-    let title = text("Used in").font(HEADING).color(look.muted).px(ROW).pt(16.0).pb(4.0);
+    let title = text("Used in").font(HEADING).color(look.soft).px(ROW).pt(16.0).pb(4.0);
     let used = col().key("used").w_full().children(used);
     col().w_full().child(table).child(title).child(used)
 }

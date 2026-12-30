@@ -76,7 +76,7 @@ fn head(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .pr(5.0)
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
-        .child(text("Layers").font(HEADING).color(look.muted).grow(1.0))
+        .child(text("Layers").font(HEADING).color(look.soft).grow(1.0))
         .child(menu.build(&look.kit, layer))
 }
 
@@ -176,6 +176,7 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         .role("button")
         .focusable(true)
         .label(format!("Layer {}", it.name))
+        .a11y_selected(is_here)
         .w_full()
         .h(ROW)
         .pl(4.0)
@@ -251,7 +252,7 @@ fn part(look: &Look, name: &str) -> El {
         .pb(PAD)
         .gap(7.0)
         .border_sides([1.0, 0.0, 0.0, 0.0], look.line)
-        .child(line(name, HEADING, look.muted).pl(2.0))
+        .child(line(name, HEADING, look.soft).pl(2.0))
 }
 
 /// Something with its name before it.
@@ -438,6 +439,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
             .role("button")
             .focusable(true)
             .label(format!("Object {name}"))
+            .a11y_selected(is_it)
             .w_full()
             .h(24.0)
             .px(7.0)
@@ -563,7 +565,7 @@ pub fn of_object(
         .key("object-values")
         .grow(1.0)
         .w(0.0)
-        .child(line("Values", HEADING, look.muted).pl(2.0))
+        .child(line("Values", HEADING, look.soft).pl(2.0))
         .child(values.max_w(380.0));
     row()
         .w_full()
@@ -665,7 +667,7 @@ pub fn values(
             .focusable(true)
             .label("Delete Value")
             .help("Delete Value")
-            .size(18.0, 24.0)
+            .size(20.0, 24.0)
             .center()
             .child(icon(&icons::CLOSE, 11.0).color(look.faint))
             .on_press(move |app: &mut App| {
@@ -772,7 +774,7 @@ pub fn asking(app: &App, editor: &MapEditor, look: &Look) -> Option<El> {
                 .child(text("Anchor").font(SMALL).color(look.soft))
                 .child(text(more).font(SMALL).color(look.muted)),
         )
-        .child(roams(col()).children(spots));
+        .child(roams(col()).role("radiogroup").label("Anchor").children(spots));
     let button = |name: &'static str, variant, act: fn(&mut App)| {
         Button::new(name)
             .variant(variant)

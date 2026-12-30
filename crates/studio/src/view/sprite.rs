@@ -169,6 +169,10 @@ fn status(app: &App, editor: &Editor, look: &Look) -> El {
         left = left.child(line(&told(note), SMALL, look.red.ink).key("note").role("alert"));
     } else if let Some(said) = &app.art.said {
         left = left.child(line(said, SMALL, look.soft).key("said").role("status"));
+    } else if app.art.is_over_colors {
+        let words =
+            "Click to draw with a color, right-click for the background, Shift-click to select";
+        left = left.child(line(words, SMALL, look.soft).key("said"));
     } else {
         if let Some([x, y]) = editor.pixel() {
             left = left.child(word(format!("{x}, {y}")).key("place").min_w(48.0));
@@ -246,6 +250,19 @@ pub fn toggle(
 ) -> El {
     let it = look.icon_button(key, image, label, act).checked(is_on);
     if is_on { it.fill(look.select) } else { it }
+}
+
+/// One of several tools, or ways of a tool. The one that is chosen is raised, as only one is.
+pub fn one_of(
+    look: &Look,
+    key: &'static str,
+    image: &'static Icon,
+    label: &str,
+    is_it: bool,
+    act: impl Fn(&mut App, &mut Tx) + 'static,
+) -> El {
+    let it = look.icon_button(key, image, label, act).checked(is_it);
+    if is_it { look.raise(it, CONTROL) } else { it }
 }
 
 /// What a button is called that stays pressed: only what it is, as it says itself whether it is on.

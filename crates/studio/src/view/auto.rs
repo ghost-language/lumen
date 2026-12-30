@@ -8,7 +8,7 @@ use studio_core::map::{CELLS, Sides, Terrain};
 use studio_core::sprite::Area;
 
 use super::marks::over;
-use super::sprite::{Number, number, srgb, toggle};
+use super::sprite::{Number, number, one_of, srgb};
 use super::tiles::{Named, adds, named, part, tile_picture, words};
 use crate::app::App;
 use crate::parts::line;
@@ -88,7 +88,7 @@ fn example(color: Color, look: &Look) -> El {
 fn paint(app: &App, terrain: Option<&Terrain>, lacks: bool, look: &Look) -> El {
     let tool = |(it, name, image, key): &(Painter, &'static str, &'static Icon, char)| {
         let it = *it;
-        toggle(look, name, image, name, app.map_art.painter == it, move |app, _| {
+        one_of(look, name, image, name, app.map_art.painter == it, move |app, _| {
             app.map_art.painter = it;
         })
         .help_keys([key.to_uppercase().to_string()])

@@ -130,7 +130,7 @@ fn listed(app: &App, look: &Look) -> El {
 }
 
 fn offered(app: &App, look: &Look) -> El {
-    let heading = |words: &str| text(words).font(HEADING).color(look.muted).px(4.0);
+    let heading = |words: &str| text(words).font(HEADING).color(look.soft).px(4.0);
     // Its name is as large as those in the lists under it, and has room beside its picture.
     let tile = |&(command, name, image, colors): &(Command, &str, &'static Icon, Solid)| {
         row()

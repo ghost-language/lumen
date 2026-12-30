@@ -374,7 +374,7 @@ fn overview(doc: &Arc<Doc>, reading: Reading, app: &App, look: &Look) -> El {
         if rows.is_empty() {
             return all;
         }
-        let title = title.map(|it| text(it.to_owned()).font(HEADING).color(look.muted).px(4.0));
+        let title = title.map(|it| text(it.to_owned()).font(HEADING).color(look.soft).px(4.0));
         all.child(col().w_full().gap(7.0).children(title).child(look.group(rows)))
     };
     for (at, part) in doc.page.parts.iter().enumerate() {

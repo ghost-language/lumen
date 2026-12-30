@@ -125,7 +125,8 @@ what it has to look like.
   trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
   is a `Sight` there, and hears nothing of a wheel by itself.
 - `view/keys.rs` is what makes something work without a pointer: `turns`, `presses` and `roams`. Whatever can be pressed is
-  `.focusable(true)`, and `tests/keyboard.rs` finds what isn't. Tab is never a shortcut.
+  `.focusable(true)`, and `tests/keyboard.rs` finds what isn't. Tab is never a shortcut. `tests/heard.rs` finds what is
+  too small to press, and what is chosen without VoiceOver hearing it.
 - The colours of code come from `studio_core::code` for Ghost, which uses Ghost's own scanner,
   and from Rune's highlighter for the rest.
 - `text.rs` is a text that is open, a `TextEditor`: Rune's `TextEdit` holds the text, the carets and what

@@ -106,7 +106,8 @@ pub fn bottom(app: &App, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
 
 /// The upper edge of the bottom, which makes it taller.
 fn taller() -> El {
-    el().key("output-grip").h(6.0).cursor(Cursor::ResizeNs).hit().on_drag(
+    let grip = el().key("output-grip").role("separator").label("Resize Bottom Panel");
+    grip.h(6.0).cursor(Cursor::ResizeNs).hit().on_drag(
         |app: &mut App, drag: &mut Drag, _: &mut Tx| {
             if matches!(drag.phase, Phase::Down) {
                 drag.data = app.output;
@@ -193,7 +194,8 @@ impl Side<'_> {
         let (points, shares) = (long(one) + long(other), one.share + other.share);
         let (first, second) = (one.at, other.at);
         let least = LEAST[usize::from(is_across)] / points.max(1.0) * shares;
-        let grip = el().key(format!("grip {:?} {first}", self.dock)).hit().on_drag(
+        let grip = el().key(format!("grip {:?} {first}", self.dock)).role("separator");
+        let grip = grip.label("Resize Panels").hit().on_drag(
             move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
                 let Some(it) = app.panels().groups(dock).get(first) else { return };
                 if matches!(drag.phase, Phase::Down) {

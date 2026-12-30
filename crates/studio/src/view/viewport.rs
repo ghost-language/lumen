@@ -258,8 +258,9 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
         .hover(look.hover)
         .on_press(act(|view| view.usual()))
         .child(text(zoom).font(SMALL).color(look.soft));
-    let mut fit = button(fit, Command::ZoomToFit, |view| view.fit());
-    if view.is_fitting() {
+    let is_fitting = view.is_fitting();
+    let mut fit = button(fit, Command::ZoomToFit, |view| view.fit()).checked(is_fitting);
+    if is_fitting {
         fit = fit.fill(look.select);
     }
     row()

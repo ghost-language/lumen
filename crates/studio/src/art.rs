@@ -109,6 +109,8 @@ pub struct Art {
     pub picked: Hsv,
     /// The colours of the palette that are marked, by their places.
     pub marked: Vec<usize>,
+    /// Whether the pointer is over the palette.
+    pub is_over_colors: bool,
     /// Whether the pixels have lines between them, once they are large.
     pub has_grid: bool,
     /// How many frames are seen through, before and after.
@@ -155,6 +157,7 @@ impl Default for Art {
             lettering: Lettering::new([0, 0]),
             picked: Hsv::from_srgb8([front[0], front[1], front[2]]),
             marked: Vec::new(),
+            is_over_colors: false,
             has_grid: true,
             onion: None,
             is_previewed: false,

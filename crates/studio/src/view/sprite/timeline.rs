@@ -106,6 +106,8 @@ fn edge(most: f32) -> El {
     el().key("timeline-edge")
         .pin(Some(0.0), Some(-3.0), Some(0.0), None)
         .h(6.0)
+        .role("separator")
+        .label("Resize Timeline")
         .cursor(Cursor::ResizeNs)
         .hit()
         .on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
@@ -253,15 +255,24 @@ fn tags(app: &App, editor: &Editor, look: &Look) -> El {
             .focusable(true)
             .label(format!("Animation {name}"))
             .help(format!("{name}\nDouble-click to edit"))
-            .absolute(NAMES + *from as f32 * FRAME + 1.0, 3.0)
-            .size(wide - 2.0, TAGS - 4.0)
-            .px(6.0)
-            .items_center()
-            .radius(4.0)
-            .clip_rounded(4.0)
-            .fill(color.alpha(if is_asked { 0.4 } else { 0.22 }))
-            .hover(color.alpha(0.34))
-            .child(line(name, KEY, look.ink))
+            .checked(is_asked)
+            // It can be pressed over the whole band, and is drawn a little smaller.
+            .absolute(NAMES + *from as f32 * FRAME + 1.0, 0.0)
+            .size(wide - 2.0, TAGS)
+            .hover_group_pointer()
+            .child(
+                row()
+                    .absolute(0.0, 3.0)
+                    .w_full()
+                    .h(TAGS - 4.0)
+                    .px(6.0)
+                    .items_center()
+                    .radius(4.0)
+                    .clip_rounded(4.0)
+                    .fill(color.alpha(if is_asked { 0.4 } else { 0.22 }))
+                    .group_fill(color.alpha(0.34))
+                    .child(line(name, KEY, look.ink)),
+            )
             .on_press({
                 let from = *from;
                 move |app: &mut App| {
@@ -301,6 +312,7 @@ fn numbers(editor: &Editor, look: &Look) -> El {
             .focus_ring(RING, -RING, look.blue.ink)
             .role("button")
             .label(format!("Frame {}", at + 1))
+            .a11y_selected(is_seen || is_picked)
             .w(FRAME)
             .h(ROW - 4.0)
             .center()
@@ -496,6 +508,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
         .role("button")
         .focusable(true)
         .label(it.name.clone())
+        .a11y_selected(is_here)
         .pl(5.0)
         .pr(5.0)
         .gap(3.0)
@@ -724,7 +737,14 @@ fn asked(app: &App, look: &Look, scroll: El) -> El {
         .border_sides([1.0, 0.0, 0.0, 0.0], look.line)
         .child(el().size(10.0, 10.0).radius(5.0).fill(srgb(it.color)))
         .child(field)
-        .children(ways)
+        .child(
+            roams(row().key("ways"))
+                .role("radiogroup")
+                .label("Direction")
+                .gap(8.0)
+                .items_center()
+                .children(ways),
+        )
         .child(el().grow(1.0))
         .child(look.icon_button(
             "delete-animation",

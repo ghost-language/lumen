@@ -283,8 +283,8 @@ Chosen and focused are two things: a row can be both, and then has the fill and 
 ## Light, dark, contrast and size
 
 - **Look at each change in both.** A color that was only tried in the dark is often too weak in the light.
-- **With *Increase Contrast*** `Look` gives stronger values by itself: `muted` becomes `#a8a8a9` or `#575757` with at least 7:1, `faint` gets 4.5:1, `line` 2:1 and
-  `edge` 3:1. A view does nothing for it, as long as it takes every color from `look`. So never make a color weaker with `.alpha()` for a word or a line that is needed.
+- **With *Increase Contrast*** `Look` gives stronger values by itself: `muted` becomes `#a8a8a9` or `#575757` with at least 7:1, `faint` gets 4.5:1, `line` 2:1,
+  `edge` 3:1, and the fills `hover` 1.25:1 and `select` 1.6:1. A view does nothing for it, as long as it takes every color from `look`. So never make a color weaker with `.alpha()` for a word or a line that is needed.
 - **The interface can be twice as large.** All sizes grow with it, so the window then has room for as little as 640 × 420. Text gets shorter and
   columns scroll. What isn't needed there, such as the name of the window, goes away first.
 - **Another theme** gives four surfaces, one ink, six tints and the colors of code, and `Look` makes everything else from them. A new one is a row in
