@@ -34,20 +34,17 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
         } else {
             look.muted
         };
-        let light = if is_on { accent } else { look.edge };
-        let mut lamp = row()
-            .key(format!("lamp-{part:?}"))
-            .size(30.0, 16.0)
-            .center()
-            .radius(8.0)
-            .child(el().size(16.0, 4.0).radius(2.0).fill(light));
+        // It is full while the part is on and empty while it isn't, so that no color is needed.
+        let light = el().size(16.0, 5.0).radius(2.5);
+        let light = if is_on { light.fill(accent) } else { light.border(1.0, look.muted) };
+        let mut lamp =
+            row().key(format!("lamp-{part:?}")).size(30.0, 20.0).center().radius(10.0).child(light);
         if part.has_switch() {
-            let label = if is_on { "Turn Off" } else { "Turn On" };
             lamp = lamp
                 .role("switch")
                 .focusable(true)
-                .label(format!("{}: {label}", part.name()))
-                .help(label)
+                .label(part.name())
+                .help(if is_on { "Turn Off" } else { "Turn On" })
                 .checked(is_on)
                 .hover(look.select)
                 .on_press(move |app: &mut App| {
@@ -61,7 +58,7 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
             .focusable(true)
             .label(part.name())
             .help(part.does())
-            .checked(is_it)
+            .a11y_selected(is_it)
             .grow(1.0)
             .w(0.0)
             .h(TABS - 6.0)
@@ -71,9 +68,15 @@ fn tabs(app: &App, editor: &SongEditor, look: &Look, accent: Color) -> El {
             .child(line(part.name(), SMALL, ink))
             .child(lamp)
             .on_press(move |app: &mut App| app.song_art.part = part);
-        if is_it { it.fill(look.select) } else { it.hover(look.hover) }
+        if is_it { look.raise(it, CONTROL) } else { it.hover(look.hover) }
     };
-    let mut all = roams(row()).w_full().h(TABS).gap(2.0).items_center();
+    let mut all = roams(row())
+        .role("tablist")
+        .label("Parts of the instrument")
+        .w_full()
+        .h(TABS)
+        .gap(2.0)
+        .items_center();
     for part in Part::all() {
         if part == Part::Effect(Kind::Drive) {
             all = all.child(super::divider(look));
@@ -99,6 +102,12 @@ fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
         is_first = false;
         let turned = Turned::Dial(part, dial);
         let value = editor.value(turned) as usize;
+        let mut group = row()
+            .key(format!("words-{dial}"))
+            .role("radiogroup")
+            .label(about.name)
+            .gap(1.0)
+            .items_center();
         for (at, word) in choices.iter().enumerate() {
             let is_it = at == value;
             let it = row()
@@ -119,8 +128,10 @@ fn words(editor: &SongEditor, part: Part, look: &Look) -> El {
                         editor.settle();
                     });
                 });
-            all = all.child(if is_it { it.fill(look.select) } else { it.hover(look.hover) });
+            let it = if is_it { look.raise(it, 6.0) } else { it.hover(look.hover) };
+            group = group.child(it);
         }
+        all = all.child(group);
     }
     if is_first {
         all = all.child(text(part.does()).font(SMALL).color(look.muted).ml(6.0));
@@ -219,6 +230,7 @@ fn knobs(editor: &SongEditor, part: Part, look: &Look, accent: Color) -> El {
 pub fn head(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) -> Vec<El> {
     let mut all = Vec::new();
     if let Some(pads) = editor.pads() {
+        let mut drums = Vec::new();
         for (at, pad) in pads.iter().enumerate() {
             let is_it = at == editor.pad;
             let ink = if is_it { look.ink } else { look.muted };
@@ -228,21 +240,22 @@ pub fn head(app: &App, editor: &SongEditor, look: &Look, layer: &mut Vec<El>) ->
                 .role("tab")
                 .focusable(true)
                 .label(pad.name.clone())
-                .checked(is_it)
+                .a11y_selected(is_it)
                 .h(22.0)
                 .px(8.0)
                 .items_center()
                 .radius(6.0)
-                .hover(look.hover)
                 .child(text(pad.name.clone()).font(SMALL).color(ink));
-            let pad = if is_it { pad.fill(look.select) } else { pad };
-            all.push(pad.on_press(move |app: &mut App| {
+            let pad = if is_it { look.raise(pad, 6.0) } else { pad.hover(look.hover) };
+            drums.push(pad.on_press(move |app: &mut App| {
                 app.change_song(|editor| {
                     editor.pad = at;
                     editor.strike(key);
                 });
             }));
         }
+        let row = roams(row().key("pads")).role("tablist").label("Drums");
+        all.push(row.gap(3.0).items_center().children(drums));
         return all;
     }
     let trigger = small_button("Instruments", "Choose Instrument", look);

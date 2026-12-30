@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use lumen::pixel_font::{MOST_APART, MOST_TALL, MOST_WIDE, PixelFont};
 use rune::{
-    Color, Cursor, Cx, Drag, El, GrowthSpec, ImageFilter, LineCap, Phase, PointerButton,
-    PointerEvent, ScrollSpec, Shape, TextStyle, Tx, col, el, icon, row, text,
+    Cursor, Cx, Drag, El, GrowthSpec, ImageFilter, LineCap, Phase, PointerButton, PointerEvent,
+    ScrollSpec, Shape, TextStyle, Tx, col, el, icon, row, text,
 };
 use rune_kit::{Menu, MenuItem, Placement, ScrollBar, TextInput};
 use studio_core::sprite::Area;
@@ -15,7 +15,7 @@ use studio_core::sprite::Area;
 use super::field::field;
 use super::marks::{Seen, grid, over};
 use super::specimen::{Row, WORDS, bytes, code_of, drawn, rows_of, title};
-use super::sprite::{FIELD, Number, bar, divider, drop_down, number, toggle};
+use super::sprite::{FIELD, Number, bar, divider, drop_down, number, one_of};
 use crate::app::App;
 use crate::font_act::FontAct;
 use crate::icons;
@@ -39,7 +39,7 @@ const LIST: f32 = 254.0;
 const AROUND: [f32; 2] = [48.0, 34.0];
 const ZOOMS: [f32; 2] = [2.0, 40.0];
 /// How large the grip is that a character is made wider by.
-const GRIP: f32 = 18.0;
+const GRIP: f32 = 20.0;
 
 /// The parts of Unicode that can be listed.
 const OFFERED: [&str; 16] = [
@@ -95,7 +95,7 @@ pub fn page(
 fn tools(app: &App, editor: &FontEditor, look: &Look) -> El {
     let button = |key: &'static str, act: FontAct| {
         let is_on = act.tool() == Some(editor.tool);
-        toggle(look, key, act.icon(), act.title(), is_on, move |app, tx| act.run(app, tx))
+        one_of(look, key, act.icon(), act.title(), is_on, move |app, tx| act.run(app, tx))
             .help_keys(act.keys())
             .disabled(!act.can(app))
     };
@@ -399,17 +399,17 @@ fn cell(editor: &FontEditor, it: char, look: &Look) -> El {
         }
         None => text(it.to_string()).font(BODY).color(look.muted).group_opacity(0.7, 0.7),
     };
-    row()
+    let cell = row()
         .key(format!("character {:x}", it as u32))
         .role("option")
         .label(code_of(it))
         .size(CELL, CELL)
         .center()
         .clip_rounded(CONTROL)
-        .hover(look.hover)
-        .fill(if is_it { look.select } else { Color::default() })
+        .a11y_selected(is_it)
         .child(inside)
-        .on_press(move |app: &mut App| app.change_font(|editor| editor.choose(it)))
+        .on_press(move |app: &mut App| app.change_font(|editor| editor.choose(it)));
+    if is_it { look.raise(cell, CONTROL) } else { cell.hover(look.hover) }
 }
 
 /// A name with what it is beside it.
@@ -418,7 +418,7 @@ fn named(look: &Look, name: &str, inside: El) -> El {
         .w_full()
         .h(29.0)
         .items_center()
-        .child(row().w(NAME).child(line(name, SMALL, look.muted)))
+        .child(row().w(NAME).child(line(name, SMALL, look.soft)))
         .child(row().w(ROOM).child(inside))
 }
 

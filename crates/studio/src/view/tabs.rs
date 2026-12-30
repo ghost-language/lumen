@@ -152,7 +152,6 @@ fn tabs(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
 
 fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: &Look) -> El {
     let (file, title) = (&shown.opened.file, shown.opened.name());
-    let next = if shown.is_doc() { "page" } else { "file" };
     // Beside another page, only the one that has the keys has its name in full.
     let color = match (is_seen && app.tabs.is_here(), shown.is_kept) {
         (true, true) => look.ink,
@@ -161,11 +160,7 @@ fn tab(app: &App, shown: &Shown, is_seen: bool, is_told: bool, at: usize, look: 
         (false, _) => look.muted,
     };
     let font = TextStyle { italic: !shown.is_kept, ..BODY };
-    let more = if shown.is_kept {
-        String::new()
-    } else {
-        format!("\nPreview: the next {next} you open replaces it. Double-click to keep it open.")
-    };
+    let more = if shown.is_kept { "" } else { "\nDouble-click to keep open" };
     let path = if new_tab::is_own(&file.path) { title } else { &file.path };
     let mut name = row().gap(6.0).items_center();
     name = name.child(col().max_w(NAME).child(line(title, font, color)));

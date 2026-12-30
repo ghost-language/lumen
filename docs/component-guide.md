@@ -95,7 +95,7 @@ and what it is called in the code. It only says what is different from this:
   It doesn't choose between two words: *Preview* and *Source* are a [segmented control](#segmented-control).
 - **Made of** an icon button, filled with `select` while it is on.
 - **Keys and VoiceOver** `.checked(is_on)`, and one label for both states.
-- **In the code** `toggle` in `view/sprite.rs`, which every editor can use. An `icon_button` with only a fill is not a toggle, because nobody hears it.
+- **In the code** `toggle` in `view/sprite.rs`, which every editor can use. One of several, such as a tool, is `one_of` beside it, which is raised instead. An `icon_button` with only a fill is not a toggle, because nobody hears it.
 
 ### What destroys
 

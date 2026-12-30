@@ -112,7 +112,7 @@ fn named(look: &Look, name: &str, inside: impl IntoIterator<Item = El>) -> El {
         .w_full()
         .h(29.0)
         .items_center()
-        .child(row().w(NAME).child(line(name, SMALL, look.muted)))
+        .child(row().w(NAME).child(line(name, SMALL, look.soft)))
         .child(row().w(ROOM).gap(GAP).items_center().children(inside))
 }
 

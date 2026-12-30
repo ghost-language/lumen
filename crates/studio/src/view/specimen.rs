@@ -164,6 +164,7 @@ fn sizes(app: &App, font: &FontView, room: f32, look: &Look) -> El {
             .key(format!("font size {size}"))
             .role("button")
             .label(format!("{size} px"))
+            .a11y_selected(is_it)
             .w_full()
             .py(5.0)
             .px(8.0)
@@ -268,19 +269,20 @@ fn cell(font: &FontView, it: char, look: &Look) -> El {
     let color = if is_it { look.ink } else { look.soft };
     let how = How { size: font.small(), limit: 0, color: bytes(color) };
     let picture = font.draw(&it.to_string(), how).map(|it| within(&it, 1.0, [CELL, CELL]));
-    el().key(format!("character {:x}", it as u32))
+    let cell = el()
+        .key(format!("character {:x}", it as u32))
         .role("option")
         .label(code_of(it))
         .size(CELL, CELL)
         .clip_rounded(CONTROL)
-        .hover(look.hover)
-        .fill(if is_it { look.select } else { Color::default() })
+        .a11y_selected(is_it)
         .children(picture)
         .on_press(move |app: &mut App| {
             if let Some(font) = app.font_mut() {
                 font.chosen = Some(it);
             }
-        })
+        });
+    if is_it { look.raise(cell, CONTROL) } else { cell.hover(look.hover) }
 }
 
 /// A character in the middle of its place. It begins at a whole pixel, or some of its lines

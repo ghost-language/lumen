@@ -6,6 +6,7 @@ use rune_kit::{Button, ButtonVariant, Dialog, TextInput};
 use crate::app::App;
 use crate::parts::{line, told};
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// A dialog that makes a file.
 pub struct Making<'a> {
@@ -83,10 +84,15 @@ impl Making<'_> {
         let fields = [
             entry("Name").child(el().grow(1.0).w(0.0).child(input)),
             entry("Location").child(row().grow(1.0).w(0.0).child(line(folder, BODY, look.muted))),
-            entry("Template")
-                .py(11.0)
-                .items_start()
-                .child(col().grow(1.0).w(0.0).gap(6.0).children(rows)),
+            entry("Template").py(11.0).items_start().child(
+                roams(col().key("choices"))
+                    .role("radiogroup")
+                    .label("Template")
+                    .grow(1.0)
+                    .w(0.0)
+                    .gap(6.0)
+                    .children(rows),
+            ),
         ];
         let (words, color) = match &app.no_game {
             Some(why) => (told(why), look.red.ink),

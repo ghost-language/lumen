@@ -12,8 +12,8 @@ use crate::icons;
 use crate::theme::*;
 
 /// How large the button is that closes a tab, and what is free after it.
-pub const CLOSE: f32 = 18.0;
-pub const AFTER_CLOSE: f32 = 6.0;
+pub const CLOSE: f32 = 20.0;
+pub const AFTER_CLOSE: f32 = 5.0;
 
 /// Something that is there at once and gone at once. Whoever goes to another tab wants to see that
 /// one: two pages that are seen through each other for a moment look like a mistake. It needs a key
@@ -273,7 +273,7 @@ impl Look {
             .min_h(28.0)
             .gap(16.0)
             .items_center()
-            .child(text(name).font(BODY).color(self.muted))
+            .child(text(name).font(BODY).color(self.soft))
             .child(el().grow(1.0))
             .child(text(value).font(BODY).color(self.ink).selectable(true).truncate())
     }

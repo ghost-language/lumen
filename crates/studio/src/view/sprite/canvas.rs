@@ -15,6 +15,7 @@ use crate::art::{Asking, Editor, touch, touch_of};
 use crate::camera::Camera;
 use crate::pages::on_page;
 use crate::theme::*;
+use crate::view::keys::{Turn, turns};
 use crate::view::marks::{Seen, ants, grid, over, seen_line};
 use crate::view::viewport::{self, Sight};
 
@@ -412,17 +413,32 @@ fn axis(app: &App, seen: Seen, whole: Area, is_across: bool, look: &Look) -> Opt
         grip.absolute(4.0, at - 8.0).key("mirror-down").cursor(Cursor::ResizeNs)
     };
     let zoom = seen.zoom[0];
-    let grip =
-        grip.label("Symmetry axis").on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
-            let again = &mut app.art.tools.again;
-            let sum = if is_across { &mut again.across } else { &mut again.down };
-            if matches!(drag.phase, Phase::Down) {
-                drag.data = sum.unwrap_or_default() as f32;
-            }
-            let by = if is_across { drag.dx } else { drag.dy };
-            // It goes from pixel to pixel and stands between two of them, or in one.
-            *sum = Some(((drag.data + 2.0 * by / zoom).round() as i32).clamp(0, most));
-        });
+    let grip = grip.role("slider").label("Symmetry axis");
+    // The arrows move it by half a pixel, as it can stand between two of them.
+    let grip = turns(grip, move |app, turn| {
+        let again = &mut app.art.tools.again;
+        let sum = if is_across { &mut again.across } else { &mut again.down };
+        let now = sum.unwrap_or_default();
+        *sum = Some(match turn {
+            // Up and right are more to `Turn`, and further down is more here.
+            Turn::By(steps) | Turn::Other(steps) if is_across => now + steps as i32,
+            Turn::By(steps) | Turn::Other(steps) => now - steps as i32,
+            Turn::Start => 0,
+            Turn::End => most,
+            Turn::Reset => most / 2,
+        })
+        .map(|it| it.clamp(0, most));
+    });
+    let grip = grip.on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
+        let again = &mut app.art.tools.again;
+        let sum = if is_across { &mut again.across } else { &mut again.down };
+        if matches!(drag.phase, Phase::Down) {
+            drag.data = sum.unwrap_or_default() as f32;
+        }
+        let by = if is_across { drag.dx } else { drag.dy };
+        // It goes from pixel to pixel and stands between two of them, or in one.
+        *sum = Some(((drag.data + 2.0 * by / zoom).round() as i32).clamp(0, most));
+    });
     Some(
         el().key(if is_across { "axis-across" } else { "axis-down" })
             .absolute(0.0, 0.0)

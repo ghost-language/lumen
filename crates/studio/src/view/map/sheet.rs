@@ -87,6 +87,8 @@ fn edge(most: f32) -> El {
     el().key("tiles-edge")
         .pin(Some(0.0), Some(-3.0), Some(0.0), None)
         .h(6.0)
+        .role("separator")
+        .label("Resize Tileset")
         .cursor(Cursor::ResizeNs)
         .hit()
         .on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
@@ -119,7 +121,7 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
         .fill(look.shell)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line);
     if editor.document.at_layer().is_some_and(|it| !it.has_tiles()) {
-        let name = text("Object").font(HEADING).color(look.muted).pl(4.0).grow(1.0);
+        let name = text("Object").font(HEADING).color(look.soft).pl(4.0).grow(1.0);
         return band
             .child(name)
             .child(act_button(app, look, "copy-object", MapAct::CopyObject, false))
@@ -127,7 +129,7 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
             .child(divider(look))
             .child(close);
     }
-    left = left.child(text("Tileset").font(HEADING).color(look.muted).pl(4.0).pr(2.0));
+    left = left.child(text("Tileset").font(HEADING).color(look.soft).pl(4.0).pr(2.0));
     if let Some((path, sheet)) = editor.sheet() {
         let name = path.rsplit_once('/').map_or(path, |it| it.1);
         let trigger = drop_down(look, name, "Layer tileset").key("sheet");
@@ -259,7 +261,7 @@ fn brushes(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> O
             .h_full()
             .border_sides([0.0, 0.0, 0.0, 1.0], look.line)
             .scroll(ScrollSpec::default())
-            .child(line("Brushes", HEADING, look.muted).px(12.0).pt(9.0).pb(4.0))
+            .child(line("Brushes", HEADING, look.soft).px(12.0).pt(9.0).pb(4.0))
             .child(list)
             .scroll_bar_styled(look.bar()),
     )

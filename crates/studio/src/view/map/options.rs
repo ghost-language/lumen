@@ -10,7 +10,7 @@ use crate::icons;
 use crate::map_act::{JOINS, MOST_SIZE, MapAct};
 use crate::maps::{MapEditor, MapPopup};
 use crate::theme::*;
-use crate::view::sprite::{Number, divider, number, toggle};
+use crate::view::sprite::{Number, divider, number, one_of, toggle};
 
 /// How tall the band is.
 const TALL: f32 = 38.0;
@@ -68,7 +68,7 @@ pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) 
             },
         )),
         MapTool::Select => left.children(JOINS.map(|(key, name, image, join)| {
-            toggle(look, key, image, name, tools.join == join, move |app, _| {
+            one_of(look, key, image, name, tools.join == join, move |app, _| {
                 app.map_art.tools.join = join;
             })
         })),

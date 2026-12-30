@@ -145,7 +145,7 @@ fn lists(app: &App, look: &Look) -> El {
 }
 
 fn part(name: &'static str, look: &Look) -> El {
-    let title = text(name).font(HEADING).color(look.muted).px(10.0).pb(4.0);
+    let title = text(name).font(HEADING).color(look.soft).px(10.0).pb(4.0);
     col().key(name).role("group").label(name).w_full().child(title)
 }
 

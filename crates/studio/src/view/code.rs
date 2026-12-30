@@ -46,8 +46,10 @@ const LEAST_FOR_MAP: f32 = 520.0;
 /// How many headings stay at the top.
 const MOST_HEADINGS: usize = 5;
 /// How far the colours at the end of a line are apart, and how many there are at most.
-const SWATCH: f32 = 16.0;
+const SWATCH: f32 = 20.0;
 const MOST_SWATCHES: usize = 16;
+/// How tall what is pressed at the end of a line is, which is drawn smaller.
+const PRESSED: f32 = 20.0;
 /// How many bytes before and after what is seen are looked through for the word at the caret.
 const NEAR: usize = 200_000;
 /// How wide a report under a line is at most.
@@ -464,15 +466,21 @@ fn chips(editor: &TextEditor, known: &Known, layout: &Layout, look: &Look) -> Ve
                 .role("button")
                 .label(format!("Unfold {} lines", last - first))
                 .help(format!("{} lines", last - first))
-                .pin(Some(x + 6.0), Some(y + look.code.line_height / 2.0 - 7.0), None, None)
-                .h(14.0)
-                .px(5.0)
-                .center()
-                .radius(4.0)
-                .fill(look.select)
-                .hover(look.edge)
+                .pin(Some(x + 6.0), Some(y + (look.code.line_height - PRESSED) / 2.0), None, None)
+                .h(PRESSED)
+                .items_center()
+                .hover_group_pointer()
                 .cursor(Cursor::Pointer)
-                .child(icon(&icons::MORE, 11.0).color(look.soft))
+                .child(
+                    row()
+                        .h(14.0)
+                        .px(5.0)
+                        .center()
+                        .radius(4.0)
+                        .fill(look.select)
+                        .group_fill(look.edge)
+                        .child(icon(&icons::MORE, 11.0).color(look.soft)),
+                )
                 .on_press(move |app: &mut App| {
                     if let Some(editor) = app.text_mut() {
                         editor.turn_fold(line);
@@ -510,23 +518,27 @@ fn swatches(
                 .label(format!("Change {written}"))
                 .help("Click to change the color")
                 .pin(
-                    Some(x + 14.0 + count as f32 * SWATCH),
-                    Some(y + (look.code.line_height - 12.0) / 2.0),
+                    Some(x + 10.0 + count as f32 * SWATCH),
+                    Some(y + (look.code.line_height - PRESSED) / 2.0),
                     None,
                     None,
                 )
-                .size(12.0, 12.0)
-                .radius(3.0)
-                .clip_rounded(3.0)
-                .pixels_tile(&look.checks, [6.0, 6.0])
-                .image_filter(ImageFilter::Nearest)
+                .size(SWATCH, PRESSED)
                 .cursor(Cursor::Pointer)
                 .child(
-                    el().w_full()
-                        .h_full()
+                    el().absolute(4.0, 4.0)
+                        .size(12.0, 12.0)
                         .radius(3.0)
-                        .fill(Color::srgba_u8(r, g, b, a))
-                        .border(1.0, if is_open { look.ink } else { look.faint }),
+                        .clip_rounded(3.0)
+                        .pixels_tile(&look.checks, [6.0, 6.0])
+                        .image_filter(ImageFilter::Nearest)
+                        .child(
+                            el().w_full()
+                                .h_full()
+                                .radius(3.0)
+                                .fill(Color::srgba_u8(r, g, b, a))
+                                .border(1.0, if is_open { look.ink } else { look.faint }),
+                        ),
                 )
                 .on_press(move |app: &mut App, tx: &mut Tx| app.press_swatch(at, tx)),
         );

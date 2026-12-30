@@ -91,12 +91,13 @@ key was pressed. Nobody tried it on a Mac for this. What needs one is under [Not
 - [x] **21. "…" isn't always right.** *New Game* and *Open Game* on the first page open something and have none. *Rename…* has one, but the name is written in its place, as in the Finder.
 - [x] **22. What the title asks isn't what the button does.** *Are you sure you want to delete…?* and then *Move to Trash*.
   *Do:* *Move 3 items to the Trash?* It is gone with 6.
-- [ ] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
+- [x] **23. Small things to press.** Under 20 points are the × of a tab (18), colors of a palette (18), folding (16 wide), names of animations (16) and colors in code (12).
   *Do:* keep how they look, and make what is pressed 20.
+  *Left:* the arrows that fold are drawn by Rune, 16 wide.
 - [x] **24. Letters under 10 points.** 9.5 under the knobs of a song (`TINY` in `knob.rs`).
-- [ ] **25. Long tooltips.** That of a file seen for a moment has 85 letters, and those of colors say the same two things on each.
+- [x] **25. Long tooltips.** That of a file seen for a moment has 85 letters, and those of colors say the same two things on each.
   *Do:* say it once, in the bar below.
-- [ ] **26. On and off by color alone.** The bar under *Wave*, *Drive* and the other parts of an instrument is blue or grey.
+- [x] **26. On and off by color alone.** The bar under *Wave*, *Drive* and the other parts of an instrument is blue or grey.
   *Do:* a shape as well, such as a full and an empty one.
 - [ ] **27. Too many distances.** The views use 20 different ones from 1 to 28 points, with 5, 7, 9, 10, 11 and 14 among them, and at least
   a dozen sizes of text outside `theme.rs`.
@@ -122,14 +123,14 @@ These came up while the [style](style-guide.md), [component](component-guide.md)
 - [ ] **36. Heights.** Rows are 22 to 30 tall in 39 places that aren't 24, 28 or 32, and heads and bars of a panel have six heights.
   *Do:* the heights in the style guide, one view at a time.
 - [ ] **37. Sides of a panel.** Words begin 10, 12 or 14 from its edge. *Do:* 12.
-- [ ] **38. Headings in two strengths.** 13 are `muted` and 6 `soft`; names of values are both as well. *Do:* `soft`.
-- [ ] **39. A chosen tool looks two ways.** It is raised for sprites and maps, and filled for fonts, songs and instruments. *Do:* raised.
+- [x] **38. Headings in two strengths.** 13 are `muted` and 6 `soft`; names of values are both as well. *Do:* `soft`.
+- [x] **39. A chosen tool looks two ways.** It is raised for sprites and maps, and filled for fonts, songs and instruments. *Do:* raised.
 - [ ] **40. Pop-up buttons have four looks**, and choosing one of a few has seven. *Do:* `drop_down` in `view/sprite.rs`, and a segmented control for words.
 - [ ] **41. Empty views** are written anew in about ten places, and `look.empty` has no room for a button.
-- [ ] **42. VoiceOver doesn't hear what is chosen** among layers, tracks, chats and swatches, nor whether *Zoom to Fit* and *Loop* are on.
+- [x] **42. VoiceOver doesn't hear what is chosen** among layers, tracks, chats and swatches, nor whether *Zoom to Fit* and *Loop* are on.
   Nine groups to choose from have no `radiogroup`, and five grips have no role and no label.
 - [ ] **43. Corners and icons as bare numbers.** About 100 corners of 3 to 6, and icons of 13. *Do:* the names in `theme.rs`.
-- [ ] **44. *Increase Contrast* leaves `hover` and `select` as they are.**
+- [x] **44. *Increase Contrast* leaves `hover` and `select` as they are.**
 - [ ] **45. Rune's motion.** Its controls and menus take 0.25 to 0.3 seconds, longer than `SLIDE`.
 - [ ] **46. Built more than once:** the frame of a dialog, the stepper with − and +, the name before a control, the eye and the lock, the 3 × 3 of an anchor.
 

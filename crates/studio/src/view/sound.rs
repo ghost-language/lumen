@@ -104,5 +104,6 @@ fn play(sound: &Sound, look: &Look) -> El {
 
 fn repeat(sound: &Sound, look: &Look) -> El {
     let it = look.icon_button("loop", &icons::LOOP, "Loop", act(Sound::toggle_loop));
+    let it = it.checked(sound.is_looping());
     if sound.is_looping() { it.fill(look.select) } else { it }
 }

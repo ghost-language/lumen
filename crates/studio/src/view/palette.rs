@@ -273,7 +273,7 @@ pub fn palette(app: &App, look: &Look, layer: &mut Vec<El>) {
                     let is_first = at == 0 || rows[at - 1].kind(app) != it.kind(app);
                     let is_told = is_first && ["", "@", "?", ">"].contains(&&*app.typed.text);
                     let kind = is_told.then(|| {
-                        let kind = text(it.kind(app)).font(HEADING).color(look.muted).a11y_hidden();
+                        let kind = text(it.kind(app)).font(HEADING).color(look.soft).a11y_hidden();
                         kind.key("kind").px(10.0).pt(if at == 0 { 6.0 } else { 14.0 }).pb(6.0)
                     });
                     col().w_full().children(kind).child(entry.key("it"))

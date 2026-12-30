@@ -9,6 +9,7 @@ use crate::chatting::Menu;
 use crate::icons;
 use crate::parts::line;
 use crate::theme::*;
+use crate::view::keys::roams;
 
 /// The key of the field that a model is looked for in.
 const FIELD: &str = "find-model";
@@ -106,7 +107,7 @@ fn list(app: &App, look: &Look) -> El {
     let mut rows = Vec::new();
     for (provider, models) in &found {
         rows.push(
-            text((*provider).to_owned()).font(HEADING).color(look.muted).px(8.0).pt(8.0).pb(3.0),
+            text((*provider).to_owned()).font(HEADING).color(look.soft).px(8.0).pt(8.0).pb(3.0),
         );
         rows.extend(models.iter().map(|(chosen, model)| one(app, chosen, model, look)));
     }
@@ -196,7 +197,7 @@ fn efforts(app: &App, look: &Look) -> Option<El> {
     let chip = |name: String, effort: Option<String>| {
         let is_it = now.effort == effort;
         let chosen = Chosen { effort, ..now.clone() };
-        row()
+        let it = row()
             .key(name.clone())
             .role("radio")
             .focusable(true)
@@ -206,13 +207,13 @@ fn efforts(app: &App, look: &Look) -> Option<El> {
             .px(8.0)
             .items_center()
             .radius(ROUND)
-            .fill(if is_it { look.select } else { rune::Color::TRANSPARENT })
-            .hover(look.hover)
             .child(text(name).font(SMALL).color(if is_it { look.ink } else { look.muted }))
-            .on_press(move |app: &mut App| app.choose_model(chosen.clone()))
+            .on_press(move |app: &mut App| app.choose_model(chosen.clone()));
+        if is_it { look.raise(it, ROUND) } else { it.hover(look.hover) }
     };
     let all = model.efforts.iter().map(|it| chip(title(it), Some(it.clone())));
-    let chips = row().w_full().flex_wrap().gap(2.0).child(chip("Default".to_owned(), None));
-    let name = text("Thinking Effort").font(HEADING).color(look.muted).px(3.0);
+    let chips = roams(row().key("efforts")).role("radiogroup").label("Thinking Effort");
+    let chips = chips.w_full().flex_wrap().gap(2.0).child(chip("Default".to_owned(), None));
+    let name = text("Thinking Effort").font(HEADING).color(look.soft).px(3.0);
     Some(col().w_full().px(10.0).py(8.0).gap(4.0).child(name).child(chips.children(all)))
 }

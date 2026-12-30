@@ -4,7 +4,9 @@ use rune::{El, Icon, Shape, Tx, col, el, icon, row, text};
 use rune_kit::{Placement, Popover, SegmentedControl, Slider};
 use studio_core::sprite::{Area, Brush, Ink, Join, MOST_SIZE, Slice, Tip, Tool};
 
-use super::{FIELD, Number, act_button, act_item, divider, drop_down, number, popup_menu, toggle};
+use super::{
+    FIELD, Number, act_button, act_item, divider, drop_down, number, one_of, popup_menu, toggle,
+};
 use crate::act::{Act, tip_name};
 use crate::app::App;
 use crate::art::{Editor, Popup};
@@ -12,6 +14,7 @@ use crate::commands::Command;
 use crate::icons;
 use crate::theme::*;
 use crate::view::field::field;
+use crate::view::keys::roams;
 use crate::view::tiles::modes;
 
 /// How tall the band is.
@@ -222,7 +225,7 @@ fn named(look: &Look, name: &str, it: El) -> El {
     row()
         .gap(5.0)
         .items_center()
-        .child(text(name.to_owned()).font(SMALL).color(look.muted).pl(4.0))
+        .child(text(name.to_owned()).font(SMALL).color(look.soft).pl(4.0))
         .child(it)
 }
 
@@ -345,7 +348,14 @@ fn brush_page(app: &App, brush: &Brush, look: &Look) -> El {
     let mut page = col()
         .w(210.0)
         .gap(12.0)
-        .child(row().w_full().gap(6.0).children(tips.map(choice)))
+        .child(
+            roams(row().key("tips"))
+                .role("radiogroup")
+                .label("Brush shape")
+                .w_full()
+                .gap(6.0)
+                .children(tips.map(choice)),
+        )
         .child(slide("brush-size", "Size", brush.size as f32, [1.0, 64.0], " px"));
     if at != Some(0) {
         page = page.child(slide("brush-angle", "Angle", brush.angle as f32, [0.0, 180.0], "°"));
@@ -485,7 +495,7 @@ fn gradient(app: &App, look: &Look) -> El {
 
 fn joins(app: &App, look: &Look) -> El {
     let button = |key, image: &'static Icon, name, join: Join| {
-        toggle(look, key, image, name, app.art.tools.join == join, move |app, _| {
+        one_of(look, key, image, name, app.art.tools.join == join, move |app, _| {
             app.art.tools.join = join;
         })
     };

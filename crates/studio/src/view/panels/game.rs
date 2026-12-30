@@ -459,7 +459,7 @@ fn control(
         }
         (ControlKind::Shown(words), _) => named(line(words, VALUE, look.ink)),
         (ControlKind::Group, _) => {
-            text(label.clone()).font(HEADING).color(look.muted).pt(10.0).pb(2.0)
+            text(label.clone()).font(HEADING).color(look.soft).pt(10.0).pb(2.0)
         }
         (ControlKind::Button, _) => {
             let button = Button::new(label.clone())

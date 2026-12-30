@@ -40,8 +40,7 @@ pub mod wave {
 }
 
 const KIND: Dial = Dial::choice("type", "Wave", WAVES, "The waveform.");
-const SHAPE: Dial =
-    part("shape", "Shape", 0.0, "Changes the waveform, such as the width of a square wave.");
+const SHAPE: Dial = part("shape", "Shape", 0.0, "Changes the waveform, such as a pulse's width.");
 const TUNE: Dial =
     Dial::new("tune", "Tune", [-36.0, 0.0, 36.0], Unit::Keys, "The pitch offset, in semitones.");
 const DETUNE: Dial = part("detune", "Detune", 0.0, "Layers detuned copies for a wider sound.");

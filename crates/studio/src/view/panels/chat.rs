@@ -222,7 +222,7 @@ fn all(app: &App, look: &Look) -> El {
         let group = since(it.changed, now);
         if group != last {
             last = group;
-            rows.push(text(group).font(HEADING).color(look.muted).px(8.0).pt(10.0).pb(4.0));
+            rows.push(text(group).font(HEADING).color(look.soft).px(8.0).pt(10.0).pb(4.0));
         }
         rows.push(listed(app, it, look));
     }
@@ -276,6 +276,7 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
     row.role("button")
         .focusable(true)
         .label(it.title.clone())
+        .a11y_selected(is_shown)
         .radius(ROUND)
         .fill(if is_shown { look.select } else { rune::Color::TRANSPARENT })
         .hover(look.hover)

@@ -20,7 +20,7 @@ use crate::parts::{line, told};
 use crate::song::make::{self, Sort};
 use crate::song::{Lower, SongEditor, Turned};
 use crate::theme::*;
-use crate::view::keys::{Turn, turns};
+use crate::view::keys::{Turn, roams, turns};
 pub use arrange::{HeldClip, LANE, tracks_key};
 use knob::knob;
 pub use roll::Held;
@@ -177,17 +177,16 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut 
             .role("tab")
             .focusable(true)
             .label(name)
-            .checked(is_it)
+            .a11y_selected(is_it)
             .h(24.0)
             .px(9.0)
             .gap(6.0)
             .items_center()
             .radius(6.0)
-            .hover(look.hover)
             .child(icon(image, 13.0).color(ink))
             .child(text(name).font(SMALL).color(ink))
             .on_press(move |app: &mut App| app.song_art.lower = lower);
-        if is_it { it.fill(look.select) } else { it }
+        if is_it { look.raise(it, 6.0) } else { it.hover(look.hover) }
     };
     let name = editor.track().map_or("", |it| &it.name);
     let color = editor.track().map_or(look.soft, |it| color_of(it.color));
@@ -197,8 +196,17 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut 
         .px(8.0)
         .gap(3.0)
         .items_center()
-        .child(tab(Lower::Notes, "Notes", &icons::GRID))
-        .child(tab(Lower::Instrument, "Instrument", &icons::GENERAL))
+        .child(
+            roams(row().key("lower-tabs"))
+                .role("tablist")
+                .label("Track editor")
+                .gap(3.0)
+                .children([
+                    tab(Lower::Notes, "Notes", &icons::GRID),
+                    tab(Lower::Instrument, "Instrument", &icons::GENERAL),
+                ])
+                .shrink_by(0.0),
+        )
         .child(divider(look))
         .child(el().size(8.0, 8.0).radius(4.0).fill(color).mr(4.0))
         .child(line(name, SMALL, look.soft))
@@ -214,7 +222,7 @@ fn lower(app: &App, editor: &SongEditor, look: &Look, cx: &Cx<App>, layer: &mut 
     let grip = el()
         .key("lower-grip")
         .role("separator")
-        .label("Drag to resize")
+        .label("Resize Track Editor")
         .w_full()
         .h(5.0)
         .cursor(rune::Cursor::ResizeNs)

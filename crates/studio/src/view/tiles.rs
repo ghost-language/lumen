@@ -164,7 +164,7 @@ pub fn part(look: &Look, name: &str) -> El {
         .pb(PAD)
         .gap(7.0)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
-        .child(line(name, HEADING, look.muted).pl(2.0))
+        .child(line(name, HEADING, look.soft).pl(2.0))
 }
 
 pub fn words(look: &Look, words: impl Into<String>) -> El {
@@ -377,7 +377,7 @@ fn collision(app: &App, editor: &TilesEditor, look: &Look) -> El {
             .focusable(true)
             .label(it.title())
             .help(it.title())
-            .a11y_selected(is_it)
+            .checked(is_it)
             .size(30.0, 30.0)
             .center()
             .radius(6.0)
@@ -408,10 +408,16 @@ fn collision(app: &App, editor: &TilesEditor, look: &Look) -> El {
     };
     part(look, "Collision")
         .child(words(look, "Choose a shape, then click tiles or drag over them."))
-        .children(
-            Ready::ALL
-                .chunks(5)
-                .map(|some| row().gap(5.0).children(some.iter().copied().map(ready))),
+        .child(
+            roams(col().key("ready-shapes"))
+                .role("radiogroup")
+                .label("Collision shape")
+                .gap(7.0)
+                .children(
+                    Ready::ALL
+                        .chunks(5)
+                        .map(|some| row().gap(5.0).children(some.iter().copied().map(ready))),
+                ),
         )
         .child(large(editor, shape, look))
         .child(words(

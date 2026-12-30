@@ -129,6 +129,7 @@ fn head(app: &App, editor: &SongEditor, at: usize, look: &Look) -> El {
         .role("button")
         .focusable(true)
         .label(track.name.clone())
+        .a11y_selected(is_it)
         .w_full()
         .h(LANE)
         .pl(10.0)
@@ -192,7 +193,8 @@ fn mute(is_muted: bool, at: usize, look: &Look) -> El {
         .key(format!("mute-{at}"))
         .role("switch")
         .focusable(true)
-        .label(label)
+        // It stays the same, as it says itself whether it is on.
+        .label("Mute")
         .help(label)
         .checked(is_muted)
         .size(22.0, 22.0)

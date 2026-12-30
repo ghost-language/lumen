@@ -320,19 +320,22 @@ fn named(app: &App, look: &Look, cx: &Cx<App>) -> Inside {
                 .role("tab")
                 .focusable(true)
                 .label(name.clone())
-                .checked(is_it)
+                .a11y_selected(is_it)
                 .h(22.0)
                 .px(8.0)
                 .radius(6.0)
                 .items_center()
                 .child(text(name).font(SMALL).color(if is_it { look.ink } else { look.muted }))
                 .on_press(move |app: &mut App| app.choose_named(to.clone()));
-            if is_it { chip.fill(look.select) } else { chip.hover(look.hover) }
+            if is_it { look.raise(chip, 6.0) } else { chip.hover(look.hover) }
         };
         let chips =
             row().w_full().px(6.0).py(6.0).gap(2.0).wrap().children(others.into_iter().map(chip));
-        let chips =
-            chips.key("named").role("tablist").border_sides([1.0, 0.0, 0.0, 0.0], look.line);
+        let chips = chips
+            .key("named")
+            .role("tablist")
+            .label("Pictures")
+            .border_sides([1.0, 0.0, 0.0, 0.0], look.line);
         inside.body = col()
             .w_full()
             .h_full()

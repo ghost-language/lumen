@@ -422,7 +422,7 @@ fn canvas_size(app: &App, editor: &Editor, size: [i32; 2], at: [i32; 2], look: &
                     ),
                 )
                 .child(el().grow(1.0))
-                .child(roams(col()).children(spots)),
+                .child(roams(col()).role("radiogroup").label("Anchor").children(spots)),
         )
 }
 
@@ -455,7 +455,14 @@ fn scale(app: &App, editor: &Editor, size: [i32; 2], look: &Look) -> El {
             size[1 - part] = (size[part] * other + one / 2) / one;
             set(app, Asking::Scale(size.map(|it| it.clamp(1, MOST_SIDE))));
         }))
-        .child(row().w_full().gap(4.0).children(times))
+        .child(
+            roams(row().key("times"))
+                .role("radiogroup")
+                .label("Scale")
+                .w_full()
+                .gap(4.0)
+                .children(times),
+        )
 }
 
 fn shown_size(app: &App) -> [i32; 2] {
