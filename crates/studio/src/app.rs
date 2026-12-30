@@ -16,7 +16,7 @@ use rune_kit::shell::PaneState;
 use rune_kit::{CopyButton, CopyButtonState, Hsv, SelectState};
 use studio_core::code::{Ask, Change, Problem};
 use studio_core::docs::Docs;
-use studio_core::map::{self, MapTool, Stamp};
+use studio_core::map::{self, MapTool, Source, Stamp};
 use studio_core::print::{NoteKind, Output, Place, Said, place_in};
 use studio_core::sprite::{Adjust, Area, Image, Mask, Reference, Slice, Tool};
 use studio_core::{
@@ -47,6 +47,7 @@ use crate::map_act;
 use crate::maps::{MapArt, MapPopup};
 use crate::menus;
 use crate::new_tab::{self, NewTab};
+use crate::outside::Outside;
 use crate::particle_act;
 use crate::particles::templates::Template;
 use crate::particles::{self, ParticleArt, ParticleEditor};
@@ -216,6 +217,8 @@ pub struct App {
     pub end: Option<End>,
     /// What is known of the game that runs, and what was changed in it.
     pub live: Option<Live>,
+    /// The images that somebody edits in another app.
+    pub outside: Outside,
     /// What the game shows, if it is played in a tab.
     pub screen: Option<Screen>,
     /// The lists of words in the game's panels.
@@ -383,6 +386,7 @@ impl App {
             terminal: Shell::default(),
             end: None,
             live: None,
+            outside: Outside::default(),
             screen: None,
             selects: HashMap::new(),
             value: TextEdit::new(""),
@@ -473,6 +477,10 @@ impl App {
             | self.follow_arrows(tx)
             | self.follow_terminal(tx)
             | self.follow_suggesting(tx);
+        let has_taken = self.follow_outside(false);
+        if self.has_outside() {
+            tx.wake_after(Duration::from_secs(1));
+        }
         self.save_alone(tx);
         self.follow_page(tx);
         let has_lent = self.lend_again();
@@ -495,6 +503,7 @@ impl App {
         // then is it known how tall it is.
         let is_drawn = self.go_on(tx) | self.example.1.poll(tx.clock());
         led.is_some()
+            | has_taken
             | is_drawn
             | was_told
             | has_lent
@@ -575,6 +584,7 @@ impl App {
                 self.tabs = if is_last { Tabs::beside(pages) } else { Tabs::default() };
                 self.folders.clear();
                 self.forget_steps();
+                self.outside = Outside::default();
                 let files = project.files.clone();
                 self.project = Some(project);
                 self.read_game_docs();
@@ -1208,7 +1218,9 @@ impl App {
 
     /// Reads what somebody has changed in another app, when they come back from it.
     pub fn catch_up(&mut self) {
+        self.follow_outside(true);
         self.read_folder(false);
+        self.look_at_sources();
     }
 
     fn read_folder(&mut self, is_all: bool) {
@@ -2269,6 +2281,16 @@ pub const SCENES: &[Scene] = &[
         app.over = Some(Over::NewMap);
     }),
     ("tiles", |app| app.show(".tiles")),
+    ("tiles-source", |app| {
+        app.show(".tiles");
+        // It says that it was copied from an image that was another one then.
+        app.change_tiles(|it, _, _| {
+            let (file, checksum) = ("characters.png".to_owned(), String::new());
+            it.document.edit("", |set| set.source = Some(Source { file, checksum }));
+            it.document.set_saved(true);
+        });
+        app.look_at_sources();
+    }),
     ("sheet", |app| app.show_sheet()),
     ("new-tiles", |app| {
         app.over = Some(Over::NewTiles);

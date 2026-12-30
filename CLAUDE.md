@@ -64,7 +64,8 @@ what it has to look like.
 - `crates/studio-core` knows of games and their files and has no interface. Documents,
   tools, undo and file formats go here, with tests. `pack.rs` is a file with others inside, as a map has its tileset, and
   `lumen::resource` the same for a game. A file is one thing with all it needs: nothing writes a second one beside it. A path goes
-  on into a file (`town.map/tilesets/ground.tiles`), so read with `pack::read` and write with `pack::write`.
+  on into a file (`town.map/tilesets/ground.tiles`), so read with `pack::read` and write with `pack::write`. Such a file is
+  JSON with the others under `files` at its end, so that git can merge it; the ZIP of before is only read.
 - `crates/studio` is the app. `app.rs` is its state and what can be done to it,
   `view/` the toolbar, page, panels and dialogs, `parts.rs` the small things they are made of, and
   `files.rs` reads what is shown.
@@ -80,6 +81,8 @@ what it has to look like.
   `docks.rs` says which have something to show now, and opens the sides; ask it (`is_in_sight`, `reveal`) and never
   a side. `view/panels/mod.rs` draws the groups, their tabs, and where one that is dragged would go; what is in a
   panel is in a file of its own there. A new one needs an entry in each of the three, and in `docs/panels.md`.
+- `outside.rs` has the images that are open in another app: it writes them to a folder of the app, looks whether they were
+  saved, and takes them back as one step. `sheets.rs` looks whether the image a tileset was copied from has changed (`Source`).
 - `previewing.rs` is what the preview has beside what is open: its camera, its ground, and the file
   that a program names. `view/panels/preview.rs` draws it.
 - `commands.rs` has everything that can be done from anywhere, once. The keys, menus, tooltips,

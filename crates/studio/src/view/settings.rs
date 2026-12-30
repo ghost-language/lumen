@@ -122,7 +122,7 @@ impl Page {
     fn words(self) -> &'static str {
         match self {
             Page::General => {
-                "startup reopen last game welcome screen splash auto save files group folder type"
+                "startup reopen last game welcome screen splash auto save files group folder type image editor external app aseprite photoshop"
             }
             Page::Appearance => {
                 "theme color system light dark app icon wisp ghost dock interface size scale zoom larger text font letters"
@@ -409,6 +409,20 @@ fn general(app: &App, look: &Look) -> Vec<El> {
         app.settings.hides_splash = !app.settings.hides_splash;
     });
     let greeting = setting(greets, "Recent games and where to start.", look, greeting);
+    let choose = || {
+        button("Choose…", ButtonVariant::Neutral, look, App::ask_for_image_editor)
+            .key("choose-image-editor")
+    };
+    let name = "Image editor";
+    let images = match &app.settings.image_editor {
+        Some(it) => {
+            let back = button("Use Default App", ButtonVariant::Neutral, look, |app, _| {
+                app.choose_image_editor(None);
+            });
+            place(name, Some(it), look, vec![back, choose()])
+        }
+        None => setting(name, "Your system's default app for PNG files.", look, choose()),
+    };
     vec![
         part("Startup", look, look.group([last, greeting])),
         part(
@@ -417,6 +431,7 @@ fn general(app: &App, look: &Look) -> Vec<El> {
             look.group([
                 setting("Auto save", "Saves one second after your last change.", look, saves),
                 setting("Group files by", "", look, list),
+                images,
             ]),
         ),
     ]

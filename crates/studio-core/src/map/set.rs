@@ -84,6 +84,15 @@ impl TileDocument {
         self.settle();
     }
 
+    /// The same for a step that is there to be undone even if nothing is different here, as
+    /// something else goes with it.
+    pub fn mark(&mut self, name: &'static str, edit: impl FnOnce(&mut TileSet)) {
+        self.settle();
+        let before = self.now.clone();
+        self.change(edit);
+        self.history.remember(name, before);
+    }
+
     /// Begins something that is one thing to undo, however often it is changed until it is done.
     pub fn begin(&mut self, name: &'static str) {
         self.settle();

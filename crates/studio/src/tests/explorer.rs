@@ -189,13 +189,13 @@ fn press_with(window: &mut Runtime<App>, row: &str, mods: Mods) {
     settle(window);
 }
 
-fn type_with(window: &mut Runtime<App>, key: Key, mods: Mods) {
+pub(super) fn type_with(window: &mut Runtime<App>, key: Key, mods: Mods) {
     window.key(KeyEvent { key, mods });
     settle(window);
 }
 
 const SHIFT: Mods = Mods { shift: true, ..Mods::NONE };
-const CMD: Mods = Mods { cmd: true, ctrl: !cfg!(target_os = "macos"), ..Mods::NONE };
+pub(super) const CMD: Mods = Mods { cmd: true, ctrl: !cfg!(target_os = "macos"), ..Mods::NONE };
 
 /// A game with `resources/`, `a.gs`, `b.gs`, `c.gs` and `main.gs`.
 fn several(name: &str) -> (Game, Runtime<App>) {

@@ -64,7 +64,7 @@ fn check_file(project: &Project, file: &File) -> Result<(), String> {
         SpriteFile::read(&bytes()?)?;
     } else if file.is_map() {
         let map = Map::read(&words()?)?;
-        let inside = Pack::read(&bytes()?, pack::MAP)?.inside;
+        let inside = Pack::read(&bytes()?)?.inside;
         let beside = path.parent().unwrap_or(&project.folder);
         for layer in &map.layers {
             let Some(tiles) = layer.tiles() else { continue };

@@ -203,6 +203,8 @@ pub struct Settings {
     pub page: Option<String>,
     /// Another Lumen than the one that is a part of the editor, for whoever works on it.
     pub lumen: Option<PathBuf>,
+    /// The app that images are edited in, if it isn't the one that the system has for them.
+    pub image_editor: Option<PathBuf>,
     /// The folder that new games are made in.
     pub games_folder: Option<PathBuf>,
     /// What a game was built as the last time, as words.
@@ -289,6 +291,7 @@ impl Settings {
                     settings.cursor = known.map_or(Shape::default(), |it| it.0);
                 }
                 "lumen" => settings.lumen = Some(value.into()),
+                "image-editor" => settings.image_editor = Some(value.into()),
                 "games-folder" => settings.games_folder = Some(value.into()),
                 "builds" => settings.builds = Some(value.to_owned()),
                 "builds-folder" => settings.builds_folder = Some(value.into()),
@@ -449,6 +452,7 @@ impl Settings {
         }
         let paths = [
             ("lumen", &self.lumen),
+            ("image-editor", &self.image_editor),
             ("games-folder", &self.games_folder),
             ("builds-folder", &self.builds_folder),
         ];
@@ -555,6 +559,7 @@ mod tests {
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),
             lumen: Some("/a folder/lumen".into()),
+            image_editor: Some("/Applications/Aseprite.app".into()),
             tabs: [("main.gs", 0, false), ("a b/hero.png", 0, true), ("town.map", 3, true)]
                 .map(|(path, page, is_shown)| OpenTab { path: path.to_owned(), page, is_shown })
                 .into(),

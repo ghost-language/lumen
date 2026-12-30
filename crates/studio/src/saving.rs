@@ -58,6 +58,8 @@ pub enum Bar {
     Gone,
     /// It is written by a sprite with layers, whose path this is.
     MadeBy(String),
+    /// The image that a tileset was made from is another one now. This is what that is called.
+    Source(String),
 }
 
 /// What is known of the changes that aren't saved.
@@ -446,21 +448,27 @@ impl App {
 
     // What is put aside.
 
+    /// A short sum of the whole path of a file, which is the same in every version of the app.
+    pub fn sum_of(&self, path: &str) -> Option<String> {
+        let whole = self.project.as_ref()?.folder.join(path);
+        let sum = whole.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |sum, it| {
+            (sum ^ u64::from(it)).wrapping_mul(0x0100_0000_01b3)
+        });
+        Some(format!("{sum:016x}"))
+    }
+
     /// Where a file's changes are put until they are saved.
     fn aside_of(&self, path: &str) -> Option<PathBuf> {
         let folder = self.settings_file.as_ref()?.parent()?.join("unsaved");
         let whole = self.project.as_ref()?.folder.join(path);
-        // A short sum of the whole path, which is the same in every version of the app.
-        let sum = whole.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |sum, it| {
-            (sum ^ u64::from(it)).wrapping_mul(0x0100_0000_01b3)
-        });
+        let sum = self.sum_of(path)?;
         let name = whole.file_stem()?.to_string_lossy().into_owned();
         // A picture has layers as soon as somebody has drawn some.
         let ending = match Kind::of(path) {
             Kind::Picture => ENDING,
             _ => path.rsplit_once('.').map_or("text", |it| it.1),
         };
-        Some(folder.join(format!("{name}-{sum:016x}.{ending}")))
+        Some(folder.join(format!("{name}-{sum}.{ending}")))
     }
 
     pub fn forget_aside(&self, path: &str) {
@@ -547,6 +555,7 @@ impl App {
         {
             editor.upkeep.bar = made_by(&project.folder, &file.path).map(Bar::MadeBy);
         }
+        self.look_at_source(&mut opened);
         Some(Shown::new(opened))
     }
 
@@ -654,7 +663,7 @@ fn go_on_with(content: &mut Content, kept: &[u8]) -> bool {
             editor.document.set_unsaved();
         }
         Content::Map(editor) => {
-            let Ok(Pack { text, inside }) = Pack::read(kept, pack::MAP) else { return false };
+            let Ok(Pack { text, inside }) = Pack::read(kept) else { return false };
             let Ok(map) = Map::read(&text) else { return false };
             editor.document = MapDocument::new(map);
             editor.inside = inside;
@@ -676,7 +685,7 @@ fn go_on_with(content: &mut Content, kept: &[u8]) -> bool {
             editor.document.take(font);
         }
         Content::Particles(editor) => {
-            let Ok(Pack { text, inside }) = Pack::read(kept, pack::PARTICLES) else {
+            let Ok(Pack { text, inside }) = Pack::read(kept) else {
                 return false;
             };
             let Ok(settings) = lumen::particles::file::read(text.as_bytes()) else { return false };

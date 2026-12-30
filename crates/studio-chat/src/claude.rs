@@ -25,7 +25,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 /// What it is known by among the providers.
@@ -148,6 +148,8 @@ struct Line {
     /// What it says, one object after the other.
     heard: Receiver<Value>,
     complaints: Arc<Mutex<String>>,
+    /// The thread that reads those, which can still be at it when the program has ended.
+    listens: JoinHandle<Option<()>>,
 }
 
 impl Line {
@@ -170,7 +172,7 @@ impl Line {
         });
         let complaints = Arc::new(Mutex::new(String::new()));
         let kept = Arc::clone(&complaints);
-        thread::spawn(move || {
+        let listens = thread::spawn(move || {
             let (mut err, mut bytes) = (err?, [0; 1024]);
             while let Some(count) = err.read(&mut bytes).ok().filter(|it| *it > 0) {
                 let mut kept = kept.lock().ok()?;
@@ -180,7 +182,7 @@ impl Line {
             }
             Some(())
         });
-        Ok(Line { child, to, heard, complaints })
+        Ok(Line { child, to, heard, complaints, listens })
     }
 
     fn say(&mut self, what: &Value) {
@@ -210,6 +212,11 @@ impl Line {
     /// Why it ended without having said so.
     fn complaint(&mut self) -> Trouble {
         self.close();
+        // What it has started itself can go on and keep that open, so this has an end.
+        let until = Instant::now() + FAREWELL;
+        while Instant::now() < until && !self.listens.is_finished() {
+            thread::sleep(Duration::from_millis(5));
+        }
         let said = self.complaints.lock().map(|it| it.trim().to_owned()).unwrap_or_default();
         let why = match said.lines().next() {
             Some(line) if line.contains("unknown option") => {

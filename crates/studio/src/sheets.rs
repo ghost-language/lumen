@@ -6,14 +6,17 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rune::{FileDialogOptions, Tx};
-use studio_core::map::{Sheet, TILES_ENDING, TileSet, TilesFile};
+use studio_core::map::{
+    Sheet, Source, TILES_ENDING, TileSet, TilesFile, checksum, path_from, path_in,
+};
+use studio_core::pack;
 use studio_core::sprite::{Image, SpriteFile};
 use studio_core::write_file;
 
 use crate::app::App;
 use crate::art::Editor;
-use crate::files::Content;
-use crate::saving::{Work, file_at, why_no_name};
+use crate::files::{Content, Opened};
+use crate::saving::{Bar, Work, file_at, why_no_name};
 use crate::tabs::Shown;
 use crate::tiles::MADE;
 
@@ -72,11 +75,14 @@ pub struct Taken {
     /// What its file is called.
     pub name: String,
     pub image: Image,
+    /// Where it is if it is a file of the game, and what it is now.
+    pub source: Option<(String, String)>,
 }
 
 impl Taken {
-    /// Reads any picture. Of a sprite it is the one with all of its frames.
-    pub fn read(place: &Path) -> Result<Taken, String> {
+    /// Reads any picture. Of a sprite it is the one with all of its frames. `game` is the folder of
+    /// the game: whoever takes one from there is told when it changes.
+    pub fn read(place: &Path, game: Option<&Path>) -> Result<Taken, String> {
         let name = place.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let wrong = |why: String| format!("Can't open {name}: {why}.");
         let bytes = std::fs::read(place).map_err(|why| wrong(why.to_string()))?;
@@ -86,7 +92,22 @@ impl Taken {
             let it = crate::files::decode(&bytes).map_err(wrong)?;
             Image::from_bytes(it.width, it.height, &it.pixels)
         };
-        Ok(Taken { name, image })
+        let path = game.and_then(|it| place.strip_prefix(it).ok()?.to_str());
+        let source = path.map(|it| (it.replace('\\', "/"), checksum(&bytes)));
+        Ok(Taken { name, image, source })
+    }
+
+    /// It as a tileset in a folder remembers where it is from.
+    fn source(&self, folder: &str) -> Option<Source> {
+        let (path, checksum) = self.source.clone()?;
+        Some(Source { file: path_from(folder, &path), checksum })
+    }
+
+    /// A tileset with a copy of it, for a file in a folder.
+    pub fn tiles(&self, tile: [i32; 2], folder: &str) -> TilesFile {
+        let mut file = TilesFile::new(tile, self.image.clone());
+        file.set.source = self.source(folder);
+        file
     }
 
     /// The name of its file without the ending.
@@ -237,7 +258,10 @@ impl App {
         };
         tx.open_file(options, move |app: &mut App, answer, _| {
             let taken = match answer {
-                Ok(Some(path)) => Taken::read(&path),
+                Ok(Some(path)) => {
+                    let game = app.project.as_ref().map(|it| it.folder.clone());
+                    Taken::read(&path, game.as_deref())
+                }
                 Ok(None) => return,
                 Err(why) => Err(format!("Can't open the file dialog: {why}.")),
             };
@@ -252,8 +276,9 @@ impl App {
     /// Has the tileset that is seen show another picture.
     pub fn replace_tiles(&mut self, taken: Taken) {
         let Some(shown) = self.tabs.shown_mut() else { return };
+        let source = taken.source(pack::folder_of(shown.path()));
         let Content::Tiles(editor) = &mut shown.opened.content else { return };
-        editor.replace_picture(taken.image);
+        editor.replace_picture(taken.image, source);
         shown.is_kept = true;
         self.fit_camera();
         if self.is_drawing_tiles() == Some(true) {
@@ -263,6 +288,53 @@ impl App {
                 }
             });
         }
+    }
+
+    // The images that they were copied from.
+
+    /// Looks whether the images that open tilesets were copied from are other ones now.
+    pub fn look_at_sources(&mut self) {
+        let Some(game) = self.project.as_ref().map(|it| it.folder.clone()) else { return };
+        for shown in self.tabs.every_mut() {
+            look_at_source(&mut shown.opened, &game);
+        }
+    }
+
+    /// The same for one that is being opened.
+    pub fn look_at_source(&self, opened: &mut Opened) {
+        if let Some(project) = &self.project {
+            look_at_source(opened, &project.folder);
+        }
+    }
+
+    /// Where the image is that the tileset which is seen was copied from.
+    fn source_of_shown(&self) -> Option<String> {
+        let opened = self.opened()?;
+        let Content::Tiles(editor) = &opened.content else { return None };
+        let source = editor.document.set().source.as_ref()?;
+        path_in(pack::folder_of(&opened.file.path), &source.file)
+    }
+
+    /// Copies the image again that the tileset was made from.
+    pub fn update_from_source(&mut self) {
+        let Some(path) = self.source_of_shown() else { return };
+        match self.take_image(&path) {
+            Ok(taken) => self.replace_tiles(taken),
+            Err(why) => self.art.note = Some(why),
+        }
+        self.look_at_sources();
+    }
+
+    /// Leaves the image as it is here, until the other one changes once more.
+    pub fn keep_from_source(&mut self) {
+        let Some(path) = self.source_of_shown() else { return };
+        let Ok(taken) = self.take_image(&path) else { return };
+        let Some(shown) = self.tabs.shown_mut() else { return };
+        let source = taken.source(pack::folder_of(shown.path()));
+        let Content::Tiles(editor) = &mut shown.opened.content else { return };
+        editor.document.edit("Keep Image", |set| set.source = source);
+        shown.is_kept = true;
+        self.look_at_sources();
     }
 
     // New ones.
@@ -276,7 +348,7 @@ impl App {
     /// Reads a picture of the game.
     pub fn take_image(&self, path: &str) -> Result<Taken, String> {
         let project = self.project.as_ref().ok_or("No game is open.")?;
-        Taken::read(&project.folder.join(path))
+        Taken::read(&project.folder.join(path), Some(&project.folder))
     }
 
     /// Takes the picture that the new tileset begins with, or a blank one again.
@@ -303,11 +375,10 @@ impl App {
     /// The tileset that is asked for: with the picture that was chosen, or a blank one.
     pub fn first_tiles(&self, tile: [i32; 2]) -> TilesFile {
         let [_, count] = self.art.new_tiles;
-        let image = match &self.art.taken {
-            Some(it) => it.image.clone(),
-            None => Image::new(tile[0] * count[0], tile[1] * count[1]),
-        };
-        TilesFile::new(tile, image)
+        match &self.art.taken {
+            Some(it) => it.tiles(tile, &self.sprites_folder()),
+            None => TilesFile::new(tile, Image::new(tile[0] * count[0], tile[1] * count[1])),
+        }
     }
 
     /// Makes a tileset, and opens it.
@@ -369,9 +440,12 @@ impl App {
         }
         let made = self.sprite().map(|it| it.file()).ok_or("no image is open".to_owned());
         let made = made.and_then(|it| {
-            let made = TilesFile::new(self.map_art.new.tile, it.sprite.sheet());
+            let mut made = TilesFile::new(self.map_art.new.tile, it.sprite.sheet());
             let project = self.project.as_ref().ok_or("no game is open")?;
             let path = project.free_path(&wanted);
+            // What isn't saved is not in the file, and nobody is told of the difference.
+            let bytes = std::fs::read(project.folder.join(&kept)).unwrap_or_default();
+            made.set.source = Some(Source { file: name.to_owned(), checksum: checksum(&bytes) });
             self.put_tiles(&path, &made).map(|()| path)
         });
         match made {
@@ -387,5 +461,26 @@ impl App {
             }
             Err(why) => self.problem = Some(why),
         }
+    }
+}
+
+/// Says over a tileset that the image it was copied from is another one now. One that is gone was
+/// only needed once.
+fn look_at_source(opened: &mut Opened, game: &Path) {
+    let Content::Tiles(editor) = &mut opened.content else { return };
+    let source = editor.document.set().source.clone();
+    let place = source
+        .as_ref()
+        .and_then(|it| Some(game.join(path_in(pack::folder_of(&opened.file.path), &it.file)?)));
+    let is_other = source.zip(place).is_some_and(|(it, place)| editor.is_other(&it, &place));
+    let name = editor.document.set().source.as_ref().map(|it| it.file.clone()).unwrap_or_default();
+    let bar = &mut editor.upkeep_mut().bar;
+    match bar {
+        None if is_other => {
+            let name = name.rsplit_once('/').map_or(&*name, |it| it.1);
+            *bar = Some(Bar::Source(name.to_owned()));
+        }
+        Some(Bar::Source(_)) if !is_other => *bar = None,
+        _ => {}
     }
 }

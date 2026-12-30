@@ -16,8 +16,6 @@ use crate::lettering::{Font, Lettering};
 use crate::saving::{Upkeep, Work};
 use crate::sheets::{OnSheet, Taken};
 
-/// A picture with more colours than this was not drawn with a palette.
-const MOST_COLORS: usize = 256;
 /// What frames before the one that is seen are tinted with, and those after it.
 const BEFORE: [u8; 3] = [255, 70, 70];
 const AFTER: [u8; 3] = [70, 130, 255];
@@ -321,7 +319,7 @@ impl Editor {
     /// Opens a picture as a sprite.
     pub fn of_picture(image: Image) -> Editor {
         let mut sprite = Sprite::from_image(image);
-        sprite.palette = colors_of(&sprite);
+        sprite.palette = palette::colors_of(&sprite);
         Editor { is_picture: true, ..Editor::of_file(SpriteFile::new(sprite)) }
     }
 
@@ -528,16 +526,6 @@ impl Editor {
         file.sprite = self.sprite().clone();
         file
     }
-}
-
-/// The palette for a sprite that has none: the colors that are in it.
-pub fn colors_of(sprite: &Sprite) -> Vec<Rgba> {
-    let colors = palette::of_image(&sprite.flatten(0, sprite.area()));
-    let first = palette::preset(0);
-    // What was only begun to be drawn with a palette keeps all of it.
-    let is_begun = colors.iter().all(|it| first.contains(it));
-    let is_drawn = (1..=MOST_COLORS).contains(&colors.len()) && !is_begun;
-    if is_drawn { colors } else { first }
 }
 
 /// Where something is on a sprite that is seen at a place on the canvas.

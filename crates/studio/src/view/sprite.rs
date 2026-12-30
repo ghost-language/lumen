@@ -69,6 +69,7 @@ pub fn page(
 
 /// What is to be known about the file, and what can be done about it.
 pub fn bar(bar: &Bar, look: &Look) -> El {
+    let changed;
     let (words, tint) = match bar {
         Bar::Found => ("Restored unsaved changes from your last session.", look.blue),
         Bar::Clash => ("This file has changed on disk, and you have unsaved changes.", look.red),
@@ -78,6 +79,10 @@ pub fn bar(bar: &Bar, look: &Look) -> El {
                 saved.",
             look.blue,
         ),
+        Bar::Source(name) => {
+            changed = format!("{name} has changed since this tileset copied it.");
+            (&*changed, look.blue)
+        }
     };
     let button = |name: &'static str, act: fn(&mut App)| {
         row()
@@ -106,6 +111,10 @@ pub fn bar(bar: &Bar, look: &Look) -> El {
         }
         Bar::Gone => vec![button("Save", App::save_shown)],
         Bar::MadeBy(_) => vec![button("Open Sprite", App::open_maker)],
+        Bar::Source(_) => vec![
+            button("Keep Current", App::keep_from_source),
+            button("Update Image", App::update_from_source),
+        ],
     };
     row()
         .key("bar")

@@ -305,7 +305,8 @@ It is 16 tiles wide and 12 high, with 16 pixels to a tile. There are blocks of g
 lake, then trees and small things, ore, and water. White is for the fog of war, which comes much later.
 
 Press ⌘K for the command palette, type `tileset`, and choose *New Tileset from Image*. That makes `ground.tiles` and
-opens it. It has a copy of the picture inside, so you can delete `ground.png` now. *Draw* and *Set Up* at the top switch
+opens it. It has a copy of the picture inside, so you can delete `ground.png` now. If
+you keep it and change it later, the tileset offers to copy it again. *Draw* and *Set Up* at the top switch
 between the picture and what is known of its tiles. *Set Up* has six pages, on the keys 1 to 6. You will need all of them.
 
 ### Auto tiles

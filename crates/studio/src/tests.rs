@@ -46,6 +46,7 @@ mod keyboard;
 mod large;
 mod maps;
 mod motion;
+mod outside;
 mod panels;
 mod particles;
 mod pixel_fonts;

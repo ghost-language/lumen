@@ -18,9 +18,10 @@ use crate::sprite::{Area, Lattice, Rgba, color, hex};
 pub const TILES_ENDING: &str = "tiles";
 
 const VERSION: i64 = 1;
-const KNOWN: [&str; 14] = [
+const KNOWN: [&str; 15] = [
     "version",
     "image",
+    "source",
     "tileWidth",
     "tileHeight",
     "margin",
@@ -34,6 +35,21 @@ const KNOWN: [&str; 14] = [
     "depth",
     "values",
 ];
+
+/// A file that a picture was copied from. Whoever changes that later in another app is told, and can
+/// copy it again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    /// Its path, from the folder of the file that has the copy.
+    pub file: String,
+    /// What the file was then.
+    pub checksum: String,
+}
+
+/// Tells one file from another.
+pub fn checksum(bytes: &[u8]) -> String {
+    format!("{:08x}", rune_deflate::crc32(bytes))
+}
 
 /// A tile that shows others, one after the other, such as water.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,6 +144,8 @@ pub struct Flag {
 pub struct TileSet {
     /// The path of the picture, from the folder of the file.
     pub picture: String,
+    /// The image of the game that the picture was copied from, if it was from one.
+    pub source: Option<Source>,
     /// How large a tile is.
     pub tile: [i32; 2],
     /// How much is around all of them.
@@ -160,6 +178,7 @@ impl TileSet {
     pub fn new(picture: &str, tile: [i32; 2]) -> TileSet {
         TileSet {
             picture: picture.to_owned(),
+            source: None,
             tile: tile.map(|it| it.clamp(1, 1024)),
             margin: 0,
             spacing: 0,
@@ -216,6 +235,11 @@ impl TileSet {
             entry("tileWidth", self.tile[0]),
             entry("tileHeight", self.tile[1]),
         ];
+        if let Some(it) = &self.source {
+            let source =
+                vec![entry("file", it.file.as_str()), entry("checksum", it.checksum.as_str())];
+            all.insert(2, entry("source", source));
+        }
         for (name, it) in [("margin", self.margin), ("spacing", self.spacing)] {
             all.extend((it > 0).then(|| entry(name, it)));
         }
@@ -299,6 +323,10 @@ impl TileSet {
         };
         let picture = word(&from, "image").ok_or("it doesn't name its image")?;
         let mut set = TileSet::new(picture, [side("tileWidth")?, side("tileHeight")?]);
+        set.source = from.get("source").and_then(|it| {
+            let [file, checksum] = ["file", "checksum"].map(|name| word(it, name));
+            Some(Source { file: file?.to_owned(), checksum: checksum?.to_owned() })
+        });
         set.margin = whole(&from, "margin", 0..=1024).unwrap_or(0);
         set.spacing = whole(&from, "spacing", 0..=1024).unwrap_or(0);
         set.solid = tiles(list(&from, "solid")).collect();
@@ -381,6 +409,7 @@ mod tests {
     fn a_file_has_everything() {
         let mut set = TileSet::new("town.png", [16, 16]);
         (set.margin, set.spacing) = (1, 2);
+        set.source = Some(Source { file: "../art/a.png".to_owned(), checksum: checksum(b"a") });
         set.solid.extend([3, 4, 9]);
         set.shapes.insert(4, vec![[0, 8], [16, 8], [16, 16]]);
         set.platforms.insert(9);
@@ -401,6 +430,8 @@ mod tests {
         set.depth.extend([(3, 16), (4, -2)]);
         let text = set.write();
         assert_eq!(TileSet::read(&text).unwrap(), set);
+        let source = "\"source\": { \"file\": \"../art/a.png\", \"checksum\": \"e8b7be43\" },\n";
+        assert!(text.contains(source), "{text}");
         assert!(text.contains("\"solid\": [3, 4, 9],\n"), "{text}");
         assert!(text.contains("\"shapes\": { \"4\": \"0,8 16,8 16,16\" },\n"), "{text}");
         assert!(text.contains("\"21\": \"n ne e\""), "{text}");

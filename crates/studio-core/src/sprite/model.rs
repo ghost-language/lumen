@@ -694,6 +694,20 @@ impl Sprite {
         })
     }
 
+    /// Has one layer with the frames that a sheet of them shows.
+    pub fn take_sheet(&mut self, sheet: &Image) {
+        let [columns, _] = self.grid();
+        let empty = Sprite::new(self.width, self.height);
+        (self.layers, self.next) = (empty.layers, empty.next);
+        self.cels.clear();
+        self.layers[0].cels = vec![None; self.frames.len()];
+        for at in 0..self.frames.len() {
+            let [x, y] = [(at % columns) as i32 * self.width, (at / columns) as i32 * self.height];
+            let image = sheet.part(Area::new(x, y, self.width, self.height));
+            self.put(0, at, Cel { at: [0, 0], image, opacity: 255 });
+        }
+    }
+
     /// Takes a sheet of one frame apart into frames of a size. Those at its end with nothing on
     /// them are left out. Says whether there was one to take apart.
     pub fn split(&mut self, width: i32, height: i32) -> bool {

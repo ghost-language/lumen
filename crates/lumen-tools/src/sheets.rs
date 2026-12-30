@@ -39,7 +39,7 @@ pub fn view(tools: &Tools, given: &Value) -> Answer {
             tileset(&Sheet::read(beside, &own)?)
         }
         "map" => {
-            let Pack { text, inside } = Pack::read(&read()?, pack::MAP).map_err(wrong)?;
+            let Pack { text, inside } = Pack::read(&read()?).map_err(wrong)?;
             let map = Map::read(&text).map_err(wrong)?;
             draw_map(&map, &inside, beside, part(&map, given)?)
         }

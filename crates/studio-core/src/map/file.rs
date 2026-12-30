@@ -1,17 +1,17 @@
 //! The files that tilesets are kept in.
 //!
-//! A `.tiles` is a sprite with one frame and with `tileset.json`, which says what is known of its
-//! tiles. So the picture is drawn like any other, and its layers are in there too. Files of Lumen
-//! 1.1 were only the JSON and named a picture beside them. Those are read forever, and become one
-//! file as soon as they are saved.
+//! A `.tiles` says what is known of its tiles, and has the files of a sprite with one frame inside.
+//! So the picture is drawn like any other, and its layers are in there too. Files of Lumen 1.1
+//! named a picture beside them instead. Those are read forever, and become one file as soon as
+//! they are saved.
 
 use std::path::Path;
 
 use super::draw::Sheet;
 use super::tiles::TileSet;
-use crate::pack::{self, Pack, TILESET};
+use crate::pack::{self, Pack};
 use crate::sprite::{ABOUT, ENDING, Image, SHEET, Sprite, SpriteFile, from_png};
-use crate::zip::{self, Entry};
+use crate::zip::Entry;
 
 /// A tileset, with the picture that its tiles are in.
 #[derive(Clone, Debug)]
@@ -46,7 +46,7 @@ impl TilesFile {
 
     /// Reads a file. `folder` is where it is.
     pub fn read(bytes: &[u8], folder: &Path) -> Result<TilesFile, String> {
-        let Pack { text, inside } = Pack::read(bytes, TILESET)?;
+        let Pack { text, inside } = Pack::read(bytes)?;
         let set = TileSet::read(&text)?;
         let Some(sheet) = pack::get(&inside, &set.picture).map(<[u8]>::to_vec) else {
             let drawing = TilesFile::beside(&set, folder);
@@ -88,8 +88,7 @@ impl TilesFile {
     pub fn write(set: &TileSet, drawing: Option<&SpriteFile>) -> Result<Vec<u8>, String> {
         let Some(drawing) = drawing else { return Ok(set.write().into_bytes()) };
         let set = TileSet { picture: SHEET.to_owned(), ..set.clone() };
-        let own = (TILESET.to_owned(), set.write().into_bytes());
-        zip::write(&std::iter::once(own).chain(drawing.files()?).collect::<Vec<_>>())
+        Pack { text: set.write(), inside: drawing.picture_files()? }.write()
     }
 
     /// The bytes of this one.
@@ -109,7 +108,7 @@ impl Sheet {
     /// The same for one that was read already, from a file in a folder.
     pub fn of(bytes: &[u8], folder: &Path, path: &str) -> Result<Sheet, String> {
         let wrong = |why| format!("can't read `{path}`: {why}");
-        let pack = Pack::read(bytes, TILESET).map_err(wrong)?;
+        let pack = Pack::read(bytes).map_err(wrong)?;
         let set = TileSet::read(&pack.text).map_err(wrong)?;
         let name = &set.picture;
         let bytes = match pack.get(name) {
@@ -146,20 +145,19 @@ mod tests {
         let sheet = Sheet::of(&bytes, nowhere, "a.tiles").unwrap();
         assert_eq!((sheet.count(), sheet.picture), (2, image()));
         // A game needs no more than these two.
-        let names: Vec<String> = zip::read(&bytes).unwrap().into_iter().map(|it| it.0).collect();
-        assert!(names[0] == TILESET && names.contains(&SHEET.to_owned()));
+        assert!(Pack::read(&bytes).unwrap().get(SHEET).is_some());
     }
 
     #[test]
     fn one_that_was_put_together_by_hand_is_read_too() {
-        let files = [
-            (TILESET.to_owned(), TileSet::new("grass.png", [2, 2]).write().into_bytes()),
+        let inside = vec![
             ("grass.png".to_owned(), png(&image()).unwrap()),
             ("notes.txt".to_owned(), b"mine".to_vec()),
         ];
-        let file = TilesFile::read(&zip::write(&files).unwrap(), Path::new("")).unwrap();
+        let pack = Pack { text: TileSet::new("grass.png", [2, 2]).write(), inside };
+        let file = TilesFile::read(&pack.write().unwrap(), Path::new("")).unwrap();
         let bytes = file.bytes().unwrap();
-        let pack = Pack::read(&bytes, TILESET).unwrap();
+        let pack = Pack::read(&bytes).unwrap();
         assert_eq!(pack.get("notes.txt"), Some(&b"mine"[..]));
         assert!(pack.get("grass.png").is_none() && pack.get(SHEET).is_some());
         assert!(pack.text.contains("\"image\": \"sheet.png\""));
