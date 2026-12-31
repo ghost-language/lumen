@@ -51,7 +51,8 @@ pub fn module(engine: &Rc<Engine>) -> Module {
             let (x, y) = engine.canvas.borrow().view.to_window(x, y);
             engine.input.borrow_mut().mouse = [x, y];
             engine.stage.move_cursor(x, y);
-            Ok(())
+            // A Mac lets go of a locked pointer when it is moved.
+            if engine.window.is_relative.get() { hold(engine) } else { Ok(()) }
         })
         .function("getWorldPosition", 0, |engine, call| {
             let [x, y] = engine.input.borrow().mouse;

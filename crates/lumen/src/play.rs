@@ -30,7 +30,7 @@ use rune_window::window::{CursorGrabMode, Fullscreen, Theme, Window, WindowAttri
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
 /// How quickly one click has to follow another to belong to it, and how near.
@@ -302,8 +302,10 @@ impl Stage for Frame {
     }
 
     fn hold_cursor(&self, inside: bool, still: bool) {
+        /// Once is enough, as a game can ask for it in every frame.
+        static TOLD: Once = Once::new();
         if let Err(why) = hold(inside, still, |mode| self.0.set_cursor_grab(mode)) {
-            warn(format!("can't hold the cursor: {why}"));
+            TOLD.call_once(|| warn(format!("can't hold the cursor: {why}")));
         }
     }
 
