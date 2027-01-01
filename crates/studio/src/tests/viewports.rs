@@ -99,6 +99,12 @@ fn all(window: &mut Runtime<App>, place: Sight, name: &str) {
         wheel(window, event);
         assert!(seen(window, place).0 > zoom, "{what}: {event:?}");
     }
+    // Every click is a step, and there is no waiting for a second one.
+    let (zoom, _) = start(window, place);
+    wheel(window, at(0.0, 4.0).ticks(Some(1.0)));
+    let (once, _) = seen(window, place);
+    wheel(window, at(0.0, 4.0).ticks(Some(1.0)));
+    assert!(zoom < once && once < seen(window, place).0, "{what}: each click of a wheel");
     let (zoom, _) = start(window, place);
     window.magnify_event(MagnifyEvent::new(-0.25).at(x, y));
     soon(window);

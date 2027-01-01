@@ -138,5 +138,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         }
     };
     let page = col().key(format!("page of {}", shown.path())).w_full().h_full().child(inside);
-    row().key("body").w_full().grow(1.0).min_h(0.0).child(at_once(page))
+    // Nothing in a page slides or fades to where it belongs: a picture would be on its way still while
+    // the grid over it is there already.
+    row().key("body").w_full().grow(1.0).min_h(0.0).instant_changes().child(at_once(page))
 }

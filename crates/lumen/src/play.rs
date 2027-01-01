@@ -3,7 +3,7 @@
 use crate::engine::{Engine, Nowhere, SIZE, Stage};
 use crate::game::{Event, Game};
 use crate::gamepad::Pads;
-use crate::input::Button;
+use crate::input::{Button, notches};
 use crate::keys;
 use crate::live::link::{self, Pointer};
 use crate::live::screen::{Picture, Screen};
@@ -500,7 +500,7 @@ impl Open {
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let turned = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => [f64::from(x), f64::from(y)],
+                    MouseScrollDelta::LineDelta(x, y) => [x, y].map(|it| notches(f64::from(it))),
                     // A touchpad counts in pixels, of which a line has about this many.
                     MouseScrollDelta::PixelDelta(by) => [by.x / scale / 20.0, by.y / scale / 20.0],
                 };

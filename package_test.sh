@@ -59,6 +59,23 @@ if [ "$(uname)" = Darwin ]; then
 	fi
 fi
 
+# The icon that somebody chooses stays when the app is closed: the app has it, and so has the Dock. That
+# changes the preferences of whoever runs this, so it is only tried where nobody has any.
+if [ "$(uname)" = Darwin ] && [ -n "${CI:-}" ]; then
+	plugin="$folder/Lumen Studio.app/Contents/PlugIns/DockTile.docktileplugin"
+	plutil -lint "$plugin/Contents/Info.plist"
+	lipo "$plugin/Contents/MacOS/DockTile" -verify_arch x86_64 arm64
+	clang -fno-objc-arc -Wall -framework AppKit resources/app/dock-tile/test.m -o "$folder/dock"
+	keep() { osascript -l JavaScript resources/app/dock-tile/keep.js "$folder/Lumen Studio.app" "$@"; }
+	"$folder/dock" "$plugin" none
+	keep "$PWD/resources/app/icons/pixel.png"
+	"$folder/dock" "$plugin" picture
+	[ -f "$folder/Lumen Studio.app/Icon"$'\r' ]
+	keep
+	"$folder/dock" "$plugin" none
+	[ ! -f "$folder/Lumen Studio.app/Icon"$'\r' ]
+fi
+
 # What games for other systems are made of. `games` is where those systems try them.
 if [ -d players ] && [ "$(uname)" = Darwin ]; then
 	mkdir -p games

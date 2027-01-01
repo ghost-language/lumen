@@ -128,9 +128,27 @@ impl Input {
     }
 }
 
+/// How many notches a wheel has turned, of the lines that the system says it has. A Mac says a tenth
+/// of a line for a slow click and several for a quick one, so there each click is one notch.
+pub fn notches(lines: f64) -> f64 {
+    notches_of(lines, cfg!(target_os = "macos"))
+}
+
+fn notches_of(lines: f64, is_mac: bool) -> f64 {
+    if is_mac && lines != 0.0 { lines.signum() } else { lines }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_click_of_a_wheel_is_one_notch_on_a_mac() {
+        let all = [0.1, -0.1, 1.0, 7.3, -2.5, 0.0];
+        assert_eq!(all.map(|it| notches_of(it, true)), [1.0, -1.0, 1.0, 1.0, -1.0, 0.0]);
+        // Elsewhere some wheels really turn by parts of a notch.
+        assert_eq!(all.map(|it| notches_of(it, false)), all);
+    }
 
     #[test]
     fn a_tap_within_a_frame_counts() {

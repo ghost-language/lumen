@@ -159,12 +159,15 @@ what it has to look like.
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
   but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.
   What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
-  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
+  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. Everything in a page does so by itself
+  (`body` in `view/page.rs`), and so does whatever hears a wheel: a picture that grows more slowly than the grid over it looks broken. `tests/motion.rs`
   films the window and holds it to that.
 - `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
   `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`. Wisp's have the outline of
   `resources/app/wisp/wisp.svg`, which a test compares: only light and material differ.
-  `show` is about the app while it runs, and `keep` gives the app on the disk of a Mac the same one.
+  `show` is about the app while it runs, and `keep` gives the app on the disk of a Mac the same one. The Dock has a picture of
+  its own of an app that isn't running, so it loads `resources/app/dock-tile`, the one part in Objective-C: `package.sh`
+  compiles it into the app, and `package_test.sh` tries it where a release is built.
 - `resources/app/wisp` has Wisp as it is drawn from about 32 pixels up: at rest, its poses `wave` and `cheer`, and its
   expressions. Its body and its eyes at rest are those of `ghost-mark.svg`, which stays the one for smaller sizes. Use these
   files as they are, and never draw another.

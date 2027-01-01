@@ -46,6 +46,7 @@ information() {
 		CFBundleVersion $number
 		LSApplicationCategoryType public.app-category.developer-tools
 		LSMinimumSystemVersion 13.0
+		NSDockTilePlugIn DockTile.docktileplugin
 	END
 	documents
 	printf '  <key>NSHighResolutionCapable</key>\n  <true/>\n'
@@ -105,6 +106,38 @@ documents() {
 	END
 }
 
+# What shows a chosen icon in the Dock while the app isn't running. It is for both kinds of Macs.
+dock_tile() {
+	local inside="$1/DockTile.docktileplugin/Contents"
+	mkdir -p "$inside/MacOS"
+	clang -bundle -fno-objc-arc -O2 -Wall -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 \
+		-framework AppKit resources/app/dock-tile/DockTile.m -o "$inside/MacOS/DockTile"
+	cat >"$inside/Info.plist" <<-END
+		<?xml version="1.0" encoding="UTF-8"?>
+		<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+		<plist version="1.0">
+		<dict>
+		  <key>CFBundleExecutable</key>
+		  <string>DockTile</string>
+		  <key>CFBundleIdentifier</key>
+		  <string>org.ghostlang.lumen-studio.dock-tile</string>
+		  <key>CFBundleInfoDictionaryVersion</key>
+		  <string>6.0</string>
+		  <key>CFBundleName</key>
+		  <string>Lumen Studio</string>
+		  <key>CFBundlePackageType</key>
+		  <string>BNDL</string>
+		  <key>CFBundleShortVersionString</key>
+		  <string>${version%%-*}</string>
+		  <key>CFBundleVersion</key>
+		  <string>${version%%-*}</string>
+		  <key>NSPrincipalClass</key>
+		  <string>LumenDockTile</string>
+		</dict>
+		</plist>
+	END
+}
+
 mac_app() {
 	local inside="$1/Contents"
 	mkdir -p "$inside/MacOS" "$inside/Resources"
@@ -114,6 +147,8 @@ mac_app() {
 	cp resources/app/lumen.icns LICENSE "$inside/Resources"
 	notices >"$inside/Resources/NOTICES.txt"
 	information >"$inside/Info.plist"
+	# Only a Mac can compile it.
+	[ "$(uname)" != Darwin ] || dock_tile "$inside/PlugIns"
 	printf 'APPL????' >"$inside/PkgInfo"
 }
 
@@ -123,7 +158,7 @@ sign() {
 	local identity=${APPLE_SIGN_IDENTITY:--} options=()
 	[ "$identity" = - ] || options=(--options runtime --timestamp)
 	# What is inside comes first, as the signature of the app is also one for that.
-	for it in "$1/Contents/MacOS/lumen" "$1"; do
+	for it in "$1/Contents/MacOS/lumen" "$1/Contents/PlugIns/DockTile.docktileplugin" "$1"; do
 		codesign --force ${options[@]+"${options[@]}"} --sign "$identity" "$it"
 	done
 	codesign --verify --deep --strict "$1"

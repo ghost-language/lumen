@@ -524,7 +524,12 @@ impl App {
     /// Goes through what was written before, or has the program that has the screen do so.
     pub fn turn_wheel_in_terminal(&mut self, wheel: WheelEvent, letter: [f32; 2]) -> bool {
         let shell = &mut self.terminal;
-        shell.turned += wheel.dy / letter[1];
+        let mut by = wheel.dy / letter[1];
+        if IS_MAC && !wheel.precise && by != 0.0 {
+            // A slow click of a wheel is less than a line there, and would do nothing.
+            by = by.signum() * by.abs().max(1.0);
+        }
+        shell.turned += by;
         let lines = shell.turned.trunc() as i32;
         shell.turned -= lines as f32;
         if lines == 0 {

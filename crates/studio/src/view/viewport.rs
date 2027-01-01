@@ -5,6 +5,7 @@
 //! - The middle button moves it, and so does Space with any press where Space plays nothing.
 //! - The keys that zoom are commands, for what the pointer is over or else for the page.
 
+use lumen::input::notches;
 use rune::{
     Drag, El, Key, KeyEvent, MagnifyEvent, Phase, PointerButton, Tx, WheelEvent, row, text,
 };
@@ -142,9 +143,11 @@ impl App {
     }
 }
 
-/// Has something hear the wheel and the trackpad.
+/// Has something hear the wheel and the trackpad. What is in it is there at once however it is
+/// zoomed, in a panel as well.
 pub fn listen(it: El, app: &App, place: Sight) -> El {
     let it = it
+        .instant_changes()
         .on_wheel(on_page(app, move |app: &mut App, wheel: WheelEvent, tx: &mut Tx| {
             app.look(place, tx, |view| scroll(view, wheel)).is_some()
         }))
@@ -167,7 +170,7 @@ fn scroll(view: &mut dyn View, wheel: WheelEvent) {
     let at = [wheel.x, wheel.y];
     if wheel.mods.cmd || wheel.mods.ctrl {
         if !wheel.precise {
-            view.turn(wheel.ticks.unwrap_or(wheel.dy.signum()), at);
+            view.turn(turned(wheel), at);
         } else if !wheel.momentum && wheel.dy != 0.0 {
             // What a Mac sends after the fingers are lifted would go on for too long.
             view.zoom_by((wheel.dy * PER_POINT).exp(), at);
@@ -180,14 +183,20 @@ fn scroll(view: &mut dyn View, wheel: WheelEvent) {
         // Some wheels can be pushed sideways, and Shift has the others do so.
         view.move_by([wheel.dx, 0.0]);
     } else if wheel.dy != 0.0 {
-        view.turn(wheel.ticks.unwrap_or(wheel.dy.signum()), at);
+        view.turn(turned(wheel), at);
     }
+}
+
+/// How many notches a wheel has turned.
+fn turned(wheel: WheelEvent) -> f32 {
+    let by_hand = if wheel.dy == 0.0 { 0.0 } else { wheel.dy.signum() };
+    wheel.ticks.map_or(by_hand, |it| notches(f64::from(it)) as f32)
 }
 
 fn pinch(view: &mut dyn View, pinch: MagnifyEvent) {
     let at = [pinch.x, pinch.y];
     match pinch.ticks {
-        Some(notches) => view.turn(notches, at),
+        Some(lines) => view.turn(notches(f64::from(lines)) as f32, at),
         None => view.zoom_by(1.0 + pinch.delta, at),
     }
 }
@@ -251,7 +260,8 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
         .help_keys(Command::ActualSize.keys())
         .shortcut_hint(Command::ActualSize.keys().unwrap_or_default())
         .h(24.0)
-        .min_w(46.0)
+        // Room for the largest, so that what is beside it stays where it is.
+        .min_w(52.0)
         .px(6.0)
         .center()
         .radius(CONTROL)
@@ -265,6 +275,7 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
     }
     row()
         .key("controls")
+        .instant_changes()
         .items_center()
         .child(button(further, Command::ZoomOut, |view| view.further(None)))
         .children((!is_narrow).then_some(actual))

@@ -2,7 +2,12 @@
 
 use rune::motion_gate::{Recording, Run};
 
+use rune::{MagnifyEvent, WheelEvent};
+
+use super::particles::made;
 use super::*;
+use crate::map_act::MapAct;
+use crate::particles::templates::Template;
 use crate::view::settings::Page;
 
 const HZ: f64 = 120.0;
@@ -111,4 +116,60 @@ fn nothing_slides_for_whoever_wants_less_motion() {
         let moved = pressed(&mut run, Key::Command(letter), letter == 'y');
         assert!(!slid(&moved), "`{letter}` moves {moved:?}");
     }
+}
+
+/// What moves while something is looked at, and what was done for that.
+fn lands(place: &str, name: &str, mut window: Runtime<App>) -> Vec<String> {
+    settle(&mut window);
+    let what = format!("{place} of {}", opened(&window));
+    let [left, top, wide, tall] = rect(&window, name);
+    let (x, y) = (left + wide * 0.5, top + tall * 0.5);
+    let mut run = Run::new(window, HZ);
+    run.idle(1.0);
+    run.act("over it", |window| window.pointer_move(x, y));
+    run.idle(1.0);
+    let mut all = Vec::new();
+    for dy in [40.0, 40.0, -40.0] {
+        let event = WheelEvent::new(0.0, dy).at(x, y).ticks(Some(dy.signum()));
+        let moved = after(&mut run, |window| window.wheel_event(event));
+        all.push((format!("wheel {dy}"), moved));
+    }
+    let event = MagnifyEvent::new(0.3).at(x, y);
+    all.push(("pinch".to_owned(), after(&mut run, |window| window.magnify_event(event))));
+    for key in ['=', '-', '0', '\'', '\''] {
+        all.push((format!("command {key}"), pressed(&mut run, Key::Command(key), false)));
+    }
+    let moved = after(&mut run, |window| window.pointer_move(x + 40.0, y + 30.0));
+    all.push(("pointer".to_owned(), moved));
+    let wrong = all.into_iter().filter(|it| it.1.0 > 0.0);
+    wrong.map(|(did, (time, which))| format!("{what}: {did} moves {which} for {time} ms")).collect()
+}
+
+/// A picture that is still on its way while the lines over it are there already looks broken.
+#[test]
+fn what_is_looked_at_lands_at_once() {
+    let mut wrong = lands("picture", "stage", preview(&Game::new("lands-picture")));
+    wrong.extend(lands("sprite", "stage", sprite(&Game::new("lands-sprite"))));
+    let mut fire = made(&Game::new("lands-fire"), Template::Fire, "fire");
+    // It never stops moving by itself.
+    fire.update(|app, _| app.change_particles(|it| it.is_playing = false));
+    wrong.extend(lands("particles", "stage", fire));
+    let song = songs::made(&Game::new("lands-song"), Command::NewSong, "town");
+    wrong.extend(lands("tracks", "lanes", song));
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn what_is_looked_at_of_a_map_lands_at_once() {
+    let game = maps::game("lands-map");
+    let mut wrong = lands("map", "stage", maps::with_map(&game));
+    fs::remove_file(game.0.join("resources/town.map")).unwrap();
+    wrong.extend(lands("tiles", "tiles-stage", maps::with_map(&game)));
+    fs::remove_file(game.0.join("resources/town.map")).unwrap();
+    wrong.extend(lands("preview", "preview-stage", maps::with_map(&game)));
+    fs::remove_file(game.0.join("resources/town.map")).unwrap();
+    let mut sheet = maps::with_map(&game);
+    sheet.update(|app, tx| MapAct::OpenTiles.run(app, tx));
+    wrong.extend(lands("tileset", "stage", sheet));
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
