@@ -187,7 +187,7 @@ impl Look {
         let mut group = col().w_full().radius(BLOCK).fill(self.hover).clip_rounded(BLOCK);
         for (at, row) in rows.into_iter().enumerate() {
             if at > 0 {
-                group = group.child(el().w_full().px(14.0).child(self.rule()));
+                group = group.child(el().w_full().px(INSET).child(self.rule()));
             }
             group = group.child(row);
         }

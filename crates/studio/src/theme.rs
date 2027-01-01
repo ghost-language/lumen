@@ -53,6 +53,9 @@ pub const ROUND: f32 = 6.0;
 /// enough that one sees where it goes. Nothing in the app moves for longer.
 pub const SLIDE: Spring = Spring::new(0.2, 0.0);
 
+/// How far the words in a row of a group are from its sides, and the line between two rows.
+pub const INSET: f32 = 12.0;
+
 /// How round things are, by what they are.
 pub const CARD: f32 = 10.0;
 pub const BLOCK: f32 = 9.0;

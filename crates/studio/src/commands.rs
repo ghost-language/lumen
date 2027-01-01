@@ -89,6 +89,8 @@ pub enum Command {
     OpenOutside,
     Themes,
     Settings,
+    /// Looks for a new version of the app, or starts the one that is there already.
+    Update,
     /// Shows the documentation.
     Docs,
     /// Finds something in it.
@@ -163,7 +165,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 64] = [
+    const OWN: [Command; 65] = [
         Play,
         Stop,
         Save,
@@ -221,6 +223,7 @@ impl Command {
         OpenOutside,
         Themes,
         Settings,
+        Update,
         Docs,
         SearchDocs,
         Welcome,
@@ -344,6 +347,9 @@ impl Command {
             OpenOutside => "Open in Default App",
             Themes => "Color Theme…",
             Settings => "Settings…",
+            Update => {
+                either(app.updating.ready().is_some(), "Restart to Update", "Check for Updates…")
+            }
             CloseFile => "Close Tab",
             OpenClosed => "Reopen Closed Tab",
             NextFile => "Next Tab",
@@ -388,6 +394,7 @@ impl Command {
             ResetPanels => "Reset Panel Layout",
             Themes => "Color Theme",
             Settings => "Settings",
+            Update => "Check for Updates",
             CloseFile => "Close Tab",
             OpenClosed => "Reopen Closed Tab",
             NextFile => "Next Tab",
@@ -509,6 +516,7 @@ impl Command {
             OpenOutside => &icons::OPEN_OUTSIDE,
             Themes => &icons::COLORS,
             Settings => &icons::SETTINGS,
+            Update => &icons::RELOADED,
             Docs => &icons::PAGE,
             SearchDocs => &icons::TEXT_SEARCH,
             Welcome => &icons::LOGO,
@@ -573,7 +581,7 @@ impl Command {
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
-            Welcome | NewChat | AddToChat | ChatChanges | ManageModels => &[],
+            Update | Welcome | NewChat | AddToChat | ChatChanges | ManageModels => &[],
             ResetPanels | Command::Panel(_) | TakeOut(_) | ShowFolder | OpenOutside | Themes => &[],
             OpenPackage | ClearGames | CloseFolders | Command::File(_) => &[],
         }
@@ -699,8 +707,8 @@ impl Command {
             Command::Panel(panel) => app.has(panel),
             TakeOut(panel) => app.has(panel) && app.home(panel).is_none(),
             Source => app.tabs.shown().is_some_and(Shown::has_page),
-            New | Open | OpenPackage | Find | Commands | Themes | Settings | Docs | SearchDocs
-            | ResetPanels => true,
+            New | Open | OpenPackage | Find | Commands | Themes | Settings | Update | Docs
+            | SearchDocs | ResetPanels => true,
         }
     }
 
@@ -798,6 +806,7 @@ impl Command {
             }
             Themes => app.show_over(Some(Over::Themes), tx),
             Settings => app.open_settings(None, tx),
+            Update => app.check_for_updates(tx),
             Docs => app.show_docs(tx),
             SearchDocs => app.search_docs("", tx),
             Welcome => app.show_over(Some(Over::Splash), tx),

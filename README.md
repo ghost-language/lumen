@@ -61,7 +61,7 @@ curl -fsSL https://github.com/ghost-language/lumen/raw/HEAD/install.sh | sh
 ```
 
 The app is installed in Applications, and the command in `~/.lumen/bin`. The installer shows how to add that
-folder to your `PATH`. Run it again to update.
+folder to your `PATH`. Lumen Studio updates itself and the command. Without the app, run the installer again to update.
 
 | | |
 |---|---|

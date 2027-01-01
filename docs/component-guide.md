@@ -418,7 +418,7 @@ and what it is called in the code. It only says what is different from this:
 - **For** beginning: a new game, one of the last ones, the first steps. It is the only page with a picture of its own.
 - **Made of** the picture with the name and the version, two columns of rows under headings, and at the foot a switch that turns it off. *Size:* 660 wide, the picture
   300 high, rows of 28.
-- **States** Over the last game, or as the page of a window without one. Without last games there are only *Start* and *Learn*.
+- **States** The page of a window without a game, which is how the app starts, or over the last game if that is opened again. Without last games there are only *Start* and *Learn*.
 - **Keys and VoiceOver** Escape, a press beside it or any shortcut goes on. Each column is a `group` with its heading.
 - **In the code** `view/splash.rs`. Nothing is added to it without taking something out.
 

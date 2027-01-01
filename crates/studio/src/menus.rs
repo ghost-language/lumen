@@ -115,7 +115,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     let mut window = vec![Gap];
     window.extend(acts(&[NextFile, LastFile, NextPage, LastPage]));
     vec![
-        ("", vec![act(Settings)]),
+        ("", vec![act(Update), Gap, act(Settings)]),
         ("File", file),
         ("Edit", edit),
         ("View", view),

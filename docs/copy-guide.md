@@ -111,6 +111,7 @@ only its name: *Settings…*, *Command Palette*.
   menu of that layer, *Delete* is enough.
 - **"…" only if the command needs something more** before it does its work: a name, a size, a file. *Canvas Size…*,
   *New Sprite…*, *Build Game…*. Not if it opens a panel or a page: *Documentation*, *Show Problems*.
+  *Check for Updates…* has it all the same, as in every app on a Mac.
 - **Show and hide says which.** *Show Grid* while it is hidden, *Hide Grid* while it is seen. A list that must have one name for
   both, such as the shortcuts, says *Show or Hide Grid*. *Play* and *Restart* work the same way: *Play or Restart*.
 - **A mode has one name and a checkmark:** *Onion Skin*, *Wrap Lines*, *Tiled Mode*.

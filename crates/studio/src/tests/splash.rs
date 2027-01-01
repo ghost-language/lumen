@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::view::splash;
+use studio_core::Start;
 
 fn with_splash(game: &Game) -> Runtime<App> {
     let mut window = window(Some(game));
@@ -20,8 +21,12 @@ fn is_over_the_game_until_something_is_chosen() {
 
     window.update(|app, tx| Command::Welcome.run(app, tx));
     settle(&mut window);
-    press(&mut window, "New Game");
-    assert_eq!(window.state.over, Some(Over::NewGame));
+    press(&mut window, "New Empty Game");
+    assert_eq!((window.state.over, window.state.start), (Some(Over::NewGame), Start::Empty));
+    window.update(|app, tx| app.show_over(Some(Over::Splash), tx));
+    settle(&mut window);
+    press(&mut window, "New Game from Template");
+    assert_eq!((window.state.over, window.state.start), (Some(Over::NewGame), Start::Player));
 
     window.update(|app, tx| {
         app.settings.games.push(other.0.clone());
@@ -57,6 +62,20 @@ fn leads_to_the_documentation() {
 }
 
 #[test]
+fn is_the_page_without_a_game_and_one_is_made_from_it() {
+    let game = Game::new("splash-page");
+    let settings = Settings { games_folder: Some(game.0.join("games")), ..Settings::default() };
+    let mut window = window_with(settings, None, None);
+    assert!(window.find("welcome").is_some());
+    press(&mut window, "New Empty Game");
+    // There is a name already, so Enter is enough.
+    type_key(&mut window, Key::Enter);
+    assert_eq!(window.state.project.as_ref().unwrap().name, "My Game");
+    window.update(|app, tx| Command::New.run(app, tx));
+    assert_eq!(window.state.typed.text, "My Game 2");
+}
+
+#[test]
 fn can_be_turned_off() {
     let game = Game::new("splash-off");
     let mut window = with_splash(&game);
@@ -77,7 +96,15 @@ fn everything_in_it_can_be_reached_with_tab() {
         window.update(|_, tx| seen.extend(tx.focused().map(str::to_owned)));
     }
     let last = game.0.display().to_string();
-    for key in ["New Game", "Open Game", "Your First Game", "Documentation", "What's New", &last] {
+    for key in [
+        "New Empty Game",
+        "New Game from Template",
+        "Open Game",
+        "Your First Game",
+        "Documentation",
+        "What's New",
+        &last,
+    ] {
         assert!(seen.iter().any(|it| it.ends_with(key)), "Tab never came to {key}: {seen:?}");
     }
 }

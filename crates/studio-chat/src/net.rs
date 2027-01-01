@@ -21,6 +21,8 @@ const TO_ANSWER: Duration = Duration::from_secs(600);
 const TO_FINISH: Duration = Duration::from_secs(3600);
 /// The most that an answer has which is read at once.
 const LONGEST: usize = 32 << 20;
+/// How often a server may say that something is elsewhere.
+const MOST_STEPS: usize = 6;
 
 /// Why something can't be had from a server.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,6 +133,64 @@ impl Net {
         Ok(client.send(request)?)
     }
 
+    /// Asks for a page or a file, and goes where the server says that it is. Answers the address that
+    /// this ended at too. It never leaves a safe connection.
+    pub fn follow(&self, url: &str) -> Result<(String, Response), Trouble> {
+        let mut url = url.to_owned();
+        for _ in 0..MOST_STEPS {
+            if !url.starts_with("https://") && !is_near(&url) {
+                return Err(Trouble::new(Kind::Request, "the connection isn't safe"));
+            }
+            let answer = self.send(&Request::get(&url))?;
+            let to = answer.header("Location").filter(|_| (300..400).contains(&answer.status()));
+            let Some(to) = to else {
+                if (200..300).contains(&answer.status()) {
+                    return Ok((url, answer));
+                }
+                let status = answer.status();
+                return Err(Trouble::of(status, ""));
+            };
+            url =
+                if to.starts_with('/') { format!("{}{to}", host_of(&url)) } else { to.to_owned() };
+        }
+        Err(Trouble::new(Kind::Request, "the server sends it on and on"))
+    }
+
+    /// Asks for a short text.
+    pub fn text(&self, url: &str) -> Result<String, Trouble> {
+        let body = self.follow(url)?.1.read_to_end_limited(LONGEST)?;
+        Ok(String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// Writes what is at an address into a file, and answers its checksum, as `sha256sum` writes it. It
+    /// says meanwhile how much of it is there, up to one, if the server has told how long it is.
+    pub fn save(
+        &self,
+        url: &str,
+        to: &mut dyn Write,
+        mut tell: impl FnMut(f32),
+    ) -> Result<String, Trouble> {
+        let mut answer = self.follow(url)?.1;
+        let whole = answer.content_length().unwrap_or_default();
+        let (mut sum, mut so_far) = (rune_sha::Sha256::new(), 0);
+        let mut bytes = vec![0; 1 << 16];
+        loop {
+            let read = answer.body().read(&mut bytes).map_err(|why| broken(&why))?;
+            if read == 0 {
+                break;
+            }
+            sum.update(&bytes[..read]);
+            to.write_all(&bytes[..read]).map_err(|why| {
+                Trouble::new(Kind::Request, format!("the download can't be kept: {why}"))
+            })?;
+            so_far += read as u64;
+            if whole > 0 {
+                tell(so_far as f32 / whole as f32);
+            }
+        }
+        Ok(rune_sha::hex_lower(&sum.finalize()))
+    }
+
     /// Asks a server for JSON, and waits for all of it.
     pub fn json(&self, request: &Request) -> Result<Value, Trouble> {
         let answer = self.send(request)?;
@@ -149,6 +209,12 @@ impl Net {
 pub fn post(url: &str, body: &Value) -> Request {
     let body = rune_json::to_string(body).unwrap_or_default();
     Request::post(url).header("Content-Type", "application/json").body(body.into_bytes())
+}
+
+/// The start of an address, without the path: `https://github.com`.
+fn host_of(url: &str) -> &str {
+    let from = url.find("://").map_or(0, |at| at + 3);
+    url[from..].find('/').map_or(url, |at| &url[..from + at])
 }
 
 /// Whether an address is on this computer.
@@ -362,6 +428,14 @@ mod tests {
         assert_eq!(of(400, long), (Kind::TooLong, "Long".into()));
         assert_eq!(of(403, r#"{"detail": "Not here"}"#), (Kind::Key, "Not here".into()));
         assert_eq!(of(502, "<html>"), (Kind::Busy, "the server answered 502".into()));
+    }
+
+    #[test]
+    fn a_path_is_on_the_same_server() {
+        assert_eq!(host_of("https://github.com/a/b"), "https://github.com");
+        assert_eq!(host_of("http://127.0.0.1:80"), "http://127.0.0.1:80");
+        let unsafe_one = Net::new().unwrap().follow("http://example.com/").unwrap_err();
+        assert_eq!(unsafe_one.text, "the connection isn't safe");
     }
 
     #[test]

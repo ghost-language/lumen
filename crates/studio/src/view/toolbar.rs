@@ -5,8 +5,9 @@
 //! before it.
 
 use rune::{Cx, El, Tx, el, icon, row, text};
-use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, Placement};
+use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Menu, MenuItem, Placement};
 use studio_core::Panel;
+use studio_core::update::Version;
 
 use super::EDGE;
 use super::panels::files::name_of;
@@ -125,6 +126,7 @@ pub fn toolbar(app: &App, look: &Look) -> El {
         .items_center()
         .justify_end()
         .window_drag();
+    let bar = bar.children(app.updating.ready().map(|version| update(version, look)));
     if app.project.is_none() {
         return bar;
     }
@@ -141,6 +143,18 @@ pub fn toolbar(app: &App, look: &Look) -> El {
         .child(look.command_button("toggle-chat", Command::Panel(Panel::Chat), app))
         .child(look.command_button("toggle-output", Command::Bottom, app))
         .child(look.command_button("toggle-panel", Command::Right, app))
+}
+
+/// What starts the new version that is there. It comes before everything else, so that nothing moves
+/// for it.
+fn update(version: Version, look: &Look) -> El {
+    Button::new("Update")
+        .variant(ButtonVariant::Neutral)
+        .on_press(App::restart_to_update)
+        .build(&look.kit)
+        .key("update")
+        .label("Restart to Update")
+        .help(format!("Restarts Lumen Studio with version {version}"))
 }
 
 /// The button that runs the game, and stops it. It has nothing around it, as the logo has not: it

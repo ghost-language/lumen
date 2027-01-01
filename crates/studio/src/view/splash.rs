@@ -1,11 +1,12 @@
-//! The splash: a picture, the last games, and where to begin. It is over the game that was opened
-//! again when the app starts, and the page of a window without a game.
+//! The splash: a picture, the last games, and where to begin. It is the page of a window without a game,
+//! which is how the app starts. It is over the game for those who have the last one opened again.
 
 use std::path::Path;
 use std::sync::OnceLock;
 
 use rune::{Color, El, Icon, Pixels, Tx, col, el, icon, row, text};
 use rune_kit::Dialog;
+use studio_core::Start;
 
 use crate::app::{App, Over};
 use crate::commands::Command;
@@ -20,7 +21,7 @@ const WIDE: f32 = 660.0;
 /// How tall the picture is where there is room for it, and where there is little.
 const PICTURE: [f32; 2] = [300.0, 84.0];
 /// Everything below the picture, and what is left free around it all.
-const REST: f32 = 316.0;
+const REST: f32 = 344.0;
 const ROW: f32 = 28.0;
 /// How many games are listed.
 const GAMES: usize = 6;
@@ -118,7 +119,12 @@ fn top(app: &App) -> El {
 /// What can be done, beside the games that were open.
 fn lists(app: &App, look: &Look) -> El {
     let start = part("Start", look)
-        .child(entry(&icons::NEW, "New Game…", look, |app, tx| Command::New.run(app, tx)))
+        .child(entry(&icons::NEW, "New Empty Game…", look, |app, tx| {
+            app.begin_game(Start::Empty, tx);
+        }))
+        .child(entry(&icons::PLAYER, "New Game from Template…", look, |app, tx| {
+            app.begin_game(Start::Player, tx);
+        }))
         .child(entry(&icons::FOLDER_OPEN, "Open Game…", look, |app, tx| {
             app.show_over(None, tx);
             Command::Open.run(app, tx);
@@ -141,11 +147,11 @@ fn lists(app: &App, look: &Look) -> El {
         let games = games.iter().take(GAMES).map(|it| game(app, it, look));
         [side().child(start).child(learn), side().child(part("Recent", look).children(games))]
     };
-    row().w_full().px(14.0).pt(16.0).pb(16.0).gap(16.0).items_start().children(sides)
+    row().w_full().px(16.0).pt(16.0).pb(16.0).gap(16.0).items_start().children(sides)
 }
 
 fn part(name: &'static str, look: &Look) -> El {
-    let title = text(name).font(HEADING).color(look.soft).px(10.0).pb(4.0);
+    let title = text(name).font(HEADING).color(look.soft).px(8.0).pb(4.0);
     col().key(name).role("group").label(name).w_full().child(title)
 }
 
@@ -162,8 +168,8 @@ fn entry(
         .focusable(true)
         .w_full()
         .h(ROW)
-        .px(10.0)
-        .gap(10.0)
+        .px(8.0)
+        .gap(8.0)
         .radius(CONTROL)
         .items_center()
         .hover(look.hover)

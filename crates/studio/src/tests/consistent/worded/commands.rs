@@ -208,8 +208,10 @@ fn lines_of(lines: &[Line], all: &mut Vec<(Command, &'static str)>) {
 /// was tried: what always asked, and what never did.
 fn ellipsis(name: &str, asks: &BTreeSet<bool>) -> Option<&'static str> {
     // Every system calls its settings so, and what opens a page of them is called as they are.
+    // So does every app on a Mac with the search for a new version.
     // The menu of fixes and the list of names open where the text is, and ask as a dialog does.
-    if ["Settings…", "Manage Models…", "Quick Fix…", "Go to Symbol in File…"].contains(&name)
+    if ["Settings…", "Manage Models…", "Quick Fix…", "Go to Symbol in File…", "Check for Updates…"]
+        .contains(&name)
         || asks.len() != 1
     {
         return None;

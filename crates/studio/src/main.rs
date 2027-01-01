@@ -62,6 +62,7 @@ mod themes;
 mod tiles;
 mod timeline;
 mod undoing;
+mod updating;
 mod view;
 mod windows;
 
@@ -88,6 +89,9 @@ fn main() {
     // Claude Code starts it to have the tools of Lumen.
     if what.is_some_and(|it| it == chatting::TOOLS) {
         std::process::exit(chatting::offer_tools(arguments));
+    }
+    if std::env::args_os().nth(1).is_some_and(|it| it == updating::UPDATE) {
+        std::process::exit(updating::without_window());
     }
     let spec = AppSpec {
         min_size: Some(view::LEAST),
@@ -128,7 +132,9 @@ fn main() {
             app.close();
             // The windows beside this one are nothing without it.
             tx.quit();
-        });
+        })
+        // Quitting from the menu closes no window first.
+        .on_quit(|app, _| app.close());
     let app = match windows::last_place(&settings) {
         Some(place) => app.window_placement(place),
         None => app.centered(),

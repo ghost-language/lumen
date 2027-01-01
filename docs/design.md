@@ -115,10 +115,14 @@ Apple: [Windows](https://developer.apple.com/design/human-interface-guidelines/w
 
 Apple: [Launching](https://developer.apple.com/design/human-interface-guidelines/launching)
 
-- The app starts at once, with the game and the files as they were left.
-- The welcome screen comes after that, over the game, and never makes anybody wait: Escape, a click beside it or any shortcut
-  goes on. It isn't shown when a game, a file or a package was opened, and can be turned off where it is seen.
-- It has a picture, the version, the last games and where to begin. No news, no tips, and nothing to agree to.
+- The app starts at once, without a game. The welcome screen is its page then: open a game, or make an empty one or one
+  from a template. Apple would restore the last state, which is a setting here (*Reopen last game*).
+- With that setting the game and its files are as they were left, and the welcome screen is over them. It never makes anybody
+  wait: Escape, a click beside it or any shortcut goes on. It can be turned off where it is seen.
+- It isn't shown when a game, a file or a package was opened, or after *Restart to Update*.
+- A new version never interrupts: it is downloaded quietly and installed when the app is quit. Only a button in the toolbar
+  says that it is there.
+- The welcome screen has a picture, the version, the last games and where to begin. No news, no tips, and nothing to agree to.
 
 ## Dialogs
 

@@ -472,7 +472,10 @@ and fonts of pixels are drawn in an editor of their own ([pixel-fonts.md](pixel-
 imports that a name needs, and has quick fixes for names ([code.md](code.md)). Stop has the keys of
 VS Code, ⇧F5, as ⌘. opens the quick fixes there too.
 
-**Next, after 1.2: games that a Mac opens without a warning.** A game that somebody downloads is blocked until they allow it in *System
+**New versions install themselves**, from 1.3 on ([editor.md](editor.md#updates)). The app trusts what `install.sh` trusts: the connection to
+GitHub, and the checksums that are in the same release. Once the app is signed with a name, the signature of a new one should be checked too.
+
+**Next, after 1.3: games that a Mac opens without a warning.** A game that somebody downloads is blocked until they allow it in *System
 Settings*, as *Build Game…* signs it without a name, and Steam takes no game that Apple hasn't checked. So whoever makes one chooses their certificate (*Developer
 ID*) once, and *Build Game…* signs with it, has Apple notarize the app and staples the answer to it. Without one it stays as it is. To find out on a
 real Mac: whether the machine code that Ghost makes needs `com.apple.security.cs.allow-jit` there. Lumen Studio itself needs the same

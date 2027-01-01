@@ -23,6 +23,7 @@ mod settings;
 pub mod sprite;
 pub mod terminal;
 mod tree;
+pub mod update;
 pub mod wave;
 pub mod zip;
 

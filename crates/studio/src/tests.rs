@@ -59,6 +59,7 @@ mod splash;
 #[cfg(unix)]
 mod terminal;
 mod texts;
+mod updates;
 mod viewports;
 
 /// A small game, which is there for one test.
