@@ -53,7 +53,7 @@
       "locked": false,
       "opacity": 255,
       "tileset": "tilesets/island.tiles",
-      "collision": "tileset",
+      "collision": "walkable",
       "rows": [
         "  .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .",
         "  .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .",

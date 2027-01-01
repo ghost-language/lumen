@@ -132,6 +132,7 @@ function draw() {
 ```
 
 - `move` stops at collisions and slides along them, including slopes.
+- `findPath` finds a way around collisions, for characters that walk by themselves (see the guide *Pathfinding*).
 - `drawSorted` draws the map and your characters from back to front. `y` is the position of a character's feet, and *Depth*
   sets it for tiles. `drawBelow` and `drawAbove` draw only some layers.
 - `getObjectsAt(x, y)` returns the objects at a position, and the `points` of an object are its corners, for

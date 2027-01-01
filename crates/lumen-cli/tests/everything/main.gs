@@ -9,7 +9,7 @@ import { Image, Spritesheet, Animation, Sprite } from "lumen:image";
 import "lumen:joystick";
 import "lumen:keyboard";
 import "lumen:lumen";
-import { Tilemap } from "lumen:map";
+import { PathGrid, Tilemap } from "lumen:map";
 import "lumen:mouse";
 import "lumen:system";
 import "lumen:timer";
@@ -92,7 +92,79 @@ function images() {
     is(sheet.getQuad(1).getX(), 8);
 }
 
+function paths() {
+    let grid = new PathGrid(5, 4);
+    is([`${grid}`, grid.getColumns(), grid.getRows()], ["PathGrid: 5x4 cells, 0 solid", 5, 4]);
+    is(grid.findPath(0, 0, 4, 0), [[1, 0], [2, 0], [3, 0], [4, 0]]);
+    is(grid.findPath(0, 0, 2, 2), [[1, 1], [2, 2]]);
+    is(grid.findPath(0, 0, 1, 1, { diagonals: false }).length(), 2);
+    is([grid.findPath(1, 1, 1, 1), grid.findPath(0, 0, 9, 0), grid.findPath(-1, 0, 2, 0)], [[], null, null]);
+
+    // A wall with a gap at the bottom, past which nobody goes slanted.
+    for (let row in 0..2) { grid.setSolid(2, row, true); }
+    is([grid.isSolid(2, 1), grid.isSolid(2, 3), grid.isSolid(5, 0)], [true, false, true]);
+    is(grid.findPath(1, 2, 3, 2), [[1, 3], [2, 3], [3, 3], [3, 2]]);
+    grid.setSolid(2, 3, true);
+    is([grid.findPath(0, 0, 4, 0), grid.findPath(0, 0, 4, 0, { nearest: true })], [null, [[1, 0]]]);
+    is([grid.findPath(0, 0, 2, 0), grid.findPath(0, 0, 2, 0, { nearest: true })], [null, [[1, 0]]]);
+    // Somebody who is in a wall gets out of it.
+    is(grid.findPath(2, 0, 4, 0), [[3, 0], [4, 0]]);
+
+    // It goes around what is slow, unless that is further still.
+    let field = new PathGrid(3, 3);
+    field.setCost(1, 0, 5);
+    is([field.getCost(1, 0), field.getCost(0, 0), field.getCost(3, 0)], [5, 1, null]);
+    is(field.findPath(0, 0, 2, 0), [[1, 1], [2, 0]]);
+    field.setCost(1, 1, 50);
+    is(field.findPath(0, 0, 2, 0, { limit: 100 }), [[0, 1], [1, 2], [2, 1], [2, 0]]);
+    field.setCost(1, 0, 0.5);
+    is(field.findPath(0, 0, 2, 0), [[1, 0], [2, 0]]);
+    is(field.findPath(0, 0, 2, 0, { limit: 1 }), null);
+
+    // The game is asked about each cell once, and never about the one that somebody is on.
+    let asked = [];
+    let canEnter = (column, row) => {
+        asked.push([column, row]);
+        return column != 1 or row == 2;
+    };
+    is(field.findPath(0, 0, 2, 0, { canEnter }), [[0, 1], [1, 2], [2, 1], [2, 0]]);
+    // Others can be passed, but nobody squeezes through between two walls.
+    let others = [[1, 0], [0, 1]];
+    let isFree = (column, row) => !others.contains([column, row]);
+    is(new PathGrid(3, 3).findPath(0, 0, 1, 1, { canEnter: isFree }), [[1, 1]]);
+    let closed = new PathGrid(3, 3);
+    for (let [column, row] in others) { closed.setSolid(column, row, true); }
+    is(closed.findPath(0, 0, 1, 1), null);
+    is([asked.contains([0, 0]), asked.length() == new Set(asked.map((it) => `${it}`)).length()], [false, true]);
+
+    // What fails in there fails here, and the grid goes on.
+    let failed = null;
+    try {
+        field.findPath(0, 0, 2, 2, { canEnter: () => { throw new Error("nobody knows"); } });
+    } catch (error) { failed = error.message; }
+    is([failed, field.findPath(0, 0, 0, 1)], ["nobody knows", [[0, 1]]]);
+
+    // On a map somebody has a size, and goes straight where nothing is in the way.
+    let town = new Tilemap("town.map");
+    is(new PathGrid(town).isSolid(1, 0), false);
+    is(town.findPath(1, 7, 4, 4, 27, 13), [{ x: 27, y: 13 }]);
+    is(town.findPath(1, 1, 4, 4, 1, 1), []);
+    // Tile 1 is as high as a half, from its top, so the way is below it.
+    let path = town.findPath(1, 0, 6, 2, 17, 0);
+    is(path.last(), { x: 17, y: 0 });
+    is(path.some((it) => it.y >= 3), true);
+    is([town.findPath(1, 0, 6, 2, 9, 0), town.findPath(1, 1, 2, 2, 90, 1)], [null, null]);
+    is(town.findPath(1, 0, 6, 2, 9, 0, { nearest: true }).length() > 0, true);
+    for (let { x, y } in town.findPath(1, 1, 2, 2, 18, 1, { diagonals: false, costs: { wet: 3 } })) {
+        is(town.isSolid(x, y, 2, 2), false);
+    }
+    is(town.findPath(1, 7, 4, 4, 27, 7, { canEnter: (column, row) => column != 2 }), null);
+    for (let column in 0..3) { town.setTile("ground", column, 0, 1); }
+    is([town.findPath(1, 0, 2, 2, 26, 0) == null, town.findPath(1, 4, 2, 2, 26, 4)], [true, [{ x: 26, y: 4 }]]);
+}
+
 function maps() {
+    paths();
     let town = new Tilemap("town.map");
     is(`${town}`, "Tilemap: town.map, 4x3 tiles, 3 layers");
     is([town.getWidth(), town.getHeight(), town.getDimensions()], [32, 18, [32, 18]]);
