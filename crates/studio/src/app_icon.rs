@@ -179,7 +179,7 @@ impl AppIcon {
 }
 
 /// The app that this program is in, on a Mac.
-fn this_app() -> Option<PathBuf> {
+pub fn this_app() -> Option<PathBuf> {
     let program = std::env::current_exe().ok().filter(|_| cfg!(target_os = "macos"))?;
     app_of(&program).map(Path::to_owned)
 }

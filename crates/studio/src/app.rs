@@ -69,6 +69,7 @@ use crate::terminal::Shell;
 use crate::text::TextEditor;
 use crate::text_act;
 use crate::themes::Theme;
+use crate::updating::{State, Updating};
 use crate::view;
 use crate::view::palette;
 use crate::view::panels::output;
@@ -274,6 +275,8 @@ pub struct App {
     /// Whether something changed by itself when it was looked at last.
     was_moving: bool,
     waker: Option<Waker>,
+    /// What is known of newer versions of the app.
+    pub updating: Updating,
 }
 
 impl App {
@@ -289,10 +292,17 @@ impl App {
     /// The app as it starts, with the folder it was given or the last game.
     pub fn start() -> App {
         let file = Settings::place();
-        let settings = file.as_deref().map(Settings::read).unwrap_or_default();
-        let last = settings.games.first().filter(|_| !settings.is_starting_empty);
+        let mut settings = file.as_deref().map(Settings::read).unwrap_or_default();
+        // Whoever started it again for a new version was in the middle of a game.
+        let is_coming_back = std::mem::take(&mut settings.is_coming_back);
+        let reopens = settings.reopens_game || is_coming_back;
+        let last = settings.games.first().filter(|_| reopens);
         let last = last.filter(|game| game.join("main.gs").is_file()).cloned();
         let mut app = App::new(settings, file);
+        app.updating = Updating::at_start();
+        if is_coming_back {
+            app.forget_coming_back();
+        }
         let named = rune::extra_args().first().map(PathBuf::from);
         // A package has to be put into a folder first, which is asked for.
         let package = named.clone().filter(|it| lumen::archive::is_archive(it) && it.is_file());
@@ -300,8 +310,8 @@ impl App {
         if let Some(folder) = named.filter(|_| package.is_none()).or(last) {
             app.open_project(&folder);
         }
-        // Whoever says what to open wants to see that.
-        if !is_named {
+        // Whoever says what to open wants to see that, and so does who comes back to it.
+        if !is_named && !is_coming_back {
             app.over = view::splash::at_start(&app);
         }
         if let Some(package) = package {
@@ -417,6 +427,7 @@ impl App {
             is_dressed: false,
             was_moving: false,
             waker: None,
+            updating: Updating::default(),
         }
     }
 
@@ -471,6 +482,7 @@ impl App {
             | self.follow_checking(tx)
             | self.follow_comparing()
             | self.follow_build()
+            | self.follow_update(tx)
             | self.follow_searching(tx)
             | self.follow_renaming(tx)
             | self.follow_chat(tx)
@@ -523,6 +535,7 @@ impl App {
         self.end_chats();
         self.put_all_aside();
         self.keep_settings();
+        self.leave_for_update();
     }
 
     /// The games that were open before, without the one that is open now.
@@ -561,6 +574,12 @@ impl App {
             Ok(()) => self.kept = self.settings.clone(),
             Err(why) => self.problem = Some(format!("can't save the settings: {why}")),
         }
+    }
+
+    /// The next start is an ordinary one again, whatever happens until then.
+    fn forget_coming_back(&mut self) {
+        self.kept.is_coming_back = true;
+        self.keep_settings();
     }
 
     /// Opens a game, and the file it starts with.
@@ -928,6 +947,11 @@ impl App {
             ) => tx.focus_when_shown("typed", false),
             Some(Over::Splash) | None => {}
         }
+        if over == Some(Over::NewGame) {
+            self.typed = TextEdit::new(self.free_name());
+            // Whoever types a name of their own writes over it.
+            self.typed.set_selection(0, self.typed.text.len());
+        }
         if over == Some(Over::NewMap) {
             self.begin_map();
         }
@@ -943,6 +967,22 @@ impl App {
         if had_themes {
             self.dress(tx);
         }
+    }
+
+    /// Asks for the name of a game that starts like that.
+    pub fn begin_game(&mut self, start: Start, tx: &mut Tx) {
+        self.start = start;
+        self.show_over(Some(Over::NewGame), tx);
+    }
+
+    /// A name that no other game has yet.
+    fn free_name(&self) -> String {
+        let folder = self.games_folder();
+        let names = (1..).map(|at| match at {
+            1 => "My Game".to_owned(),
+            _ => format!("My Game {at}"),
+        });
+        names.take(1000).find(|it| why_not(&folder, it).is_none()).unwrap_or_default()
     }
 
     /// Has a page of the settings open in a picture.
@@ -2569,6 +2609,19 @@ pub const SCENES: &[Scene] = &[
     ("settings-terminal", |app| app.show_settings(Page::Terminal)),
     ("settings-games", |app| app.show_settings(Page::Games)),
     ("settings-about", |app| app.show_settings(Page::About)),
+    ("settings-update", |app| {
+        app.sample_update(State::Ready);
+        app.show_settings(Page::About);
+    }),
+    ("settings-update-download", |app| {
+        app.sample_update(|version, _| State::Coming(version, 0.42));
+        app.show_settings(Page::About);
+    }),
+    ("settings-update-failed", |app| {
+        app.sample_update(|_, _| State::Failed("the server can't be found".to_owned()));
+        app.show_settings(Page::About);
+    }),
+    ("update", |app| app.sample_update(State::Ready)),
     ("settings-font", |app| {
         app.turn_to(Page::Font(Use::Code));
         app.show_settings(app.page);

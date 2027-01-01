@@ -37,7 +37,7 @@ pub fn new_map(app: &App, look: &Look, layer: &mut Vec<El>) {
         row()
             .w_full()
             .min_h(48.0)
-            .px(14.0)
+            .px(INSET)
             .gap(12.0)
             .items_center()
             .child(row().w(72.0).child(text(name).font(BODY).color(look.ink)))

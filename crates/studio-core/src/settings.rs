@@ -181,8 +181,12 @@ pub struct Settings {
     pub code: Coding,
     /// Whether files are saved a moment after they were changed.
     pub is_saving: bool,
-    /// Whether it starts without the last game.
-    pub is_starting_empty: bool,
+    /// Whether it starts with the last game.
+    pub reopens_game: bool,
+    /// Whether it does so the next time only, as it was started again in the middle of something.
+    pub is_coming_back: bool,
+    /// Whether new versions are only looked for when somebody asks.
+    pub holds_updates: bool,
     /// Whether it starts without the splash over the last game.
     pub hides_splash: bool,
     /// Whether a game is played in a tab instead of a window of its own.
@@ -279,7 +283,9 @@ impl Settings {
                     settings.code.indent_size = size.unwrap_or(settings.code.indent_size);
                 }
                 "auto-save" => settings.is_saving = value == "on",
-                "start" => settings.is_starting_empty = value == "empty",
+                "start" => settings.reopens_game = value == "last-game",
+                "start-once" => settings.is_coming_back = value == "last-game",
+                "updates" => settings.holds_updates = value == "off",
                 "welcome" => settings.hides_splash = value == "off",
                 "run" => settings.plays_in_tab = value == "tab",
                 "left-side" => settings.sidebar = side(value),
@@ -413,8 +419,14 @@ impl Settings {
         if self.is_saving {
             add("auto-save", "on");
         }
-        if self.is_starting_empty {
-            add("start", "empty");
+        if self.reopens_game {
+            add("start", "last-game");
+        }
+        if self.is_coming_back {
+            add("start-once", "last-game");
+        }
+        if self.holds_updates {
+            add("updates", "off");
         }
         if self.hides_splash {
             add("welcome", "off");
@@ -554,7 +566,9 @@ mod tests {
                 ..Coding::default()
             },
             is_saving: true,
-            is_starting_empty: true,
+            reopens_game: true,
+            is_coming_back: true,
+            holds_updates: true,
             hides_splash: true,
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),

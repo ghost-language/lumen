@@ -91,7 +91,7 @@ what it has to look like.
   that a program names. `view/panels/preview.rs` draws it.
 - `commands.rs` has everything that can be done from anywhere, once. The keys, menus, tooltips,
   the palette and the settings' page of keys are made from it.
-- `view/splash.rs` is the welcome screen: over the last game when the app starts, and the page of a window without one. Its picture
+- `view/splash.rs` is the welcome screen: the page of a window without a game, as the app starts, and over the last game for those who reopen it. Its picture
   is `resources/app/splash/sunset-clouds.png`, pixel art that is never drawn at another size. `CREDITS.md` beside it says whose it
   is, and so does *About* in the settings: its license asks for that.
 - Lumen is a crate that the app is built with. `studio_core::run` runs a game as a process of its own: the
@@ -116,6 +116,9 @@ what it has to look like.
 - `tiles.rs` is a tileset that is open, a `TilesEditor`. It has its image as an `Editor`, that of a sprite, which draws it in
   the mode *Draw*. `sheets.rs` is all that is done with images of tiles, `maps.rs` which tilesets are in a map, beside it or lent
   from another tab, and `saving.rs` writes one that is inside of a file into that file.
+- `updating.rs` looks for a new version of the app, downloads it in a thread, and has it put in place when the app ends or is
+  restarted. `studio_core::update` knows which version is newer and exchanges the apps, and has no connection. It only looks by itself in
+  an installed app: no test may ask GitHub. `package_test.sh` tries it with the real app and `--update`.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a

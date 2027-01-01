@@ -59,6 +59,30 @@ if [ "$(uname)" = Darwin ]; then
 	fi
 fi
 
+# A newer version takes the place of the app, and of the command that was installed with it. The release is
+# made up, on this computer, and so are the home and the folder of the app.
+if [ "$(uname)" = Darwin ]; then
+	mkdir -p "$folder/update/Applications" "$folder/update/home/.lumen/bin" "$folder/update/release/made"
+	cp -Rp "$folder/Lumen Studio.app" "$folder/update/Applications"
+	cp -p "$app/lumen" "$folder/update/home/.lumen/bin"
+	cp -Rp "$folder/Lumen Studio.app" "$folder/update/release/made"
+	printf '#!/bin/sh\necho lumen 99.0.0\n' >"$folder/update/release/made/Lumen Studio.app/Contents/MacOS/lumen"
+	(
+		cd "$folder/update/release"
+		for it in arm64 amd64; do tar -czf "lumen-studio_99.0.0_darwin_$it.tar.gz" -C made "Lumen Studio.app"; done
+		shasum -a 256 ./*.tar.gz | sed 's|\./||' >checksums.txt
+	)
+	python3 resources/app/test-releases.py "$folder/update/release" 99.0.0 "$folder/update/port" &
+	server=$!
+	for _ in $(seq 50); do [ -s "$folder/update/port" ] || sleep 0.1; done
+	HOME="$folder/update/home" LUMEN_RELEASES="http://127.0.0.1:$(cat "$folder/update/port")/releases" \
+		"$folder/update/Applications/Lumen Studio.app/Contents/MacOS/Lumen-Studio" --update
+	kill "$server"
+	[ "$("$folder/update/Applications/Lumen Studio.app/Contents/MacOS/lumen" -v)" = "lumen 99.0.0" ]
+	[ "$("$folder/update/home/.lumen/bin/lumen" -v)" = "lumen 99.0.0" ]
+	[ "$(ls -A "$folder/update/Applications")" = "Lumen Studio.app" ]
+fi
+
 # The icon that somebody chooses stays when the app is closed: the app has it, and so has the Dock. That
 # changes the preferences of whoever runs this, so it is only tried where nobody has any.
 if [ "$(uname)" = Darwin ] && [ -n "${CI:-}" ]; then

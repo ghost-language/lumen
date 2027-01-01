@@ -10,15 +10,31 @@ runs. [plan.md](plan.md) has the roadmap.
 cargo run -- examples/60_rpg
 ```
 
-A game is any folder with a `main.gs` in it. Without a folder, the last game opens. The first build
-takes a few minutes.
+A game is any folder with a `main.gs` in it. The first build takes a few minutes.
 
-Over the last game is the welcome screen, with the games you worked on, a new one, and where to start reading. Press Escape or
-click beside it to go on. *Help → Welcome* shows it again, and *Show at startup* on it turns it off, as does *Settings →
-General*.
+Without a folder, Lumen Studio starts with the welcome screen. Open one of the games you worked on, choose another
+folder with *Open Game…*, or start one: *New Empty Game…* has only an empty game loop, and *New Game from Template…*
+begins with something that moves.
+
+To go on where you left off instead, turn on *Settings → General → Reopen last game*. The welcome screen is over the
+game then. Press Escape or click beside it to go on. *Show at startup* on it turns it off, and *Help → Welcome* shows it
+again.
 
 The name of the game is in the middle of the toolbar. Click it to make or open another one, and for the documentation and the settings.
 The settings are a window of their own, so you can see what a change does. ⌘W or Escape closes it.
+
+## Updates
+
+On a Mac, Lumen Studio looks for a new version when it starts and every few hours. It downloads one in the background, and
+installs it when you quit. Once it is ready, *Update* in the toolbar restarts the app right away and opens your game again.
+The `lumen` command is updated too, if it came from the same installer.
+
+*Check for Updates…* in the menu of the app looks at once. In *Settings → About* you can see how far an update is, and turn off
+*Update automatically*: then Lumen Studio only looks when you ask. It asks GitHub for the last release, and sends nothing
+about you or your games.
+
+An update needs an app in a folder that you can change, such as Applications. In its disk image Lumen Studio can only
+tell you that there is a new version.
 
 ## Keyboard shortcuts
 

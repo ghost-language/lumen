@@ -12,7 +12,7 @@ use rune::{
 };
 use rune_kit::syntax::Syntax;
 use rune_kit::{
-    Button, ButtonVariant, ScrollBar, SegmentedControl, Select, SelectOption, TextInput,
+    Button, ButtonVariant, Progress, ScrollBar, SegmentedControl, Select, SelectOption, TextInput,
 };
 use studio_chat::{Added, Choices, MAKERS, Opened};
 use studio_core::code::Indent;
@@ -26,18 +26,22 @@ use crate::files;
 use crate::fonts::{self, SIZES, Use};
 use crate::icons;
 use crate::particle_act;
-use crate::parts::{Off, at_once, line};
+use crate::parts::{Off, at_once, line, told};
 use crate::song_act;
 use crate::terminal::letter_of;
 use crate::text_act;
 use crate::theme::*;
 use crate::themes::Theme;
+use crate::updating::{State, VERSION};
 use crate::view::panels::chat::maker;
 
 /// What it is made of, and where somebody can say what is wrong with it.
 const SOURCE: &str = "https://github.com/ghost-language/lumen";
 const ISSUES: &str = "https://github.com/ghost-language/lumen/issues";
 const GHOST: &str = "https://github.com/ghost-language/ghost";
+/// What every version has brought, and the last one.
+const RELEASES: &str = "https://github.com/ghost-language/lumen/releases";
+const NEWEST: &str = "https://github.com/ghost-language/lumen/releases/latest";
 /// The picture of the welcome screen. Its license asks for this.
 const PICTURE: &str = "https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background";
 
@@ -50,8 +54,6 @@ const BUTTONS: f32 = 22.0;
 const HEADER: f32 = 52.0;
 /// How far everything on a page is from its edges.
 const MARGIN: f32 = 24.0;
-/// How far the words in a row are from the edges of its group.
-const INSET: f32 = 14.0;
 
 /// A page of the settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -140,7 +142,9 @@ impl Page {
             Page::Chat => {
                 "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent play game delete files without asking"
             }
-            Page::About | Page::Font(_) => "version source ghost problem report issue",
+            Page::About | Page::Font(_) => {
+                "version source ghost problem report issue check for updates update automatically new download install"
+            }
         }
     }
 
@@ -377,7 +381,7 @@ fn place(name: &str, path: Option<&Path>, look: &Look, buttons: Vec<El>) -> El {
         .key(name.to_owned())
         .w_full()
         .min_h(52.0)
-        .px(14.0)
+        .px(INSET)
         .py(8.0)
         .gap(8.0)
         .items_center()
@@ -387,8 +391,8 @@ fn place(name: &str, path: Option<&Path>, look: &Look, buttons: Vec<El>) -> El {
 
 fn general(app: &App, look: &Look) -> Vec<El> {
     let starts = "Reopen last game";
-    let last = switch(starts, !app.settings.is_starting_empty, look, |app| {
-        app.settings.is_starting_empty = !app.settings.is_starting_empty;
+    let last = switch(starts, app.settings.reopens_game, look, |app| {
+        app.settings.reopens_game = !app.settings.reopens_game;
     });
     let saves = switch("Auto save", app.settings.is_saving, look, |app| {
         app.settings.is_saving = !app.settings.is_saving;
@@ -403,12 +407,15 @@ fn general(app: &App, look: &Look) -> Vec<El> {
                 app.keep_settings();
             })
             .build(&look.kit);
-    let last = setting(starts, "Opens the game you worked on last.", look, last);
+    let last = setting(starts, "Opens the game you worked on last, with its tabs.", look, last);
     let greets = "Show welcome screen";
     let greeting = switch(greets, !app.settings.hides_splash, look, |app| {
         app.settings.hides_splash = !app.settings.hides_splash;
     });
-    let greeting = setting(greets, "Recent games and where to start.", look, greeting);
+    // Without a game it is what the window shows, so there is nothing to choose.
+    let greeting = app.settings.reopens_game.then(|| {
+        setting(greets, "Opens over the last game. Press Escape to go on.", look, greeting)
+    });
     let choose = || {
         button("Choose…", ButtonVariant::Neutral, look, App::ask_for_image_editor)
             .key("choose-image-editor")
@@ -424,7 +431,7 @@ fn general(app: &App, look: &Look) -> Vec<El> {
         None => setting(name, "Your system's default app for PNG files.", look, choose()),
     };
     vec![
-        part("Startup", look, look.group([last, greeting])),
+        part("Startup", look, look.group(std::iter::once(last).chain(greeting))),
         part(
             "Files",
             look,
@@ -445,7 +452,7 @@ fn appearance(app: &App, look: &Look, over: &mut Vec<El>) -> Vec<El> {
         .role("radiogroup")
         .label("Appearance")
         .w_full()
-        .px(14.0)
+        .px(INSET)
         .py(16.0)
         .gap(if room(app) < 480.0 { 8.0 } else { 18.0 })
         .justify_center()
@@ -1236,7 +1243,7 @@ fn shortcuts(look: &Look) -> Vec<El> {
             row()
                 .w_full()
                 .h(36.0)
-                .px(14.0)
+                .px(INSET)
                 .gap(10.0)
                 .items_center()
                 .child(icon(command.icon(), 15.0).color(look.soft).a11y_hidden())
@@ -1271,7 +1278,7 @@ fn shortcuts(look: &Look) -> Vec<El> {
             row()
                 .w_full()
                 .h(36.0)
-                .px(14.0)
+                .px(INSET)
                 .items_center()
                 .child(text(name).font(BODY).color(look.ink))
                 .child(el().grow(1.0))
@@ -1284,8 +1291,47 @@ fn shortcuts(look: &Look) -> Vec<El> {
     parts
 }
 
+/// How far a new version is, with what can be done about it.
+fn update(app: &App, look: &Look) -> El {
+    let press = |name, variant, act: fn(&mut App, &mut Tx)| button(name, variant, look, act);
+    let look_again = |name| press(name, ButtonVariant::Neutral, |app, _| app.look_for_update());
+    let (said, more, it) = match &app.updating.state {
+        State::Quiet => ("Updates".to_owned(), String::new(), look_again("Check Now")),
+        State::Looking => ("Checking for updates…".to_owned(), String::new(), el()),
+        State::Newest => {
+            ("Lumen Studio is up to date".to_owned(), String::new(), look_again("Check Now"))
+        }
+        State::Coming(version, part) => {
+            let bar = Progress::new(Some(*part))
+                .height(6.0)
+                .color(look.blue.ink)
+                .track_color(look.edge)
+                .build(&look.kit)
+                .label("Download");
+            (format!("Downloading version {version}…"), String::new(), el().w(160.0).child(bar))
+        }
+        State::Ready(version, _) => (
+            format!("Version {version} is ready"),
+            if app.settings.holds_updates {
+                "Restarts Lumen Studio and opens your game again.".to_owned()
+            } else {
+                "Installs when you quit, or right away if you restart.".to_owned()
+            },
+            press("Restart to Update", ButtonVariant::Neutral, App::restart_to_update),
+        ),
+        State::Offered(version) => (
+            format!("Version {version} is available"),
+            "This copy can't update itself.".to_owned(),
+            press("Download…", ButtonVariant::Neutral, |app, tx| app.follow(NEWEST, tx)),
+        ),
+        State::Failed(why) => ("Can't update".to_owned(), told(why), look_again("Try Again")),
+    };
+    let row = setting(&said, &more, look, it).key("update");
+    row.role("status").label(said)
+}
+
 fn about(app: &App, look: &Look) -> Vec<El> {
-    let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
+    let version = format!("Version {VERSION}");
     let hero = col()
         .key("hero")
         .w_full()
@@ -1294,6 +1340,12 @@ fn about(app: &App, look: &Look) -> Vec<El> {
         .child(el().size(76.0, 76.0).pixels(app_icon::chosen(&app.settings).picture()))
         .child(text("Lumen Studio").font(HERO).color(look.ink).mt(14.0))
         .child(text(version).font(BODY).color(look.muted).selectable(true).mt(3.0));
+    let alone = "Update automatically";
+    let updates = switch(alone, !app.settings.holds_updates, look, |app| {
+        app.update_alone(app.settings.holds_updates);
+    });
+    let updates =
+        setting(alone, "Downloads new versions and installs them when you quit.", look, updates);
     let link = |name: &'static str, url: &'static str| {
         let arrow = icon(&icons::OPEN_OUTSIDE, 14.0).color(look.muted).a11y_hidden();
         setting(name, "", look, arrow)
@@ -1305,7 +1357,9 @@ fn about(app: &App, look: &Look) -> Vec<El> {
     };
     vec![
         hero,
+        look.group([update(app, look), updates]),
         look.group([
+            link("What's New", RELEASES),
             link("Report an issue", ISSUES),
             link("Source code", SOURCE),
             link("Ghost language", GHOST),
