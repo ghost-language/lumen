@@ -24,6 +24,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+mod walk;
+
 /// The version of both formats that is known here.
 const VERSION: i64 = 1;
 
@@ -120,6 +122,8 @@ pub struct Tilemap {
     changed: RefCell<HashMap<String, Changes>>,
     /// The layers that the game has shown or hidden.
     shown: RefCell<HashMap<String, bool>>,
+    /// What is known of where nobody can go, for those who look for a way.
+    solids: RefCell<walk::Solids>,
 }
 
 /// What is drawn when its turn comes: a tile that stands, or something that a game draws.
@@ -494,7 +498,13 @@ impl Tilemap {
             }
         };
         let path = call.string(0)?.to_owned();
-        Ok(Tilemap { path, loaded, changed: RefCell::default(), shown: RefCell::default() })
+        Ok(Tilemap {
+            path,
+            loaded,
+            changed: RefCell::default(),
+            shown: RefCell::default(),
+            solids: RefCell::default(),
+        })
     }
 
     fn map(&self) -> Rc<Map> {
@@ -552,6 +562,7 @@ impl Tilemap {
     }
 
     fn put(&self, layer: &Layer, at: [i32; 2], tile: Tile) {
+        self.solids.borrow_mut().forget(at);
         let mut changed = self.changed.borrow_mut();
         if let Some(changed) = changed.get_mut(&layer.name) {
             changed.insert(at, tile);
@@ -1070,6 +1081,10 @@ fn with_tiles(class: Bound<Class<Tilemap>>) -> Bound<Class<Tilemap>> {
             ];
             let fields = fields.into_iter().map(|(name, it)| (name.to_owned().into(), it));
             Ok(Value::Map(fields.collect()))
+        })
+        .method("findPath", 6..=7, |_, this, call| {
+            let (from, to) = (mover(call, 0)?, [call.number(4)?, call.number(5)?]);
+            this.find_path(call, from, to)
         })
         .method("hasFlag", 3..=5, |_, this, call| {
             let map = this.map();

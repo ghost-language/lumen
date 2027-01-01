@@ -4,7 +4,7 @@
 // last one ended. All that is known about the cells is in lists with one entry for each.
 
 import "ghost:math";
-import { Tilemap } from "lumen:map";
+import { PathGrid, Tilemap } from "lumen:map";
 import { TILE } from "./art";
 
 // Which layers of the map show what kind of ground there is, with the top one first.
@@ -15,6 +15,9 @@ const HEAP = 100;
 
 // The eight ways out of a cell: right, and on clockwise.
 export const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+
+// How much further a cell is for a vehicle, for each blocked one around it.
+const NARROW = 0.6;
 
 class World {
     // What the player has seen, and the cells that look different on the radar now.
@@ -29,6 +32,10 @@ class World {
 
     // How many of the cells around each are blocked. Vehicles keep away from those.
     narrow = [];
+
+    // What Lumen looks for a path on. They differ in how much room there has to be.
+    private soldierGrid = null;
+    private vehicleGrid = null;
 
     columns = 0;
     rows = 0;
@@ -46,18 +53,35 @@ class World {
         this.units = cells.map((it) => null);
         this.buildings = cells.map((it) => null);
         this.narrow = cells.map((it) => 0);
+        this.soldierGrid = new PathGrid(this.map);
+        this.vehicleGrid = new PathGrid(this.map);
         for (let cell, it in this.isBlocked) {
-            if (it) { this.addNarrow(cell, 1); }
+            if (it) { this.close(cell, true); }
         }
         this.seen = cells.map((it) => false);
         this.changed = [];
     }
 
-    private addNarrow(cell, by) {
-        for (let [across, down] in WAYS) {
-            let beside = this.inside(this.column(cell) + across, this.row(cell) + down);
-            this.narrow[beside] += by;
+    // Closes a cell for everybody, or opens it again.
+    private close(cell, isClosed) {
+        let [column, row] = [this.column(cell), this.row(cell)];
+        this.soldierGrid.setSolid(column, row, isClosed);
+        // There has to be room for all of a vehicle, which is three cells wide.
+        for (let it in math.max(column - 1, 0)..math.min(column + 1, this.columns - 1)) {
+            let hasWall = (-1..1).some((across) => this.soldierGrid.isSolid(it + across, row));
+            this.vehicleGrid.setSolid(it, row, hasWall);
         }
+        for (let [across, down] in WAYS) {
+            let beside = this.inside(column + across, row + down);
+            this.narrow[beside] += isClosed ? 1 : -1;
+            let cost = 1 + math.min(this.narrow[beside], 3) * NARROW;
+            this.vehicleGrid.setCost(this.column(beside), this.row(beside), cost);
+        }
+    }
+
+    // A vehicle that has too little room already, as a wall was built there, gets out like a soldier.
+    gridFor(unit) {
+        return unit.isSoldier or !this.fits(unit.cell, unit) ? this.soldierGrid : this.vehicleGrid;
     }
 
     // Where a side begins: the cell for its first building, and the one where its soldiers wait.
@@ -199,8 +223,8 @@ class World {
     fill(cells, building) {
         for (let cell in cells) {
             let gone = this.buildings[cell];
-            if (gone != null and !gone.isGate) { this.addNarrow(cell, -1); }
-            if (building != null and !building.isGate) { this.addNarrow(cell, 1); }
+            if (gone != null and !gone.isGate) { this.close(cell, false); }
+            if (building != null and !building.isGate) { this.close(cell, true); }
             this.buildings[cell] = building;
         }
     }

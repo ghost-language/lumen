@@ -1363,6 +1363,7 @@ cell and keeps the answers. It also keeps who is where.
 
 ```ghost
 import "ghost:math";
+import { PathGrid, Tilemap } from "lumen:map";
 ```
 
 **`world.gs`**, below the imports:
@@ -1370,6 +1371,9 @@ import "ghost:math";
 ```ghost
 // The eight ways out of a cell: right, and on clockwise.
 export const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+
+// How much further a cell is for a vehicle, for each blocked one around it.
+const NARROW = 0.6;
 ```
 
 **`world.gs`**, at the top of `World`:
@@ -1381,6 +1385,10 @@ export const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]
 
     // How many of the cells around each are blocked. Vehicles keep away from those.
     narrow = [];
+
+    // What Lumen looks for a path on. They differ in how much room there has to be.
+    private soldierGrid = null;
+    private vehicleGrid = null;
 ```
 
 **`world.gs`**, in place of `load` in `World`:
@@ -1395,16 +1403,33 @@ export const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]
         this.units = cells.map((it) => null);
         this.buildings = cells.map((it) => null);
         this.narrow = cells.map((it) => 0);
+        this.soldierGrid = new PathGrid(this.map);
+        this.vehicleGrid = new PathGrid(this.map);
         for (let cell, it in this.isBlocked) {
-            if (it) { this.addNarrow(cell, 1); }
+            if (it) { this.close(cell, true); }
         }
     }
 
-    private addNarrow(cell, by) {
-        for (let [across, down] in WAYS) {
-            let beside = this.inside(this.column(cell) + across, this.row(cell) + down);
-            this.narrow[beside] += by;
+    // Closes a cell for everybody, or opens it again.
+    private close(cell, isClosed) {
+        let [column, row] = [this.column(cell), this.row(cell)];
+        this.soldierGrid.setSolid(column, row, isClosed);
+        // There has to be room for all of a vehicle, which is three cells wide.
+        for (let it in math.max(column - 1, 0)..math.min(column + 1, this.columns - 1)) {
+            let hasWall = (-1..1).some((across) => this.soldierGrid.isSolid(it + across, row));
+            this.vehicleGrid.setSolid(it, row, hasWall);
         }
+        for (let [across, down] in WAYS) {
+            let beside = this.inside(column + across, row + down);
+            this.narrow[beside] += isClosed ? 1 : -1;
+            let cost = 1 + math.min(this.narrow[beside], 3) * NARROW;
+            this.vehicleGrid.setCost(this.column(beside), this.row(beside), cost);
+        }
+    }
+
+    // A vehicle that has too little room already, as a wall was built there, gets out like a soldier.
+    gridFor(unit) {
+        return unit.isSoldier or !this.fits(unit.cell, unit) ? this.soldierGrid : this.vehicleGrid;
     }
 ```
 
@@ -1525,163 +1550,60 @@ between them.
 just came out of a factory, must be allowed to drive apart. So somebody who touches you isn't in the way, as long as you
 don't get closer.
 
-### A*
+### Around all of it
+
+Lumen can find the way. A `PathGrid` knows which cells are solid and what the others cost, and the game adds what only it
+can know: who is standing where, and for whom a gate opens.
 
 **`path.gs`** is new:
 
 ```ghost
-// The way from one cell to another: A*, which looks at the most promising cell first.
+// The way from one cell to another. Lumen finds it, and the game says who gets through where.
 
-import "ghost:math";
-import { WAYS, world } from "./world";
-
-const DIAGONAL = 1.4;
-const NARROW = 0.6;
-
-// How much more the rest of the way counts than what is behind. With 1 it finds the shortest way
-// there is. With more it tries what leads ahead first, which is nearly as short and found much
-// sooner.
-const HASTE = 1.5;
+import { world } from "./world";
 
 // After looking at this many cells it gives up, and goes as near as it can. A way around others is
 // short or there is none: they stand where everybody wants to be.
-const ENOUGH = 1500;
-const ENOUGH_AROUND = 250;
-
-// The cells that are still to be looked at. The one with the lowest score is always first:
-// the two below entry `n` are at `2n + 1` and `2n + 2`, and neither is lower than it.
-class Heap {
-    private cells = [];
-    private scores = [];
-
-    isEmpty() { return this.cells.isEmpty(); }
-
-    push(cell, score) {
-        let { cells, scores } = this;
-        let at = cells.length();
-        cells.push(cell);
-        scores.push(score);
-        while (at > 0) {
-            let above = ((at - 1) / 2).floor();
-            if (scores[above] <= score) { break; }
-            cells[at] = cells[above];
-            scores[at] = scores[above];
-            at = above;
-        }
-        cells[at] = cell;
-        scores[at] = score;
-    }
-
-    pop() {
-        let { cells, scores } = this;
-        let first = cells[0];
-        let cell = cells.pop();
-        let score = scores.pop();
-        let count = cells.length();
-        if (count == 0) { return first; }
-        let at = 0;
-        while (at * 2 + 1 < count) {
-            let below = at * 2 + 1;
-            if (below + 1 < count and scores[below + 1] < scores[below]) { below++; }
-            if (scores[below] >= score) { break; }
-            cells[at] = cells[below];
-            scores[at] = scores[below];
-            at = below;
-        }
-        cells[at] = cell;
-        scores[at] = score;
-        return first;
-    }
-}
-
-// How long the way would be with nothing on it. It is never more than the real one.
-function guess(cell, goal) {
-    let across = (world.column(cell) - world.column(goal)).abs();
-    let down = (world.row(cell) - world.row(goal)).abs();
-    return math.max(across, down) + (DIAGONAL - 1) * math.min(across, down);
-}
+const ENOUGH = 4000;
+const ENOUGH_AROUND = 1000;
 
 // The cells to go through, with the next one last, so that `pop()` takes it. If there is no
 // way, it leads as near as possible. With `avoidsUnits` it goes around everybody.
 export function findPath(unit, goal, avoidsUnits = false) {
     let start = unit.cell;
-    let costs = {};
-    let before = {};
-    let isDone = {};
-    let isVehicle = !unit.isSoldier;
+    // Whoever is somewhere too narrow already, as a wall was built there, may get out.
     let isStuck = !world.fits(start, unit);
-    let looked = 0;
-    let open = new Heap();
-    let nearest = start;
-    let least = guess(start, goal);
-    costs[start] = 0;
-    open.push(start, least);
 
-    let enough = avoidsUnits ? ENOUGH_AROUND : ENOUGH;
-    while (!open.isEmpty() and looked < enough) {
-        let cell = open.pop();
-        if (cell == goal) {
-            nearest = goal;
-            break;
-        }
-        if (isDone.has(cell)) { continue; }
-        isDone[cell] = true;
-        looked++;
+    let canEnter = (column, row) => {
+        let cell = world.cell(column, row);
+        let fits = isStuck ? world.isOpen(cell, unit) : world.fits(cell, unit);
+        return fits and (!avoidsUnits or cell == goal or world.blocker(unit, cell) == null);
+    };
 
-        let left = guess(cell, goal);
-        if (left < least) {
-            nearest = cell;
-            least = left;
-        }
-
-        for (let [across, down] in WAYS) {
-            let column = world.column(cell) + across;
-            let row = world.row(cell) + down;
-            if (!world.has(column, row)) { continue; }
-            let beside = world.cell(column, row);
-            if (beside != goal) {
-                // Whoever is somewhere too narrow already, as a wall was built there, may get out.
-                let fits = isStuck ? world.isOpen(beside, unit) : world.fits(beside, unit);
-                if (!fits) { continue; }
-                if (avoidsUnits and world.blocker(unit, beside) != null) { continue; }
-            }
-            let isDiagonal = across != 0 and down != 0;
-            // Nobody squeezes through between two corners.
-            let hasRoom = world.fits(cell + across, unit) and world.fits(beside - across, unit);
-            if (isDiagonal and !hasRoom and !isStuck) { continue; }
-            let cost = costs[cell] + (isDiagonal ? DIAGONAL : 1);
-            // A vehicle needs more room than its cell, so it goes along walls only if it has to.
-            if (isVehicle) { cost += math.min(world.narrow[beside], 3) * NARROW; }
-            if (cost < (costs[beside] ?? math.infinity)) {
-                costs[beside] = cost;
-                before[beside] = cell;
-                open.push(beside, cost + guess(beside, goal) * HASTE);
-            }
-        }
-    }
-
-    let path = [];
-    let cell = nearest;
-    while (cell != start) {
-        path.push(cell);
-        cell = before[cell];
-    }
-    // The goal may be a rock or a building. Then the way ends beside it.
-    if (!path.isEmpty() and !world.fits(path[0], unit) and !isStuck) { path.removeAt(0); }
-    return path;
+    let [from, to] = [start, goal].map((it) => [world.column(it), world.row(it)]);
+    let path = world.gridFor(unit).findPath(...from, ...to, {
+        canEnter: canEnter,
+        nearest: true,
+        limit: avoidsUnits ? ENOUGH_AROUND : ENOUGH,
+    });
+    return path.map(([column, row]) => world.cell(column, row)).reverse();
 }
 ```
 
-This is A*, which every strategy game uses in one form or another. It goes from cell to cell and notes what it cost to
-get to each. The next one that it looks at is always the one with the lowest score: what it cost to get there, plus a
-guess of how far it still is. So it runs straight at the goal, and only spreads out where something is in the way.
+Lumen goes from cell to cell and notes what it cost to get to each. The next one that it looks at is always the one that
+looks best: what it cost to get there, plus how far it still is. So it runs straight at the goal, and only spreads out
+where something is in the way. This is A*, which nearly every strategy game uses.
 
-- The cells that are still to be looked at are in a **heap**. That is a list in which the lowest is always first, and it
-  is far quicker than sorting the list again for each cell.
-- `HASTE` makes it hasty. The guess counts half as much again as it should, so it finds a way that is a tiny bit longer,
-  but much sooner.
-- `narrow` makes a vehicle keep away from walls and trees if it costs little. Tanks look clever for it.
-- If there is no way, the path leads to the nearest cell that it found. A click into a lake sends an army to its shore.
+- A **solid** cell is closed for everybody, and nobody cuts its corner. `close` keeps both grids up to date when something
+  is built or destroyed.
+- `canEnter` is asked about each open cell that it comes to, once. That is where `fits` and `blocker` decide.
+- The **cost** of a cell makes a vehicle keep away from walls and trees as long as that isn't much further. Tanks look
+  clever for it. Soldiers don't care, and need less room, so they have a grid of their own.
+- With `nearest`, the path leads to the nearest cell that it can reach if there is no way. A click into a lake sends an
+  army to its shore.
+- `limit` is for the worst case: a search that finds nothing looks at the whole island.
+
+The guide about [pathfinding](../guides/pathfinding.md) has more, also for games that don't think in cells.
 
 ### A flag and some dust
 
@@ -2157,7 +2079,7 @@ A building fills its cells, and those who look for a way go around it.
     // Puts a building on its cells, or takes it away from there.
     fill(cells, building) {
         for (let cell in cells) {
-            this.addNarrow(cell, building == null ? -1 : 1);
+            this.close(cell, building != null);
             this.buildings[cell] = building;
         }
     }
@@ -3079,8 +3001,10 @@ const HEAP = 100;
         this.units = cells.map((it) => null);
         this.buildings = cells.map((it) => null);
         this.narrow = cells.map((it) => 0);
+        this.soldierGrid = new PathGrid(this.map);
+        this.vehicleGrid = new PathGrid(this.map);
         for (let cell, it in this.isBlocked) {
-            if (it) { this.addNarrow(cell, 1); }
+            if (it) { this.close(cell, true); }
         }
     }
 ```
@@ -4203,8 +4127,8 @@ it is drawn along with the ground then.
     fill(cells, building) {
         for (let cell in cells) {
             let gone = this.buildings[cell];
-            if (gone != null and !gone.isGate) { this.addNarrow(cell, -1); }
-            if (building != null and !building.isGate) { this.addNarrow(cell, 1); }
+            if (gone != null and !gone.isGate) { this.close(cell, false); }
+            if (building != null and !building.isGate) { this.close(cell, true); }
             this.buildings[cell] = building;
         }
     }
@@ -4506,8 +4430,10 @@ const GROUNDS = ["Trees", "Trees 2", "Hills", "Lakes", "Paths", "Land"];
         this.units = cells.map((it) => null);
         this.buildings = cells.map((it) => null);
         this.narrow = cells.map((it) => 0);
+        this.soldierGrid = new PathGrid(this.map);
+        this.vehicleGrid = new PathGrid(this.map);
         for (let cell, it in this.isBlocked) {
-            if (it) { this.addNarrow(cell, 1); }
+            if (it) { this.close(cell, true); }
         }
         this.seen = cells.map((it) => false);
         this.changed = [];

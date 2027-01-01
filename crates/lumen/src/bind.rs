@@ -98,6 +98,15 @@ pub fn list<T: Into<Value>>(items: impl IntoIterator<Item = T>) -> Value {
     Value::List(items.into_iter().map(Into::into).collect())
 }
 
+/// A number for a game, which is a whole one if nothing is after its point.
+pub fn tidy(number: f64) -> Value {
+    if number.fract() == 0.0 && number.abs() < 1e15 {
+        Value::Integer(number as i64)
+    } else {
+        Value::Decimal(number)
+    }
+}
+
 /// How many arguments say where something is drawn: `x`, `y`, and then a rotation,
 /// a scale across and down, and an origin.
 pub const PLACE: RangeInclusive<u8> = 2..=7;

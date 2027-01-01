@@ -163,6 +163,7 @@ The same pages are built into Lumen Studio, where `F1` opens the page for the sy
 | [Your first game](docs/guides/first-game.md) | Build a small game from an empty folder |
 | [The game loop](docs/guides/game-loop.md) | The functions that Lumen calls in a game |
 | [Cameras and large worlds](docs/guides/cameras.md) | Transforms, cameras and performance |
+| [Pathfinding](docs/guides/pathfinding.md) | Characters that find their way around walls, water and each other |
 | [Hot reload](docs/guides/changing.md) | What happens when you save a file while the game runs |
 | [Make a real-time strategy game](docs/tutorials/rts.md) | A long tutorial in Lumen Studio: pictures, a map, sounds, a song, and a game with bases and armies |
 
@@ -176,7 +177,7 @@ The same pages are built into Lumen Studio, where `F1` opens the page for the sy
 | [`lumen:keyboard`](docs/reference/modules/keyboard.md) | Reads the keyboard. |
 | [`lumen:mouse`](docs/reference/modules/mouse.md) | Reads the position, buttons and wheel of the mouse. |
 | [`lumen:joystick`](docs/reference/modules/joystick.md) | Reads gamepads. They are numbered from 1. A gamepad that isn't connected has no buttons pressed, so you don't need to check first. |
-| [`lumen:map`](docs/reference/modules/map.md) | Contains the class `Tilemap`, for maps from the map editor. |
+| [`lumen:map`](docs/reference/modules/map.md) | Contains the classes `Tilemap`, for maps from the map editor, and `PathGrid`, for pathfinding on a grid. |
 | [`lumen:window`](docs/reference/modules/window.md) | Controls the window and the resolution of the game. |
 | [`lumen:timer`](docs/reference/modules/timer.md) | Measures time. All values are in seconds. |
 | [`lumen:filesystem`](docs/reference/modules/filesystem.md) | Reads and writes save files, and reads files from the game's folder. |
@@ -191,6 +192,7 @@ The same pages are built into Lumen Studio, where `F1` opens the page for the sy
 | [`Spritesheet`](docs/reference/classes/spritesheet.md) | An image split into frames of the same size. Frames are numbered from 0, row by row. |
 | [`Animation`](docs/reference/classes/animation.md) | An animation made of frames from a `Spritesheet`. |
 | [`Tilemap`](docs/reference/classes/tilemap.md) | A map from the map editor, with its tiles, collisions and objects. |
+| [`PathGrid`](docs/reference/classes/path-grid.md) | A grid for pathfinding, with solid cells and cells that cost more than others. |
 | [`Font`](docs/reference/classes/font.md) | A font for drawing text, at a fixed size. |
 | [`Color`](docs/reference/classes/color.md) | A color, such as those in `lumen:color`. Colors are immutable: methods such as `lerp()` return a new color. |
 | [`Source`](docs/reference/classes/source.md) | A sound effect or a piece of music, loaded from a `.sound`, `.song`, WAV, OGG or MP3 file. |
@@ -332,6 +334,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `14_shaders` | water and an outline, drawn by shaders |
 | `15_particles` | fire, smoke, snow and sparks |
 | `16_particle_files` | leaves, a campfire and fireworks from the particle editor |
+| `17_pathfinding` | walking to where you click, around walls and others |
 | `50_conway` | Conway's Game of Life, simulated on the GPU by a shader |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |

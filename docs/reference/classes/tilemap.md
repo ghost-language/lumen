@@ -79,6 +79,47 @@ Draws all layers above the given one, not including it.
 
 Moves a box and stops it at solid tiles. The box slides along walls and follows slopes. Returns the new `x` and `y`, and `left`, `right`, `above` and `below`, which tell where it was blocked: if `below` is true, the box is standing on the ground.
 
+### `findPath(x: number, y: number, width: number, height: number, toX: number, toY: number, options?: map): list?`
+
+Finds the shortest way for a box around everything solid. Returns the positions to move to, one after the other, each with `x` and `y`, or `null` if there is no way. The start isn't one of them, so the list is empty if the box is already there. Pass the same box as to `move`, which can follow every path.
+
+Options:
+
+- `nearest`: if `true`, goes as near as possible when there is no way, for example when the player clicks on a wall.
+- `diagonals`: if `false`, only moves horizontally and vertically.
+- `costs`: how slow tiles with a flag are, such as `{ water: 4, road: 0.5 }`. 1 is normal, and a path takes a detour where it is cheaper. If tiles lie on top of each other, the topmost with one of the flags counts.
+- `canEnter`: a function that gets a `column` and a `row`, and returns whether the box may enter that tile. Use it for what the map doesn't know, such as other characters and locked doors. It is called at most once for each tile, and never for the tiles the box is on.
+- `limit`: the most places to look at before giving up.
+
+```ghost
+import "ghost:math";
+import { Tilemap } from "lumen:map";
+
+let village = new Tilemap("village.map");
+let hero = { x: 100, y: 100 };
+let path = [];
+
+function mousepressed(x, y) {
+    path = village.findPath(hero.x, hero.y, 12, 10, x - 6, y - 5, { nearest: true });
+}
+
+function update(dt) {
+    if (path.isEmpty()) { return; }
+    let { x, y } = path[0];
+    let distance = math.distance(hero.x, hero.y, x, y);
+    let step = math.min(distance, 60 * dt);
+    if (distance < 0.5) {
+        path.shift();
+    } else {
+        let moved = village.move(hero.x, hero.y, 12, 10, (x - hero.x) / distance * step, (y - hero.y) / distance * step);
+        hero.x = moved.x;
+        hero.y = moved.y;
+    }
+}
+```
+
+See [Pathfinding](../../guides/pathfinding.md) for more. For a game on a grid, such as a strategy game, use `PathGrid`.
+
 ### `isSolid(x: number, y: number, width: number = 0, height: number = 0): boolean`
 
 Returns whether a point, or any part of a box, is solid. Everything outside the map is solid.

@@ -33,6 +33,7 @@ pub mod modules;
 pub mod paint;
 pub mod panel;
 pub mod particles;
+mod path;
 pub mod picture;
 pub mod pixel_font;
 pub mod play;

@@ -97,6 +97,52 @@ impl Shape {
         let twice: f64 = points.iter().zip(next).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum();
         twice.abs() / 2.0 > TOUCH_AREA
     }
+
+    /// Whether a box that goes straight somewhere gets into it on the way, or is in it already.
+    pub fn is_hit(&self, it: Mover, by: [f64; 2]) -> bool {
+        if !is_crossed(self.around, it, by) {
+            return false;
+        }
+        let steps = if self.is_box { 0.0 } else { by[0].abs().max(by[1].abs()).ceil() };
+        self.is_box
+            || (0..=steps as u32).any(|step| {
+                let part = f64::from(step) / steps.max(1.0);
+                self.has(it.by(by[0] * part, by[1] * part))
+            })
+    }
+
+    /// Whether something that is there is in it. One that only touches it isn't.
+    pub fn holds(&self, it: Mover) -> bool {
+        self.has(it)
+    }
+
+    /// Its left, top, right and bottom, if it has no other corners.
+    pub fn as_box(&self) -> Option<[f64; 4]> {
+        self.is_box.then_some(self.around)
+    }
+
+    pub fn is_platform(&self) -> bool {
+        self.is_platform
+    }
+}
+
+/// Whether a box that goes straight somewhere is over a part of an area on the way. One that only
+/// touches it isn't.
+pub fn is_crossed([left, top, right, bottom]: [f64; 4], it: Mover, by: [f64; 2]) -> bool {
+    // The same as a point that goes through an area that is larger by the box.
+    let (mut from, mut to) = (0.0f64, 1.0f64);
+    for (side, [low, high]) in [[left, right], [top, bottom]].into_iter().enumerate() {
+        let (low, high) = (low - it.size[side].max(0.01) + TOUCH, high - TOUCH);
+        if by[side] == 0.0 {
+            if it.at[side] <= low || it.at[side] >= high {
+                return false;
+            }
+            continue;
+        }
+        let (one, other) = ((low - it.at[side]) / by[side], (high - it.at[side]) / by[side]);
+        (from, to) = (from.max(one.min(other)), to.min(one.max(other)));
+    }
+    from < to
 }
 
 /// Whether something is in the way of a box. What only holds from above isn't.
@@ -253,6 +299,22 @@ mod tests {
         assert!((it.at[0] - 19.7).abs() < 1e-9, "{it:?}");
         assert_eq!(go(&[], mover(0.0, 0.0), [900.0, -3.0]).at, [900.0, -3.0]);
         assert_eq!(go(&wall, mover(1.0, 2.0), [0.0, 0.0]).at, [1.0, 2.0]);
+    }
+
+    #[test]
+    fn a_box_that_goes_straight_hits_what_is_on_its_way() {
+        let wall = block(32.0, 0.0, 48.0, 64.0);
+        let from = mover(10.0, 70.0);
+        // It is 10 wide and 12 high: it goes by below it, touches its corner, and cuts it.
+        assert!(!wall.is_hit(from, [60.0, 0.0]) && !wall.is_hit(from, [60.0, -6.0]));
+        assert!(wall.is_hit(from, [60.0, -10.0]) && !wall.is_hit(from, [12.0, -60.0]));
+        assert!(!wall.is_hit(from, [-60.0, -60.0]) && !wall.is_hit(from, [0.0, 0.0]));
+        assert!(wall.is_hit(mover(40.0, 40.0), [0.0, 0.0]));
+        // The upper left half of a slope is free.
+        let slope = slope(16.0, 16.0);
+        let point = |x, y| Mover { at: [x, y], size: [0.0; 2] };
+        assert!(!slope.is_hit(point(17.0, 28.0), [11.0, -11.0]));
+        assert!(slope.is_hit(point(17.0, 28.0), [12.0, 0.0]));
     }
 
     #[test]
