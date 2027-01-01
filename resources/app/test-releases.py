@@ -3,6 +3,7 @@ they are, and the file to write the port into."""
 
 import http.server
 import os
+import socketserver
 import sys
 
 folder, version, port = sys.argv[1:]
@@ -28,7 +29,9 @@ class Releases(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-server = http.server.HTTPServer(("127.0.0.1", 0), Releases)
+# Not an `HTTPServer`: that one looks up the name of the computer first, which can take a Mac longer
+# than anybody waits.
+server = socketserver.TCPServer(("127.0.0.1", 0), Releases)
 with open(port, "w") as file:
-    file.write(str(server.server_port))
+    file.write(str(server.server_address[1]))
 server.serve_forever()

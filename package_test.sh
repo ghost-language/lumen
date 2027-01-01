@@ -74,7 +74,8 @@ if [ "$(uname)" = Darwin ]; then
 	)
 	python3 resources/app/test-releases.py "$folder/update/release" 99.0.0 "$folder/update/port" &
 	server=$!
-	for _ in $(seq 50); do [ -s "$folder/update/port" ] || sleep 0.1; done
+	for _ in $(seq 300); do [ -s "$folder/update/port" ] || sleep 0.1; done
+	[ -s "$folder/update/port" ] || { echo "the made-up releases didn't start" >&2; exit 1; }
 	HOME="$folder/update/home" LUMEN_RELEASES="http://127.0.0.1:$(cat "$folder/update/port")/releases" \
 		"$folder/update/Applications/Lumen Studio.app/Contents/MacOS/Lumen-Studio" --update
 	kill "$server"
