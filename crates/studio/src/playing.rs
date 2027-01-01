@@ -6,7 +6,7 @@
 use std::time::{Duration, Instant};
 
 use lumen::game::Event;
-use lumen::input::Button;
+use lumen::input::{Button, notches};
 use lumen::keys;
 use lumen::live::link::Pointer;
 use lumen::live::screen::Picture;
@@ -211,7 +211,12 @@ impl App {
     }
 
     pub fn turn_wheel_in_game(&mut self, wheel: WheelEvent) -> bool {
-        self.tell_game(Event::Wheel([wheel.dx, wheel.dy].map(|it| f64::from(it / LINE))));
+        // A wheel turns by notches, as it does in a window of the game's own.
+        let turned = match (wheel.ticks_x, wheel.ticks) {
+            (None, None) => [wheel.dx, wheel.dy].map(|it| f64::from(it / LINE)),
+            (x, y) => [x, y].map(|it| notches(f64::from(it.unwrap_or_default()))),
+        };
+        self.tell_game(Event::Wheel(turned));
         self.screen.is_some()
     }
 }

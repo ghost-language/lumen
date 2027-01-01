@@ -56,7 +56,7 @@ Returns whether a button was released since the last frame.
 
 ### `wheel: number`
 
-How far the wheel was scrolled since the last frame. Positive is up.
+How far the wheel was scrolled since the last frame. Positive is up. Each click of a mouse wheel is 1, and a trackpad gives parts of it.
 
 ### `wheelX: number`
 

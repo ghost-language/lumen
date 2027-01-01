@@ -72,7 +72,7 @@ Called when the mouse moves, with its position and the distance it moved.
 
 ### `wheelmoved(x: number, y: number)`
 
-Called when the wheel is scrolled. A positive `y` is up.
+Called when the wheel is scrolled. A positive `y` is up. Each click of a mouse wheel is 1, and a trackpad gives parts of it.
 
 ## Gamepads
 

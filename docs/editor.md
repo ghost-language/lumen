@@ -192,7 +192,7 @@ that. In a small window things only grow as far as there is room for them, so ma
 ### App icon
 
 Choose another icon for Lumen Studio in *Settings → Appearance*: the sun of Lumen, or Wisp, Ghost's mascot. On a Mac it changes at once, in the Dock and in the
-Finder, and stays when you quit. If the Dock still shows the old one after you quit, it changes the next time you log in. On Windows and Linux the icon
+Finder, and stays when you quit. If the Dock goes back to the old one after you quit, take Lumen Studio out of it once and add it again. On Windows and Linux the icon
 changes the next time you open the app, and only in its windows.
 
 ### Fonts

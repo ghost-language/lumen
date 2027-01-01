@@ -5,6 +5,7 @@
 //! - The middle button moves it, and so does Space with any press where Space plays nothing.
 //! - The keys that zoom are commands, for what the pointer is over or else for the page.
 
+use lumen::input::notches;
 use rune::{
     Drag, El, Key, KeyEvent, MagnifyEvent, Phase, PointerButton, Tx, WheelEvent, row, text,
 };
@@ -167,7 +168,7 @@ fn scroll(view: &mut dyn View, wheel: WheelEvent) {
     let at = [wheel.x, wheel.y];
     if wheel.mods.cmd || wheel.mods.ctrl {
         if !wheel.precise {
-            view.turn(wheel.ticks.unwrap_or(wheel.dy.signum()), at);
+            view.turn(turned(wheel), at);
         } else if !wheel.momentum && wheel.dy != 0.0 {
             // What a Mac sends after the fingers are lifted would go on for too long.
             view.zoom_by((wheel.dy * PER_POINT).exp(), at);
@@ -180,14 +181,20 @@ fn scroll(view: &mut dyn View, wheel: WheelEvent) {
         // Some wheels can be pushed sideways, and Shift has the others do so.
         view.move_by([wheel.dx, 0.0]);
     } else if wheel.dy != 0.0 {
-        view.turn(wheel.ticks.unwrap_or(wheel.dy.signum()), at);
+        view.turn(turned(wheel), at);
     }
+}
+
+/// How many notches a wheel has turned.
+fn turned(wheel: WheelEvent) -> f32 {
+    let by_hand = if wheel.dy == 0.0 { 0.0 } else { wheel.dy.signum() };
+    wheel.ticks.map_or(by_hand, |it| notches(f64::from(it)) as f32)
 }
 
 fn pinch(view: &mut dyn View, pinch: MagnifyEvent) {
     let at = [pinch.x, pinch.y];
     match pinch.ticks {
-        Some(notches) => view.turn(notches, at),
+        Some(lines) => view.turn(notches(f64::from(lines)) as f32, at),
         None => view.zoom_by(1.0 + pinch.delta, at),
     }
 }

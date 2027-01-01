@@ -19,18 +19,9 @@ const SIZE: usize = 512;
 /// Where the tile begins in it, and how large it is.
 const TILE: [usize; 2] = [50, 412];
 
-/// Gives an app on a Mac the icon in a file, as pasting one in *Get Info* does, or its own one again
-/// without a file. That is a program for `osascript`, as only `unsafe` code can ask AppKit from here.
-const KEEP: &str = r#"
-ObjC.import("AppKit");
-function run([app, file]) {
-    const icon = file ? $.NSImage.alloc.initWithContentsOfFile(file) : $();
-    if (file && icon.isNil()) throw new Error("the picture can't be read");
-    if (!$.NSWorkspace.sharedWorkspace.setIconForFileOptions(icon, app, 0)) {
-        throw new Error("the app can't be changed");
-    }
-}
-"#;
+/// Gives the app the icon in a file, or its own one again without a file, and tells the Dock. It is a
+/// program for `osascript`, as only `unsafe` code can ask AppKit from here.
+const KEEP: &str = include_str!("../../../resources/app/dock-tile/keep.js");
 /// Where a Mac keeps the icon that somebody gave to an app.
 const GIVEN: &str = "Icon\r";
 
@@ -107,7 +98,8 @@ impl AppIcon {
     }
 
     /// The app itself has it from now on, so that it also looks like this while it isn't running. Only
-    /// a Mac can do that: it shows the icon of the app then, not the one from [`AppIcon::show`].
+    /// a Mac can do that: it shows the icon of the app then, not the one from [`AppIcon::show`], and the
+    /// Dock what `resources/app/dock-tile` tells it. `package_test.sh` tries both.
     pub fn keep(&'static self) {
         /// How often one was chosen, and who is writing one.
         static CHOSEN: AtomicUsize = AtomicUsize::new(0);
@@ -210,20 +202,6 @@ mod tests {
         assert_eq!(app("/code/lumen/target/debug/Lumen-Studio"), None);
         assert_eq!(app("/code/Contents/MacOS/Lumen-Studio"), None);
         assert_eq!(app("Lumen-Studio"), None);
-    }
-
-    /// It is asked of a real app, but one that is made for this.
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn an_app_keeps_the_one_it_is_given() {
-        let folder = std::env::temp_dir().join(format!("lumen-app-icon-{}", std::process::id()));
-        let app = folder.join("Some.app");
-        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
-        ALL[SUNS].write(&app).unwrap();
-        assert!(app.join(GIVEN).exists());
-        ALL[0].write(&app).unwrap();
-        assert!(!app.join(GIVEN).exists());
-        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
