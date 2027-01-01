@@ -17,6 +17,7 @@ mod comparing;
 mod docks;
 mod docs;
 mod document;
+mod entities;
 mod explorer;
 mod files;
 mod finding;

@@ -12,6 +12,7 @@ const HELP: &str = "\
 Usage:
 
     lumen [flags] [file|directory|archive]
+    lumen check [directory]
     lumen build <directory> [--target mac|windows|linux] [-o game]
     lumen package <directory> [-o game.lumen]
     lumen mcp [directory]
@@ -35,6 +36,14 @@ Running a game:
 
     With LUMEN_HEADLESS=1 a game runs without a window or sound, and stops
     at the first failure. With LUMEN_HEADLESS=gpu it draws with the GPU.
+
+Finding mistakes:
+
+    lumen check mygame
+
+            Look through the programs, maps, sprites and sounds of a
+            game without running it. It ends with 1 if something is
+            wrong, so that a script notices.
 
 Shipping a game:
 

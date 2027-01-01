@@ -6,6 +6,7 @@ mod changed;
 pub mod code;
 pub mod docs;
 mod edit;
+pub mod entities;
 mod find;
 pub mod game_docs;
 pub mod map;

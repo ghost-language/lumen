@@ -507,8 +507,10 @@ mod tests {
         let files = vec![file, ("checksums.txt".to_owned(), sums)];
         tried.search.releases = serve("2.0.0-beta.2", files);
         tried.search.version = "2.0.0-beta.1".to_owned();
+        make_app(tried.search.app.as_ref().unwrap(), "2.0.0-beta.1");
         tried.search.takes_betas = true;
-        let State::Ready(version, updater) = tried.search.run(&|_| {}) else { panic!("not ready") };
+        let found = tried.search.run(&|_| {});
+        let State::Ready(version, updater) = found else { panic!("not ready: {found:?}") };
         assert!(version.is_beta());
         assert_eq!(updater.put_in_place(version), Ok(true));
     }

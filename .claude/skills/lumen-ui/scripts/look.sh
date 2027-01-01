@@ -20,7 +20,7 @@ picture() { # NAME SCENE, and how
     local home=$homes/$scene-$name
     mkdir "$home"
     shift 2
-    case $scene in map*) game=examples/10_maps ;; esac
+    case $scene in map-entit*) game=examples/18_scenes ;; map*) game=examples/10_maps ;; esac
     case $scene in settings*) set -- "$@" --window settings ;; esac
     if said=$(HOME=$home XDG_CONFIG_HOME=$home "$app" --snap "$out/$scene-$name.png" --settle --scene "$scene" --scale 2 "$@" "$game" 2>&1); then
         echo "$out/$scene-$name.png"

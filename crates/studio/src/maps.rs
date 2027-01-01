@@ -47,6 +47,10 @@ pub enum MapPopup {
     Sheet,
     /// What the tiles of a layer are tinted with.
     Tint,
+    /// Which entity the Object tool puts down.
+    Entity,
+    /// What the object that is chosen is.
+    Kind,
     /// Which object a value of another leads to.
     Link(usize),
     More,
@@ -519,6 +523,7 @@ impl App {
         let Content::Map(editor) = &mut shown.opened.content else { return None };
         let (art, tools) = (&mut self.art, &mut self.map_art);
         let camera = shown.camera.as_mut()?;
+        editor.document.set_sprites(&self.entities.sizes);
         let answer = act(&mut AtMap { editor, art, tools, camera });
         let has_new = |it: &MapLayer| it.tiles().is_some_and(|it| !editor.sheets.contains_key(it));
         if editor.map().layers.iter().any(has_new) {

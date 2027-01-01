@@ -35,6 +35,7 @@ use crate::commands::Command;
 use crate::comparing::Comparing;
 use crate::docks::{Moving, Sides};
 use crate::docs;
+use crate::entities::Entities;
 use crate::explorer::{self, Explorer, Naming};
 use crate::files::{self, Content, Opened};
 use crate::finding::Finding;
@@ -196,6 +197,8 @@ pub struct App {
     /// The colour in the code that is being changed.
     pub picking: Option<Picking>,
     pub checking: Checking,
+    /// The classes of the game that an object of a map can be made of.
+    pub entities: Entities,
     /// Which files were changed since the last commit.
     pub comparing: Comparing,
     /// The chat with a language model.
@@ -386,6 +389,7 @@ impl App {
             fixing: Fixing::default(),
             has_indents: false,
             checking: Checking::default(),
+            entities: Entities::default(),
             comparing: Comparing::default(),
             chatting: Chatting::new(settings_file.as_deref()),
             problems: BTreeMap::new(),
@@ -606,6 +610,8 @@ impl App {
                 self.outside = Outside::default();
                 let files = project.files.clone();
                 self.project = Some(project);
+                self.entities = Entities::default();
+                self.map_art.tools.kind.clear();
                 self.read_game_docs();
                 self.compare_anew();
                 self.read_chats();
@@ -1764,6 +1770,22 @@ impl App {
         self.map_art.popup = Some(popup);
     }
 
+    /// Shows a map with the entities of its game, and one of its objects chosen.
+    fn sample_entities(&mut self, object: Option<usize>, popup: Option<MapPopup>) {
+        self.find_entities_now();
+        self.show(".map");
+        self.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(object);
+            it.camera.zoom_to(2.0, None);
+            it.camera.look_at([200.0, 196.0]);
+        });
+        self.take_entity(if object.is_none() { "Snail" } else { "" });
+        self.map_art.popup = popup;
+    }
+
     /// Shows a song with a menu that is open. The first track has notes and no drums.
     fn sample_song_menu(&mut self, popup: &str) {
         self.sample_song(song::demo::meadow(), 11.2);
@@ -2372,6 +2394,28 @@ pub const SCENES: &[Scene] = &[
             it.camera.zoom_to(2.0, None);
         });
     }),
+    ("map-entities", |app| {
+        app.sample_entities(None, None);
+        app.change_map(|it| it.editor.hover = Some([264.0, 250.0]));
+    }),
+    ("map-entities-menu", |app| app.sample_entities(None, Some(MapPopup::Entity))),
+    ("map-entity", |app| {
+        app.sample_entities(Some(4), None);
+        app.change_map(|it| {
+            it.editor.document.edit("Sample", |map| {
+                let objects = map.layers.iter_mut().filter_map(|it| it.objects_mut()).flatten();
+                if let Some(it) = objects.into_iter().nth(4) {
+                    it.values.push(("golld".to_owned(), map::MapValue::Number(5.0)));
+                }
+            });
+        });
+    }),
+    ("map-entity-typing", |app| {
+        app.sample_entities(Some(4), None);
+        app.art.begin_typing("value-of gold", "50");
+    }),
+    ("map-entity-kind", |app| app.sample_entities(Some(1), Some(MapPopup::Kind))),
+    ("map-entity-link", |app| app.sample_entities(Some(4), Some(MapPopup::Link(1)))),
     ("map-shapes", |app| {
         app.show(".map");
         app.map_art.tools.tool = MapTool::Object;

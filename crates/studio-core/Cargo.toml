@@ -13,6 +13,8 @@ name = "studio_core"
 [dependencies]
 alacritty_terminal.workspace = true
 ghost-lang.workspace = true
+# Where a game has what is the engine's to say: src/entities.rs, src/resources.rs, src/moves.rs
+lumen.workspace = true
 regex.workspace = true
 rune-codecs.workspace = true
 rune-deflate.workspace = true

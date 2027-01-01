@@ -273,3 +273,50 @@ fn nothing_is_written_elsewhere() {
     let (said, ..) = talk.call("create_game", r#"{"name": "three", "start": "player"}"#);
     assert!(said.starts_with("Created `three/main.gs`"), "{said}");
 }
+
+#[test]
+fn objects_are_held_to_the_classes_of_the_game() {
+    let map = |kind: &str, value: &str| {
+        format!(
+            r#"{{"version": 1, "width": 1, "height": 1, "tileWidth": 2, "tileHeight": 2, "layers": [
+            {{"name": "a", "type": "objects", "objects": [{{"name": "Anna", "kind": "{kind}", "x": 1, "y": 1,
+            "values": {{"{value}": 9}}}}]}}]}}"#
+        )
+    };
+    let snail = "import { Entity } from \"lumen:scene\";\n\n\
+        export class Snail extends Entity {\n    static sprite = \"snial\";\n\n    health = 3;\n}\n";
+    let files = [
+        ("main.gs", "import { game } from \"lumen:scene\";\n\ngame.first = \"fine\";\n"),
+        ("entities/snail.gs", snail),
+        ("scenes/fine.map", &map("Snail", "health")),
+        ("scenes/bad.map", &map("Snial", "health")),
+        ("scenes/other.map", &map("Snail", "helth")),
+        ("elsewhere.map", &map("Door", "")),
+    ];
+    let mut talk = Talk::new("entities", &files);
+    let (said, is_error, _) = talk.call("check_game", "{}");
+    assert!(!is_error, "{said}");
+    for it in [
+        "3 problems in 6 files",
+        "`entities/snail.gs`: can't find the sprite `snial`; Lumen looks for `snial.sprite` in `sprites`",
+        "`scenes/bad.map`: `Anna` is a `Snial`, which is no entity; did you mean `snail`?",
+        "`scenes/other.map`: `Anna` has a value `helth`, but `Snail` doesn't. Did you mean `health`?",
+    ] {
+        assert!(said.contains(it), "{it} isn't in:\n{said}");
+    }
+
+    // The same from a terminal, where a script sees it from what the program ends with.
+    let check =
+        || Command::new(env!("CARGO_BIN_EXE_lumen")).arg("check").arg(&talk.folder).output();
+    let out = check().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), said.trim_end());
+    assert_eq!(out.status.code(), Some(1));
+    for wrong in ["bad", "other"] {
+        std::fs::remove_file(talk.folder.join(format!("scenes/{wrong}.map"))).unwrap();
+    }
+    let snail = snail.replace("    static sprite = \"snial\";\n\n", "");
+    std::fs::write(talk.folder.join("entities/snail.gs"), snail).unwrap();
+    let out = check().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "No problems in 4 files.\n");
+    assert_eq!(out.status.code(), Some(0));
+}
