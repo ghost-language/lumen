@@ -159,7 +159,8 @@ what it has to look like.
   makes the `Kit` that Rune's widgets read. Nothing else names a colour,
   but for the picture of a new game. `SLIDE` there is how a side opens, and nothing moves for longer.
   What somebody reads or goes through lands at once: a list of rows gets `instant_changes()`, or Rune
-  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. `tests/motion.rs`
+  has its rows arrive like the lines of a chat, and another page gets `parts::at_once`. Everything in a page does so by itself
+  (`body` in `view/page.rs`), and so does whatever hears a wheel: a picture that grows more slowly than the grid over it looks broken. `tests/motion.rs`
   films the window and holds it to that.
 - `app_icon.rs` has the icons that the app can have, from `resources/app/icons`. Each `.png` there is its `.svg` at 512, and
   `graphite.png` is `resources/app/lumen.svg`. A new one needs both, and a line in `ALL`. Wisp's have the outline of

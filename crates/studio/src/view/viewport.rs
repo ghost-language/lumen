@@ -143,9 +143,11 @@ impl App {
     }
 }
 
-/// Has something hear the wheel and the trackpad.
+/// Has something hear the wheel and the trackpad. What is in it is there at once however it is
+/// zoomed, in a panel as well.
 pub fn listen(it: El, app: &App, place: Sight) -> El {
     let it = it
+        .instant_changes()
         .on_wheel(on_page(app, move |app: &mut App, wheel: WheelEvent, tx: &mut Tx| {
             app.look(place, tx, |view| scroll(view, wheel)).is_some()
         }))
@@ -258,7 +260,8 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
         .help_keys(Command::ActualSize.keys())
         .shortcut_hint(Command::ActualSize.keys().unwrap_or_default())
         .h(24.0)
-        .min_w(46.0)
+        // Room for the largest, so that what is beside it stays where it is.
+        .min_w(52.0)
         .px(6.0)
         .center()
         .radius(CONTROL)
@@ -272,6 +275,7 @@ pub fn controls(view: &dyn View, place: Sight, is_narrow: bool, look: &Look) -> 
     }
     row()
         .key("controls")
+        .instant_changes()
         .items_center()
         .child(button(further, Command::ZoomOut, |view| view.further(None)))
         .children((!is_narrow).then_some(actual))

@@ -252,6 +252,7 @@ A dialog is 480 wide, one that only asks 400, and the settings are 780 × 580. A
 | A side opens or closes | 0.2 seconds, without a bounce | `SLIDE` |
 | A menu, a dialog or the palette | There at once, or within `SLIDE`. Fades when it goes | |
 | A list, a page, a tab, a folder, what is found | At once | `at_once` in `parts.rs`, `.instant_changes()` |
+| What is zoomed or moved, the grid and marks over it, and everything else in a page | At once, all of it together | `body` in `view/page.rs` and `viewport::listen` do it |
 | Under the pointer | At once, and 0.1 seconds to go | Rune does this |
 | A switch or a choice | Within `SLIDE` | |
 | A scroll bar, where the system hides it | Goes after 0.75 seconds, within `SLIDE` | `view/across.rs` |
