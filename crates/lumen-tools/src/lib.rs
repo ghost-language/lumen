@@ -4,7 +4,7 @@
 //! [`Tools`] does it, whoever asks. [`mcp`] offers the tools to other programs, as `lumen mcp`.
 
 pub use studio_core::base64;
-mod checks;
+pub mod checks;
 pub mod docs;
 mod figures;
 mod list;

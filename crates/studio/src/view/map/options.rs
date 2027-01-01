@@ -3,7 +3,7 @@
 use rune::{El, row, text};
 use studio_core::map::{Cell, MapTool, Stamp};
 
-use super::{act_button, act_item, popup_menu, swatch};
+use super::{act_button, act_item, entities, popup_menu, swatch};
 use crate::act;
 use crate::app::App;
 use crate::commands::Command;
@@ -76,6 +76,7 @@ pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) 
             .help_keys(act::held(join))
         })),
         MapTool::Object => left
+            .children(entities::taken(app, look, layer))
             .child(toggle(
                 look,
                 "map-fitting",
@@ -86,7 +87,11 @@ pub fn options(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) 
                     app.map_art.tools.is_fitting = !app.map_art.tools.is_fitting;
                 },
             ))
-            .child(words("Drag to draw a box. Click to add a point.")),
+            .child(words(if app.entities.face(&tools.kind).is_some() {
+                "Click to place it. Drag to draw a box."
+            } else {
+                "Drag to draw a box. Click to add a point."
+            })),
         MapTool::Pick => left.child(words("Drag over the map to pick up tiles.")),
         MapTool::Hand => left.child(words("Drag to pan. Hold Space to pan with any tool.")),
         MapTool::Zoom => left.child(words("Click to zoom in, right-click to zoom out.")),

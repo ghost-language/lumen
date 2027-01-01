@@ -13,7 +13,8 @@ use crate::parts::line;
 use crate::text::TextEditor;
 use crate::theme::*;
 use crate::view::document::heading_key;
-use crate::view::map::layers::{called, dot};
+use crate::view::map::entities::mark;
+use crate::view::map::layers::called;
 use crate::view::{docs, suggesting};
 
 /// How tall a row is, and how far one is in for each that it is in.
@@ -25,7 +26,7 @@ pub fn outline(app: &App, look: &Look) -> El {
         return docs::contents(reading, app, look);
     }
     if let Some(editor) = app.map() {
-        return of_map(editor, look);
+        return of_map(app, editor, look);
     }
     let Some(Content::Text(editor)) = app.opened().map(|it| &it.content) else {
         return col();
@@ -71,7 +72,7 @@ fn entry(key: String, name: &str, depth: usize, is_here: bool, look: &Look) -> E
 
 /// The objects of a map under the layers they are on, the uppermost first. What has tiles is
 /// beside the map.
-fn of_map(editor: &MapEditor, look: &Look) -> El {
+fn of_map(app: &App, editor: &MapEditor, look: &Look) -> El {
     let (document, map) = (&editor.document, editor.map());
     let mut rows = Vec::new();
     for (at, layer) in map.layers.iter().enumerate().rev().filter(|it| !it.1.has_tiles()) {
@@ -120,7 +121,7 @@ fn of_map(editor: &MapEditor, look: &Look) -> El {
             let kind = has_both.then(|| line(&it.kind, SMALL, look.quiet(is_it)));
             rows.push(
                 entry(format!("outline object {at} {object}"), called(it), 1, is_it, look)
-                    .child(row().w(14.0).center().child(dot(it, look)))
+                    .child(mark(app, it, 18.0, look))
                     .child(line(called(it), BODY, ink).grow(1.0))
                     .children(kind)
                     .on_press(move |app: &mut App| {

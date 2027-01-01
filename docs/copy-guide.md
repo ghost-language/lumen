@@ -327,7 +327,8 @@ One word for each thing and each action. If something isn't here, add it with th
 | **selection**, **slice** | An area chosen now; one with a name that stays | region |
 | **tile**, **tileset** | | tile set, tile sheet, atlas |
 | **auto tiles** | Tiles that pick their own edges. *Auto Tiles* as a name | terrain, autotile, wang set |
-| **map**, **object**, **value** | A `.map`, what is placed in it, what it carries | scene, entity, property |
+| **map**, **object**, **value** | A `.map`, what is placed in it, what it carries | scene, property |
+| **entity** | A class that an object of a map can be. What is placed is an *object* | actor, prefab |
 | **collision**, **flag**, **depth** | What a tile has | solid, tag, z-index |
 | **sound** | A `.sound` file, or any sound in a game | sound effect, SFX, audio |
 | **song**, **track**, **pattern**, **note** | A `.song` and its parts. A **clip** is a pattern placed on a track | tune, channel, region |

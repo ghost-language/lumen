@@ -837,3 +837,101 @@ fn a_game_fits_auto_tiles_as_the_editor_does() {
     played.start(&main);
     assert!(!played.has_report(), "a game has other tiles than the editor");
 }
+
+const FOES: &str = "// It takes its house along.
+class Snail {
+  static sprite = \"resources/snail.sprite\";
+  static values = { speed: 8, isAsleep: false, says: \"\", guards: null };
+}
+class Spot { static values = {}; }
+";
+
+#[test]
+fn entities_are_placed_and_have_a_field_for_each_value() {
+    let game = game("map-entities");
+    fs::write(game.0.join("foes.gs"), FOES).unwrap();
+    let snail = include_bytes!("../../../../examples/18_entities/resources/snail.sprite");
+    fs::write(game.0.join("resources/snail.sprite"), snail).unwrap();
+    let mut window = with_map(&game);
+    window.update(|app, _| app.find_entities_now());
+    let object = |window: &Runtime<App>| window.state.map().unwrap().document.at_object().cloned();
+
+    // One is chosen above the map, and stands where somebody clicks.
+    type_key(&mut window, Key::Text("o".to_owned()));
+    press(&mut window, "map-entity");
+    choose_one(&mut window, "Snail");
+    pull(&mut window, [41.0, 65.0], [41.0, 65.0]);
+    let it = object(&window).unwrap();
+    assert_eq!((it.name.as_str(), it.kind.as_str(), it.is_point()), ("Snail 1", "Snail", true));
+    assert_eq!(it.at, [40, 64]);
+    pull(&mut window, [88.0, 64.0], [88.0, 64.0]);
+    assert_eq!(object(&window).unwrap().name, "Snail 2");
+
+    // It can be pressed where it is seen, also far above its feet.
+    window.update(|app, _| app.change_map(|it| it.editor.document.choose_object(None)).unwrap());
+    pull(&mut window, [36.0, 54.0], [36.0, 54.0]);
+    assert_eq!(object(&window).unwrap().name, "Snail 1");
+
+    // Each value has the field that fits, and is only written once it is another.
+    assert!(object(&window).unwrap().values.is_empty());
+    assert!(window.find_by_role("button", "speed").is_ok(), "it has its name, not what is in it");
+    press(&mut window, "value-of speed");
+    letters(&mut window, "fast");
+    type_key(&mut window, Key::Enter);
+    assert!(object(&window).unwrap().values.is_empty(), "a speed is a number");
+    assert!(window.state.art.note.as_ref().unwrap().contains("is a number"));
+    press(&mut window, "value-of speed");
+    letters(&mut window, "12");
+    type_key(&mut window, Key::Enter);
+    press(&mut window, "value-of isAsleep");
+    press(&mut window, "link 3");
+    choose_one(&mut window, "Snail 2");
+    let named = |name: &str, it| (name.to_owned(), it);
+    let guards = named("guards", MapValue::Object("Snail 2".to_owned()));
+    let isnt = named("isAsleep", MapValue::Is(true));
+    let all = [named("speed", MapValue::Number(12.0)), isnt.clone(), guards.clone()];
+    assert_eq!(object(&window).unwrap().values, all);
+    press(&mut window, "value-back speed");
+    assert_eq!(object(&window).unwrap().values, [isnt, guards]);
+
+    // Another kind, one that is typed, and back.
+    press(&mut window, "object-kind");
+    choose_one(&mut window, "Spot");
+    assert_eq!(object(&window).unwrap().kind, "Spot");
+    press(&mut window, "object-kind");
+    choose(&mut window, "Other…");
+    letters(&mut window, "door");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(object(&window).unwrap().kind, "door");
+    assert!(!MapAct::OpenClass.can(&window.state));
+    press(&mut window, "object-kind");
+    choose_one(&mut window, "Snail");
+
+    press(&mut window, "open-class");
+    assert_eq!(opened(&window), "foes.gs");
+    let text = window.state.text().unwrap();
+    let [from, to] = text.caret();
+    assert_eq!(&text.text()[from.min(to)..from.max(to)], "Snail");
+}
+
+#[test]
+fn a_game_without_entities_has_objects_as_before() {
+    let mut window = with_map(&game("map-no-entities"));
+    window.update(|app, _| app.find_entities_now());
+    type_key(&mut window, Key::Text("o".to_owned()));
+    assert!(window.find("map-entity").is_none() && window.find("entity-list").is_none());
+    tiles(&mut window, [2, 1], [4, 2]);
+    press(&mut window, "object-kind");
+    letters(&mut window, "door");
+    type_key(&mut window, Key::Enter);
+    let object = window.state.map().unwrap().document.at_object().cloned().unwrap();
+    assert_eq!((object.name.as_str(), object.kind.as_str()), ("object 1", "door"));
+}
+
+/// Chooses one of several in a menu.
+fn choose_one(window: &mut Runtime<App>, name: &str) {
+    let [x, y, w, h] = window.find_by_role("menuitemradio", name).unwrap().rect;
+    window.pointer_down(x + w / 2.0, y + h / 2.0);
+    window.pointer_up(x + w / 2.0, y + h / 2.0);
+    settle(window);
+}

@@ -33,6 +33,8 @@ pub enum MapAct {
     DeleteLayer,
     HideLayer,
     CopyObject,
+    /// Opens the program with the class of the object that is chosen.
+    OpenClass,
     Grid,
     Solid,
     Moving,
@@ -68,6 +70,7 @@ pub const ALL: &[Row] = &[
     (MapAct::DeleteLayer, "Delete Layer", &icons::DELETE, None),
     (MapAct::HideLayer, "Show or Hide Layer", &icons::EYE_OFF, shift('x')),
     (MapAct::CopyObject, "Duplicate Object", &icons::COPY, cmd_shift('d')),
+    (MapAct::OpenClass, "Open Class", &icons::BOX, None),
     (MapAct::Grid, "Show or Hide Grid", &icons::GRID, cmd('\'')),
     (MapAct::Solid, "Show or Hide Collision", &icons::SOLID, shift('s')),
     (MapAct::Moving, "Play Tile Animations", &icons::PLAY, None),
@@ -184,6 +187,7 @@ impl MapAct {
                 document.at_layer().is_some()
             }
             MapAct::CopyObject => document.object().is_some() && document.why_not().is_none(),
+            MapAct::OpenClass => app.entity_chosen().is_some(),
             MapAct::OpenTiles => editor.sheet().is_some(),
             MapAct::ShareTiles => editor.sheet().is_some_and(|it| editor.has_inside(it.0)),
             MapAct::KeepTiles => {
@@ -202,6 +206,7 @@ impl MapAct {
         match self {
             MapAct::Export => return app.export_map(tx),
             MapAct::OpenTiles => return app.open_sheet(),
+            MapAct::OpenClass => return app.open_class(tx),
             MapAct::ShareTiles => return app.share_sheet(),
             MapAct::KeepTiles => return app.keep_sheet(),
             MapAct::Objects => return app.add_layer(None),
@@ -270,6 +275,7 @@ impl MapAct {
             | MapAct::Copy
             | MapAct::Paste
             | MapAct::Objects
+            | MapAct::OpenClass
             | MapAct::OpenTiles
             | MapAct::ShareTiles
             | MapAct::KeepTiles

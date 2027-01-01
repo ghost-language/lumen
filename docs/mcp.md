@@ -51,7 +51,7 @@ app can't find `lumen`, use the full path. It is `~/.lumen/bin/lumen` after the 
 | `search_docs` | Searches the documentation of Lumen, Ghost and Lumen Studio |
 | `read_docs` | Reads a page or one function |
 | `create_game` | Creates a new game |
-| `check_game` | Finds mistakes in programs, sprites, maps and sounds without running the game |
+| `check_game` | Finds mistakes in programs, sprites, maps and sounds without running the game. `lumen check` does the same |
 | `format_code` | Formats a program |
 | `play_game` | Plays the game with keys and mouse, and returns what it prints, its errors and pictures |
 | `view_file` | Shows a sprite, an image, a tileset with its numbers or a map |

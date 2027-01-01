@@ -10,22 +10,25 @@ What doesn't follow the design guidelines is in the [design audit](design-audit.
 
 ## Objects on a map
 
-- [ ] **1. The kind of an object is only text.** A game has to ask for `"foe"` and look up which class that is. In one game this
+- [x] **1. The kind of an object is only text.** A game has to ask for `"foe"` and look up which class that is. In one game this
   link is written again in about 20 files. Nothing says so if a kind is misspelled: nobody asks for `"fo"`, so nothing appears.
   *Do:* let a game say which kinds there are, offer them in the field *Kind*, and have `check_game` name the objects that have another.
-- [ ] **2. The values of an object are only text too.** The editor doesn't know that a foe takes `health` and that it is a number, so
+  *Done:* the classes of the game are the kinds (see *Entities* in [Maps and tiles](maps.md#entities)).
+- [x] **2. The values of an object are only text too.** The editor doesn't know that a foe takes `health` and that it is a number, so
   `helth` is kept and never read.
   *Do:* take the values, their types and their defaults from the same place as the kinds, and show a field for each.
-- [ ] **3. An object is a point, a box or a polygon, and not what will stand there.** Whoever places a foe or a chest doesn't see its size, or
+  *Done:* from `static values` of the class.
+- [x] **3. An object is a point, a box or a polygon, and not what will stand there.** Whoever places a foe or a chest doesn't see its size, or
   whether it fits behind the tree.
   *Do:* draw the first frame of the sprite that belongs to the kind, and keep the shape for what has none.
+  *Done:* from `static sprite` of the class.
 
 ## Files of a game
 
 - [ ] **4. A test can't be in a folder of its own.** Paths count from the file that imports, and then from where the program
   starts. So `lumen tests/main.gs` doesn't find `"app/player"`, and each game keeps a `tests.gs` beside its `main.gs`.
   *Do:* `lumen test`, which runs `tests/` without a window and counts paths from the folder of the game.
-- [ ] **5. A game can't be checked from a terminal.** `ghost check` doesn't know the modules of `lumen:` and reports each import.
+- [x] **5. A game can't be checked from a terminal.** `ghost check` doesn't know the modules of `lumen:` and reports each import.
   Only the tool `check_game` of `lumen mcp` does, and that is for an AI.
   *Do:* `lumen check`, with the same answer.
 - [ ] **6. A game can't ask which files it has.** `filesystem.getDirectoryItems()` only sees the save folder, and answers an empty
@@ -37,6 +40,10 @@ What doesn't follow the design guidelines is in the [design audit](design-audit.
 - [ ] **8. A new game is one file.** *New Game* and `create_game` offer `main.gs`, empty or with a square, and nothing shows how a
   larger one is put together.
   *Do:* a start with folders, a title, a pause and a saved game.
+
+- [ ] **16. A class that is renamed leaves its objects behind.** The kind of an object is the name of its class, and *Rename Symbol*
+  only looks at programs. `lumen check` names the objects that are left, and each map has to be changed by hand.
+  *Do:* rename the kind in all maps with the class.
 
 ## While a game runs
 

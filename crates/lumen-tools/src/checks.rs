@@ -4,9 +4,12 @@ use ghost_lang::Checker;
 use ghost_lang::color::Profile;
 use ghost_lang::render::{Layout, Look};
 use rune_json::Value;
+use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fmt::Write;
 use std::path::Path;
 use studio_core::code::{self, Indent};
+use studio_core::entities::{self, Entity};
 use studio_core::map::{Map, Sheet, TileSet};
 use studio_core::pack::{self, Pack};
 use studio_core::sprite::SpriteFile;
@@ -19,8 +22,25 @@ const MOST: usize = 25;
 /// How many letters a line of a report has room for.
 const WIDTH: usize = 100;
 
+/// Runs `lumen check`, which answers 1 if something is wrong.
+pub fn run(arguments: &[OsString]) -> Result<i32, String> {
+    let folder = match arguments {
+        [] => Path::new("."),
+        [folder] if !folder.to_string_lossy().starts_with('-') => Path::new(folder),
+        _ => return Err("usage: lumen check [directory]".to_owned()),
+    };
+    let (is_fine, said) = look_through(folder)?;
+    println!("{}", said.trim_end());
+    Ok(i32::from(!is_fine))
+}
+
 /// Looks through all files of a game.
 pub fn check(folder: &Path) -> Result<String, String> {
+    Ok(look_through(folder)?.1)
+}
+
+/// Says whether all is right as well.
+fn look_through(folder: &Path) -> Result<(bool, String), String> {
     let project = Project::open(folder)?;
     let mut checker = Checker::new();
     checker.set_directory(&project.folder);
@@ -34,17 +54,26 @@ pub fn check(folder: &Path) -> Result<String, String> {
     let faults = checker.finish();
     let report = |it| checker.render_all(std::slice::from_ref(it), look).trim().to_owned();
     let mut said: Vec<String> = faults.iter().map(report).collect();
-    for file in &project.files {
-        if let Err(why) = check_file(&project, file) {
-            said.push(format!("`{}`: {why}", file.path));
+    let game = Game::read(&project);
+    for it in &game.entities {
+        let sprite = it.sprite.as_ref().filter(|it| !project.folder.join(it).is_file());
+        if let Some(sprite) = sprite {
+            said.push(format!(
+                "`{}`: the sprite of `{}` is `{sprite}`, which doesn't exist",
+                it.path, it.name
+            ));
         }
+    }
+    for file in &project.files {
+        let found = check_file(&project, file, &game).unwrap_or_else(|why| vec![why]);
+        said.extend(found.iter().map(|why| format!("`{}`: {why}", file.path)));
     }
     let files = match project.files.len() {
         1 => "1 file".to_owned(),
         count => format!("{count} files"),
     };
     if said.is_empty() {
-        return Ok(format!("No problems in {files}."));
+        return Ok((true, format!("No problems in {files}.")));
     }
     let count = said.len();
     let problems = if count == 1 { "1 problem" } else { &format!("{count} problems") };
@@ -52,11 +81,27 @@ pub fn check(folder: &Path) -> Result<String, String> {
     if count > MOST {
         _ = writeln!(out, "\n{} more that aren't shown.", count - MOST);
     }
-    Ok(out)
+    Ok((false, out))
 }
 
-/// Reads a file as a game would.
-fn check_file(project: &Project, file: &File) -> Result<(), String> {
+/// The programs of a game, and the classes among them that can stand on a map.
+struct Game {
+    programs: BTreeMap<String, String>,
+    entities: Vec<Entity>,
+}
+
+impl Game {
+    fn read(project: &Project) -> Game {
+        let programs = project.files.iter().filter(|it| it.kind == Kind::Code).filter_map(|it| {
+            Some((it.path.clone(), std::fs::read_to_string(project.place(it)).ok()?))
+        });
+        let programs = programs.collect();
+        Game { entities: entities::entities(&programs), programs }
+    }
+}
+
+/// Reads a file as a game would, and answers what else is wrong with it.
+fn check_file(project: &Project, file: &File, game: &Game) -> Result<Vec<String>, String> {
     let path = project.place(file);
     let bytes = || std::fs::read(&path).map_err(|why| format!("can't be read: {why}"));
     let words = || pack::text_of(&file.path, bytes()?);
@@ -81,6 +126,7 @@ fn check_file(project: &Project, file: &File) -> Result<(), String> {
                 ));
             }
         }
+        return Ok(entities::problems(&map, &game.entities, &game.programs));
     } else if file.is_tiles() {
         TileSet::read(&words()?)?;
         let name = file.name();
@@ -94,7 +140,7 @@ fn check_file(project: &Project, file: &File) -> Result<(), String> {
     } else if file.kind == Kind::Picture {
         lumen::picture::decode(&bytes()?)?;
     }
-    Ok(())
+    Ok(Vec::new())
 }
 
 /// Puts a program in Ghost's style, as `ghost fmt` does.

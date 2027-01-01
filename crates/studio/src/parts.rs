@@ -177,7 +177,7 @@ impl Look {
             .checked(is_chosen)
             .focusable(true)
             .items_center()
-            .gap(7.0)
+            .gap(6.0)
             .child(el().padding(3.0).radius(CARD).border(2.0, ring).child(picture))
             .child(text(name).font(font).color(if is_chosen { self.ink } else { self.soft }))
     }

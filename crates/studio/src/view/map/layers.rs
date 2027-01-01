@@ -10,7 +10,7 @@ use studio_core::map::{
 };
 use studio_core::sprite::{Rgba, color, hex};
 
-use super::{act_item, color_of, offered, popup_menu, tile_items};
+use super::{act_item, color_of, entities, offered, popup_menu, tile_items};
 use crate::act::seen;
 use crate::app::App;
 use crate::icons;
@@ -26,6 +26,8 @@ use crate::view::sprite::{FIELD, Number, drop_down, number, srgb};
 const WIDE: f32 = 204.0;
 const ROW: f32 = 28.0;
 const PAD: f32 = 10.0;
+/// How large what stands for an object in the list is.
+const MARK: f32 = 18.0;
 
 pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let map = editor.map();
@@ -40,7 +42,7 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
     let list = menu(app, look, list.children(none), layer);
     let about = editor.document.at_layer().map(|it| match &it.content {
         Content::Tiles { collision, .. } => of_tiles(app, editor, look, it, *collision, layer),
-        Content::Objects(_) => of_objects(editor, look, it),
+        Content::Objects(_) => of_objects(app, editor, look, it),
     });
     col()
         .key("layers")
@@ -430,11 +432,11 @@ pub fn called(it: &MapObject) -> &str {
     }
 }
 
-fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
+fn of_objects(app: &App, editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
     let (document, objects) = (&editor.document, layer.objects());
     let entry = |(at, it): (usize, &MapObject)| {
         let is_it = document.object() == Some(at);
-        let (dot, name) = (dot(it, look), called(it));
+        let (mark, name) = (entities::mark(app, it, MARK, look), called(it));
         row()
             .key(format!("object {at}"))
             .role("button")
@@ -449,7 +451,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
             .radius(CONTROL)
             .fill(if is_it { look.select } else { Color::TRANSPARENT })
             .hover(if is_it { look.select } else { look.hover })
-            .child(row().w(10.0).center().child(dot))
+            .child(mark)
             .child(line(name, SMALL, if is_it { look.ink } else { look.soft }).grow(1.0))
             .on_press(move |app: &mut App| {
                 app.change_map(|it| it.editor.document.choose_object(Some(at)));
@@ -474,7 +476,7 @@ fn of_objects(editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
 }
 
 /// Changes the object that is chosen.
-fn change(app: &mut App, name: &'static str, edit: impl FnOnce(&mut MapObject)) {
+pub fn change(app: &mut App, name: &'static str, edit: impl FnOnce(&mut MapObject)) {
     app.change_map(|it| it.editor.document.edit_object(name, edit));
 }
 
@@ -489,9 +491,7 @@ pub fn of_object(
     let name = field(app, look, "object-name", "Name", &it.name, |app, words| {
         app.change_map(|it| it.editor.document.rename_object(words));
     });
-    let kind = field(app, look, "object-kind", "Kind, such as door", &it.kind, |app, words| {
-        change(app, "Change Object Kind", |it| it.kind = words.to_owned());
-    });
+    let kind = entities::kind(app, editor, look, it, layer);
     let side = |key: &'static str,
                 name: &'static str,
                 value: i32,
@@ -549,10 +549,12 @@ pub fn of_object(
     let mut others: Vec<String> = others.map(|it| it.name.clone()).collect();
     others.sort_unstable();
     others.dedup();
-    let links = Some((&*others, layer));
-    let values = values(app, look, "object", &it.values, links, |app, edit| {
-        change(app, "Change Values", |it| edit(&mut it.values));
-    });
+    let values = match app.entities.named(&it.kind).filter(|it| it.values.is_some()) {
+        Some(entity) => entities::values(app, look, it, entity, &others, layer),
+        None => values(app, look, "object", &it.values, Some((&*others, layer)), |app, edit| {
+            change(app, "Change Values", |it| edit(&mut it.values));
+        }),
+    };
     let column = || col().gap(8.0).px(14.0).py(12.0);
     let is = column()
         .key("about-object")
@@ -670,7 +672,7 @@ pub fn values(
             .help("Delete Value")
             .size(20.0, 24.0)
             .center()
-            .child(icon(&icons::CLOSE, 11.0).color(look.muted))
+            .child(icon(&icons::CLOSE, 12.0).color(look.muted))
             .on_press(move |app: &mut App| {
                 // What is still typed into it goes with it, and not to the one that comes after.
                 app.art.typing = None;

@@ -196,6 +196,11 @@ values. The sheet itself is drawn in
 the editor for sprites, which keeps to its tiles and shows how one repeats.
 [maps.md](maps.md) has all of it.
 
+The classes of a game are what an object can be, if they say what they look like and what can be set (`static sprite` and
+`static values`). They are read from the code as it is written, by `studio_core::entities`, so a game registers nothing and has
+no file more. The editor draws them on the map, offers them below it and has a field for each value, and `check_game` and
+`lumen check` name the objects that don't fit.
+
 It takes from Godot that a property is painted over many tiles, collision shapes for each tile and
 platforms that hold only from above, tiles that come up by chance and that a map is drawn in the order
 of what stands on it; from Tiled its terrains and objects with values; from Picotron and

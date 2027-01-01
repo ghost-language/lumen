@@ -22,6 +22,18 @@ pub fn field(
     field_before(app, look, key, label, value, set, None)
 }
 
+/// The same for what has its name beside it: as long as it is empty, `hint` is what is in it.
+pub fn field_with_hint(
+    app: &App,
+    look: &Look,
+    key: &str,
+    [name, hint]: [&str; 2],
+    value: &str,
+    set: impl Fn(&mut App, &str) + Clone + 'static,
+) -> El {
+    any_field(app, look, key, [name, hint], value, set, None)
+}
+
 /// The same with another field after it: Tab goes on to that one, which is known by its key and
 /// has this in it.
 pub fn field_before(
@@ -33,14 +45,26 @@ pub fn field_before(
     set: impl Fn(&mut App, &str) + Clone + 'static,
     next: Option<(String, String)>,
 ) -> El {
+    any_field(app, look, key, [label, label], value, set, next)
+}
+
+fn any_field(
+    app: &App,
+    look: &Look,
+    key: &str,
+    [label, hint]: [&str; 2],
+    value: &str,
+    set: impl Fn(&mut App, &str) + Clone + 'static,
+    next: Option<(String, String)>,
+) -> El {
     if app.art.typing.as_deref() != Some(key) {
         let words = if value.is_empty() {
-            line(label, SMALL, look.muted)
+            line(hint, SMALL, look.muted)
         } else {
             line(value, SMALL, look.ink)
         };
-        // The name can be read there until something is typed.
-        let help = if value.is_empty() { "" } else { label };
+        // The name can be read there until something is typed, if it isn't beside it.
+        let help = if value.is_empty() || label != hint { "" } else { label };
         let (name, value) = (key.to_owned(), value.to_owned());
         let it = row()
             .key(key.to_owned())

@@ -114,6 +114,7 @@ lumen game.lumen      # run a packaged game
 lumen                 # run the main.gs beside the binary, or in the
                       # working directory
 lumen --watch mygame  # go on with files as you save them
+lumen check mygame    # look for mistakes without running it
 ```
 
 Asset paths (`new Image(path)`, `new Font(path, size)`, `new Source(path)`,
@@ -335,6 +336,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `15_particles` | fire, smoke, snow and sparks |
 | `16_particle_files` | leaves, a campfire and fireworks from the particle editor |
 | `17_pathfinding` | walking to where you click, around walls and others |
+| `18_entities` | classes that are placed on a map, with their sprites and values |
 | `50_conway` | Conway's Game of Life, simulated on the GPU by a shader |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |

@@ -252,3 +252,43 @@ fn nothing_is_written_elsewhere() {
     let (said, ..) = talk.call("create_game", r#"{"name": "three", "start": "player"}"#);
     assert!(said.starts_with("Created `three/main.gs`"), "{said}");
 }
+
+#[test]
+fn objects_are_held_to_the_classes_of_the_game() {
+    let map = |kind: &str, value: &str| {
+        format!(
+            r#"{{"version": 1, "width": 1, "height": 1, "tileWidth": 2, "tileHeight": 2, "layers": [
+            {{"name": "a", "type": "objects", "objects": [{{"name": "Anna", "kind": "{kind}", "x": 1, "y": 1,
+            "values": {{"{value}": 9}}}}]}}]}}"#
+        )
+    };
+    let program = "class Snail { static sprite = \"snail.png\"; static values = { health: 3 }; }\n\
+        console.log(Snail.values);\n";
+    let files = [
+        ("main.gs", program),
+        ("fine.map", &map("Snail", "health")),
+        ("bad.map", &map("Snial", "")),
+    ];
+    let mut talk = Talk::new("entities", &files);
+    let (said, is_error, _) = talk.call("check_game", "{}");
+    assert!(!is_error, "{said}");
+    for it in [
+        "2 problems in 3 files",
+        "`main.gs`: the sprite of `Snail` is `snail.png`, which doesn't exist",
+        "`bad.map`: `Anna` has the kind `Snial`, but there is no such entity. Did you mean `Snail`?",
+    ] {
+        assert!(said.contains(it), "{it} isn't in:\n{said}");
+    }
+
+    // The same from a terminal, where a script sees it from what the program ends with.
+    let check =
+        || Command::new(env!("CARGO_BIN_EXE_lumen")).arg("check").arg(&talk.folder).output();
+    let out = check().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), said.trim_end());
+    assert_eq!(out.status.code(), Some(1));
+    std::fs::remove_file(talk.folder.join("bad.map")).unwrap();
+    std::fs::write(talk.folder.join("main.gs"), program.replace("sprite =", "picture =")).unwrap();
+    let out = check().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "No problems in 2 files.\n");
+    assert_eq!(out.status.code(), Some(0));
+}
