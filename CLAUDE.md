@@ -19,6 +19,8 @@ Only beside the logo and in the menu bar of a Mac the app is *Lumen* for short.
   and go through the list at its end when you are done. `docs/design-audit.md` has what doesn't follow them yet.
   `docs/style-guide.md` has the exact colors, sizes and distances, `docs/component-guide.md` the parts to build with, and
   `docs/copy-guide.md` the words. Look there before you make a new one of anything.
+- `docs/papercuts.md` has the small things that cost time while games are made with Lumen. Add one when you meet it, also in the
+  middle of something else, and tick it off when you fix it.
 - `.claude/skills/lumen-ui` is how those guides are held to. **Use it for whatever is seen, read or pressed**, also in a small
   change and in a review. Its `check.sh` measures every scene (`crates/studio/src/tests/consistent.rs`), `look.sh` takes the same
   pictures each time, and `press.sh` uses the app without a window. What was wrong before is in `consistent/known.txt`, which only
