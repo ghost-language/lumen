@@ -13,8 +13,8 @@ cargo run -- examples/60_rpg
 A game is any folder with a `main.gs` in it. The first build takes a few minutes.
 
 Without a folder, Lumen Studio starts with the welcome screen. Open one of the games you worked on, choose another
-folder with *Open Game…*, or start one: *New Empty Game…* has only an empty game loop, and *New Game from Template…*
-begins with something that moves.
+folder with *Open Game…*, or start one: *New Empty Game…* has an empty scene, and *New Game from Template…* a cat that you
+move with the arrow keys. [Your first game](guides/first-game.md) goes on from there.
 
 To go on where you left off instead, turn on *Settings → General → Reopen last game*. The welcome screen is over the
 game then. Press Escape or click beside it to go on. *Show at startup* on it turns it off, and *Help → Welcome* shows it

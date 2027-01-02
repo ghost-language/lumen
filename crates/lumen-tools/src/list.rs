@@ -43,10 +43,10 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "create_game",
         title: "Create Game",
-        about: "Create a new game: a folder with a `main.gs`.",
+        about: "Create a new game: a folder with a `main.gs` and a first scene, in Lumen's folders.",
         takes: r#"{"type": "object", "properties": {
             "name": {"type": "string", "description": "The name of its folder"},
-            "start": {"type": "string", "enum": ["empty", "player"], "description": "`empty` has the functions that Lumen calls, `player` a square to move with the arrow keys. `empty` if left out"}
+            "start": {"type": "string", "enum": ["empty", "player"], "description": "`empty` has a scene with nothing in it, `player` a scene with a map and a cat to move with the arrow keys, which is an entity with a sprite. `empty` if left out"}
         }, "required": ["name"]}"#,
         only_reads: false,
     },
@@ -181,14 +181,19 @@ pub const TOOLS: &[Tool] = &[
 
 /// What an AI has to know before it uses any of them.
 pub const ADVICE: &str = "\
-Lumen is a 2D game engine. A game is a folder with a `main.gs`, written in Ghost, that defines \
-functions which Lumen calls: `load()`, `update(dt)`, `draw()`, `keypressed(key)` and others. \
+Lumen is a 2D game engine. A game is a folder with a `main.gs`, written in Ghost, and is made of \
+scenes and entities in folders with fixed names: `scenes`, `entities`, `scripts`, `sprites`, \
+`tilesets`, `sounds`, `music`, `particles`, `shaders`, `fonts`, `data` and `documents`. Folders \
+inside them are free. The name is the link: the class `IronGate` in `entities/iron-gate.gs` looks \
+like `sprites/iron-gate.sprite`, and an object of a map with the kind `IronGate` becomes one. Make \
+what is new that way, and a class for each thing instead of one long `main.gs`. Read \
+`lumen/guides/scenes.md` for it. A game that has other folders, or only functions in `main.gs` \
+such as `update(dt)` and `draw()`, works too: keep to what it does, and don't rearrange it unasked.
+
 Ghost looks like JavaScript but isn't: statements end with `;`, variables are made with `let` or \
 `const`, functions with `function`, and what Lumen has is imported, such as \
 `import \"lumen:canvas\";`. Read `ghost/tour.md` and `lumen/guides/first-game.md` with \
-`read_docs` before you write a program, and look up what you use with `search_docs`. \
-A new game with several places or many things in them is made of scenes and entities, in folders \
-with fixed names: read `lumen/guides/scenes.md`.
+`read_docs` before you write a program, and look up what you use with `search_docs`.
 
 Edit programs as files. After a change, use `check_game`, and then `play_game` to try it and look \
 at the pictures. Draw with `write_sprite`, and look at sprites, tilesets and maps with \

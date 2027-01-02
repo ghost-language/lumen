@@ -195,6 +195,72 @@ fn follow(text: &str) -> Vec<(String, Files)> {
     chapters
 }
 
+/// The lines of a program without its comments.
+fn bare<'a>(lines: impl IntoIterator<Item = &'a String>) -> Vec<&'a str> {
+    let is_code = |line: &&str| !line.trim_start().starts_with("//");
+    lines.into_iter().map(String::as_str).filter(is_code).collect()
+}
+
+/// Makes the first game from the template that Lumen Studio has for it.
+#[test]
+fn the_first_game_can_be_made() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let template = root.join("crates/studio-core/games/player");
+    let text = std::fs::read_to_string(root.join("docs/guides/first-game.md")).unwrap();
+    let read = |name: &str| std::fs::read_to_string(template.join(name)).unwrap();
+    let lines = |text: &str| -> Vec<String> { text.lines().map(str::to_owned).collect() };
+    let map = read("start.map");
+    let player = "\"y\": 164 }";
+    assert!(map.contains(player));
+    let coin = r#""y": 164 }, { "name": "Coin", "kind": "Coin", "x": 220, "y": 160 }"#;
+    let main = "import { game } from \"lumen:scene\";\n\ngame.first = \"start\";";
+    let mut files = Files::new();
+    files.insert("main.gs".to_owned(), lines(main));
+    files.insert("scenes/start.map".to_owned(), lines(&map.replace(player, coin)));
+    files.insert("scenes/start.gs".to_owned(), lines(&read("start.gs")));
+    files.insert("entities/player.gs".to_owned(), lines(&read("player.gs")));
+
+    let folder = std::env::temp_dir().join(format!("lumen-first-{}", std::process::id()));
+    let try_it = |files: &Files| {
+        for (name, lines) in files {
+            let there = folder.join(name);
+            std::fs::create_dir_all(there.parent().unwrap()).unwrap();
+            std::fs::write(there, lines.join("\n") + "\n").unwrap();
+        }
+        let mut checker = Checker::new();
+        checker.set_directory(&folder);
+        lumen::modules::describe(&mut checker);
+        files.keys().filter(|it| it.ends_with(".gs")).for_each(|it| {
+            checker.add_file(it).unwrap();
+        });
+        let faults = checker.finish();
+        let report = checker.render_all(&faults, ghost_lang::color::Profile::Plain);
+        assert!(faults.is_empty(), "{report}");
+        common::play(&folder.join("main.gs"), 1, 600);
+    };
+    let (mut next, mut count) = (None, 0);
+    let mut told = text.lines();
+    while let Some(line) = told.next() {
+        if line.starts_with("**`") {
+            next = spot(line);
+        } else if line == "```ghost" {
+            let code: Vec<String> =
+                told.by_ref().take_while(|line| *line != "```").map(str::to_owned).collect();
+            match next.take() {
+                Some((file, spot)) => {
+                    put(&mut files, file, &spot, code);
+                    count += 1;
+                    try_it(&files);
+                }
+                // What is only shown is what the template has.
+                None => assert_eq!(bare(&code), bare(&files["entities/player.gs"])),
+            }
+        }
+    }
+    _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(count, 3);
+}
+
 fn write(folder: &Path, files: &Files, resources: &Path) {
     copy(resources, &folder.join("resources"));
     for (name, lines) in files {

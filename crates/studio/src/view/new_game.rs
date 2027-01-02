@@ -1,16 +1,21 @@
 //! What asks for the name of a new game, and what it is to start with.
 
-use rune::{Color, El, Key, KeyEvent, Shape, Tx, col, el, icon, row, text};
+use std::sync::OnceLock;
+
+use rune::{Color, El, Key, KeyEvent, Pixels, Shape, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, TextInput};
 use studio_core::{Start, shown};
 
 use crate::app::App;
+use crate::files::decode;
 use crate::icons;
 use crate::parts::{line, told};
 use crate::theme::*;
 
 /// How large the picture of what a game starts with is.
 const PICTURE: [f32; 2] = [196.0, 110.0];
+/// How many dots the one that is played has across and down.
+const PLAYER: f32 = 32.0;
 
 pub fn new_game(app: &App, look: &Look, layer: &mut Vec<El>) {
     let input = TextInput::new(&app.typed)
@@ -80,7 +85,7 @@ pub fn new_game(app: &App, look: &Look, layer: &mut Vec<El>) {
         &icons::PLAYER,
         GREEN,
         "New Game",
-        "Creates a folder with a main.gs file to start from.",
+        "Creates a folder with a scene to start from.",
     );
     Dialog::new("new-game", "New Game")
         .open(true)
@@ -99,6 +104,16 @@ fn button(
     act: impl Fn(&mut App, &mut Tx) + 'static,
 ) -> El {
     Button::new(name).variant(variant).on_press(act).build(&look.kit).key(name)
+}
+
+/// The first frame of `games/player/player.sprite`, which is only read once.
+fn player() -> &'static Pixels {
+    static PICTURE: OnceLock<Pixels> = OnceLock::new();
+    PICTURE.get_or_init(|| {
+        let bytes = include_bytes!("../../../../resources/app/player.png");
+        let it = decode(bytes).expect("the app comes with it");
+        Pixels::from_rgba(it.width, it.height, it.pixels)
+    })
 }
 
 /// What is to be seen when the game is played the first time. A game is dark at first,
@@ -125,18 +140,16 @@ fn picture(start: Start) -> El {
     if start == Start::Empty {
         return game;
     }
-    let square = 22.0;
-    let middle = [(wide - square) / 2.0, (tall - square) / 2.0];
+    let size = 2.0 * PLAYER;
+    let middle = [(wide - size) / 2.0, (tall - size) / 2.0];
     let arrow = |image, left: f32, top: f32| {
         icon(image, 12.0)
             .color(Look::of(true).muted)
-            .absolute(middle[0] + 5.0 + left, middle[1] + 5.0 + top)
+            .absolute(middle[0] + size / 2.0 - 6.0 + left, middle[1] + size / 2.0 - 6.0 + top)
     };
-    game.child(
-        el().size(square, square).radius(2.0).fill(Color::WHITE).absolute(middle[0], middle[1]),
-    )
-    .child(arrow(&icons::UP, 0.0, -24.0))
-    .child(arrow(&icons::DOWN, 0.0, 24.0))
-    .child(arrow(&icons::LEFT, -24.0, 0.0))
-    .child(arrow(&icons::RIGHT, 24.0, 0.0))
+    game.child(el().size(size, size).pixels(player()).absolute(middle[0], middle[1]))
+        .child(arrow(&icons::UP, 0.0, -40.0))
+        .child(arrow(&icons::DOWN, 0.0, 40.0))
+        .child(arrow(&icons::LEFT, -40.0, 0.0))
+        .child(arrow(&icons::RIGHT, 40.0, 0.0))
 }

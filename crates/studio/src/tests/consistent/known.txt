@@ -203,7 +203,7 @@ same-part | Rectangle | this button is 28 × 28 with an icon of 16, and 30 × 30
 same-part | Stop | this button is 26 × 26 with an icon of 10, and 30 × 26 with an icon of 13. The same one has the same size everywhere
 
 # Finding 43: corners as bare numbers.
-corner | dialogs | a corner of 2 isn't in the style guide. The nearest is `4` | asked > sizes > N × N; asked > starts > Player
+corner | dialogs | a corner of 2 isn't in the style guide. The nearest is `4` | asked > sizes > N × N
 corner | map | a corner of 5 isn't in the style guide. The nearest is `4` | canvas-room > asking > spot N N; layer-list > map-layer N > eye
 corner | palette | a corner of 5 isn't in the style guide. The nearest is `4` | found-rows > theme Alucard > it; found-rows > theme Ayu Light > it; found-rows > theme Catppuccin Latte > it; found-rows > theme GitHub Light > it; found-rows > theme Gruvbox Light > it; found-rows > theme Lumen Light > it; found-rows > theme Night Owl Light > it; found-rows > theme One Light > it; found-rows > theme Quiet Light > it; found-rows > theme Rosé Pine Dawn > it
 corner | panel Chat | a corner of 2 isn't in the style guide. The nearest is `4` | writing > composer > send

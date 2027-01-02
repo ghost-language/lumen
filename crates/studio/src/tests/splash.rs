@@ -71,8 +71,14 @@ fn is_the_page_without_a_game_and_one_is_made_from_it() {
     // There is a name already, so Enter is enough.
     type_key(&mut window, Key::Enter);
     assert_eq!(window.state.project.as_ref().unwrap().name, "My Game");
+    assert_eq!(window.state.tabs.shown().unwrap().path(), "scenes/start.gs");
     window.update(|app, tx| Command::New.run(app, tx));
     assert_eq!(window.state.typed.text, "My Game 2");
+    // The other one begins with a map, and shows who is on it.
+    window.update(|app, _| app.start = Start::Player);
+    type_key(&mut window, Key::Enter);
+    assert_eq!(window.state.tabs.shown().unwrap().path(), "scenes/start.map");
+    assert!(window.state.sees_resources());
 }
 
 #[test]

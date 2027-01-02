@@ -135,7 +135,7 @@ fn an_example_is_copied() {
     let game = Game::new("docs-copy");
     let mut window = window(Some(&game));
     window.update(|app, tx| {
-        app.go_to_doc("docs:lumen/guides/first-game.md", 0..0, tx);
+        app.go_to_doc("docs:lumen/guides/game-loop.md", 0..0, tx);
     });
     settle(&mut window);
     press(&mut window, "copy-example");

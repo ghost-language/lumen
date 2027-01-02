@@ -271,7 +271,10 @@ fn nothing_is_written_elsewhere() {
     assert_eq!(said, "there are several games; say which `game`: `one`, `two`");
     assert!(!talk.call("check_game", r#"{"game": "two"}"#).1);
     let (said, ..) = talk.call("create_game", r#"{"name": "three", "start": "player"}"#);
-    assert!(said.starts_with("Created `three/main.gs`"), "{said}");
+    assert!(said.starts_with("Created `three` with 5 files"), "{said}");
+    assert!(said.contains("- `three/scenes/start.map`"), "{said}");
+    let (said, is_error, _) = talk.call("check_game", r#"{"game": "three"}"#);
+    assert!(!is_error && said == "No problems in 5 files.", "{said}");
 }
 
 #[test]

@@ -1074,6 +1074,7 @@ impl App {
             Ok(folder) => {
                 self.show_over(None, tx);
                 self.open_project(&folder);
+                self.show(self.start.first());
             }
             Err(why) => self.no_game = Some(why),
         }

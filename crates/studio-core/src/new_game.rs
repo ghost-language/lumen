@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 /// What a new game starts with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
-    /// The functions that Lumen calls, with nothing in them.
+    /// A scene with nothing in it.
     Empty,
-    /// Somebody to walk around with the arrow keys.
+    /// A scene with somebody to walk around with the arrow keys.
     Player,
 }
 
@@ -27,17 +27,38 @@ impl Start {
     /// What is in it.
     pub fn about(self) -> &'static str {
         match self {
-            Start::Empty => "An empty game loop",
-            Start::Player => "A square you move with the arrow keys",
+            Start::Empty => "An empty scene",
+            Start::Player => "A cat you move with the arrow keys",
         }
     }
 
-    fn program(self) -> &'static str {
+    /// The file that somebody wants to see first: where the scene is made.
+    pub fn first(self) -> &'static str {
+        self.files()[0].0
+    }
+
+    /// What is made beside `main.gs`.
+    fn files(self) -> &'static [(&'static str, &'static [u8])] {
         match self {
-            Start::Empty => include_str!("../games/empty.gs"),
-            Start::Player => include_str!("../games/player.gs"),
+            Start::Empty => &[("scenes/start.gs", include_bytes!("../games/empty/start.gs"))],
+            Start::Player => &[
+                ("scenes/start.map", include_bytes!("../games/player/start.map")),
+                ("scenes/start.gs", include_bytes!("../games/player/start.gs")),
+                ("entities/player.gs", include_bytes!("../games/player/player.gs")),
+                ("sprites/player.sprite", include_bytes!("../games/player/player.sprite")),
+            ],
         }
     }
+}
+
+/// The program that a game begins with.
+fn main_of(name: &str) -> String {
+    // No name of a folder has a quote in it, and a backslash neither.
+    format!(
+        "import {{ game }} from \"lumen:scene\";\n\n\
+        game.title = \"{name}\";\n\
+        game.first = \"start\";\n"
+    )
 }
 
 /// Why a game can't have this name, if it can't. It is the name of a folder on any system.
@@ -69,7 +90,12 @@ pub fn new_game(folder: &Path, name: &str, start: Start) -> Result<PathBuf, Stri
         fs::create_dir_all(folder)?;
         // This fails if somebody else has made it since, so nothing is written over.
         fs::create_dir(&game)?;
-        fs::write(game.join("main.gs"), start.program())
+        for (path, bytes) in start.files() {
+            let path = game.join(path);
+            fs::create_dir_all(path.parent().unwrap_or(&game))?;
+            fs::write(path, bytes)?;
+        }
+        fs::write(game.join("main.gs"), main_of(name.trim()))
     };
     make().map_err(|why: std::io::Error| format!("can't create `{}`: {why}", game.display()))?;
     Ok(game)
@@ -85,12 +111,16 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("lumen-new-{}", std::process::id()));
         for start in Start::ALL {
             let game = new_game(&folder, &format!(" {} game ", start.name()), start).unwrap();
-            assert_eq!(Project::open(&game).unwrap().files[0].path, "main.gs");
+            let project = Project::open(&game).unwrap();
+            assert!(project.is_laid_out(), "{start:?}");
+            let has = |path: &str| project.files.iter().any(|it| it.path == path);
+            assert!(has("main.gs") && has(start.first()), "{start:?}");
         }
         let why = new_game(&folder, "Empty game", Start::Player).unwrap_err();
         assert_eq!(why, "`Empty game` already exists in that folder");
-        let is_empty = fs::read_to_string(folder.join("Empty game/main.gs")).unwrap();
-        assert_eq!(is_empty, Start::Empty.program());
+        let main = fs::read_to_string(folder.join("Empty game/main.gs")).unwrap();
+        assert!(main.contains("game.title = \"Empty game\";"), "{main}");
+        assert!(!folder.join("Empty game/entities").exists());
         fs::remove_dir_all(folder).unwrap();
     }
 

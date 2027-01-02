@@ -151,8 +151,16 @@ impl Tools {
         };
         let game = studio_core::new_game(&self.root, name, start)?;
         let name = self.named(&game);
-        let program = std::fs::read_to_string(game.join("main.gs")).unwrap_or_default();
-        Ok(format!("Created `{name}/main.gs`:\n\n```ghost\n{program}```"))
+        let project = studio_core::Project::open(&game)?;
+        let mut said = format!("Created `{name}` with {} files:\n", project.files.len());
+        for file in &project.files {
+            said += &format!("\n- `{name}/{}`", file.path);
+            if file.path.ends_with(".gs") {
+                let program = std::fs::read_to_string(game.join(&file.path)).unwrap_or_default();
+                said += &format!("\n\n```ghost\n{program}```\n");
+            }
+        }
+        Ok(said)
     }
 
     fn play(&mut self, given: &Value) -> Answer {

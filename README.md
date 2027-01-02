@@ -3,33 +3,33 @@
 A lightweight 2D game engine for [Ghost](https://github.com/ghost-language/ghost), and Lumen
 Studio, an app to make games with it.
 
-Lumen gives Ghost a game loop, a renderer, input, audio, and file access, so a
-whole game can be written in Ghost and nothing else. It takes its shape from
-[LÖVE](https://love2d.org): the same game loop, the same transform stack, the
-same drawing model.
+A game is made of scenes, entities and scripts, and each kind of thing has its folder. The
+name is the link: put an object of the kind `Player` on the map of a scene, and it becomes
+this class and looks like `sprites/player.sprite`.
 
 ```ghost
+// entities/player.gs
 import "lumen:keyboard";
-import { Image } from "lumen:image";
+import { Entity } from "lumen:scene";
 
-let player = new Image('resources/player.png');
-let x = 100;
+export class Player extends Entity {
+    speed = 120;
 
-function update(dt) {
-  if (keyboard.isDown('right', 'd')) {
-    x += 120 * dt;
-  }
-}
-
-function draw() {
-  player.draw(x, 100);
+    update(dt) {
+        if (keyboard.isDown("right", "d")) { this.move(this.speed * dt, 0); }
+    }
 }
 ```
 
+Underneath are a game loop, a renderer, input, audio and file access in the manner of
+[LÖVE](https://love2d.org). A small game can also be one `main.gs` with `update(dt)` and `draw()`.
+See [Your first game](docs/guides/first-game.md) and [Scenes and entities](docs/guides/scenes.md).
+
 ## Lumen Studio
 
-An editor for code, sprites, maps, sound effects and music, with built-in documentation. Press Play to
-run the game, and save a file to update it while it runs.
+An editor for code, sprites, maps, sound effects, music, data and documents, with built-in documentation. It lists what the game is
+made of, keeps the packs of art that you download, and finds what uses what. Press Play to run the game, and save a file to update it while
+it runs.
 
 ```bash
 cargo run -- examples/60_rpg

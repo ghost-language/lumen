@@ -317,7 +317,8 @@ fn a_new_game_is_made_and_opened() {
     assert!(window.state.over.is_none());
     assert_eq!(window.state.project.as_ref().unwrap().name, "a");
     let program = fs::read_to_string(game.0.join("games/a/main.gs")).unwrap();
-    assert!(program.contains("function load()"));
+    assert!(program.contains("game.title = \"a\";"), "{program}");
+    assert!(game.0.join("games/a/scenes/start.gs").is_file());
 
     // A name that is taken is said while it is typed.
     window.update(|app, tx| Command::New.run(app, tx));
