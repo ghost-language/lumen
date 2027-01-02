@@ -50,6 +50,9 @@ In January 2027, for 2.0:
    | 6 | Tables for what is in `data` ([data.md](data.md)), and an editor for `documents` ([documents.md](documents.md)) | **Built** |
    | 7 | A new game begins with a scene and a player | **Built** |
 
+   All of it is on the branch `2.0`, which goes into `main` with the release of 2.0.0. What is put right in `main` until then
+   is merged into it.
+
    Left for after 2.0.0-beta.1:
 
    - how a script says whether it stops while the game is paused, a scene over another, and saving
