@@ -1,6 +1,6 @@
 # Fonts
 
-Open a TrueType or OpenType font (`.ttf` or `.otf`) in the *Files* panel to see how it looks in your game. Text
+Open a TrueType or OpenType font (`.ttf` or `.otf`) in the *Resources* panel to see how it looks in your game. Text
 is drawn by Lumen itself, so what you see is what the game shows.
 
 - **Preview text**: type in the field at the top to try your own words, at the current size and at the sizes

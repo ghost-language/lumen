@@ -14,6 +14,7 @@ use crate::icons;
 use crate::live::Live;
 use crate::map_act::{self, MapAct};
 use crate::new_tab;
+use crate::page_act::{self, PageAct};
 use crate::particle_act::{self, ParticleAct};
 use crate::song_act::{self, SongAct};
 use crate::tabs::Shown;
@@ -106,6 +107,12 @@ pub enum Command {
     NewParticles,
     /// Makes a font of pixels.
     NewFont,
+    /// Takes a pack of pictures and sounds into the library.
+    AddPack,
+    /// Makes resources of what is chosen in a pack.
+    AddToGame,
+    /// Puts the files of a game into the folders of Lumen.
+    Organize,
     /// Makes one of ours of the map of Tiled that is seen.
     FromTiled,
     /// Says of the tiles in the picture that is seen which are in the way, and more.
@@ -143,6 +150,7 @@ pub enum Command {
     Particles(ParticleAct),
     /// Something that is done to the font of pixels that is seen.
     Font(FontAct),
+    Page(PageAct),
 }
 
 use Command::*;
@@ -165,7 +173,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 65] = [
+    const OWN: [Command; 68] = [
         Play,
         Stop,
         Save,
@@ -182,6 +190,9 @@ impl Command {
         NewSong,
         NewParticles,
         NewFont,
+        AddPack,
+        AddToGame,
+        Organize,
         FromTiled,
         MarkTiles,
         DrawTiles,
@@ -240,6 +251,7 @@ impl Command {
         let of_songs = song_act::ALL.iter().map(|it| Song(it.0));
         let of_particles = particle_act::ALL.iter().map(|it| Particles(it.0));
         let of_fonts = font_act::ALL.iter().map(|it| Font(it.0));
+        let of_pages = page_act::ALL.iter().map(|it| Page(it.0));
         let of_sprites = act::ALL.iter().map(|it| Sprite(it.0));
         let panels = Panel::ALL.into_iter().map(Command::Panel);
         let taken_out = Panel::ALL.into_iter().map(TakeOut);
@@ -261,6 +273,7 @@ impl Command {
             .chain(of_songs)
             .chain(of_particles)
             .chain(of_fonts)
+            .chain(of_pages)
     }
 
     /// What *Undo* and *Redo* are called where there is room to say what they do: *Undo Move
@@ -307,6 +320,9 @@ impl Command {
             NewSong => "New Song…",
             NewParticles => "New Particles…",
             NewFont => "New Font…",
+            AddPack => "Add Pack…",
+            AddToGame => "Add to Game…",
+            Organize => "Organize Game…",
             FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | Docs
             | SearchDocs | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
@@ -322,12 +338,13 @@ impl Command {
             Song(act) => act.name(app),
             Particles(act) => act.name(app),
             Font(act) => act.title(),
+            Page(act) => act.name(app),
             ClearGames => self.title(),
             New => "New Game…",
             Open => "Open Game…",
             OpenPackage => "Open Package…",
             Find => "Go to File",
-            Source => either(app.is_source(), "Show Preview", "Show Source"),
+            Source => either(app.is_source(), app.called_page(), "Show Source"),
             Left => either(app.is_open(Dock::Left), "Hide Left Sidebar", "Show Left Sidebar"),
             Right => either(app.is_open(Dock::Right), "Hide Right Sidebar", "Show Right Sidebar"),
             Bottom => either(app.is_open(Dock::Bottom), "Hide Bottom Panel", "Show Bottom Panel"),
@@ -429,6 +446,9 @@ impl Command {
             NewSong => "New Song",
             NewParticles => "New Particles",
             NewFont => "New Font",
+            AddPack => "Add Pack",
+            AddToGame => "Add to Game",
+            Organize => "Organize Game",
             FromTiled => "Convert to Lumen Map",
             MarkTiles => "New Tileset from Image",
             DrawTiles => "Draw Tiles",
@@ -440,6 +460,7 @@ impl Command {
             Text(act) => act.title(),
             Song(act) => act.title(),
             Particles(act) => act.title(),
+            Page(act) => act.title(),
             Font(act) => act.title(),
             Find => "Go to File",
             ReadAgain => "Refresh Files",
@@ -449,7 +470,7 @@ impl Command {
             Docs => "Documentation",
             SearchDocs => "Search Documentation",
             Welcome => "Welcome",
-            GoToFiles => "Focus on Files",
+            GoToFiles => "Focus on Resources",
             NewChat => "New Chat",
             AddToChat => "Add to Chat",
             ChatChanges => "Review Changes from Chat",
@@ -488,6 +509,8 @@ impl Command {
             NewSong => &icons::MUSIC,
             NewParticles => &icons::PARTICLES,
             NewFont => &icons::FONT,
+            AddPack | AddToGame => &icons::PACKAGE,
+            Organize => &icons::LIST_TREE,
             MarkTiles | SetUpTiles => &icons::EDIT_TILES,
             DrawTiles => &icons::PENCIL,
             ReplaceTiles => &icons::PICTURE,
@@ -498,6 +521,7 @@ impl Command {
             Song(act) => act.icon(),
             Particles(act) => act.icon(),
             Font(act) => act.icon(),
+            Page(act) => act.icon(),
             New => &icons::NEW,
             Open => &icons::FOLDER_OPEN,
             OpenPackage => &icons::PACKAGE,
@@ -574,10 +598,10 @@ impl Command {
             ZoomToFit | UsualSize => &["mod+0"],
             ActualSize => &["mod+alt+0"],
             // Its keys are in the list of what can be done to one.
-            Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
-            New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
-            | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | NewTiles
-            | JoinPages => &[],
+            Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) | Page(_) => &[],
+            New | NewFolder | NewSound | NewSong | NewParticles | NewFont | AddPack | AddToGame
+            | Organize | FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles
+            | EditOutside | NewTiles | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
@@ -605,6 +629,7 @@ impl Command {
             Song(act) => return act.keys(),
             Particles(act) => return act.keys(),
             Font(act) => return act.keys(),
+            Page(act) => return act.keys(),
             _ => {}
         }
         Some(written(&Chord::parse(self.chords().first()?).ok()?))
@@ -638,6 +663,7 @@ impl Command {
                 | Song(_)
                 | Particles(_)
                 | Font(_)
+                | Page(_)
         );
         !is_done_at_once || self.name(app).ends_with('…') && self != Build
     }
@@ -655,6 +681,9 @@ impl Command {
             return None;
         }
         let one = if first.can(app) { Some(first) } else { those.find(|it| it.can(app)) };
+        if page_act::is_for_words(app, event, tx) {
+            return None;
+        }
         // Those keys do something else where there is nothing to draw larger.
         let is_shared = matches!(first, ZoomIn | ZoomOut | ZoomToFit | ActualSize);
         one.or((!is_shared).then_some(first))
@@ -666,10 +695,11 @@ impl Command {
             Build => app.project.is_some(),
             ClearGames => app.other_games().next().is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
-            | NewParticles | NewFont => app.project.is_some(),
-            NewFile | NewFolder | NewTab | CloseFolders | Search | GoToFiles => {
-                app.project.is_some()
-            }
+            | NewParticles | NewFont | AddPack => app.project.is_some(),
+            Organize => app.project.as_ref().is_some_and(|it| it.has_to_organize()),
+            AddToGame => app.pack().is_some_and(|it| !it.1.usable().is_empty()),
+            NewFile | NewFolder | NewTab | Search | GoToFiles => app.project.is_some(),
+            CloseFolders => !app.folders.is_empty(),
             SaveAll => app.tabs.every().any(Shown::is_changed),
             SplitRight | SplitDown => app.opened().is_some(),
             NextPage | LastPage | JoinPages => app.tabs.is_split(),
@@ -691,6 +721,7 @@ impl Command {
             Song(act) => act.can(app),
             Particles(act) => act.can(app),
             Font(act) => act.can(app),
+            Page(act) => act.can(app),
             CloseFile => app.opened().is_some(),
             OpenClosed => app.tabs.has_closed(),
             NextFile | LastFile => app.tabs.all().len() > 1,
@@ -754,6 +785,9 @@ impl Command {
             NewSong => app.show_over(Some(Over::NewSong), tx),
             NewParticles => app.show_over(Some(Over::NewParticles), tx),
             NewFont => app.show_over(Some(Over::NewFont), tx),
+            AddPack => app.ask_for_pack(tx),
+            AddToGame => app.begin_taking(tx),
+            Organize => app.begin_organizing(tx),
             FromTiled => app.take_from_tiled(),
             MarkTiles => app.mark_picture(),
             DrawTiles => app.draw_tiles(),
@@ -768,6 +802,7 @@ impl Command {
             Song(act) => act.run(app, tx),
             Particles(act) => act.run(app, tx),
             Font(act) => act.run(app, tx),
+            Page(act) => act.run(app, tx),
             New => app.show_over(Some(Over::NewGame), tx),
             Open => app.ask_for_project(tx),
             OpenPackage => app.ask_for_package(tx),

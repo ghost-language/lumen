@@ -2,6 +2,7 @@
 //! the tools to its right, and the tiles under it.
 
 mod canvas;
+pub mod entities;
 pub mod layers;
 mod options;
 mod sheet;
@@ -275,7 +276,7 @@ fn swatch(editor: &MapEditor, stamp: &Stamp, look: &Look, side: f32) -> Option<E
     let [wide, tall] = [(part.area.w * w) as f32 * zoom, (part.area.h * h) as f32 * zoom];
     let filter = if zoom >= 1.0 { rune::ImageFilter::Nearest } else { rune::ImageFilter::Linear };
     let it = el().size(wide, tall).pixels(&part.pixels).image_filter(filter).a11y_hidden();
-    Some(row().size(side, side).center().radius(3.0).fill(look.block).clip_rounded(3.0).child(it))
+    Some(row().size(side, side).center().radius(4.0).fill(look.block).clip_rounded(4.0).child(it))
 }
 
 /// The colour of something by what it is called, which is the same every time.

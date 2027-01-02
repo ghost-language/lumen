@@ -222,12 +222,14 @@ fn held(image: FileIcon, name: &str, look: &Look) -> El {
     look.raise(it.child(line(name, BODY, look.ink)), CONTROL)
 }
 
-/// Whether Markdown is shown as a page or as it was written.
+/// Whether Markdown or data is shown as a page or as it was written.
 fn page_or_source(app: &App, look: &Look) -> El {
-    SegmentedControl::new(&["Preview", "Source"], Some(usize::from(app.is_source())))
+    let is_table = app.has_table();
+    let (name, image) = if is_table { ("Table", &icons::TABLE) } else { ("Preview", &icons::EYE) };
+    SegmentedControl::new(&[name, "Source"], Some(usize::from(app.is_source())))
         .key("page-or-source")
         .label("View mode")
-        .icons(&[Some(&icons::EYE), Some(&icons::SOURCE)])
+        .icons(&[Some(image), Some(&icons::SOURCE)])
         .icon_size(14.0)
         .icon_only(true)
         .fit()

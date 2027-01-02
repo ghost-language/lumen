@@ -104,6 +104,16 @@ what it has to look like.
   has the system know what the main window shows and where it was.
 - `view/settings.rs` has a page for each thing, in a window that `App::open_settings` opens. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
+- `studio_core::resources` is what the panel *Resources* shows: the groups, which are the folders that Lumen knows, a row for each
+  resource, which can be several files, and what each uses. `resources.rs` in the app finds that in the thread of `checking.rs`
+  and has what is done to a resource: made, and its class named. A game that isn't laid out is seen as files.
+- `studio_core::library` has the packs in `library/`: how a ZIP or a folder gets there, what is in one, how large a frame
+  is, and how a file becomes a resource, with its line in `documents/credits.md`. `library.rs` in the app reads them in threads and has
+  what is chosen, and `view/library.rs` draws a pack's page and the dialog. A pack is a folder that is open like a file (`is_pack`). Nothing
+  in it is a part of the game: no list of files, build or watch may go into one (`lumen::folders::left_out`).
+- `studio_core::organize` plans how a game with folders of its own goes into Lumen's, and `organizing.rs` asks and does it, as `Moves`
+  that are made and undone at once. What names a file that moves is `studio_core::moves`'s to find, for one file as for all of them,
+  also in paths that are put together (`Built`).
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its
@@ -119,6 +129,10 @@ what it has to look like.
 - `updating.rs` looks for a new version of the app, downloads it in a thread, and has it put in place when the app ends or is
   restarted. `studio_core::update` knows which version is newer and exchanges the apps, and has no connection. It only looks by itself in
   an installed app: no test may ask GitHub. `package_test.sh` tries it with the real app and `--update`.
+- `entities.rs` has the entities of the game: the classes in `entities` that extend `Entity`, which an object of a map can be.
+  `studio_core::entities` reads them and their public fields from the programs, also from broken ones, and holds maps to them for
+  `check_game`. Where a game has what, and how it is found by its name, is `lumen::folders`'s to say, for the app as well. They are
+  found in the thread of `checking.rs`, with the first frame of each sprite. `view/map/entities.rs` has what a map shows of them.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a
@@ -131,6 +145,14 @@ what it has to look like.
   in time, as notes do. Both are a `View`, and know nothing of Rune. `view/viewport.rs` gives every `View` the wheel, the
   trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
   is a `Sight` there, and hears nothing of a wheel by itself.
+- `page_act.rs` is all that is done to a text that is seen as a page, which is a table of data or a document. The text stays the only truth: `studio_core::table` reads
+  it as rows and columns and answers changes to the text, so undo, saving and the source know nothing of tables. `App::text` is the text that is
+  seen as code, and `App::page` the one that is seen as a page. `view/table.rs` draws it with Rune's `EditableGrid`.
+- `writing.rs` is a page of Markdown that is written on, which each `.md` is when it isn't seen as its source. `studio_core::blocks` reads the text
+  as blocks and answers each change as a whole new text, of which only the difference is written, so the text stays the only truth here too. Each block
+  is a field of its own (`Row`), known by a number that it keeps, and `Writing::take` has the fields follow. `view/writing.rs` draws it with the
+  sizes of `view/document.rs`, which still draws the pages of the documentation, and tables, pictures and HTML on this one. ⌘B, ⌘I and ⌘K are about
+  words while somebody writes (`page_act::is_for_words`), and the app's everywhere else.
 - `view/keys.rs` is what makes something work without a pointer: `turns`, `presses` and `roams`. Whatever can be pressed is
   `.focusable(true)`, and `tests/keyboard.rs` finds what isn't. Tab is never a shortcut. `tests/heard.rs` finds what is
   too small to press, and what is chosen without VoiceOver hearing it.

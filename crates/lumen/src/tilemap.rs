@@ -10,6 +10,7 @@ use crate::canvas::{Picture, Place};
 use crate::collide::{self, Mover, Shape};
 use crate::color::{self, Color};
 use crate::engine::Engine;
+use crate::folders;
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
 use crate::quick::{QuickMap, QuickSet};
@@ -98,6 +99,8 @@ struct Object {
     points: Vec<[f64; 2]>,
     /// What a game gets.
     value: Value,
+    /// Which of its values are links to other objects.
+    links: Vec<String>,
 }
 
 /// What is in a file.
@@ -451,7 +454,10 @@ impl Object {
         ];
         let value =
             Value::Map(pairs.map(|(name, it)| (name.to_owned().into(), it)).into_iter().collect());
-        Object { name, kind, at, points, value }
+        let links = from.get("values").and_then(Json::as_object).unwrap_or_default().iter();
+        let links = links.filter(|(_, it)| json::text(it, "object").is_some());
+        let links = links.map(|(name, _)| name.clone()).collect();
+        Object { name, kind, at, points, value, links }
     }
 
     /// Whether a box is over it.
@@ -485,7 +491,7 @@ pub fn reread(engine: &Engine, path: &Path) -> Result<bool, String> {
 
 impl Tilemap {
     fn load(engine: &Engine, call: &Call) -> Answer<Tilemap> {
-        let path = assets::path(engine, call, 0)?;
+        let path = assets::found(engine, call, 0, &folders::MAPS)?;
         let known = engine.maps.borrow().get(&path).cloned();
         let loaded = match known {
             Some(loaded) => loaded,
@@ -509,6 +515,18 @@ impl Tilemap {
 
     fn map(&self) -> Rc<Map> {
         self.loaded.0.borrow().clone()
+    }
+
+    /// Every object, and beside it the names of those of its values that are links to others,
+    /// which are the names of these.
+    pub fn objects(&self) -> Value {
+        let map = self.map();
+        let all = map.layers.iter().flat_map(|it| &it.objects).map(|it| {
+            let Value::Map(mut pairs) = it.value.clone() else { unreachable!("it was made so") };
+            pairs.push(("links".to_owned().into(), bind::list(it.links.iter().cloned())));
+            Value::Map(pairs)
+        });
+        bind::list(all)
     }
 
     /// The layer that an argument names, or its number.

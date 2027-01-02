@@ -317,7 +317,7 @@ fn choice(name: impl Into<String>, act: impl Fn(&mut App, &mut Tx) + 'static) ->
 }
 
 /// A menu that opens from a button.
-fn popup_menu(app: &App, key: &'static str, popup: Popup, trigger: El) -> Menu {
+pub fn popup_menu(app: &App, key: &'static str, popup: Popup, trigger: El) -> Menu {
     Menu::new(key)
         .trigger(trigger)
         .open(app.art.popup == Some(popup))
@@ -348,7 +348,7 @@ pub fn drop_down(look: &Look, words: &str, label: &str) -> El {
         .border(1.0, look.line)
         .hover(look.hover)
         .child(line(words, SMALL, look.soft).grow(1.0))
-        .child(icon(&icons::CHEVRON_DOWN, 11.0).color(look.muted).a11y_hidden())
+        .child(icon(&icons::CHEVRON_DOWN, 12.0).color(look.muted).a11y_hidden())
 }
 
 /// A number that can be typed or pulled.

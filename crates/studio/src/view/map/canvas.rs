@@ -4,12 +4,13 @@ use rune::{
     Color, Cursor, Cx, Drag, El, ImageFilter, LineCap, Phase, PointerButton, PointerEvent, Shape,
     Tx, el, row, text,
 };
-use studio_core::map::{Map, MapLayer, MapObject, MapTool, MapValue};
+use studio_core::map::{MapLayer, MapObject, MapTool, MapValue};
 use studio_core::sprite::Area;
 
-use super::{color_of, grip, is_for_objects};
+use super::{color_of, entities, grip, is_for_objects};
 use crate::app::App;
 use crate::camera::Camera;
+use crate::entities::Face;
 use crate::maps::{AtMap, MapEditor, Part, press_at};
 use crate::pages::on_page;
 use crate::theme::*;
@@ -80,15 +81,20 @@ pub fn canvas(app: &App, editor: &MapEditor, camera: &Camera, look: &Look, cx: &
     if tools.has_grid && tile[0].min(tile[1]) >= GRID_FROM {
         stage = stage.child(over(grid(seen, map.area(), tile[0] >= 64.0)));
     }
+    stage = stage.children(standing(app, editor, pixels));
+    if let Some((face, at)) = entities::ghost(app, editor) {
+        let area = studio_core::map::standing(face.size, at);
+        stage = stage.child(sprite(face, area, pixels).key("ghost").group_opacity(0.6, 0.6));
+    }
     let mut marks = Shape::new();
     for (at, layer) in map.layers.iter().enumerate().filter(|it| it.1.is_visible) {
         let is_here = at == editor.document.layer();
-        marks = objects(marks, layer, is_here, pixels, look);
+        marks = objects(marks, editor, layer, is_here, pixels, look);
         if zoom >= NAMES_FROM {
-            stage = stage.children(names(layer, is_here, pixels, look));
+            stage = stage.children(names(editor, layer, is_here, pixels, look));
         }
     }
-    marks = links(marks, map, pixels, look);
+    marks = links(marks, editor, pixels, look);
     if let Some(part) = brush(app, editor) {
         stage = stage.child(picture(&part).key("brush").group_opacity(0.8, 0.8));
     }
@@ -232,8 +238,44 @@ fn is_in_sight([x, y, w, h]: [f32; 4], seen: Seen) -> bool {
     x + w > -200.0 && y + h > -40.0 && x < seen.room[0] + 40.0 && y < seen.room[1] + 40.0
 }
 
+/// What something looks like, where it stands.
+fn sprite(face: &Face, area: Area, seen: Seen) -> El {
+    let [x, y] = seen.pixel([area.x, area.y]);
+    let [wide, tall] = [area.w as f32 * seen.zoom[0], area.h as f32 * seen.zoom[1]];
+    let filter = if seen.zoom[0] >= 1.0 { ImageFilter::Nearest } else { ImageFilter::Linear };
+    el().absolute(x, y).size(wide, tall).pixels(&face.pixels).image_filter(filter).a11y_hidden()
+}
+
+/// The entities of the map that have a sprite, from the back to the front.
+fn standing(app: &App, editor: &MapEditor, seen: Seen) -> Vec<El> {
+    let mut all = Vec::new();
+    for (layer, of) in editor.map().layers.iter().enumerate().filter(|it| it.1.is_visible) {
+        let is_here = layer == editor.document.layer();
+        for (at, it) in of.objects().iter().enumerate() {
+            let Some(area) = editor.document.looks(it) else { continue };
+            let Some(face) = app.entities.face(&it.kind) else { continue };
+            let [x, y] = seen.pixel([area.x, area.y]);
+            let [wide, tall] = [area.w as f32 * seen.zoom[0], area.h as f32 * seen.zoom[1]];
+            if is_in_sight([x, y, wide, tall], seen) {
+                let it = sprite(face, area, seen).key(format!("entity {layer} {at}"));
+                let strength = if is_here { 1.0 } else { 0.6 };
+                all.push((area.bottom(), it.group_opacity(strength, strength)));
+            }
+        }
+    }
+    all.sort_by_key(|it| it.0);
+    all.into_iter().map(|it| it.1).collect()
+}
+
 /// Points and boxes. Those of other layers are quieter.
-fn objects(mut shape: Shape, layer: &MapLayer, is_here: bool, seen: Seen, look: &Look) -> Shape {
+fn objects(
+    mut shape: Shape,
+    editor: &MapEditor,
+    layer: &MapLayer,
+    is_here: bool,
+    seen: Seen,
+    look: &Look,
+) -> Shape {
     let strength = if is_here { 1.0 } else { 0.5 };
     for it in layer.objects() {
         let area = place(it, seen);
@@ -243,6 +285,10 @@ fn objects(mut shape: Shape, layer: &MapLayer, is_here: bool, seen: Seen, look: 
         let color = color_of(if it.kind.is_empty() { &it.name } else { &it.kind }, look);
         let [x, y, ..] = area;
         if it.is_point() {
+            if editor.document.looks(it).is_some() {
+                // What stands there says enough.
+                continue;
+            }
             let dot = |size: f32| [x - size, y - size, 2.0 * size, 2.0 * size];
             shape = shape
                 .rounded_rect(dot(POINT + 2.0), POINT + 2.0, Color::BLACK.alpha(0.5 * strength))
@@ -263,27 +309,45 @@ fn objects(mut shape: Shape, layer: &MapLayer, is_here: bool, seen: Seen, look: 
 }
 
 /// Where a line to an object goes: to the middle of its corners.
-fn middle(it: &MapObject, seen: Seen) -> [f32; 2] {
+fn middle_of(it: &MapObject, seen: Seen) -> [f32; 2] {
     let corners = it.outline();
     let sum = |side: usize| corners.iter().map(|it| it[side] as f32).sum::<f32>();
     seen.at([0, 1].map(|side| sum(side) / corners.len() as f32))
 }
 
 /// Lines with an arrow from objects to those that their values lead to.
-fn links(mut shape: Shape, map: &Map, seen: Seen, look: &Look) -> Shape {
+fn links(mut shape: Shape, editor: &MapEditor, seen: Seen, look: &Look) -> Shape {
+    let map = editor.map();
+    // What has a sprite is led to by that, and not by its feet.
+    let middle = |it: &MapObject| {
+        let middle = |it: Area| [(it.x * 2 + it.w) as f32 / 2.0, (it.y * 2 + it.h) as f32 / 2.0];
+        editor.document.looks(it).map_or_else(|| middle_of(it, seen), |it| seen.at(middle(it)))
+    };
     let shown = map.layers.iter().filter(|it| it.is_visible).flat_map(MapLayer::objects);
     for it in shown {
         for (_, value) in &it.values {
             let MapValue::Object(name) = value else { continue };
             let Some(other) = map.object_named(name) else { continue };
-            let (from, to) = (middle(it, seen), middle(other, seen));
+            let (from, to) = (middle(it), middle(other));
             let far = (to[0] - from[0]).hypot(to[1] - from[1]);
             if far < 12.0 {
                 continue;
             }
             let ahead = [(to[0] - from[0]) / far, (to[1] - from[1]) / far];
-            // It ends a little before, where a point has its dot.
-            let tip = [0, 1].map(|side| to[side] - ahead[side] * (POINT + 4.0));
+            // It keeps a little away from both, where a point has its dot and a sprite its edge.
+            let edge = |of: &MapObject| {
+                editor.document.looks(of).map(|it| {
+                    let half = [it.w as f32 * seen.zoom[0] / 2.0, it.h as f32 * seen.zoom[1] / 2.0];
+                    let reach = |side: usize| half[side] / ahead[side].abs().max(0.001);
+                    reach(0).min(reach(1)) + 4.0
+                })
+            };
+            let (left, right) = (edge(it).unwrap_or(0.0), edge(other).unwrap_or(POINT + 4.0));
+            if left + right + 9.0 > far {
+                continue;
+            }
+            let from = [0, 1].map(|side| from[side] + ahead[side] * left);
+            let tip = [0, 1].map(|side| to[side] - ahead[side] * right);
             let wing = |by: f32| {
                 [tip[0] - ahead[0] * 9.0 - ahead[1] * by, tip[1] - ahead[1] * 9.0 + ahead[0] * by]
             };
@@ -299,7 +363,7 @@ fn links(mut shape: Shape, map: &Map, seen: Seen, look: &Look) -> Shape {
 }
 
 /// What objects are called, over them.
-fn names(layer: &MapLayer, is_here: bool, seen: Seen, look: &Look) -> Vec<El> {
+fn names(editor: &MapEditor, layer: &MapLayer, is_here: bool, seen: Seen, look: &Look) -> Vec<El> {
     let named = layer.objects().iter().enumerate().filter_map(|(at, it)| {
         let area = place(it, seen);
         let words = if it.name.is_empty() { &it.kind } else { &it.name };
@@ -307,8 +371,14 @@ fn names(layer: &MapLayer, is_here: bool, seen: Seen, look: &Look) -> Vec<El> {
             return None;
         }
         let color = color_of(if it.kind.is_empty() { &it.name } else { &it.kind }, look);
-        let [x, y] =
-            if it.is_point() { [area[0] + 11.0, area[1] - 8.0] } else { [area[0], area[1] - 19.0] };
+        let [x, y] = match editor.document.looks(it).filter(|_| it.is_point()) {
+            Some(it) => {
+                let [x, y] = seen.pixel([it.x, it.y]);
+                [x, y - 19.0]
+            }
+            None if it.is_point() => [area[0] + 11.0, area[1] - 8.0],
+            None => [area[0], area[1] - 19.0],
+        };
         Some(
             row()
                 .key(format!("name {} {at}", layer.name))
@@ -331,6 +401,15 @@ fn names(layer: &MapLayer, is_here: bool, seen: Seen, look: &Look) -> Vec<El> {
 fn held(mut shape: Shape, editor: &MapEditor, seen: Seen) -> Shape {
     let Some(it) = editor.document.at_object() else { return shape };
     let [x, y, w, h] = place(it, seen);
+    if let Some(area) = editor.document.looks(it).filter(|_| it.is_point()) {
+        let [left, top] = seen.pixel([area.x, area.y]);
+        let [right, bottom] = seen.pixel([area.right(), area.bottom()]);
+        return seen_line(
+            shape,
+            vec![[left, top], [right, top], [right, bottom], [left, bottom]],
+            true,
+        );
+    }
     if it.is_point() {
         let far = POINT + 5.0;
         let ring = (0..24).map(|at| {

@@ -61,7 +61,9 @@ Open Lumen Studio and choose *New Game…*. Name it `Dust and Ore`, choose the t
 
 ![Lumen Studio with a new game](rts/1-studio.png)
 
-A game is a folder with a `main.gs` in it, and nothing else. The files are on the left. The page in the middle is an
+A game is a folder with a `main.gs` in it. This one goes without the [scenes and entities](../guides/scenes.md) that Lumen has
+had since version 2, and has folders of its own, so delete `start` under *Scenes*, and choose *View as Files* in the **⋯** menu
+of the list. The files are on the left. The page in the middle is an
 editor for whatever is open. On the right are panels about it, and what the game prints comes up below.
 
 It begins with a `main.gs` that does nearly nothing. Put this there instead:

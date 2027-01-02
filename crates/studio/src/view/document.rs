@@ -18,15 +18,15 @@ use crate::icons;
 use crate::theme::*;
 
 /// How wide its lines are at most: about seventy letters, which is what is easy to read.
-const MEASURE: f32 = 680.0;
+pub const MEASURE: f32 = 680.0;
 
 /// What is free on each side of it.
-const SIDE: f32 = 40.0;
+pub const SIDE: f32 = 40.0;
 /// What is free on each side of what is in a cell of a table.
 const CELL: f32 = 12.0;
 
-const TEXT: TextStyle = TextStyle::new(15.0, 400.0).lh(26.0);
-const SOURCE: TextStyle = TextStyle::new(13.0, 400.0).mono().lh(22.0);
+pub const TEXT: TextStyle = TextStyle::new(15.0, 400.0).lh(26.0);
+pub const SOURCE: TextStyle = TextStyle::new(13.0, 400.0).mono().lh(22.0);
 
 /// The key of the heading that begins there in the source.
 pub fn heading_key(at: usize) -> String {
@@ -70,7 +70,8 @@ pub fn small(style: MarkdownStyle) -> MarkdownStyle {
         .heading_font(3, heading(14.5, 21.0))
 }
 
-fn words(page: &Page, wide: f32, style: &MarkdownStyle, app: &App, look: &Look) -> El {
+/// What is on a page.
+pub fn words(page: &Page, wide: f32, style: &MarkdownStyle, app: &App, look: &Look) -> El {
     let (pictures, others) = (app.pictures.clone(), app.pictures.clone());
     let file = app.opened().map(|it| it.file.clone());
     let from = file.clone();
@@ -135,32 +136,50 @@ pub fn example(it: Markdown, app: &App, look: &Look) -> Markdown {
 }
 
 /// The colours of code on a page. Rune knows many languages, and Ghost isn't one of them.
-fn colors(language: Option<&str>, code: &str) -> Vec<Highlight> {
+pub fn colors(language: Option<&str>, code: &str) -> Vec<Highlight> {
     if language != Some("ghost") {
         return Highlighter::builtin().highlight(language, code).to_vec();
     }
     files::parts(code, ".gs").into_iter().map(|(range, kind)| (range, Paint::Kind(kind))).collect()
 }
 
-/// The sizes and the space of Tailwind's typography, a little smaller, in the app's colours.
-pub fn style(look: &Look) -> MarkdownStyle {
-    let heading = |size, weight, tall, close: f32| TextStyle {
+/// The letters of a heading, from 1 to 6.
+pub fn heading(size: u8) -> TextStyle {
+    let of = |size, weight, tall, close: f32| TextStyle {
         tracking: close * size,
         ..TextStyle::new(size, weight).lh(tall)
     };
-    MarkdownStyle::from_kit(&look.kit)
+    match size {
+        1 => of(32.0, 700.0, 38.0, -0.022),
+        2 => of(22.0, 650.0, 30.0, -0.017),
+        3 => of(18.0, 600.0, 28.0, -0.012),
+        _ => of(15.0, 600.0, 26.0, -0.005),
+    }
+}
+
+/// What is free over a heading and under it.
+pub fn heading_room(size: u8) -> [f32; 2] {
+    match size {
+        1 => [0.0, 26.0],
+        2 => [46.0, 18.0],
+        3 => [34.0, 10.0],
+        _ => [26.0, 6.0],
+    }
+}
+
+/// The sizes and the space of Tailwind's typography, a little smaller, in the app's colours.
+pub fn style(look: &Look) -> MarkdownStyle {
+    let style = MarkdownStyle::from_kit(&look.kit)
         .text(look.prose)
         .muted(look.muted)
         .body_font(TEXT)
-        .heading_color(look.ink)
-        .heading_font(1, heading(32.0, 700.0, 38.0, -0.022))
-        .heading_margin(1, 0.0, 26.0)
-        .heading_font(2, heading(22.0, 650.0, 30.0, -0.017))
-        .heading_margin(2, 46.0, 18.0)
-        .heading_font(3, heading(18.0, 600.0, 28.0, -0.012))
-        .heading_margin(3, 34.0, 10.0)
-        .heading_font(4, heading(15.0, 600.0, 26.0, -0.005))
-        .heading_margin(4, 26.0, 6.0)
+        .heading_color(look.ink);
+    let headed = |it: MarkdownStyle, size: u8| {
+        let [over, under] = heading_room(size);
+        it.heading_font(size, heading(size)).heading_margin(size, over, under)
+    };
+    (1..=4)
+        .fold(style, headed)
         .paragraph_margin(18.0, 18.0)
         .strong_weight(600.0)
         .strong_color(look.ink)

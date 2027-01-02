@@ -12,6 +12,7 @@ mod finding;
 mod fixing;
 mod font;
 pub mod keys;
+pub mod library;
 mod making;
 mod map;
 mod marks;
@@ -24,6 +25,7 @@ mod new_song;
 mod new_sprite;
 mod new_tab;
 mod open_package;
+mod organizing;
 mod page;
 mod pages;
 pub mod palette;
@@ -42,10 +44,12 @@ pub mod specimen;
 pub mod splash;
 mod sprite;
 mod suggesting;
+mod table;
 mod tabs;
 mod tiles;
 mod toolbar;
 pub mod viewport;
+mod writing;
 
 use std::rc::Rc;
 
@@ -241,6 +245,8 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
             provider::provider(app, &look, &mut layer);
         }
         Some(Over::Splash) => splash::splash(app, &look, &mut layer),
+        Some(Over::Taking) => library::adding(app, &look, &mut layer),
+        Some(Over::Organizing) => organizing::dialog(app, &look, &mut layer),
         Some(Over::Provider) | None => {}
     }
     new_sprite::closing(app, &look, &mut layer);

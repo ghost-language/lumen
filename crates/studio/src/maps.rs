@@ -47,6 +47,10 @@ pub enum MapPopup {
     Sheet,
     /// What the tiles of a layer are tinted with.
     Tint,
+    /// Which entity the Object tool puts down.
+    Entity,
+    /// What the object that is chosen is.
+    Kind,
     /// Which object a value of another leads to.
     Link(usize),
     More,
@@ -519,6 +523,7 @@ impl App {
         let Content::Map(editor) = &mut shown.opened.content else { return None };
         let (art, tools) = (&mut self.art, &mut self.map_art);
         let camera = shown.camera.as_mut()?;
+        editor.document.set_sprites(&self.entities.sizes);
         let answer = act(&mut AtMap { editor, art, tools, camera });
         let has_new = |it: &MapLayer| it.tiles().is_some_and(|it| !editor.sheets.contains_key(it));
         if editor.map().layers.iter().any(has_new) {
@@ -728,6 +733,9 @@ impl App {
         if let Some(folder) = &self.explorer.new_in {
             return folder.clone();
         }
+        if let Some(home) = self.home_for("scenes") {
+            return home;
+        }
         let files = || self.project.iter().flat_map(|it| &it.files);
         let other = files().find(|it| it.is_map());
         let beside = match &self.map_art.new.tiles {
@@ -812,8 +820,12 @@ impl App {
         let bytes = Pack { text: map.write(), inside }.write()?;
         write_file(&folder.join(path), &bytes)
             .map_err(|why| format!("can't write `{path}`: {why}"))?;
+        // A scene is a map and a class, and both are made at once.
+        let class = self.make_scene_class(path)?;
         self.catch_up();
-        self.note_made(&[path.to_owned()], "New Map");
+        let name = if class.is_some() { "New Scene" } else { "New Map" };
+        let made: Vec<String> = [path.to_owned()].into_iter().chain(class).collect();
+        self.note_made(&made, name);
         Ok(file_at(&folder, path))
     }
 

@@ -6,10 +6,11 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use rune::{Chord, ClipboardContent, Key, KeyEvent, Tx};
-use studio_core::{Move, Panel, Row, folders_of};
+use studio_core::resources::{OTHER, Part};
+use studio_core::{Moves, Panel, Row, folders_of};
 
 use crate::app::App;
-use crate::explorer::{FileAct, Spot};
+use crate::explorer::{FileAct, Place, Spot};
 use crate::tabs::Shown;
 
 /// The part of the list that has the rows in it.
@@ -97,10 +98,15 @@ impl Choice {
     }
 
     /// Something has another path now.
-    pub fn moved(&mut self, it: &Move) {
+    pub fn moved(&mut self, it: &Moves) {
         for spot in self.every() {
             if let Some(now) = it.of(&spot.path) {
                 spot.path = now;
+            }
+            if let Place::Under(of) = &mut spot.place
+                && let Some(now) = it.of(of)
+            {
+                *of = now;
             }
         }
         if let Some(now) = self.seen.as_deref().and_then(|path| it.of(path)) {
@@ -121,8 +127,8 @@ impl App {
     /// Everything that is in the list now, from its top to its bottom.
     pub fn listed(&self) -> Vec<Spot> {
         let Some(project) = &self.project else { return Vec::new() };
-        if self.settings.is_by_type {
-            return project.files.iter().map(|it| Spot::file(&it.path)).collect();
+        if let Some(parts) = self.parts() {
+            return parts.iter().map(Spot::of).collect();
         }
         let spot = |row: &Row| match row {
             Row::Folder { path, .. } => Spot::folder(path),
@@ -146,7 +152,14 @@ impl App {
         let choice = &self.explorer.choice;
         let is_folder = |path: &str| choice.all.iter().any(|it| it.is_folder && it.path == path);
         let is_alone = |it: &Spot| choice.has(it) && !folders_of(&it.path).any(is_folder);
-        self.listed().into_iter().filter(is_alone).collect()
+        let mut all: Vec<Spot> = Vec::new();
+        for it in self.listed().into_iter().filter(is_alone) {
+            // Something can be seen below each that uses it.
+            if all.iter().all(|other| other.path != it.path) {
+                all.push(it);
+            }
+        }
+        all
     }
 
     /// The files that a command from a menu is about: those that are chosen while the list has the
@@ -236,6 +249,15 @@ impl App {
         if self.text().is_some() { self.write_when_shown(tx) } else { tx.blur() }
     }
 
+    /// Whether something that isn't a folder has more below it, which can be seen or not.
+    fn opens_out(&self, spot: &Spot) -> bool {
+        let is_it = |it: &Part| match it {
+            Part::Resource { file, is_open, .. } => file.path == spot.path && is_open.is_some(),
+            _ => false,
+        };
+        spot.place == Place::Own && self.parts().is_some_and(|all| all.iter().any(is_it))
+    }
+
     /// Goes to another one, so many further down.
     fn go_through_files(&mut self, by: isize, extends: bool, tx: &mut Tx) {
         let listed = self.listed();
@@ -262,18 +284,24 @@ impl App {
     /// Left closes a folder, or goes to the one that something is in. Right opens one, or goes to
     /// the first thing in it.
     fn go_in_or_out(&mut self, spot: &Spot, is_in: bool, tx: &mut Tx) {
-        if spot.is_folder && self.turn_folder(&spot.path, is_in) || self.settings.is_by_type {
+        let is_pack = self.project.as_ref().is_some_and(|it| it.is_pack(&spot.path));
+        let can_turn = !is_pack && (spot.is_folder || self.opens_out(spot));
+        if can_turn && self.turn_folder(&spot.path, is_in) {
             return;
         }
         if is_in {
             let listed = self.listed();
             let next = listed.iter().position(|it| it == spot).and_then(|at| listed.get(at + 1));
-            let inside = next.filter(|it| spot.is_folder && it.parent() == spot.path);
+            let inside = next.filter(|it| can_turn && it.parent() == spot.path);
             if let Some(inside) = inside {
                 self.go_to_row(inside, false, tx);
             }
         } else if !spot.parent().is_empty() {
-            self.go_to_row(&Spot::folder(spot.parent()), false, tx);
+            let listed = self.listed();
+            let above = listed.iter().find(|it| it.path == spot.parent());
+            if let Some(above) = above {
+                self.go_to_row(above, false, tx);
+            }
         }
     }
 
@@ -393,7 +421,7 @@ impl App {
         let is_new = choice.seen.as_deref() != Some(path);
         choice.seen = Some(path.to_owned());
         if is_new && !choice.keeps_keys {
-            self.choose_file(&Spot::file(path), How::Alone);
+            self.choose_file(&self.row_of(path), How::Alone);
         }
     }
 
@@ -402,6 +430,7 @@ impl App {
     /// Puts files on the clipboard, for here or for anywhere else.
     pub fn copy_files(&mut self, spots: &[Spot], is_cut: bool, tx: &mut Tx) {
         let Some(folder) = self.project.as_ref().map(|it| it.folder.clone()) else { return };
+        let spots = &*self.with_parts(spots, is_cut);
         let names: Vec<&str> = spots.iter().map(|it| &*it.path).collect();
         let files = spots.iter().map(|it| folder.join(&it.path));
         tx.copy_rich(ClipboardContent::new(names.join("\n")).with_files(files));
@@ -422,6 +451,7 @@ impl App {
         // A folder that was just copied and is still chosen gets its copy beside itself.
         let is_own = spot.is_folder && files.contains(&root.join(&spot.path));
         let folder = if is_own { spot.parent() } else { spot.inside() };
+        let folder = if folder == OTHER { "" } else { folder };
         let cut = std::mem::take(&mut self.explorer.choice.cut);
         let is_cut = !cut.is_empty()
             && files.len() == cut.len()
@@ -436,8 +466,14 @@ impl App {
     /// Chooses what has just come into the list, by its paths.
     pub fn choose_all(&mut self, paths: &[String]) {
         let Some(root) = self.project.as_ref().map(|it| it.folder.clone()) else { return };
-        let spot = |path: &String| Spot { is_folder: root.join(path).is_dir(), path: path.clone() };
-        let all: Vec<Spot> = paths.iter().map(spot).collect();
+        let mut all: Vec<Spot> = Vec::new();
+        for path in paths {
+            let spot = Spot::at(&root, path);
+            let spot = if spot.is_folder { spot } else { self.row_of(path) };
+            if !all.contains(&spot) {
+                all.push(spot);
+            }
+        }
         if let Some(last) = all.last().cloned() {
             self.choose_file(&last, How::Alone);
             self.explorer.choice.all = all;

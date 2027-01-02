@@ -32,7 +32,7 @@ use crate::terminal::letter_of;
 use crate::text_act;
 use crate::theme::*;
 use crate::themes::Theme;
-use crate::updating::{State, VERSION};
+use crate::updating::{State, VERSION, takes_betas};
 use crate::view::panels::chat::maker;
 
 /// What it is made of, and where somebody can say what is wrong with it.
@@ -41,7 +41,6 @@ const ISSUES: &str = "https://github.com/ghost-language/lumen/issues";
 const GHOST: &str = "https://github.com/ghost-language/ghost";
 /// What every version has brought, and the last one.
 const RELEASES: &str = "https://github.com/ghost-language/lumen/releases";
-const NEWEST: &str = "https://github.com/ghost-language/lumen/releases/latest";
 /// The picture of the welcome screen. Its license asks for this.
 const PICTURE: &str = "https://opengameart.org/content/sunset-clouds-over-the-sea-pixel-background";
 
@@ -143,7 +142,7 @@ impl Page {
                 "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent play game delete files without asking"
             }
             Page::About | Page::Font(_) => {
-                "version source ghost problem report issue check for updates update automatically new download install"
+                "version source ghost problem report issue check for updates update automatically new download install get beta versions early prerelease"
             }
         }
     }
@@ -398,12 +397,12 @@ fn general(app: &App, look: &Look) -> Vec<El> {
         app.settings.is_saving = !app.settings.is_saving;
     });
     let list =
-        SegmentedControl::new(&["Folder", "Type"], Some(usize::from(app.settings.is_by_type)))
+        SegmentedControl::new(&["Resources", "Files"], Some(usize::from(app.settings.shows_files)))
             .key("list-by")
-            .label("Group files by")
+            .label("Show game as")
             .fit()
             .on_pick(|app: &mut App, at, _| {
-                app.settings.is_by_type = at == 1;
+                app.settings.shows_files = at == 1;
                 app.keep_settings();
             })
             .build(&look.kit);
@@ -1322,7 +1321,17 @@ fn update(app: &App, look: &Look) -> El {
         State::Offered(version) => (
             format!("Version {version} is available"),
             "This copy can't update itself.".to_owned(),
-            press("Download…", ButtonVariant::Neutral, |app, tx| app.follow(NEWEST, tx)),
+            {
+                let page = format!("{RELEASES}/tag/v{version}");
+                button(
+                    "Download…",
+                    ButtonVariant::Neutral,
+                    look,
+                    move |app: &mut App, tx: &mut Tx| {
+                        app.follow(&page, tx);
+                    },
+                )
+            },
         ),
         State::Failed(why) => ("Can't update".to_owned(), told(why), look_again("Try Again")),
     };
@@ -1346,6 +1355,11 @@ fn about(app: &App, look: &Look) -> Vec<El> {
     });
     let updates =
         setting(alone, "Downloads new versions and installs them when you quit.", look, updates);
+    let betas = "Get beta versions";
+    let takes_betas = takes_betas(&app.settings);
+    let early = switch(betas, takes_betas, look, move |app| app.take_betas(!takes_betas));
+    let early =
+        setting(betas, "New features earlier, before all of them are finished.", look, early);
     let link = |name: &'static str, url: &'static str| {
         let arrow = icon(&icons::OPEN_OUTSIDE, 14.0).color(look.muted).a11y_hidden();
         setting(name, "", look, arrow)
@@ -1357,7 +1371,7 @@ fn about(app: &App, look: &Look) -> Vec<El> {
     };
     vec![
         hero,
-        look.group([update(app, look), updates]),
+        look.group([update(app, look), updates, early]),
         look.group([
             link("What's New", RELEASES),
             link("Report an issue", ISSUES),

@@ -11,15 +11,30 @@ use studio_core::Kind;
 use studio_core::code::{self, Problem};
 use studio_core::game_docs::{self, Written};
 
+use studio_core::resources::Links;
+
 use crate::app::App;
+use crate::entities::{self, Found};
 use crate::files::Content;
+use crate::resources::{self, Maps};
 use crate::text::TextEditor;
 
 /// How long somebody has typed nothing.
 const PAUSE: Duration = Duration::from_millis(350);
 
-/// The programs that were looked at, what is wrong in which, and the pages about them.
-type Answer = (BTreeMap<String, String>, BTreeMap<String, Vec<Problem>>, Vec<Written>);
+/// What was found in the programs of a game.
+struct Answer {
+    /// Those that were open, as they were then.
+    texts: BTreeMap<String, String>,
+    /// What is wrong in which.
+    problems: BTreeMap<String, Vec<Problem>>,
+    /// The pages about them.
+    pages: Vec<Written>,
+    /// The classes that can stand on a map.
+    entities: Found,
+    /// What uses what, and what the maps have.
+    resources: (Links, Maps),
+}
 
 #[derive(Default)]
 pub struct Checking {
@@ -95,9 +110,12 @@ impl App {
         let mut is_new = false;
         if let Some(running) = &self.checking.running {
             match running.try_recv() {
-                Ok((texts, found, pages)) => {
+                Ok(Answer { texts, problems, pages, entities, resources }) => {
                     self.checking.running = None;
-                    is_new = self.take_problems(&texts, found) | self.take_game_docs(pages);
+                    is_new = self.take_problems(&texts, problems)
+                        | self.take_game_docs(pages)
+                        | self.take_entities(entities)
+                        | self.resources.take(resources);
                 }
                 Err(TryRecvError::Empty) => return false,
                 // The thread has ended without an answer, and there is none.
@@ -124,10 +142,14 @@ impl App {
             return;
         }
         let (folder, waker) = (project.folder.clone(), self.waker());
+        let stamps = self.entities.stamps();
+        let maps = project.files.iter().filter(|it| it.is_map() && it.path.starts_with("scenes/"));
+        let maps: Vec<String> = maps.map(|it| it.path.clone()).collect();
+        let known = self.resources.maps();
         let (tell, running) = channel();
         self.checking.running = Some(running);
         thread::spawn(move || {
-            let found = code::check(&folder, &files, &texts, lumen::modules::describe);
+            let problems = code::check(&folder, &files, &texts, lumen::modules::describe);
             let mut all = texts.clone();
             for path in files {
                 if !all.contains_key(&path)
@@ -137,8 +159,10 @@ impl App {
                 }
             }
             let pages = game_docs::pages(&all);
+            let entities = entities::find(&folder, &all, &stamps);
+            let resources = resources::find(&folder, &all, entities.all(), &maps, &known);
             // Nobody waits for it when the window is closed.
-            _ = tell.send((texts, found, pages));
+            _ = tell.send(Answer { texts, problems, pages, entities, resources });
             if let Some(waker) = waker {
                 waker();
             }

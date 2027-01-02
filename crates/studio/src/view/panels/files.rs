@@ -11,13 +11,15 @@ use rune::{
 use rune_kit::{
     FieldMetrics, Menu, MenuEntry, MenuItem, Placement, ScrollBar, TextInput, context_menu,
 };
-use studio_core::{Changed, File, Kind, Project, Row};
+use studio_core::library::{self, LIBRARY};
+use studio_core::resources::{self, Group, OTHER, Part};
+use studio_core::{Changed, File, Panel, Project, Row};
 
 use super::Inside;
 use crate::app::{App, Over};
 use crate::choosing::{How, ROWS};
 use crate::commands::Command;
-use crate::explorer::{FileAct, NAMING, Naming, Spot, as_file};
+use crate::explorer::{FileAct, NAMING, Naming, Place, Spot, as_file};
 use crate::icons;
 use crate::kinds::{self, FileIcon};
 use crate::parts::{Off, grouped, line, told};
@@ -28,15 +30,17 @@ use crate::view::toolbar::{TALL, after_button, behind};
 pub struct Carried(pub Vec<Spot>);
 
 /// How tall a row is, and how far one is in for each folder.
-const ROW: f32 = 26.0;
-const STEP: f32 = 15.0;
+const ROW: f32 = 24.0;
+const STEP: f32 = 16.0;
+/// How tall the title of a group is.
+const GROUP: f32 = 28.0;
 /// How far a name is from its icon, and from the edge of the field that it is typed in. It is at the
 /// same place there.
 const BESIDE: f32 = 7.0;
 const INDENT: f32 = 6.0;
 
 /// How wide a button is in the head.
-const BUTTON: f32 = 26.0;
+const BUTTON: f32 = 28.0;
 
 pub fn files(app: &App, look: &Look, layer: &mut Vec<El>) -> Inside {
     let find = el().w_full().px(7.0).py(7.0).child(find(app, look));
@@ -82,6 +86,28 @@ pub fn top(app: &App, look: &Look, cx: &Cx<App>) -> El {
     behind(app, top)
 }
 
+/// What can be made of each kind of resource, in its group.
+fn made_resources(app: &App, look: &Look) -> Vec<MenuItem> {
+    let item = |group: &'static Group| {
+        let item = MenuItem::new(asked(group)).lead(kinds::of_group(group).drawn(14.0, look));
+        item.on_select_tx(move |app: &mut App, tx: &mut Tx| {
+            app.explorer.menu = None;
+            app.close_menus();
+            let folder = app.home_for(group.folder);
+            app.begin_resource(group, folder.as_deref().unwrap_or(group.folder), tx);
+        })
+    };
+    let all = resources::GROUPS.iter().filter(|_| app.sees_resources());
+    all.filter(|it| it.folder != LIBRARY).map(item).collect()
+}
+
+/// What a new one is called in a menu. Dots say that a dialog comes, and not only a name.
+fn asked(group: &Group) -> String {
+    let has_dialog =
+        !matches!(group.folder, "entities" | "scripts" | "shaders" | "data" | "documents");
+    format!("{}{}", group.one, if has_dialog { "…" } else { "" })
+}
+
 /// What asks for more than a name, and is made in a folder or where the others of its kind are.
 fn made(folder: Option<&str>, look: &Look) -> Vec<MenuItem> {
     const ALL: [(&str, &str, Over); 7] = [
@@ -119,43 +145,31 @@ fn quick(app: &App, look: &Look, layer: &mut Vec<El>) -> Vec<El> {
                 app.begin_new(Some(app.chosen_folder()), is_folder, tx);
             })
     };
-    let close = Command::CloseFolders;
-    let has_open = !app.folders.is_empty() && !app.settings.is_by_type;
-    // It changes at once with the folder that opens, so only the color of its icon does.
-    let color = if has_open { look.muted } else { look.faint };
-    let close = head_button_in("close-folders", close.icon(), close.name(app), color, look)
-        .disabled(!has_open)
-        .on_press(move |app: &mut App, tx: &mut Tx| close.run(app, tx));
+    if app.sees_resources() {
+        // Each group has a button of its own for what is new in it.
+        let can = resources::group_of(&app.chosen_folder()).is_some();
+        let folder = new("new-folder", Command::NewFolder, true).off(!can);
+        return vec![folder, more(app, look, layer)];
+    }
     vec![
         new("new-file", Command::NewFile, false),
         new("new-folder", Command::NewFolder, true),
-        close,
         more(app, look, layer),
     ]
 }
 
 fn head_button(key: &'static str, image: &'static Icon, help: &str, look: &Look) -> El {
-    head_button_in(key, image, help, look.muted, look)
-}
-
-fn head_button_in(
-    key: &'static str,
-    image: &'static Icon,
-    help: &str,
-    color: Color,
-    look: &Look,
-) -> El {
     row()
         .key(key)
         .role("button")
         .label(help)
         .help(help)
-        .size(BUTTON, 26.0)
+        .size(BUTTON, 28.0)
         .center()
-        .radius(7.0)
+        .radius(6.0)
         .focusable(true)
         .hover(look.hover)
-        .child(icon(image, 16.0).color(color))
+        .child(icon(image, 16.0).color(look.muted))
 }
 
 /// The menu of what was pressed with the other button, over the list. If that is one of those that
@@ -174,6 +188,36 @@ fn with_menu(app: &App, list: El, look: &Look, layer: &mut Vec<El>) -> El {
         .min_width(250.0)
         .on_close(|app: &mut App| app.explorer.menu = None);
     let item = |it: FileAct| it.item(&all);
+    if spot.place == Place::Group {
+        let group = resources::group_of(&spot.path);
+        let make = group.filter(|it| it.folder != LIBRARY).map(|group| {
+            MenuItem::new(format!("New {}", asked(group))).on_select_tx(
+                move |app: &mut App, tx: &mut Tx| {
+                    app.explorer.menu = None;
+                    app.begin_resource(group, group.folder, tx);
+                },
+            )
+        });
+        let folder = make.is_some().then(|| {
+            let folder = spot.path.clone();
+            MenuItem::new("New Folder").on_select_tx(move |app: &mut App, tx: &mut Tx| {
+                app.explorer.menu = None;
+                app.begin_new(Some(folder.clone()), true, tx);
+            })
+        });
+        let pack = group.filter(|it| it.folder == LIBRARY).map(|_| {
+            MenuItem::new(Command::AddPack.name(app)).on_select_tx(|app: &mut App, tx: &mut Tx| {
+                app.explorer.menu = None;
+                app.ask_for_pack(tx);
+            })
+        });
+        let groups = [
+            vec![make, folder, pack],
+            vec![FileAct::Paste.item(own)],
+            vec![group.and_then(|_| FileAct::FindIn.item(own)), FileAct::Reveal.item(own)],
+        ];
+        return grouped(menu, groups).build(&look.kit, layer);
+    }
     // What is made or pasted goes into the folder that was pressed, whatever else is chosen.
     if spot.is_folder {
         let new = |command: Command, is_folder| {
@@ -184,7 +228,7 @@ fn with_menu(app: &App, list: El, look: &Look, layer: &mut Vec<El>) -> El {
             })
         };
         let made = made(Some(&spot.path), look).into_iter().map(MenuEntry::item).collect();
-        let made = MenuItem::new("New Asset")
+        let made = MenuItem::new("New Resource")
             .submenu(made, app.explorer.is_new_open)
             .on_submenu(|app: &mut App, is_open| app.explorer.is_new_open = is_open);
         let menu = grouped(
@@ -235,16 +279,22 @@ fn changing(all: &[Spot]) -> [Vec<Option<MenuItem>>; 2] {
 /// What is done less often: what has a dialog of its own, and how the files are listed.
 fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let trigger = head_button("files-more", &icons::MORE, "More Actions", look);
-    let item = |label: &str, is_by_type| {
-        MenuItem::new(label).radio(app.settings.is_by_type == is_by_type).on_select(
-            move |app: &mut App| {
+    let item = |label: &str, shows_files: bool| {
+        MenuItem::new(label)
+            .radio(app.sees_resources() != shows_files)
+            .disabled(!shows_files && !app.is_laid_out())
+            .on_select(move |app: &mut App| {
                 app.close_menus();
-                app.settings.is_by_type = is_by_type;
-            },
-        )
+                app.settings.shows_files = shows_files;
+                app.keep_settings();
+            })
     };
-    let made = made(None, look).into_iter().map(MenuEntry::item).collect();
-    let made = MenuItem::new("New Asset")
+    let (name, made) = match made_resources(app, look) {
+        all if all.is_empty() => ("New Resource", made(None, look)),
+        all => ("New", all),
+    };
+    let made = made.into_iter().map(MenuEntry::item).collect();
+    let made = MenuItem::new(name)
         .submenu(made, app.explorer.is_new_open)
         .on_submenu(|app: &mut App, is_open| app.explorer.is_new_open = is_open);
     // It says what it is that is undone.
@@ -281,20 +331,21 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .item(step(true))
         .item(step(false))
         .separator()
-        .item(item("View as Tree", false))
-        .item(item("Group by Type", true))
+        .item(item("View as Resources", false))
+        .item(item("View as Files", true))
         .separator()
+        .item(Command::Organize.plain(app))
+        .item(Command::CloseFolders.plain(app))
         .item(Command::ReadAgain.plain(app))
         .build(&look.kit, layer)
 }
 
 /// What is in the list.
 enum Entry {
-    Title(Kind),
-    /// A row of the tree.
+    /// A row of the tree of files.
     Row(Row),
-    /// A file by itself, which says where it is.
-    File(File),
+    /// A row of the resources.
+    Part(Part),
     /// A field for the name of something new, so many folders in.
     New(bool, usize),
     /// Why what is typed can't be a name, under its field.
@@ -305,38 +356,42 @@ impl Entry {
     fn spot(&self) -> Option<Spot> {
         match self {
             Entry::Row(Row::Folder { path, .. }) => Some(Spot::folder(path)),
-            Entry::Row(Row::File { file, .. }) | Entry::File(file) => Some(Spot::file(&file.path)),
+            Entry::Row(Row::File { file, .. }) => Some(Spot::file(&file.path)),
+            Entry::Part(part) => Some(Spot::of(part)),
             _ => None,
         }
     }
 
     fn key(&self) -> Cow<'static, str> {
         match self {
-            Entry::Title(kind) => Cow::Borrowed(kind.title()),
             Entry::New(..) => Cow::Borrowed("what is new"),
             Entry::Why(_) => Cow::Borrowed("why not"),
             Entry::Row(Row::Folder { path, .. }) => Cow::Owned(Spot::folder(path).key()),
-            Entry::Row(Row::File { file, .. }) | Entry::File(file) => Cow::Owned(file.path.clone()),
+            Entry::Row(Row::File { file, .. }) => Cow::Owned(file.path.clone()),
+            Entry::Part(part) => Cow::Owned(Spot::of(part).key()),
         }
     }
 }
 
-/// What to list: the tree, or the files under what they are.
+/// What to list: the resources of the game, or its files.
 fn entries(app: &App, project: &Project) -> Vec<Entry> {
     let mut all = named_entries(app, project);
     if app.explorer.why.is_some() {
         let is_it = |it: &Entry| match it {
             Entry::New(..) => true,
             Entry::Row(Row::Folder { path, .. }) => is_renamed(app, path, true),
-            Entry::Row(Row::File { file, .. }) | Entry::File(file) => {
-                is_renamed(app, &file.path, false)
+            Entry::Row(Row::File { file, .. }) => is_renamed(app, &file.path, false),
+            Entry::Part(part) => {
+                matches!(&app.explorer.naming, Some(Naming::Of(it)) if *it == Spot::of(part))
             }
             _ => false,
         };
         if let Some(at) = all.iter().position(is_it) {
             let depth = match &all[at] {
                 Entry::New(_, depth)
-                | Entry::Row(Row::Folder { depth, .. } | Row::File { depth, .. }) => *depth,
+                | Entry::Row(Row::Folder { depth, .. } | Row::File { depth, .. })
+                | Entry::Part(Part::Folder { depth, .. } | Part::Resource { depth, .. }) => *depth,
+                Entry::Part(Part::Used { depth, .. }) => depth + 1,
                 _ => 0,
             };
             all.insert(at + 1, Entry::Why(depth));
@@ -355,27 +410,21 @@ fn named_entries(app: &App, project: &Project) -> Vec<Entry> {
         Some(Naming::New { folder, is_folder }) => Some((folder, *is_folder)),
         _ => None,
     };
-    if !app.settings.is_by_type {
-        let mut rows: Vec<Entry> = project.tree(&app.folders).into_iter().map(Entry::Row).collect();
-        if let Some((folder, is_folder)) = new {
-            // It is the first in its folder, wherever its name will put it.
-            let is_it =
-                |it: &Entry| matches!(it, Entry::Row(Row::Folder { path, .. }) if path == folder);
-            let at = rows.iter().position(is_it).map_or(0, |at| at + 1);
-            let depth = if folder.is_empty() { 0 } else { folder.split('/').count() };
-            rows.insert(at, Entry::New(is_folder, depth));
-        }
-        return rows;
+    let parts = app.parts();
+    // What is in a group is as far in as what is beside them.
+    let is_grouped = parts.is_some();
+    let mut rows: Vec<Entry> = match parts {
+        Some(parts) => parts.into_iter().map(Entry::Part).collect(),
+        None => project.tree(&app.folders).into_iter().map(Entry::Row).collect(),
+    };
+    if let Some((folder, is_folder)) = new {
+        // It is the first in its folder, wherever its name will put it.
+        let is_it = |it: &Entry| it.spot().is_some_and(|it| it.is_folder && it.path == *folder);
+        let at = rows.iter().position(is_it).map_or(0, |at| at + 1);
+        let depth = if folder.is_empty() { 0 } else { folder.split('/').count() };
+        rows.insert(at, Entry::New(is_folder, depth.saturating_sub(usize::from(is_grouped))));
     }
-    let mut entries: Vec<Entry> = new.map(|it| Entry::New(it.1, 0)).into_iter().collect();
-    let mut last = None;
-    for file in &project.files {
-        if last.replace(file.kind) != Some(file.kind) {
-            entries.push(Entry::Title(file.kind));
-        }
-        entries.push(Entry::File(file.clone()));
-    }
-    entries
+    rows
 }
 
 /// Rows that are chosen one after another are one shape.
@@ -396,12 +445,12 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let entries = Rc::new(entries(app, project));
     let (keys, count) = (Rc::clone(&entries), entries.len());
     let names = Rc::clone(&entries);
-    let is_tree = !app.settings.is_by_type;
+    let (title, is_grouped) = (crate::docks::name(Panel::Files), app.sees_resources());
     let rows_look = Look::of(look.is_dark);
     let rows = col()
         .key(ROWS)
-        .role(if is_tree { "tree" } else { "list" })
-        .label("Files")
+        .role("tree")
+        .label(title)
         .multiselectable(true)
         .focus_group()
         // Tab goes to where the arrows were.
@@ -428,33 +477,58 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
             ROW,
             move |_: &App, at| keys[at].key(),
             move |app: &App, at| match &entries[at] {
-                Entry::Title(kind) => title(*kind, at == 0, &rows_look),
                 Entry::Row(Row::Folder { path, depth, is_open }) => {
                     let it = folder_row(app, path, *depth, *is_open, &rows_look);
                     joined(app, it, &entries, at)
                 }
                 Entry::Row(Row::File { file, depth }) => {
-                    joined(app, file_row(app, file, Some(*depth), &rows_look), &entries, at)
+                    joined(app, file_row(app, file, *depth, &rows_look), &entries, at)
                 }
-                Entry::File(file) => {
-                    joined(app, file_row(app, file, None, &rows_look), &entries, at)
-                }
+                Entry::Part(part) => match part {
+                    Part::Group { group, is_empty, is_open } => {
+                        group_row(app, Some(group), *is_empty, *is_open, &rows_look)
+                    }
+                    Part::Other { is_open } => group_row(app, None, false, *is_open, &rows_look),
+                    Part::Folder { path, depth, is_open } => {
+                        let it = folder_row(app, path, *depth, *is_open, &rows_look);
+                        joined(app, it, &entries, at)
+                    }
+                    Part::Pack { path } => {
+                        joined(app, pack_row(app, path, &rows_look), &entries, at)
+                    }
+                    Part::Resource { .. } | Part::Used { .. } => {
+                        joined(app, resource_row(app, part, &rows_look), &entries, at)
+                    }
+                },
                 Entry::Why(depth) => {
                     let why = app.explorer.why.as_deref().unwrap_or_default();
                     let it =
                         row().w_full().h(ROW).items_center().role("alert").help(why.to_owned());
-                    let left = if is_tree { *depth as f32 * STEP + 45.0 } else { 34.0 };
-                    it.pl(left).child(line(&told(why), SMALL, rows_look.red.ink))
+                    it.pl(*depth as f32 * STEP + 45.0).child(line(
+                        &told(why),
+                        SMALL,
+                        rows_look.red.ink,
+                    ))
                 }
                 Entry::New(is_folder, depth) => {
-                    let image =
-                        (!is_folder).then(|| kinds::of(&as_file(app.explorer.typed.text.trim())));
-                    naming_row(app, image, is_tree.then_some(*depth), "Name", &rows_look)
+                    let typed = app.explorer.typed.text.trim();
+                    let group = match &app.explorer.naming {
+                        Some(Naming::New { folder, .. }) if is_grouped => {
+                            resources::group_of(folder)
+                        }
+                        _ => None,
+                    };
+                    let of = || group.map_or_else(|| kinds::of(&as_file(typed)), kinds::of_group);
+                    naming_row(app, (!is_folder).then(of), *depth, "Name", &rows_look)
                 }
             },
         );
     let rows = rows.virtual_row_labels(move |_: &App, at| {
-        Cow::Owned(names[at].spot().map_or_else(String::new, |it| it.name().to_owned()))
+        Cow::Owned(match &names[at] {
+            Entry::Part(Part::Group { group, .. }) => group.title.to_owned(),
+            Entry::Part(Part::Resource { name, .. } | Part::Used { name, .. }) => name.clone(),
+            it => it.spot().map_or_else(String::new, |it| it.name().to_owned()),
+        })
     });
     // What is under the last row is the game's own folder.
     let rest = el()
@@ -522,14 +596,25 @@ fn takes(it: El, folder: &str) -> El {
         })
 }
 
+/// What a name could be that is asked for now.
+fn placeholder(app: &App, is_folder: bool) -> &'static str {
+    let group = match &app.explorer.naming {
+        Some(Naming::New { folder, .. }) if app.sees_resources() => resources::group_of(folder),
+        _ => None,
+    };
+    match group.map(|it| it.folder) {
+        _ if is_folder => "folder",
+        Some("entities") => "Player",
+        Some("scripts") => "Patrol",
+        Some("shaders") => "water",
+        Some("data") => "enemies.json",
+        Some("documents") => "Ideas",
+        _ => "player.gs",
+    }
+}
+
 /// The field for a name, where the row is that gets it. A folder has no icon of a file.
-fn naming_row(
-    app: &App,
-    image: Option<FileIcon>,
-    depth: Option<usize>,
-    label: &str,
-    look: &Look,
-) -> El {
+fn naming_row(app: &App, image: Option<FileIcon>, depth: usize, label: &str, look: &Look) -> El {
     // Its ring is inside it, as the next row is right under this one.
     let mut kit = look.kit.clone();
     kit.metrics.field = kit.metrics.field.map(|it| FieldMetrics {
@@ -539,10 +624,10 @@ fn naming_row(
     });
     let input = TextInput::new(&app.explorer.typed)
         .label(label)
-        .placeholder(if image.is_none() { "folder" } else { "player.gs" })
+        .placeholder(placeholder(app, image.is_none()))
         .invalid(app.explorer.why.is_some())
         .width(None)
-        .height(ROW - 2.0)
+        .height(ROW)
         .on_edit(|app: &mut App| &mut app.explorer.typed)
         .on_change(|app: &mut App, _| app.check_naming())
         .on_key_preview(|app: &mut App, key: &KeyEvent, tx: &mut Tx| {
@@ -555,13 +640,9 @@ fn naming_row(
         })
         .build(&kit)
         .key(NAMING);
-    let mut it = row().w_full().h(ROW).pl(4.0).items_center();
-    let mut indent = 2.0;
-    if let Some(depth) = depth {
-        it = it.child(branch(depth, look));
-        indent = STEP + 3.0;
-    }
-    it.child(drawn(image, look).ml(indent).mr(BESIDE - INDENT))
+    let it = row().w_full().h(ROW).pl(4.0).items_center();
+    it.child(branch(depth, look))
+        .child(drawn(image, look).ml(STEP + 4.0).mr(BESIDE - INDENT))
         .child(el().grow(1.0).w(0.0).child(input))
         .on_focus_within_change(|app: &mut App, is_in, tx: &mut Tx| {
             if !is_in {
@@ -572,8 +653,8 @@ fn naming_row(
 
 /// The icon of a file, or of a folder.
 fn drawn(image: Option<FileIcon>, look: &Look) -> El {
-    let folder = || icon(&icons::FOLDER, 15.0).color(look.soft).a11y_hidden();
-    image.map_or_else(folder, |it| it.drawn(15.0, look))
+    let folder = || icon(&icons::FOLDER, 14.0).color(look.soft).a11y_hidden();
+    image.map_or_else(folder, |it| it.drawn(14.0, look))
 }
 
 /// How a row looks that is chosen or meant, the keys that do something with it, and what can be done
@@ -598,12 +679,15 @@ fn handled(
     let is_typed = app.explorer.naming.is_some();
     let it = match (is_chosen, choice.has_keys && !is_typed && app.is_in_front.get()) {
         _ if is_into => it.fill(look.blue.back),
+        // A title is never drawn as chosen, but for the keys that go on from it.
+        _ if spot.place == Place::Group => it,
         // As in the Finder, it is only blue while the keys go there.
         (true, true) => it.fill(look.blue.back),
         (true, false) => it.fill(look.select),
         (false, _) => it.hover(look.hover),
     };
-    let it = if choice.is_marked(spot) && !is_typed {
+    let has_keys = spot.place == Place::Group && is_chosen && choice.has_keys;
+    let it = if (choice.is_marked(spot) || has_keys) && !is_typed {
         it.border(1.0, look.blue.ink)
     } else if is_asked && !is_chosen {
         it.border(1.0, look.edge)
@@ -632,12 +716,12 @@ fn handled(
             app.explorer.ask(menu.clone(), point);
         })
         .on_key(move |app: &mut App, key: &KeyEvent, tx: &mut Tx| app.on_files_key(&keys, key, tx));
-    if spot.path.is_empty() {
+    if spot.path.is_empty() || spot.place == Place::Group {
         return it;
     }
     let held = app.meant_with(spot);
     let name = match held.len() {
-        0 | 1 => spot.name().to_owned(),
+        0 | 1 => app.called(spot),
         many => format!("{many} items"),
     };
     let image = (!spot.is_folder).then(|| kinds::named(spot.name()));
@@ -656,14 +740,143 @@ fn handled(
         .on_payload_drag_end(|app: &mut App, _, _| app.explorer.over = None)
 }
 
-fn title(kind: Kind, is_first: bool, look: &Look) -> El {
-    row()
+/// The title of a group, or that of what is in none. It opens as a folder does, and has the button
+/// that makes one more.
+fn group_row(
+    app: &App,
+    group: Option<&'static Group>,
+    is_empty: bool,
+    is_open: bool,
+    look: &Look,
+) -> El {
+    let path = group.map_or(OTHER, |it| it.folder);
+    let spot = Spot { place: Place::Group, ..Spot::folder(path) };
+    let name = group.map_or("Other Files", |it| it.title);
+    let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+    // There is nothing to open in an empty one.
+    let arrow = (!is_empty).then(|| icon(arrow, 12.0).color(look.muted));
+    let add = group.map(|group| {
+        let is_library = group.folder == LIBRARY;
+        let help = if is_library { "Add Pack".to_owned() } else { format!("New {}", asked(group)) };
+        row()
+            .key(format!("new-{path}"))
+            .role("button")
+            .label(help.clone())
+            .help(help)
+            .size(28.0, 24.0)
+            .center()
+            .radius(6.0)
+            .focusable(true)
+            .hover(look.hover)
+            .child(icon(&icons::PLUS, 14.0).color(look.muted))
+            .on_press(move |app: &mut App, tx: &mut Tx| {
+                if is_library {
+                    app.ask_for_pack(tx);
+                } else {
+                    app.begin_resource(group, group.folder, tx);
+                }
+            })
+    });
+    let it = row()
+        .role("treeitem")
+        .label(name)
+        .level(1)
+        .expanded(is_open)
         .w_full()
-        .h(if is_first { 24.0 } else { 34.0 })
-        .pt(if is_first { 0.0 } else { 10.0 })
-        .px(6.0)
+        .h(GROUP)
+        .pl(4.0)
+        .pr(1.0)
+        .radius(CONTROL)
         .items_center()
-        .child(text(kind.title()).font(SMALL).color(look.muted))
+        .child(row().w(STEP).center().children(arrow))
+        .child(line(name, SMALL, look.soft).ml(4.0))
+        .child(el().grow(1.0))
+        .children(add);
+    takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
+}
+
+/// A resource, or one that the resource above it uses.
+fn resource_row(app: &App, part: &Part, look: &Look) -> El {
+    let (file, name, depth, is_open) = match part {
+        Part::Resource { file, name, depth, is_open } => (file, name, *depth, *is_open),
+        Part::Used { file, name, depth, .. } => (file, name, depth + 1, None),
+        _ => return row(),
+    };
+    let (spot, is_used) = (Spot::of(part), matches!(part, Part::Used { .. }));
+    let image = kinds::of(file);
+    if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
+        return naming_row(app, Some(image), depth, "New name", look);
+    }
+    let seen = app.opened().map_or("", |it| &it.file.path);
+    let parts = app.parts_of(&file.path);
+    // The other files of one that is open have rows of their own, or none at all.
+    let is_seen = *seen == file.path
+        || !is_used && is_open != Some(true) && parts.iter().any(|it| it == seen);
+    let (style, color) = if is_seen { (TITLE, look.ink) } else { (BODY, look.soft) };
+    let changed = parts.iter().filter_map(|it| app.comparing.of(it)).next();
+    let changed = changed.map(|it| mark(it, look));
+    let color = changed.map_or(color, |it| it.0);
+    let arrow = is_open.map(|is_open| {
+        let path = file.path.clone();
+        let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+        // The row opens the file, so this is pressed for itself. The keys have Right and Left.
+        row()
+            .key(format!("uses {path}"))
+            .size(STEP, ROW)
+            .center()
+            .a11y_hidden()
+            .child(icon(arrow, 12.0).color(look.muted))
+            .on_press(move |app: &mut App| app.toggle_folder(&path))
+    });
+    let arrow = arrow.unwrap_or_else(|| el().w(STEP));
+    // An entity looks as it does on a map.
+    let face = app.entities.all.iter().find(|it| it.path == file.path);
+    let face = face.and_then(|it| app.entities.face(&it.name));
+    let image = match face {
+        Some(face) => crate::view::map::entities::picture(face, 16.0).ml(3.0).mr(BESIDE - 1.0),
+        None => image.drawn(14.0, look).ml(4.0).mr(BESIDE),
+    };
+    let stem = file.name().rsplit_once('.').map_or(file.name(), |it| it.0);
+    let is_first = !is_used
+        && file.path.starts_with("scenes/")
+        && app
+            .resources
+            .links
+            .first
+            .as_deref()
+            .is_some_and(|it| it.rsplit('/').next() == Some(stem));
+    let first = is_first.then(|| {
+        let chosen = app.explorer.choice.has(&spot);
+        line("First", SMALL, look.quiet(chosen)).mx(4.0).help("The game starts with this scene.")
+    });
+    let mut it = row()
+        .role("treeitem")
+        .label(if is_first { format!("{name}, first scene") } else { name.clone() })
+        .level(depth as u32 + 2)
+        .w_full()
+        .h(ROW)
+        .px(4.0)
+        .radius(CONTROL)
+        .items_center()
+        .checked(is_seen)
+        .child(branch(depth, look))
+        .child(arrow)
+        .child(image)
+        .child(line(name, style, color).grow(1.0))
+        .children(first);
+    if let Some(is_open) = is_open {
+        it = it.expanded(is_open);
+    }
+    if let Some((color, letter, name)) = changed {
+        let letter = text(letter).font(SMALL).color(color).a11y_hidden();
+        it = it.help(name).child(row().w(16.0).center().child(letter));
+    }
+    let twice = spot.clone();
+    let it = handled(app, it, &spot, look, |app, it| app.look_at(&it.path));
+    let it = it.on_double_press(move |app: &mut App, tx: &mut Tx| {
+        app.open_chosen(std::slice::from_ref(&twice), tx);
+    });
+    takes(it, spot.inside())
 }
 
 /// The start of a row of the tree: a line down from each folder that it is in.
@@ -678,7 +891,7 @@ fn branch(depth: usize, look: &Look) -> El {
 fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -> El {
     let spot = Spot::folder(path);
     if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
-        return naming_row(app, None, Some(depth), "New name", look);
+        return naming_row(app, None, depth, "New name", look);
     }
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
     let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
@@ -695,10 +908,36 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
         .radius(CONTROL)
         .items_center()
         .child(branch(depth, look))
-        .child(row().w(STEP).center().child(icon(arrow, 13.0).color(look.muted)))
-        .child(icon(image, 15.0).color(look.soft).ml(3.0).mr(BESIDE).a11y_hidden())
+        .child(row().w(STEP).center().child(icon(arrow, 12.0).color(look.muted)))
+        .child(icon(image, 14.0).color(look.soft).ml(4.0).mr(BESIDE).a11y_hidden())
         .child(line(name, BODY, changed.map_or(look.soft, |it| it.0)));
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
+}
+
+/// A pack of the library. It opens as a page, where its files are.
+fn pack_row(app: &App, path: &str, look: &Look) -> El {
+    let spot = Spot::folder(path);
+    if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
+        return naming_row(app, None, 0, "New name", look);
+    }
+    let name = library::name_of(path);
+    let is_seen = app.opened().is_some_and(|it| it.file.path == path);
+    let (style, color) = if is_seen { (TITLE, look.ink) } else { (BODY, look.soft) };
+    let it = row()
+        .role("treeitem")
+        .label(name.clone())
+        .level(2)
+        .w_full()
+        .h(ROW)
+        .px(4.0)
+        .radius(CONTROL)
+        .items_center()
+        .checked(is_seen)
+        .child(branch(0, look))
+        .child(el().w(STEP))
+        .child(kinds::named(path).drawn(14.0, look).ml(4.0).mr(BESIDE))
+        .child(line(&name, style, color).grow(1.0));
+    takes(handled(app, it, &spot, look, |app, it| app.open_pack(&it.path)), LIBRARY)
 }
 
 /// How something is written that was changed since the last commit, and what it is called.
@@ -710,39 +949,31 @@ fn mark(changed: Changed, look: &Look) -> (Color, &'static str, &'static str) {
     }
 }
 
-/// A file, at its place in the tree or with the folder it is in.
-fn file_row(app: &App, file: &File, depth: Option<usize>, look: &Look) -> El {
+/// A file, at its place in the tree.
+fn file_row(app: &App, file: &File, depth: usize, look: &Look) -> El {
     let spot = Spot::file(&file.path);
     if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
         return naming_row(app, Some(kinds::of(file)), depth, "New name", look);
     }
     let is_seen = app.opened().is_some_and(|opened| opened.file.path == file.path);
     let (style, color) = if is_seen { (TITLE, look.ink) } else { (BODY, look.soft) };
-    let image = kinds::of(file).drawn(15.0, look);
+    let image = kinds::of(file).drawn(14.0, look);
     let changed = app.comparing.of(&file.path).map(|it| mark(it, look));
     let color = changed.map_or(color, |it| it.0);
     let mut it = row()
-        .role(if depth.is_some() { "treeitem" } else { "listitem" })
+        .role("treeitem")
         .label(file.path.clone())
+        .level(depth as u32 + 1)
         .w_full()
         .h(ROW)
         .px(4.0)
         .radius(CONTROL)
         .items_center()
-        .checked(is_seen);
-    it = match depth {
+        .checked(is_seen)
         // Its icon is under those of the folders beside it.
-        Some(depth) => it
-            .level(depth as u32 + 1)
-            .child(branch(depth, look))
-            .child(image.ml(STEP + 3.0).mr(BESIDE))
-            .child(line(file.name(), style, color).grow(1.0)),
-        None => it
-            .child(image.ml(2.0).mr(BESIDE))
-            .child(line(file.name(), style, color))
-            .child(el().grow(1.0).min_w(8.0))
-            .child(line(file.folder(), SMALL, look.quiet(app.explorer.choice.has(&spot))).mr(2.0)),
-    };
+        .child(branch(depth, look))
+        .child(image.ml(STEP + 4.0).mr(BESIDE))
+        .child(line(file.name(), style, color).grow(1.0));
     if let Some((color, letter, name)) = changed {
         let letter = text(letter).font(SMALL).color(color).a11y_hidden();
         it = it.help(name).child(row().w(16.0).center().child(letter));

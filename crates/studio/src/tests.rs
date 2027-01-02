@@ -46,21 +46,26 @@ mod explorer;
 mod heard;
 mod keyboard;
 mod large;
+mod library;
 mod maps;
 mod motion;
+mod organizing;
 mod outside;
 mod panels;
 mod particles;
 mod pixel_fonts;
+mod resources;
 mod scrolling;
 mod songs;
 mod specimens;
 mod splash;
 #[cfg(unix)]
+mod tables;
 mod terminal;
 mod texts;
 mod updates;
 mod viewports;
+mod writing;
 
 /// A small game, which is there for one test.
 struct Game(PathBuf);
@@ -242,25 +247,21 @@ fn the_folders_of_a_file_that_is_opened_are_open() {
     assert!(window.find("resources/hero.png").is_some());
     press(&mut window, "resources/");
     assert!(window.find("resources/hero.png").is_none());
-
-    window.update(|app, _| app.settings.is_by_type = true);
-    settle(&mut window);
-    assert!(window.find("resources/").is_none());
-    assert!(window.find("resources/hero.png").is_some());
 }
 
 /// No two commands have the same key, and each key does what the list says it does.
 #[test]
 fn every_command_has_a_key_of_its_own() {
-    // What is done to a picture, to a map, to a text, to a song, to particles and to a font are never there
-    // together.
+    // What is done to a picture, to a map, to a text, to a song, to particles, to a font and to a page are never
+    // there together.
     let of_maps = |it: &Command| matches!(it, Command::Map(_));
     let of_sprites = |it: &Command| matches!(it, Command::Sprite(_));
     let of_texts = |it: &Command| matches!(it, Command::Text(_));
     let of_songs = |it: &Command| matches!(it, Command::Song(_));
     let of_particles = |it: &Command| matches!(it, Command::Particles(_));
     let of_fonts = |it: &Command| matches!(it, Command::Font(_));
-    let all = [of_maps, of_sprites, of_texts, of_songs, of_particles, of_fonts];
+    let of_pages = |it: &Command| matches!(it, Command::Page(_));
+    let all = [of_maps, of_sprites, of_texts, of_songs, of_particles, of_fonts, of_pages];
     for those in all {
         let others = |it: &Command| all.iter().any(|is| is(it)) && !those(it);
         let mut keys: Vec<String> = Command::all()
@@ -269,6 +270,11 @@ fn every_command_has_a_key_of_its_own() {
             .filter(|it| *it != Command::Keep && *it != Command::Docs && !others(it))
             // The keys that zoom change how large letters are where there is nothing to zoom.
             .filter(|it| !matches!(it, Command::Larger | Command::Smaller | Command::UsualSize))
+            // These are about words while somebody writes a document, as everywhere on a Mac.
+            .filter(|it| {
+                use crate::page_act::PageAct::{Bold, Italic, Link};
+                !matches!(it, Command::Page(Bold | Italic | Link))
+            })
             .filter_map(Command::keys)
             .collect();
         keys.sort();
@@ -311,7 +317,8 @@ fn a_new_game_is_made_and_opened() {
     assert!(window.state.over.is_none());
     assert_eq!(window.state.project.as_ref().unwrap().name, "a");
     let program = fs::read_to_string(game.0.join("games/a/main.gs")).unwrap();
-    assert!(program.contains("function load()"));
+    assert!(program.contains("game.title = \"a\";"), "{program}");
+    assert!(game.0.join("games/a/scenes/start.gs").is_file());
 
     // A name that is taken is said while it is typed.
     window.update(|app, tx| Command::New.run(app, tx));
@@ -2316,11 +2323,11 @@ fn what_is_new_goes_where_the_pictures_are_and_not_deeper() {
     fs::create_dir(game.0.join("resources/blue")).unwrap();
     fs::write(game.0.join("resources/blue/tank.png"), picture).unwrap();
     let mut window = window(Some(&game));
-    assert_eq!(window.state.songs_folder(), "resources");
+    assert_eq!(window.state.songs_folder(false), "resources");
     // One that is open says where the next one goes, but not where sounds do.
     window.update(|app, _| app.open_and_keep("resources/blue/tank.png"));
     let app = &window.state;
-    assert_eq!([app.sprites_folder(), app.songs_folder()], ["resources/blue", "resources"]);
+    assert_eq!([app.sprites_folder(), app.songs_folder(false)], ["resources/blue", "resources"]);
 }
 
 /// The window that builds a game, for one with this Lumen. It isn't made of a real one.

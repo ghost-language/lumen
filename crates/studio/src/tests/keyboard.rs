@@ -25,7 +25,7 @@ const ROLES: [&str; 13] = [
 ];
 
 /// What Tab doesn't stop at, as the keys get there in another way.
-const OTHERWISE: [&str; 16] = [
+const OTHERWISE: [&str; 17] = [
     // The arrows go through these while the keys are in a field.
     "/found-rows/",
     "/name-rows/",
@@ -37,6 +37,7 @@ const OTHERWISE: [&str; 16] = [
     "/tool-group/",
     // The arrows go through the list.
     "/font-characters/",
+    "/pack-items/",
     "/files/",
     // What stands in a text, each with a command: *Edit Color…*, *Unfold* and *Next Problem*.
     "/sheet/swatch ",

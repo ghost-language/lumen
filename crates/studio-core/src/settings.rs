@@ -163,8 +163,8 @@ pub struct Settings {
     pub app_icon: Option<String>,
     /// How large the interface is, in percent, if it isn't as large as the system says.
     pub interface_size: Option<u16>,
-    /// Whether files are listed by type.
-    pub is_by_type: bool,
+    /// Whether a game is listed as its files, and not as its resources.
+    pub shows_files: bool,
     /// The letters of the interface, of which only the font can be another.
     pub interface_letters: Letters,
     /// The letters of code.
@@ -187,6 +187,8 @@ pub struct Settings {
     pub is_coming_back: bool,
     /// Whether new versions are only looked for when somebody asks.
     pub holds_updates: bool,
+    /// Whether betas are found too. Nobody has said so if it is none.
+    pub takes_betas: Option<bool>,
     /// Whether it starts without the splash over the last game.
     pub hides_splash: bool,
     /// Whether a game is played in a tab instead of a window of its own.
@@ -277,7 +279,7 @@ impl Settings {
                     settings.interface_size = size;
                 }
                 "app-icon" => settings.app_icon = Some(value.to_owned()),
-                "group-files" => settings.is_by_type = value == "type",
+                "list-game" => settings.shows_files = value == "files",
                 "code-tab-size" => {
                     let size = value.parse().ok().filter(|it| Indent::SIZES.contains(it));
                     settings.code.indent_size = size.unwrap_or(settings.code.indent_size);
@@ -286,6 +288,7 @@ impl Settings {
                 "start" => settings.reopens_game = value == "last-game",
                 "start-once" => settings.is_coming_back = value == "last-game",
                 "updates" => settings.holds_updates = value == "off",
+                "betas" => settings.takes_betas = Some(value == "on"),
                 "welcome" => settings.hides_splash = value == "off",
                 "run" => settings.plays_in_tab = value == "tab",
                 "left-side" => settings.sidebar = side(value),
@@ -379,8 +382,8 @@ impl Settings {
         if let Some(icon) = &self.app_icon {
             add("app-icon", icon);
         }
-        if self.is_by_type {
-            add("group-files", "type");
+        if self.shows_files {
+            add("list-game", "files");
         }
         for (name, letters) in [
             ("interface", &self.interface_letters),
@@ -427,6 +430,9 @@ impl Settings {
         }
         if self.holds_updates {
             add("updates", "off");
+        }
+        if let Some(takes_betas) = self.takes_betas {
+            add("betas", if takes_betas { "on" } else { "off" });
         }
         if self.hides_splash {
             add("welcome", "off");
@@ -546,7 +552,7 @@ mod tests {
             dark_theme: Some("Rosé Pine".to_owned()),
             app_icon: Some("Pixel".to_owned()),
             interface_size: Some(125),
-            is_by_type: true,
+            shows_files: true,
             code_letters: Letters {
                 family: Some("A Font".to_owned()),
                 size: Some(13.5),
@@ -569,6 +575,7 @@ mod tests {
             reopens_game: true,
             is_coming_back: true,
             holds_updates: true,
+            takes_betas: Some(false),
             hides_splash: true,
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),

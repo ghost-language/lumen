@@ -70,10 +70,17 @@ pub fn place_of(path: &str) -> String {
 
 fn draw(scene: &'static str, show: fn(&mut App), how: How) -> Drawn {
     let mut app = App::new(Settings::default(), None);
-    app.open_project(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/60_rpg"
-    )));
+    // Only one example has classes that are placed on a map.
+    let game = if ["map-entit", "resources", "library", "table", "document"]
+        .iter()
+        .any(|it| scene.starts_with(it))
+    {
+        "18_scenes"
+    } else {
+        "60_rpg"
+    };
+    let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
+    app.open_project(&std::path::Path::new(examples).join(game));
     show(&mut app);
     let size = if how == How::Small { crate::view::LEAST } else { (1200.0, 760.0) };
     let mut window = Runtime::new(app, seen, size, Env::new(how != How::Light, 1.0));

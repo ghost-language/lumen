@@ -4,6 +4,7 @@
 //! never borrowed across a call into the program, which may use any of them itself.
 
 use crate::canvas::Canvas;
+use crate::folders::Known;
 use crate::gamepad::Pads;
 use crate::input::Input;
 use crate::paint::Painter;
@@ -13,6 +14,7 @@ use crate::sound::Sound;
 use crate::sprite::Loaded;
 use crate::text::{Font, Letters, SILVER_SIZE};
 use crate::{particles, tilemap};
+use ghost_lang::host::Kept;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -119,6 +121,10 @@ pub struct WindowState {
 pub struct Engine {
     /// The folder of the game.
     pub folder: PathBuf,
+    /// What was found in it by a name.
+    pub known: RefCell<Known>,
+    /// What updates and draws the scenes of a game, once it asks for them.
+    pub scenes: RefCell<Option<[Kept; 2]>>,
     /// What it draws with.
     pub canvas: RefCell<Canvas>,
     /// The sprites that were loaded, by the paths of their files.
@@ -172,6 +178,8 @@ impl Engine {
         clock.reset();
         Rc::new(Engine {
             folder,
+            known: RefCell::default(),
+            scenes: RefCell::default(),
             canvas: RefCell::new(canvas),
             sprites: RefCell::default(),
             maps: RefCell::default(),
@@ -206,6 +214,8 @@ impl Engine {
         // Every part is named, so that a new one is not forgotten here.
         let Engine {
             folder: _,
+            known,
+            scenes,
             canvas,
             sprites,
             maps,
@@ -224,6 +234,8 @@ impl Engine {
             panels,
             is_running,
         } = self;
+        known.borrow_mut().clear();
+        *scenes.borrow_mut() = None;
         canvas.borrow_mut().reset(SIZE);
         sprites.borrow_mut().clear();
         maps.borrow_mut().clear();

@@ -50,17 +50,17 @@ fn group(window: &Runtime<App>, dock: Dock, at: usize) -> [f32; 4] {
 #[test]
 fn a_panel_is_dragged_to_every_side() {
     let (game, mut window) = editing("panels");
-    assert_eq!(seen(&window, Dock::Left), "[Files]");
+    assert_eq!(seen(&window, Dock::Left), "[Resources]");
     assert_eq!(seen(&window, Dock::Right), "[Outline] Details");
 
     // The files go under what is on the right, and the left side closes without them.
     let [x, y, wide, tall] = group(&window, Dock::Right, 0);
     let low = (x + wide / 2.0, y + tall - 20.0);
-    pull(&mut window, "Files", low);
+    pull(&mut window, "Resources", low);
     assert!(window.find("mark").is_some());
     drop_at(&mut window, low);
     assert!(window.find("mark").is_none());
-    assert_eq!(seen(&window, Dock::Right), "[Outline] Details | [Files]");
+    assert_eq!(seen(&window, Dock::Right), "[Outline] Details | [Resources]");
     assert_eq!(seen(&window, Dock::Left), "closed");
     // They work there as they did.
     assert!(window.find("resources/hero.png").is_none());
@@ -75,14 +75,14 @@ fn a_panel_is_dragged_to_every_side() {
     window.frame(1.0 / 60.0);
     drop_at(&mut window, edge);
     assert_eq!(seen(&window, Dock::Left), "[Details]");
-    assert_eq!(seen(&window, Dock::Right), "[Outline] | [Files]");
+    assert_eq!(seen(&window, Dock::Right), "[Outline] | [Resources]");
 
     // Among the tabs it goes where the pointer is, here before the first.
     let first = window.find_by_role("tab", "Outline").unwrap().rect;
     let before = (first[0] + 4.0, first[1] + 10.0);
-    pull(&mut window, "Files", before);
+    pull(&mut window, "Resources", before);
     drop_at(&mut window, before);
-    assert_eq!(seen(&window, Dock::Right), "[Files] Outline");
+    assert_eq!(seen(&window, Dock::Right), "[Resources] Outline");
 
     // And under the page.
     pull(&mut window, "Outline", (640.0, 400.0));
@@ -99,7 +99,7 @@ fn a_panel_is_dragged_to_every_side() {
     let kept = Settings::read(&file);
     assert_eq!(kept.panels, window.state.settings.panels);
     let window = window_with(kept, None, Some(&game));
-    assert_eq!(seen(&window, Dock::Right), "[Files]");
+    assert_eq!(seen(&window, Dock::Right), "[Resources]");
 }
 
 #[test]
@@ -111,9 +111,9 @@ fn a_panel_that_is_let_go_nowhere_stays() {
     assert!(window.state.moving.held.is_none());
     assert_eq!(window.state.settings.panels, Panels::default());
     // Over its own place there is nothing to show either.
-    let tab = window.find("Files").unwrap();
+    let tab = window.find("Resources").unwrap();
     let list = (tab.0, tab.1 + 200.0);
-    pull(&mut window, "Files", list);
+    pull(&mut window, "Resources", list);
     assert!(window.find("mark").is_none());
     drop_at(&mut window, list);
     assert_eq!(window.state.settings.panels, Panels::default());
@@ -130,7 +130,7 @@ fn the_menu_of_a_tab_moves_hides_and_puts_back() {
     };
     open(&mut window, "Outline");
     choose(&mut window, "Move to Left Sidebar");
-    assert_eq!(seen(&window, Dock::Left), "[Files] | [Outline]");
+    assert_eq!(seen(&window, Dock::Left), "[Resources] | [Outline]");
     open(&mut window, "Outline");
     let there = window.find_by_role("menuitemcheckbox", "Details").unwrap().rect;
     let there = (there[0] + there[2] / 2.0, there[1] + there[3] / 2.0);
@@ -142,7 +142,7 @@ fn the_menu_of_a_tab_moves_hides_and_puts_back() {
     // The palette brings it back, to the one it is with at first.
     window.update(|app, tx| Command::Panel(Panel::Details).run(app, tx));
     settle(&mut window);
-    assert_eq!(seen(&window, Dock::Left), "[Files] | Outline [Details]");
+    assert_eq!(seen(&window, Dock::Left), "[Resources] | Outline [Details]");
     window.update(|app, tx| Command::ResetPanels.run(app, tx));
     settle(&mut window);
     assert_eq!(window.state.settings.panels, Panels::default());
@@ -169,12 +169,12 @@ fn a_panel_is_closed_with_the_button_on_its_tab() {
     assert!(window.state.is_in_sight(Panel::Details));
 
     // The last one of a side closes the side, whose key brings it back.
-    press(&mut window, "Files/close");
+    press(&mut window, "Resources/close");
     assert_eq!(seen(&window, Dock::Left), "closed");
     assert!(Command::Left.can(&window.state));
     window.update(|app, tx| Command::Left.run(app, tx));
     settle(&mut window);
-    assert_eq!(seen(&window, Dock::Left), "[Files]");
+    assert_eq!(seen(&window, Dock::Left), "[Resources]");
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn a_panel_gets_a_window_and_goes_back() {
     window.update(|app, tx| Command::ResetPanels.run(app, tx));
     settle(&mut window);
     assert!(window.state.windows.open.is_empty());
-    assert_eq!(seen(&window, Dock::Left), "[Files]");
+    assert_eq!(seen(&window, Dock::Left), "[Resources]");
 
     // What everything ends with isn't somebody who closes a window.
     window.update(|app, tx| Command::TakeOut(Panel::Files).run(app, tx));

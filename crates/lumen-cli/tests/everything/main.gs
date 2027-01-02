@@ -1,19 +1,20 @@
 // Calls everything that Lumen has, once at least, and checks what it answers.
-import audio, { Source } from "lumen:audio";
-import canvas, { Particles, Target, Quad, Shader } from "lumen:canvas";
 import "lumen:color";
+import "lumen:lumen";
+import "lumen:mouse";
+import "lumen:timer";
 import "lumen:editor";
-import "lumen:filesystem";
-import font, { Font } from "lumen:font";
-import { Image, Spritesheet, Animation, Sprite } from "lumen:image";
+import "lumen:system";
+import "lumen:window";
 import "lumen:joystick";
 import "lumen:keyboard";
-import "lumen:lumen";
-import { PathGrid, Tilemap } from "lumen:map";
-import "lumen:mouse";
-import "lumen:system";
-import "lumen:timer";
-import "lumen:window";
+import "lumen:filesystem";
+import font, { Font } from "lumen:font";
+import audio, { Source } from "lumen:audio";
+import { Tilemap, PathGrid } from "lumen:map";
+import { game, Scene, Camera, Entity, Script } from "lumen:scene";
+import { Image, Sprite, Animation, Spritesheet } from "lumen:image";
+import canvas, { Quad, Shader, Target, Particles } from "lumen:canvas";
 
 function is(found, wanted) {
     if (found != wanted) { throw new Error(`${found} should be ${wanted}`); }
@@ -38,6 +39,60 @@ function load() {
     input();
     sounds();
     engine();
+    scenes();
+}
+
+class Box extends Entity {
+    width = 10;
+    height = 10;
+    updates = 0;
+    touched = 0;
+
+    update(dt) { this.updates++; }
+    touch(other) { this.touched++; }
+}
+
+class Wait extends Script {
+    begin() { this.owner.name = "waited for"; }
+}
+
+function scenes() {
+    game.title = "Scenes";
+    is(window.title, "Scenes");
+    is(game.scene, null);
+    game.add(new Script());
+    game.go("hall", { guests: 2 });
+}
+
+// Once the first frame has made the scene that `scenes()` asked for.
+function inHall(frame) {
+    let { scene } = game;
+    if (frame == 1) {
+        is([scene is Scene, scene.name, scene.entities, scene.map, scene.guests], [true, "hall", [], null, 2]);
+        let box = scene.add(new Box());
+        scene.add(new Box()).name = "other";
+        is([box.scene == scene, box.isRemoved], [true, false]);
+        is(box.add(new Wait()).owner, box);
+        box.x = 20;
+        box.y = 20;
+        let moved = box.move(1, 1);
+        is([moved.x, moved.y], [box.x, box.y]);
+        is([scene.find("other").name, scene.find(Box) == box], ["other", true]);
+        scene.camera.zoom = 2;
+        scene.camera.follow(box);
+        scene.camera.follow(null);
+        scene.camera.lookAt(0, 0);
+        let { camera } = scene;
+        is(camera is Camera, true);
+        is(camera.toScreen(...camera.toWorld(30, 40)), [30, 40]);
+        is([camera.width, camera.height], [window.width / 2, window.height / 2]);
+    }
+    if (frame == 2) {
+        let box = scene.find("waited for");
+        is(box.updates, 1);
+        box.remove();
+    }
+    if (frame == 3) { is(scene.entities.length(), 1); }
 }
 
 function colors() {
@@ -123,10 +178,13 @@ function paths() {
 
     // The game is asked about each cell once, and never about the one that somebody is on.
     let asked = [];
+
     let canEnter = (column, row) => {
         asked.push([column, row]);
+
         return column != 1 or row == 2;
     };
+
     is(field.findPath(0, 0, 2, 0, { canEnter }), [[0, 1], [1, 2], [2, 1], [2, 0]]);
     // Others can be passed, but nobody squeezes through between two walls.
     let others = [[1, 0], [0, 1]];
@@ -479,6 +537,7 @@ function draw() {
     transforms();
     targets();
     frames++;
+    inHall(frames);
     if (frames == 3) {
         console.log("everything works");
         lumen.quit();

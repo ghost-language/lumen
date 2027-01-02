@@ -5,8 +5,8 @@ use rune_kit::ScrollBar;
 
 use super::toolbar::TALL;
 use super::{
-    changes, code, docs, document, font, map, new_tab, particles, playing, preview, song, sound,
-    specimen, splash, sprite, tabs, tiles,
+    changes, code, docs, document, font, library, map, new_tab, particles, playing, preview, song,
+    sound, specimen, splash, sprite, table, tabs, tiles, writing,
 };
 use crate::app::App;
 use crate::commands::Command;
@@ -65,7 +65,9 @@ fn welcome(app: &App, look: &Look) -> El {
 fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
     let opened = &shown.opened;
     let inside = match &opened.content {
-        Content::Text(editor) if shown.is_page() => match &editor.known().page {
+        Content::Text(editor) if shown.is_page() && editor.has_page() => match &editor.known().page
+        {
+            _ if editor.is_written() => writing::page(app, shown, editor, look, layer),
             Some(page) => document::page(page, app, look)
                 .key(shown.key())
                 .on_scroll_offset(shown.hears_scroll())
@@ -73,6 +75,9 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
                 .scroll_bar_styled(look.bar()),
             None => el(),
         },
+        Content::Text(editor) if let Some(table) = editor.table().filter(|_| shown.is_page()) => {
+            table::page(app, shown, editor, &table, look, layer)
+        }
         Content::Text(editor) => {
             let code = code::page(app, shown, editor, look, cx, layer);
             if editor.is_tiled {
@@ -131,6 +136,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         Content::New => new_tab::page(app, look),
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),
+        Content::Pack(_) => library::page(app, &opened.file.path, look, cx),
         Content::Nothing(why) => {
             let empty =
                 look.empty(kinds::of(&opened.file).image, "Can't show this file", &told(why));

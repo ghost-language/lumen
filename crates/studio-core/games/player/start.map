@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "width": 25,
+  "height": 19,
+  "tileWidth": 16,
+  "tileHeight": 16,
+  "layers": [
+    { "name": "Objects", "type": "objects", "objects": [
+      { "name": "Player", "kind": "Player", "x": 200, "y": 164 }
+    ] }
+  ]
+}

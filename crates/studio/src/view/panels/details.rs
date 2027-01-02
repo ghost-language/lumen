@@ -115,8 +115,12 @@ pub fn details(app: &App, look: &Look) -> El {
             let usual = if editor.is_burst() { settings.burst } else { usual };
             facts.push(("Particles", format!("about {}", usual.min(settings.max))));
         }
-        Content::Doc(_) | Content::New | Content::Game | Content::Changes | Content::Nothing(_) => {
-        }
+        Content::Doc(_)
+        | Content::New
+        | Content::Game
+        | Content::Changes
+        | Content::Pack(_)
+        | Content::Nothing(_) => {}
     }
     let sprite = match content {
         Content::Sprite(editor) if !editor.is_picture => Some(editor),

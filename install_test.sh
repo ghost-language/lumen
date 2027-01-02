@@ -56,13 +56,14 @@ chmod +x "$folder"/fake/*
 # Runs the installer as it is used, from its standard input. What it says goes
 # in `$said`, and its status in `$status`.
 number=0
+flag=
 install() {
 	number=$((number + 1))
 	home="$folder/home $number"
 	status=0
 	said=$(env -u XDG_DATA_HOME FILES="$folder/files" PATH="$folder/fake:$PATH" HOME="$home" SYSTEM=Linux MACHINE=x86_64 \
 		LUMEN_APPS="$home/Apps" LUMEN_STUDIO=no "$@" \
-		sh <install.sh 2>&1) || status=$?
+		sh -s -- ${flag:+"$flag"} <install.sh 2>&1) || status=$?
 }
 wrong() {
 	printf 'FAILED %s\nstatus %s\n%s\n' "$1" "$status" "$said" >&2
@@ -137,6 +138,25 @@ refuses "could not download version 1.3.0" LATEST=/tag/v1.3.0 FEED="$feed" ERROR
 refuses "could not download version 1.3.0" LUMEN_VERSION=1.3.0 FEED="$feed"
 installs linux_amd64
 case "$said" in *"on its way"*) wrong "nothing is on its way" ;; esac
+
+# Betas are only for who asks for them. Then it is the newest version, whenever that was made.
+# shellcheck disable=SC2059 # `$one` is a format.
+betas="$(printf "$one$one$one$one" 1.2.2 1.2.3 1.2.3-beta.10 1.2.3-beta.2)"
+installs linux_amd64 LUMEN_PRERELEASE=yes FEED="$betas"
+flag=--prerelease
+installs linux_amd64 LATEST=/tag/v1.0.0 FEED="$betas"
+# shellcheck disable=SC2059 # `$one` is a format.
+beta="$(printf "$one$one$one" 1.1.9 2.0.0-beta.9 2.0.0-beta.10)"
+refuses "could not download version 2.0.0-beta.10" FEED="$beta"
+# One that has no downloads yet is on its way, also if it is a beta.
+installs linux_amd64 FEED="$beta\n$betas"
+case "$said" in *"Lumen 2.0.0-beta.10 is on its way"*) ;; *) wrong "saying which beta is on its way" ;; esac
+refuses "no release yet" FEED=
+installs linux_amd64 LUMEN_VERSION=1.2.3
+flag=--beta
+refuses "no option \`--beta\`"
+flag=
+installs linux_amd64 LATEST=/tag/v1.2.3 FEED="$beta"
 
 refuses "no installer for MINGW64_NT" SYSTEM=MINGW64_NT
 refuses "no build of Lumen for riscv64" MACHINE=riscv64

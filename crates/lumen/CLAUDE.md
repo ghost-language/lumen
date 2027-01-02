@@ -44,6 +44,14 @@ a `main.gs` in it defining callbacks; Lumen drives them.
   fails when a function has no entry, when an entry is of something that isn't there, or when
   an example has a mistake, so a new function comes with its entry. The paragraph on
   `docs/reference` in Ghost's `CLAUDE.md` says how they are written.
+- `folders.rs`: the folders that a game has, and how `new Sprite("orc")` and the rest are found in them by a
+  name. Whatever loads files by a name goes through `assets::found`.
+- `modules/scene.gs`: the classes of `lumen:scene`, which games extend, and the order in which everything is
+  updated and drawn. It is Ghost, and `scene.rs` beside it has what that can't do. `Game::run_scenes` calls it after
+  the game's own `update()` and before its `draw()`. What it has to know of an instance is in the private field `lumen`,
+  so that no name is taken from a game: every other member of these classes is one that a game can't use for itself, and has
+  an entry in the reference. Ghost says nothing about where in this file a mistake is, so look at it with
+  `ghost check`. `modules/scene/tests.rs` plays small games.
 - `image.rs`, `text.rs`, `color.rs`, `shader.rs`, `sound.rs`: the objects a game holds.
 - `canvas.rs`: turns what a game draws into a `Frame` of vertices and steps. Draws in
   a row with the same texture, blend mode, shader and scissor are one step. Small

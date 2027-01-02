@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::library::{self, LIBRARY};
 use crate::map::{MAP_ENDING, TILES_ENDING};
 use crate::sprite::ENDING;
 
@@ -179,6 +180,8 @@ pub struct Project {
     pub files: Vec<File>,
     /// Its folders, empty ones too, in no order.
     pub folders: Vec<String>,
+    /// Whether its folder `library` is for packs, and not a part of the game.
+    pub has_library: bool,
 }
 
 impl Project {
@@ -190,6 +193,8 @@ impl Project {
             return Err(format!("`{shown}` isn't a Lumen game, because it has no `main.gs`"));
         }
         let (mut files, mut inside) = (Vec::new(), Vec::new());
+        // A pack can have thousands of files, and none of them is a part of the game.
+        let has_library = lumen::folders::left_out(&folder).contains(&LIBRARY);
         let mut folders = vec![(folder.clone(), String::new())];
         while let Some((from, before)) = folders.pop() {
             // One that can't be read is left out, rather than all the others with it.
@@ -203,7 +208,9 @@ impl Project {
                 }
                 let path = format!("{before}{name}");
                 if about.is_dir() && !NOT_OURS.contains(&&*name) {
-                    folders.push((entry.path(), format!("{path}/")));
+                    if !has_library || !library::is_pack(&path) {
+                        folders.push((entry.path(), format!("{path}/")));
+                    }
                     inside.push(path);
                 } else if about.is_file() {
                     let (kind, changed) = (Kind::of(&name), about.modified().ok());
@@ -219,7 +226,12 @@ impl Project {
         });
         let name =
             folder.file_name().map_or_else(|| shown.to_string(), |name| name.display().to_string());
-        Ok(Project { folder, name, files, folders: inside })
+        Ok(Project { folder, name, files, folders: inside, has_library })
+    }
+
+    /// Whether a path is the folder of a pack.
+    pub fn is_pack(&self, path: &str) -> bool {
+        self.has_library && library::is_pack(path)
     }
 
     /// The programs, maps, sheets and particles that name a file, each with the first line that does,

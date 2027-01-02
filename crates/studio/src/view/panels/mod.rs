@@ -266,19 +266,21 @@ impl Side<'_> {
         // Before the name are an icon and what is around it, and after it the button.
         let count = |it: Panel| if badge(self.app, it).is_some() { 24.0 } else { 0.0 };
         let named = |it: Panel| {
-            39.0 + rune::text::measure(name(it), &[], BODY, None).0
+            38.0 + rune::text::measure(name(it), &[], BODY, None).0
                 + count(it)
                 + CLOSE
                 + AFTER_CLOSE
         };
-        let is_wider = |tabs: f32| size[0] > 0.0 && tabs + wide + 10.0 > size[0];
+        let is_wider = |tabs: f32| size[0] > 0.0 && tabs + wide + 8.0 > size[0];
         let is_tight = is_wider(seen.panels.iter().map(|it| named(it.1)).sum());
         let others = seen.panels.iter().map(|it| it.1).filter(|it| *it != seen.shown);
         let least = named(seen.shown) + others.map(|it| 38.0 + count(it)).sum::<f32>();
         let is_closable = !is_tight || !is_wider(least);
+        // Its icon says enough where its buttons need the room.
+        let has_name = is_closable || !is_wider(least - CLOSE - AFTER_CLOSE);
         let tabs = seen.panels.iter().enumerate().map(|(at, (_, panel))| {
             let is_seen = *panel == seen.shown;
-            let is_named = is_seen || !is_tight;
+            let is_named = is_seen && has_name || !is_tight;
             self.tab(*panel, is_seen, at == 0, is_named, is_named && is_closable)
         });
         let tabs = row().key("panel-tabs").role("tablist").h_full().children(tabs);
@@ -289,7 +291,7 @@ impl Side<'_> {
             }
             _ => tabs,
         };
-        look.head().pr(5.0).child(tabs).child(el().grow(1.0).min_w(4.0)).children(buttons)
+        look.head().pr(4.0).child(tabs).child(el().grow(1.0).min_w(4.0)).children(buttons)
     }
 
     fn tab(
@@ -317,7 +319,7 @@ impl Side<'_> {
                     .fill(look.red.back)
                     .child(text(it).font(BADGE).color(look.red.ink))
             }));
-        let words = if is_named { words } else { words.ml(-7.0) };
+        let words = if is_named { words } else { words.ml(-6.0) };
         let help = if is_named { String::new() } else { label.to_owned() };
         let ghost = Look::of(look.is_dark);
         let it = look

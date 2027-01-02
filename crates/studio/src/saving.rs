@@ -250,6 +250,7 @@ impl App {
     /// Saves something. `tidies` says whether it is formatted before, which somebody who is still
     /// writing it doesn't want.
     fn save_with(&mut self, path: &str, tidies: bool) -> bool {
+        self.end_cell(path);
         let Some(folder) = self.project.as_ref().map(|it| it.folder.clone()) else { return false };
         let art = &self.art;
         let Some(shown) = self.tabs.find_mut(path) else { return false };
@@ -575,6 +576,9 @@ impl App {
     pub fn sprites_folder(&self) -> String {
         if let Some(folder) = &self.explorer.new_in {
             return folder.clone();
+        }
+        if let Some(home) = self.home_for("sprites") {
+            return home;
         }
         let shown = self.opened().map(|it| &it.file).filter(|it| it.kind == Kind::Picture);
         shown.map_or_else(|| self.resources_folder(), |it| it.folder().to_owned())

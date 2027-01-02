@@ -7,6 +7,7 @@ use crate::assets;
 use crate::bind::{self, Bound};
 use crate::color::Color;
 use crate::engine::Engine;
+use crate::folders;
 use crate::image::Image;
 use crate::paint::{Area, Blend};
 use crate::resource::Resource;
@@ -270,7 +271,7 @@ impl Particles {
     fn new(engine: &Engine, call: &Call) -> Answer<Particles> {
         let is_file = call.count() > 0 && matches!(call.value(0)?, Value::String(_));
         let (name, (origin, system)) = if is_file {
-            let path = assets::path(engine, call, 0)?;
+            let path = assets::found(engine, call, 0, &folders::PARTICLES)?;
             let loaded = Loaded::open(engine, &path, &[], false, || Resource::open(&path));
             let loaded = loaded.map_err(|why| assets::failure(call, 0, &path, &why))?;
             (Some(call.string(0)?.to_owned()), Origin::of_file(loaded))

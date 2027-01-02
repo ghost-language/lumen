@@ -59,9 +59,9 @@ impl Look {
             .a11y_selected(is_seen)
             .focusable(true)
             .h(HEAD)
-            .pl(11.0)
-            .pr(13.0)
-            .gap(7.0)
+            .pl(12.0)
+            .pr(12.0)
+            .gap(6.0)
             .items_center();
         let it = if is_seen {
             let from = if is_first { 0.0 } else { ROUND };
@@ -177,7 +177,7 @@ impl Look {
             .checked(is_chosen)
             .focusable(true)
             .items_center()
-            .gap(7.0)
+            .gap(6.0)
             .child(el().padding(3.0).radius(CARD).border(2.0, ring).child(picture))
             .child(text(name).font(font).color(if is_chosen { self.ink } else { self.soft }))
     }

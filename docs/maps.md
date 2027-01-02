@@ -103,7 +103,7 @@ right of the tiles, and are stored in the map.
 **Objects** are points, boxes or polygons with a name, a kind and values. Change the type with *Shape*. Drag the corners of a
 polygon to move them, or the dot in the middle of a line to add one. Right-click a corner to delete it. Corners snap to
 half tiles. Hold Alt to turn that off. *Add Link* points to another object, such as a switch to its gate, and is
-updated when that object is renamed.
+updated when that object is renamed. If the game has [entities](#entities), choose what to place below the map.
 
 **Layers** have an opacity, a tint and a parallax. Parallax sets how far a layer moves when the camera moves: 50% for
 distant mountains, 130% for something in the foreground. The editor always shows layers without parallax.
@@ -111,6 +111,44 @@ distant mountains, 130% for something in the foreground. The editor always shows
 *Collision* sets which tiles of a layer block movement: those marked in the tileset, all, or none. *Walkable* clears a
 path over the layers below, such as a bridge over a river. Its tiles that are marked in the tileset still block, such
 as the railing of the bridge.
+
+## Entities
+
+An **entity** is a class in the folder `entities` that extends `Entity`, such as a snail or a chest. It looks like the sprite
+with its name, and its public fields are what an object can set:
+
+```ghost
+// entities/snail.gs
+import { Entity } from "lumen:scene";
+
+export class Snail extends Entity {
+    // How fast it is, in pixels a second.
+    speed = 8;
+    isAsleep = false;
+    // Another object, such as the chest it guards.
+    guards = null;
+
+    // What is private isn't shown on a map.
+    private way = 1;
+}
+```
+
+Lumen Studio reads them from your code while you write it. There is nothing to register.
+
+- Go to a layer of objects. Your entities are below the map: choose one and click on the map to place it. Or choose it above
+  the map, beside *Object*.
+- An entity is drawn with the first frame of its sprite. It stands on its point, or in the middle of the lower side of its box.
+  An entity without a sprite is a point or a box, as other objects are.
+- Each value has a field, which shows the value of the class until you enter another. Click the arrow beside it to go back to that.
+  The comment above a value is its tooltip. A value that is `null` is a link to another object, unless its type says otherwise:
+  `title: string? = null` is a text.
+- The box beside *Kind* opens the class. *Other…* is for a kind that isn't a class.
+
+A class has the sprite and the values of the class it extends. An abstract class can't be placed. A sprite with another name is
+`static sprite = "animals/snail"`. Lists and maps aren't shown, as an object can't set them.
+
+[Scenes and entities](guides/scenes.md) is about what happens with them in a game. `lumen check` finds objects with a kind or a
+value that doesn't exist.
 
 ## In a game
 
@@ -137,6 +175,9 @@ function draw() {
   sets it for tiles. `drawBelow` and `drawAbove` draw only some layers.
 - `getObjectsAt(x, y)` returns the objects at a position, and the `points` of an object are its corners, for
   `canvas.polygon()`. A link is the name of the other object, for `getObject()`.
+
+In a game of scenes, an object whose kind is the name of a class is an entity, and its values are the fields of that (see
+the guide *Scenes and entities*).
 
 Save the map or its tileset while the game runs to update it there. See the reference for `Tilemap` for everything else, and
 `examples/10_maps` for a small example.

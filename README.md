@@ -3,33 +3,33 @@
 A lightweight 2D game engine for [Ghost](https://github.com/ghost-language/ghost), and Lumen
 Studio, an app to make games with it.
 
-Lumen gives Ghost a game loop, a renderer, input, audio, and file access, so a
-whole game can be written in Ghost and nothing else. It takes its shape from
-[LÖVE](https://love2d.org): the same game loop, the same transform stack, the
-same drawing model.
+A game is made of scenes, entities and scripts, and each kind of thing has its folder. The
+name is the link: put an object of the kind `Player` on the map of a scene, and it becomes
+this class and looks like `sprites/player.sprite`.
 
 ```ghost
+// entities/player.gs
 import "lumen:keyboard";
-import { Image } from "lumen:image";
+import { Entity } from "lumen:scene";
 
-let player = new Image('resources/player.png');
-let x = 100;
+export class Player extends Entity {
+    speed = 120;
 
-function update(dt) {
-  if (keyboard.isDown('right', 'd')) {
-    x += 120 * dt;
-  }
-}
-
-function draw() {
-  player.draw(x, 100);
+    update(dt) {
+        if (keyboard.isDown("right", "d")) { this.move(this.speed * dt, 0); }
+    }
 }
 ```
 
+Underneath are a game loop, a renderer, input, audio and file access in the manner of
+[LÖVE](https://love2d.org). A small game can also be one `main.gs` with `update(dt)` and `draw()`.
+See [Your first game](docs/guides/first-game.md) and [Scenes and entities](docs/guides/scenes.md).
+
 ## Lumen Studio
 
-An editor for code, sprites, maps, sound effects and music, with built-in documentation. Press Play to
-run the game, and save a file to update it while it runs.
+An editor for code, sprites, maps, sound effects, music, data and documents, with built-in documentation. It lists what the game is
+made of, keeps the packs of art that you download, and finds what uses what. Press Play to run the game, and save a file to update it while
+it runs.
 
 ```bash
 cargo run -- examples/60_rpg
@@ -68,8 +68,10 @@ folder to your `PATH`. Lumen Studio updates itself and the command. Without the 
 | `LUMEN_STUDIO=no` | Installs only the command |
 | `LUMEN_VERSION=1.0.0` | Installs a specific version |
 | `LUMEN_HOME=/opt/lumen` | Installs to another folder |
+| `LUMEN_PRERELEASE=yes` | Installs the newest version, also if it is a beta |
 
-Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. To uninstall, delete the folder and the app.
+Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. Betas also have a flag:
+`curl … | sh -s -- --prerelease`. To uninstall, delete the folder and the app.
 
 There is also a disk image on the [releases page](https://github.com/ghost-language/lumen/releases).
 Lumen Studio isn't notarized by Apple yet, so macOS blocks a copy that you downloaded with a browser.
@@ -335,6 +337,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `15_particles` | fire, smoke, snow and sparks |
 | `16_particle_files` | leaves, a campfire and fireworks from the particle editor |
 | `17_pathfinding` | walking to where you click, around walls and others |
+| `18_scenes` | a game of scenes, entities and scripts, in the folders that Lumen knows |
 | `50_conway` | Conway's Game of Life, simulated on the GPU by a shader |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |

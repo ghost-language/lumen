@@ -2,6 +2,8 @@
 //! does what makes a new one.
 
 use rune::{Color, El, Icon, icon};
+use studio_core::library::{LIBRARY, is_pack};
+use studio_core::resources::Group;
 use studio_core::{File, Kind};
 
 use crate::app::App;
@@ -55,6 +57,24 @@ pub fn of(file: &File) -> FileIcon {
     FileIcon { image, hue }
 }
 
+/// The icon of what is in a group of resources.
+pub fn of_group(group: &Group) -> FileIcon {
+    named(match group.folder {
+        "scenes" => "it.map",
+        "sprites" => "it.sprite",
+        "tilesets" => "it.tiles",
+        "sounds" => "it.sound",
+        "music" => "it.song",
+        "particles" => "it.particles",
+        "shaders" => "it.wgsl",
+        "fonts" => "it.font",
+        "data" => "it.json",
+        "documents" => "it.md",
+        LIBRARY => "it.zip",
+        _ => "it.gs",
+    })
+}
+
 /// The icon of a file of the game by its path, whether it is still there or not.
 pub fn at(app: &App, path: &str) -> FileIcon {
     let file = app.project.iter().flat_map(|it| &it.files).find(|it| it.path == path);
@@ -72,6 +92,7 @@ fn image_and_hue(file: &File) -> (&'static Icon, Hue) {
         playing::PLACE => return (&icons::PLAY, Plain),
         chatting::CHANGES => return (&icons::CHANGES, Plain),
         path if docs::is_doc(path) => return (&icons::PAGE, Plain),
+        path if is_pack(path) => return (&icons::PACKAGE, Amber),
         _ => {}
     }
     match file.kind {

@@ -61,11 +61,14 @@ pub fn write_edits(folder: &Path, edits: &[Edit]) -> Result<(), String> {
 }
 
 /// Writes a file beside the old one and puts it in its place, so that it is never half there.
-/// There doesn't have to be an old one.
+/// There doesn't have to be an old one, nor its folder.
 pub fn write_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // A link stays one, and what it leads to is written.
     let old = path.canonicalize().ok();
     let path = old.as_deref().unwrap_or(path);
+    if let Some(folder) = path.parent().filter(|it| !it.exists()) {
+        fs::create_dir_all(folder)?;
+    }
     let mut part = path.as_os_str().to_owned();
     part.push(format!(".part{}", std::process::id()));
     let part = Path::new(&part);

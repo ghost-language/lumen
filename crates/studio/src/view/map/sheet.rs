@@ -9,7 +9,7 @@ use studio_core::map::{Brush, Cell, MapTool, Sheet, Stamp};
 use studio_core::sprite::{Area, Mask};
 
 use super::layers::of_object;
-use super::{act_button, act_item, popup_menu, swatch, tile_items};
+use super::{act_button, act_item, entities, popup_menu, swatch, tile_items};
 use crate::app::App;
 use crate::camera::Camera;
 use crate::icons;
@@ -54,6 +54,7 @@ pub fn sheet(
     let body = match (objects, editor.document.at_object()) {
         (None, _) => body,
         (_, Some(it)) => of_object(app, editor, look, it, layer),
+        (Some(_), None) if !app.entities.all.is_empty() => entities::palette(app, look),
         (Some(_), None) => empty(
             "No object selected",
             "Click an object on the map, or drag with the Object tool to create one.",
@@ -121,7 +122,9 @@ fn head(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -> El {
         .fill(look.shell)
         .border_sides([0.0, 0.0, 1.0, 0.0], look.line);
     if editor.document.at_layer().is_some_and(|it| !it.has_tiles()) {
-        let name = text("Object").font(HEADING).color(look.soft).pl(4.0).grow(1.0);
+        let has_entities = !app.entities.all.is_empty() && editor.document.object().is_none();
+        let name = if has_entities { "Entities" } else { "Object" };
+        let name = text(name).font(HEADING).color(look.soft).pl(4.0).grow(1.0);
         return band
             .child(name)
             .child(act_button(app, look, "copy-object", MapAct::CopyObject, false))
@@ -164,7 +167,7 @@ fn terrains(app: &App, editor: &MapEditor, sheet: &Sheet, look: &Look) -> Option
     let chip = |(at, it): (usize, &studio_core::map::Terrain)| {
         let is_taken = app.map_art.tools.terrain == Some(at);
         let shown = it.face().and_then(|it| swatch(editor, &Stamp::one(Cell::new(it)), look, 16.0));
-        let spot = shown.unwrap_or_else(|| el().size(10.0, 10.0).radius(3.0).fill(srgb(it.color)));
+        let spot = shown.unwrap_or_else(|| el().size(10.0, 10.0).radius(4.0).fill(srgb(it.color)));
         let chip = row()
             .key(format!("terrain {at}"))
             .role("button")

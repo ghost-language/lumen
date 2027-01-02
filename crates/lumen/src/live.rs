@@ -142,6 +142,8 @@ impl Game {
 
     /// Goes on with files as they are now, given by where they are.
     pub fn follow(&mut self, paths: &[PathBuf]) -> Followed {
+        // Something may have got another name, or been moved.
+        self.engine.known.borrow_mut().clear();
         let folder = self.engine.folder.clone();
         let name = |path: &Path| {
             let path = path.strip_prefix(&folder).unwrap_or(path);

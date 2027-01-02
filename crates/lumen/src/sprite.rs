@@ -7,6 +7,7 @@
 use crate::bind::{self, Bound, PLACE};
 use crate::canvas::Picture;
 use crate::engine::Engine;
+use crate::folders;
 use crate::image::{Image, Spritesheet};
 use crate::json::{self, Value as Json};
 use crate::paint::Area;
@@ -271,7 +272,7 @@ impl Sprite {
     }
 
     fn load(engine: &Engine, call: &Call) -> Answer<Sprite> {
-        let path = assets::path(engine, call, 0)?;
+        let path = assets::found(engine, call, 0, &folders::SPRITES)?;
         let loaded = Loaded::open(engine, call.string(0)?, &path)
             .map_err(|why| assets::failure(call, 0, &path, &why))?;
         let first = loaded.about.borrow().animations.first().map(|it| it.name.clone());

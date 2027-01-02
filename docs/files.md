@@ -1,11 +1,46 @@
-# Files and tabs
+# Resources, files and tabs
 
-The *Files* panel shows the files in the game's folder. On Windows and Linux, use Ctrl instead of ⌘ and Alt
+The *Resources* panel shows what the game is made of. On Windows and Linux, use Ctrl instead of ⌘ and Alt
 instead of ⌥.
+
+## Resources
+
+Each kind has a group: *Scenes*, *Entities*, *Scripts*, *Sprites*, *Tilesets*, *Sounds*, *Music*, *Particles*, *Shaders*,
+*Fonts*, *Data* and *Documents*. A group is a folder of the game with the same name, so you always know where something is.
+
+- Click **+** beside a group to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
+  `iron-gate.gs` with the class `IronGate`.
+- Create folders inside a group to put things in order. They change nothing in the game.
+- Click the arrow before a resource to see what it uses. A scene shows its class and the entities on its map, an entity its
+  sprite and scripts.
+- A scene can be a map, a class or both. They are one resource: renaming, duplicating or deleting it does so to both.
+- Renaming a resource also renames its class, and changes every place that names it, in code and on maps.
+- *Library* has the [packs](library.md) of art and sounds that you downloaded.
+- *Other Files* at the end has what is in none of these folders.
+
+[Scenes and entities](guides/scenes.md) explains how they work together.
+
+To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `entities`
+folder, or with most of its files elsewhere, is always shown that way.
+
+## Organize an older game
+
+A game with folders of its own still runs as it is. To have it in Lumen's, choose *Organize Game…* in the **⋯** menu or in the
+*File* menu. Lumen shows how many files go where before it moves them.
+
+- Folders inside your folders stay: `resources/foes/bat.sprite` becomes `sprites/foes/bat.sprite`.
+- Everything that names a file changes with it: imports, paths in code, comments, maps, data and documents. Paths that are put
+  together, such as `` `resources/foes/${name}.sprite` ``, change as well if all that they can mean goes to the same folder.
+- Lumen lists the paths that it can't change, and opens them afterwards.
+- `README.md`, licenses, tests and tools stay where they are.
+- Code isn't rewritten: an older map and its class don't become a scene by themselves. [Scenes and
+  entities](guides/scenes.md) explains what those are.
+
+⌘Z in the list takes all of it back at once.
 
 ## Create a file
 
-Press ⌘N, or click **New File** above the list, then type a name:
+In *View as Files*, press ⌘N or click **New File** above the list, then type a name:
 
 - A name without an extension creates a Ghost file: `player` creates `player.gs`.
 - A `/` creates folders: `enemies/slime` creates `slime.gs` in `enemies`.
@@ -15,12 +50,11 @@ Press Enter to create it or Escape to cancel. The buttons above the list are:
 
 | | |
 |---|---|
-| New File | Creates a file in the selected folder, or next to the selected file |
+| New File | Creates a file in the selected folder, or next to the selected file. Only in *View as Files* |
 | New Folder | Creates a folder there |
-| Collapse All Folders | Closes every open folder |
-| ⋯ | *New Asset*, *View as Tree* or *Group by Type*, and *Refresh Files* |
+| ⋯ | *New Resource*, *View as Resources* or *View as Files*, *Collapse All Folders* and *Refresh Files* |
 
-*New Asset* creates a sprite, tileset, map, sound, song, particles or font. To create something in another folder,
+*New Resource* creates a sprite, tileset, map, sound, song, particles or font. To create something in another folder,
 right-click that folder.
 
 ## Navigate with the keyboard
@@ -70,7 +104,7 @@ A folder also has:
 
 | | macOS | Windows and Linux | |
 |---|---|---|---|
-| New File, New Folder, New Asset | | | Creates something in that folder |
+| New File, New Folder, New Resource | | | Creates something in that folder |
 | Find in Folder… | ⌥⇧F | Alt Shift F | [Searches](code.md#find-in-files) only the files in it |
 | Paste | ⌘V | Ctrl V | Also from Finder or File Explorer |
 
@@ -85,11 +119,11 @@ If a sprite exports a PNG, its copy exports one of its own, named after the copy
 ## References update automatically
 
 When you rename or move a file, everything that refers to it is updated: imports, image and sound paths in
-code, and in maps, tilesets and particles. This also works for whole folders and for files with
+code, and in maps, tilesets, particles, `.json` files and Markdown. This also works for whole folders and for files with
 unsaved changes.
 
-Paths that your code builds while it runs can't be updated. `main.gs` can't be moved, because the game
-starts there.
+A path that your code puts together, such as `` `sprites/${name}.png` ``, is updated if all files that it can mean go to
+the same folder. `main.gs` can't be moved, because the game starts there.
 
 ## Tabs
 

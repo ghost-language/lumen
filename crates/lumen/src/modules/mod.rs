@@ -12,6 +12,7 @@ mod keyboard;
 mod lumen;
 mod map;
 mod mouse;
+mod scene;
 mod system;
 mod timer;
 mod window;
@@ -37,9 +38,11 @@ macro_rules! pages {
 pub const PAGES: &[(&str, &str)] = pages![
     "guides/first-game.md",
     "guides/game-loop.md",
+    "guides/scenes.md",
     "guides/cameras.md",
     "guides/pathfinding.md",
     "guides/changing.md",
+    "reference/modules/scene.md",
     "reference/modules/canvas.md",
     "reference/modules/color.md",
     "reference/modules/image.md",
@@ -55,6 +58,11 @@ pub const PAGES: &[(&str, &str)] = pages![
     "reference/modules/system.md",
     "reference/modules/editor.md",
     "reference/modules/lumen.md",
+    "reference/classes/game.md",
+    "reference/classes/scene.md",
+    "reference/classes/entity.md",
+    "reference/classes/script.md",
+    "reference/classes/camera.md",
     "reference/classes/image.md",
     "reference/classes/sprite.md",
     "reference/classes/spritesheet.md",
@@ -86,6 +94,7 @@ fn all(engine: &Rc<Engine>) -> impl Iterator<Item = Module> {
         lumen::module,
         map::module,
         mouse::module,
+        scene::module,
         system::module,
         timer::module,
         window::module,
@@ -112,6 +121,7 @@ pub fn describe(checker: &mut Checker) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ghost_lang::fault::Fault;
 
     #[test]
     fn pages_are_true() {
@@ -124,9 +134,14 @@ mod tests {
                 let mut checker = Checker::new();
                 describe(&mut checker);
                 checker.add_text("main.gs", &example.text);
+                // Another file of the game isn't here. `tests/tutorials.rs` makes the whole game.
+                let is_wrong = |it: &&Fault| !it.message.starts_with("no module found at `./");
                 let found = checker.finish();
                 wrong.extend(
-                    found.iter().map(|it| format!("{path}:{}: {}", example.line, it.message)),
+                    found
+                        .iter()
+                        .filter(is_wrong)
+                        .map(|it| format!("{path}:{}: {}", example.line, it.message)),
                 );
             }
         }

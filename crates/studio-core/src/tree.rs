@@ -90,6 +90,7 @@ mod tests {
             name: String::new(),
             files: files.iter().map(file).collect(),
             folders: folders.iter().map(|folder| folder.to_string()).collect(),
+            has_library: false,
         }
     }
 

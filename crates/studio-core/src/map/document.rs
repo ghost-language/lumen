@@ -1,6 +1,9 @@
 //! A map that somebody works on: what is chosen, what the pointer is doing, and all that can be
 //! undone.
 
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 use super::draw::Sheets;
 use super::history::History;
 use super::model::{Brush, Cell, Content, Map, MapLayer, Stamp};
@@ -62,6 +65,8 @@ pub struct MapTools {
     pub is_fitting: bool,
     /// How what is chosen is joined with what was.
     pub join: Join,
+    /// The kind of an object that is made.
+    pub kind: String,
 }
 
 impl Default for MapTools {
@@ -75,6 +80,7 @@ impl Default for MapTools {
             is_everywhere: false,
             is_fitting: true,
             join: Join::Replace,
+            kind: String::new(),
         }
     }
 }
@@ -131,6 +137,8 @@ pub struct MapDocument {
     /// Where something was put last, from which Shift draws a line.
     last: Option<[i32; 2]>,
     revision: u64,
+    /// How large the sprite of each kind of object is, for those that have one.
+    sprites: Rc<BTreeMap<String, [i32; 2]>>,
 }
 
 impl MapDocument {
@@ -140,7 +148,19 @@ impl MapDocument {
         // Whoever opens a map mostly wants to draw on it.
         let layer = map.layers.iter().position(MapLayer::has_tiles).unwrap_or(layer);
         let now = State { map, chosen: None, layer, object: None };
-        MapDocument { now, history: History::default(), busy: None, last: None, revision: 1 }
+        MapDocument {
+            now,
+            history: History::default(),
+            busy: None,
+            last: None,
+            revision: 1,
+            sprites: Rc::default(),
+        }
+    }
+
+    /// Says how large the sprite of each kind is, which is where an object can be pressed.
+    pub fn set_sprites(&mut self, sprites: &Rc<BTreeMap<String, [i32; 2]>>) {
+        self.sprites = Rc::clone(sprites);
     }
 
     /// The map as it is seen.
@@ -496,12 +516,27 @@ impl MapDocument {
         near(places).map(Ok).or_else(|| near(middles()).filter(|_| has_room).map(Err))
     }
 
+    /// The part of the map that the sprite of an object covers: it stands on its point, or in the
+    /// middle of the lower side of its box. `None` if its kind has no sprite, or if it is a polygon.
+    pub fn looks(&self, it: &MapObject) -> Option<Area> {
+        let size = self.sprites.get(&it.kind).filter(|_| it.corners.is_empty())?;
+        Some(standing(*size, [it.at[0] + it.size[0] / 2, it.at[1] + it.size[1]]))
+    }
+
+    /// Where an object would be made by a click.
+    pub fn stand(&self, at: [f32; 2]) -> [i32; 2] {
+        self.near(at, Press::default(), 2)
+    }
+
     /// The object that is at a place. The last is on top.
     pub fn object_at(&self, press: Press) -> Option<usize> {
         let [x, y] = press.at;
         self.at_layer()?.objects().iter().rposition(|it| {
             if !it.corners.is_empty() {
                 return it.has(press.at);
+            }
+            if it.is_point() && self.looks(it).is_some_and(|it| it.has([x as i32, y as i32])) {
+                return true;
             }
             let area = it.area();
             let reach = if it.is_point() { press.reach.max(4.0) } else { 0.0 };
@@ -527,7 +562,7 @@ impl MapDocument {
             MapTool::Pick => Busy::Picks { from: at },
             MapTool::Object | MapTool::Select if !has_tiles => {
                 self.why_not().map_or(Ok(()), Err)?;
-                return self.press_object(tool, press);
+                return self.press_object(tools, press);
             }
             MapTool::Object => return Err("objects need an object layer".to_owned()),
             MapTool::Select => {
@@ -657,7 +692,7 @@ impl MapDocument {
             }
             Busy::Makes { from } => {
                 self.now = before.clone();
-                self.make(from, press);
+                self.make(from, press, &tools.kind);
                 Busy::Makes { from }
             }
         };
@@ -847,7 +882,7 @@ impl MapDocument {
 
     // Objects.
 
-    fn press_object(&mut self, tool: MapTool, press: Press) -> Result<(), String> {
+    fn press_object(&mut self, tools: &MapTools, press: Press) -> Result<(), String> {
         let before = self.now.clone();
         let busy = if let Some(found) = self.corner_at(press) {
             if press.is_other {
@@ -873,11 +908,11 @@ impl MapDocument {
                 self.copy_object(object);
             }
             Busy::Pulls { from: press.at, sides: [0, 0] }
-        } else if tool == MapTool::Object {
+        } else if tools.tool == MapTool::Object {
             let mut before = self.now.clone();
             before.object = None;
             self.busy = Some((before, Busy::Makes { from: press.at }));
-            let (mut tools, sheets) = (MapTools::default(), Sheets::new());
+            let (mut tools, sheets) = (tools.clone(), Sheets::new());
             self.drag(&mut tools, &sheets, press);
             return Ok(());
         } else {
@@ -1023,10 +1058,10 @@ impl MapDocument {
     }
 
     /// Makes an object: a box between two places, or a point where it was only pressed.
-    fn make(&mut self, from: [f32; 2], press: Press) {
+    fn make(&mut self, from: [f32; 2], press: Press, kind: &str) {
         let tile = self.now.map.tile;
         let is_far = [0, 1].map(|it| (press.at[it] - from[it]).abs() > tile[it] as f32 / 4.0);
-        let mut object = MapObject::default();
+        let mut object = MapObject { kind: kind.to_owned(), ..MapObject::default() };
         if is_far[0] || is_far[1] {
             // A box covers the places it goes over.
             let step = if press.alt { [1, 1] } else { tile };
@@ -1043,11 +1078,17 @@ impl MapDocument {
         let layer = self.now.layer;
         let Some(objects) = self.now.map.layers[layer].objects_mut() else { return };
         let is_free = |name: &String| objects.iter().all(|it| it.name != *name);
-        let names = (1..).map(|at| format!("object {at}"));
+        let of = if kind.is_empty() { "object" } else { kind };
+        let names = (1..).map(|at| format!("{of} {at}"));
         object.name = names.into_iter().find(is_free).unwrap_or_default();
         objects.push(object);
         self.now.object = Some(objects.len() - 1);
     }
+}
+
+/// What a sprite covers that stands at a place, with the middle of its lower side.
+pub fn standing([w, h]: [i32; 2], [x, y]: [i32; 2]) -> Area {
+    Area::new(x - w / 2, y - h, w, h)
 }
 
 fn at_of(area: Area) -> [i32; 2] {

@@ -13,8 +13,8 @@ cargo run -- examples/60_rpg
 A game is any folder with a `main.gs` in it. The first build takes a few minutes.
 
 Without a folder, Lumen Studio starts with the welcome screen. Open one of the games you worked on, choose another
-folder with *Open Game…*, or start one: *New Empty Game…* has only an empty game loop, and *New Game from Template…*
-begins with something that moves.
+folder with *Open Game…*, or start one: *New Empty Game…* has an empty scene, and *New Game from Template…* a cat that you
+move with the arrow keys. [Your first game](guides/first-game.md) goes on from there.
 
 To go on where you left off instead, turn on *Settings → General → Reopen last game*. The welcome screen is over the
 game then. Press Escape or click beside it to go on. *Show at startup* on it turns it off, and *Help → Welcome* shows it
@@ -32,6 +32,9 @@ The `lumen` command is updated too, if it came from the same installer.
 *Check for Updates…* in the menu of the app looks at once. In *Settings → About* you can see how far an update is, and turn off
 *Update automatically*: then Lumen Studio only looks when you ask. It asks GitHub for the last release, and sends nothing
 about you or your games.
+
+*Get beta versions* beside it also finds versions that aren't finished. It is on in a beta, so that you get the next one. If you
+turn it off there, you get the release once it is out.
 
 An update needs an app in a folder that you can change, such as Applications. In its disk image Lumen Studio can only
 tell you that there is a new version.
@@ -68,7 +71,7 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘I | Show or hide the right sidebar |
 | ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Show or hide the [terminal](panels.md) |
-| ⌥⌘P | Switch between a Markdown preview and its source |
+| ⌥⌘P | Switch between a document or a table and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
 | ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
@@ -161,6 +164,8 @@ it once, in System Settings under *Privacy & Security*.
 - **[Fonts](fonts.md)**: a preview of any TrueType or OpenType font at every size, with all of its characters.
 - **[Pixel fonts](pixel-fonts.md)**: draw your own font, one character at a time, with kerning and TrueType export. Load
   it with `new Font("hero.font")`.
+- **[Data](data.md)**: CSV and JSON as a table, with cells to type in and to paste from a spreadsheet.
+- **[Documents](documents.md)**: notes and plans in Markdown, written on the page as it looks.
 - **[Code](code.md)**: completions, inline errors, go to definition, rename, multiple cursors and the
   shortcuts of VS Code.
 - **[Chat](chat.md)**: a language model that knows your game, writes code and plays it. Use Claude Code, Claude, ChatGPT,

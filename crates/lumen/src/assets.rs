@@ -1,6 +1,7 @@
 //! The files of a game, and the ones that it saves.
 
 use crate::engine::Engine;
+use crate::folders::{self, Sought};
 use ghost_lang::fault::{Fault, Kind};
 use ghost_lang::host::{Answer, Call, nearest};
 use std::cell::RefCell;
@@ -85,10 +86,28 @@ pub fn path(engine: &Engine, call: &Call, index: usize) -> Answer<PathBuf> {
     Ok(engine.folder.join(call.string(index)?))
 }
 
+/// The same for what can also be given by its name alone, as `folders.rs` has it.
+pub fn found(engine: &Engine, call: &Call, index: usize, sought: &Sought) -> Answer<PathBuf> {
+    let name = call.string(index)?;
+    match folders::by_name(engine, sought, name) {
+        Some(Ok(path)) => Ok(path),
+        Some(Err(missing)) => {
+            let (message, help) = missing.words(sought, name);
+            Err(Box::new(call.fault_about(index, Kind::System, message).with_help(help)))
+        }
+        None => path(engine, call, index),
+    }
+}
+
 /// Reads the file that an argument names.
 pub fn read(engine: &Engine, call: &Call, index: usize) -> Answer<Vec<u8>> {
     let path = path(engine, call, index)?;
-    std::fs::read(&path).map_err(|why| failure(call, index, &path, &reason(&why)))
+    read_from(call, index, &path)
+}
+
+/// Reads a file whose place is known, and that an argument named.
+pub fn read_from(call: &Call, index: usize, path: &Path) -> Answer<Vec<u8>> {
+    std::fs::read(path).map_err(|why| failure(call, index, path, &reason(&why)))
 }
 
 /// Whether a name can be that of a game's save folder.

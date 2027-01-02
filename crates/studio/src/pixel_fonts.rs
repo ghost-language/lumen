@@ -434,6 +434,9 @@ impl App {
         if let Some(folder) = &self.explorer.new_in {
             return folder.clone();
         }
+        if let Some(home) = self.home_for("fonts") {
+            return home;
+        }
         let files = self.project.iter().flat_map(|it| &it.files);
         match files.into_iter().find(|it| it.is_font() || it.is_pixel_font()) {
             Some(it) => it.folder().to_owned(),

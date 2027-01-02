@@ -19,7 +19,7 @@ mod tiled;
 mod tiles;
 
 pub use auto::Made;
-pub use document::{MapDocument, MapTool, MapTools, Press};
+pub use document::{MapDocument, MapTool, MapTools, Press, standing};
 pub use draw::{Sheet, SheetError, Sheets, draw, tile_image};
 pub use file::TilesFile;
 pub use history::History;

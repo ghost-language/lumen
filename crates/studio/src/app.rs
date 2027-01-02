@@ -13,9 +13,10 @@ use rune::{
     Tx, Waker,
 };
 use rune_kit::shell::PaneState;
-use rune_kit::{CopyButton, CopyButtonState, Hsv, SelectState};
+use rune_kit::{CellCoord, CopyButton, CopyButtonState, GridEditState, Hsv, SelectState};
 use studio_core::code::{Ask, Change, Problem};
 use studio_core::docs::Docs;
+use studio_core::library::is_pack;
 use studio_core::map::{self, MapTool, Source, Stamp};
 use studio_core::print::{NoteKind, Output, Place, Said, place_in};
 use studio_core::sprite::{Adjust, Area, Begin, Image, Mask, Reference, Slice, Tool};
@@ -35,6 +36,7 @@ use crate::commands::Command;
 use crate::comparing::Comparing;
 use crate::docks::{Moving, Sides};
 use crate::docs;
+use crate::entities::Entities;
 use crate::explorer::{self, Explorer, Naming};
 use crate::files::{self, Content, Opened};
 use crate::finding::Finding;
@@ -42,12 +44,14 @@ use crate::fixing::Fixing;
 use crate::font_act;
 use crate::fonts::{self, SIZES, Use};
 use crate::lettering::{self, Lettering};
+use crate::library::{self, Library, Looked};
 use crate::live::{self, Live};
 use crate::map_act;
 use crate::maps::{MapArt, MapPopup};
 use crate::menus;
 use crate::new_tab::{self, NewTab};
 use crate::outside::Outside;
+use crate::page_act;
 use crate::particle_act;
 use crate::particles::templates::Template;
 use crate::particles::{self, ParticleArt, ParticleEditor};
@@ -57,6 +61,7 @@ use crate::pixel_fonts::{First, FontArt, FontEditor};
 use crate::playing::{self, Screen};
 use crate::previewing::Previewing;
 use crate::renaming::Renaming;
+use crate::resources::Resources;
 use crate::saving::Bar;
 use crate::searching::Searching;
 use crate::song::{self, SongArt};
@@ -105,6 +110,10 @@ pub enum Over {
     NewFont,
     /// Somebody who can be talked to is added to the chat.
     Provider,
+    /// Something from a pack goes into the game.
+    Taking,
+    /// The files of the game go into the folders of Lumen.
+    Organizing,
     /// What is seen first: the last games, and where to begin.
     Splash,
 }
@@ -118,6 +127,8 @@ pub struct App {
     pub tabs: Tabs,
     /// What is being done in the list of files.
     pub explorer: Explorer,
+    /// The packs that somebody takes things from.
+    pub library: Library,
     /// What the menu bar says now.
     pub menus: Vec<(&'static str, Vec<menus::Line>)>,
     /// The menu of a field, where the system draws none.
@@ -196,6 +207,10 @@ pub struct App {
     /// The colour in the code that is being changed.
     pub picking: Option<Picking>,
     pub checking: Checking,
+    /// The classes of the game that an object of a map can be made of.
+    pub entities: Entities,
+    /// What its resources use of each other.
+    pub resources: Resources,
     /// Which files were changed since the last commit.
     pub comparing: Comparing,
     /// The chat with a language model.
@@ -240,6 +255,8 @@ pub struct App {
     pub settings: Settings,
     /// The page of the settings that was open last.
     pub page: Page,
+    /// The grid of no table, for what asks after one was closed.
+    pub no_grid: GridEditState,
     /// The pages of the settings that were open before it, and those that were gone back from.
     pub pages_before: Vec<Page>,
     pub pages_after: Vec<Page>,
@@ -386,7 +403,10 @@ impl App {
             fixing: Fixing::default(),
             has_indents: false,
             checking: Checking::default(),
+            entities: Entities::default(),
+            resources: Resources::default(),
             comparing: Comparing::default(),
+            library: Library::default(),
             chatting: Chatting::new(settings_file.as_deref()),
             problems: BTreeMap::new(),
             lent: Vec::new(),
@@ -409,6 +429,7 @@ impl App {
             kept: settings.clone(),
             settings,
             page: page.unwrap_or_default(),
+            no_grid: GridEditState::new(),
             asked: TextEdit::new(""),
             settings_width: Cell::default(),
             is_in_front: Cell::new(true),
@@ -481,6 +502,7 @@ impl App {
             | has_told
             | self.follow_checking(tx)
             | self.follow_comparing()
+            | self.follow_library(tx)
             | self.follow_build()
             | self.follow_update(tx)
             | self.follow_searching(tx)
@@ -488,7 +510,8 @@ impl App {
             | self.follow_chat(tx)
             | self.follow_arrows(tx)
             | self.follow_terminal(tx)
-            | self.follow_suggesting(tx);
+            | self.follow_suggesting(tx)
+            | self.follow_writing(tx);
         let has_taken = self.follow_outside(false);
         if self.has_outside() {
             tx.wake_after(Duration::from_secs(1));
@@ -603,16 +626,23 @@ impl App {
                 self.tabs = if is_last { Tabs::beside(pages) } else { Tabs::default() };
                 self.folders.clear();
                 self.forget_steps();
+                self.forget_library();
                 self.outside = Outside::default();
                 let files = project.files.clone();
                 self.project = Some(project);
+                self.entities = Entities::default();
+                self.resources = Resources::default();
+                self.open_first_groups();
+                self.map_art.tools.kind.clear();
                 self.read_game_docs();
                 self.compare_anew();
                 self.read_chats();
                 for tab in was.iter().filter(|_| is_last) {
                     let file = || files.iter().find(|file| file.path == tab.path);
                     let read = || {
-                        new_tab::open_own(&self.docs, &tab.path).or_else(|| self.read_file(file()?))
+                        let is_gone = is_pack(&tab.path) && !self.has_pack(&tab.path);
+                        let own = new_tab::open_own(&self.docs, &tab.path).filter(|_| !is_gone);
+                        own.or_else(|| self.read_file(file()?))
                     };
                     let Some(shown) = read() else { continue };
                     self.tabs.open_as_kept(tab.page, tab.is_shown, shown);
@@ -943,9 +973,10 @@ impl App {
                 | Over::NewSong
                 | Over::NewParticles
                 | Over::NewFont
-                | Over::Provider,
+                | Over::Provider
+                | Over::Taking,
             ) => tx.focus_when_shown("typed", false),
-            Some(Over::Splash) | None => {}
+            Some(Over::Organizing | Over::Splash) | None => {}
         }
         if over == Some(Over::NewGame) {
             self.typed = TextEdit::new(self.free_name());
@@ -1043,6 +1074,7 @@ impl App {
             Ok(folder) => {
                 self.show_over(None, tx);
                 self.open_project(&folder);
+                self.show(self.start.first());
             }
             Err(why) => self.no_game = Some(why),
         }
@@ -1060,6 +1092,11 @@ impl App {
 
     pub fn camera_mut(&mut self) -> Option<&mut Camera> {
         self.tabs.shown_mut()?.camera.as_mut()
+    }
+
+    /// What the command is called that shows a text as a page.
+    pub fn called_page(&self) -> &'static str {
+        if self.has_table() { "Show Table" } else { "Show Preview" }
     }
 
     /// Whether the Markdown that is seen is shown as it was written.
@@ -1184,7 +1221,9 @@ impl App {
     pub fn open_closed(&mut self) {
         while let Some((path, at)) = self.tabs.take_closed() {
             let is_open = self.tabs.every().any(|shown| shown.path() == path);
-            if let Some(shown) = new_tab::open_own(&self.docs, &path).filter(|_| !is_open) {
+            if let Some(shown) = new_tab::open_own(&self.docs, &path)
+                .filter(|_| !is_open && (!is_pack(&path) || self.has_pack(&path)))
+            {
                 return self.change_tabs(|tabs| tabs.open_again(shown, at));
             }
             let Some(project) = self.project.as_ref().filter(|_| !is_open) else { continue };
@@ -1213,9 +1252,11 @@ impl App {
     pub fn turn_to_shown(&mut self) {
         let file = self.opened().map(|opened| opened.file.clone());
         self.copied = None;
-        if let Some(file) = file.as_ref().filter(|it| !new_tab::is_own(&it.path)) {
+        if let Some(file) =
+            file.as_ref().filter(|it| !new_tab::is_own(&it.path) || self.has_pack(&it.path))
+        {
             self.folders.extend(folders_of(&file.path).map(str::to_owned));
-            self.reveal = Some(file.path.clone());
+            self.reveal = Some(self.row_of(&file.path).key());
             self.choose_seen(&file.path);
         }
         self.pictures.turn_to(self.project.clone());
@@ -1229,6 +1270,9 @@ impl App {
 
     /// Opens a folder of the tree, or closes it.
     pub fn toggle_folder(&mut self, path: &str) {
+        if self.has_pack(path) {
+            return self.open_pack(path);
+        }
         if !self.folders.remove(path) {
             self.folders.insert(path.to_owned());
         }
@@ -1269,7 +1313,10 @@ impl App {
         self.compare();
         let Some(old) = &self.project else { return };
         let project = match Project::open(&old.folder) {
-            Ok(project) => project,
+            Ok(mut project) => {
+                project.folders.extend(self.library.sample.clone());
+                project
+            }
             Err(why) => return self.problem = Some(why),
         };
         let is_same = !is_all && project.files == old.files;
@@ -1291,7 +1338,9 @@ impl App {
         let now = |path: &str| {
             let files = || project.files.iter().chain(&inside);
             let file = || files().find(|file| file.path == path).cloned();
-            new_tab::own_file(&self.docs, path).or_else(file)
+            let is_gone = is_pack(path)
+                && !(project.is_pack(path) && project.folders.iter().any(|it| it == path));
+            new_tab::own_file(&self.docs, path).filter(|_| !is_gone).or_else(file)
         };
         self.tabs.read_again(is_all, now, |file| files::open(&project, file));
         let has = |spot: &explorer::Spot| project.has(&spot.path);
@@ -1496,7 +1545,13 @@ impl App {
         if self.font().is_some() && specimen::on_key(self, key, tx) {
             return true;
         }
+        if self.pack().is_some() && library::on_key(self, key, tx) {
+            return true;
+        }
         if self.reading().is_some() && view::docs::on_key(self, key, tx) {
+            return true;
+        }
+        if self.page().is_some() && page_act::on_key(self, key, tx) {
             return true;
         }
         if self.text().is_some() && text_act::on_key(self, key, tx) {
@@ -1764,6 +1819,22 @@ impl App {
         self.map_art.popup = Some(popup);
     }
 
+    /// Shows a map with the entities of its game, and one of its objects chosen.
+    fn sample_entities(&mut self, object: Option<usize>, popup: Option<MapPopup>) {
+        self.find_entities_now();
+        self.show(".map");
+        self.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(object);
+            it.camera.zoom_to(2.0, None);
+            it.camera.look_at([200.0, 196.0]);
+        });
+        self.take_entity(if object.is_none() { "Snail" } else { "" });
+        self.map_art.popup = popup;
+    }
+
     /// Shows a song with a menu that is open. The first track has notes and no drums.
     fn sample_song_menu(&mut self, popup: &str) {
         self.sample_song(song::demo::meadow(), 11.2);
@@ -1830,6 +1901,18 @@ pub const PLAY: &str = "--play";
 
 /// A name, and what is done to show it.
 type Scene = (&'static str, fn(&mut App));
+
+/// Shows the document of the example with the caret after some words of a block, which is known by how it begins.
+fn write_in(app: &mut App, block: &str, after: &str) {
+    app.show("design.md");
+    let found = app.writing().and_then(|writing| {
+        let at = writing.blocks.iter().position(|it| it.words.starts_with(block))?;
+        Some((at, writing.blocks[at].words.find(after).map_or(0, |it| it + after.len())))
+    });
+    if let Some((block, at)) = found {
+        app.go_to_block(block, at);
+    }
+}
 
 /// What `--scene` can show, for pictures of the window.
 pub const SCENES: &[Scene] = &[
@@ -2372,6 +2455,28 @@ pub const SCENES: &[Scene] = &[
             it.camera.zoom_to(2.0, None);
         });
     }),
+    ("map-entities", |app| {
+        app.sample_entities(None, None);
+        app.change_map(|it| it.editor.hover = Some([264.0, 250.0]));
+    }),
+    ("map-entities-menu", |app| app.sample_entities(None, Some(MapPopup::Entity))),
+    ("map-entity", |app| {
+        app.sample_entities(Some(4), None);
+        app.change_map(|it| {
+            it.editor.document.edit("Sample", |map| {
+                let objects = map.layers.iter_mut().filter_map(|it| it.objects_mut()).flatten();
+                if let Some(it) = objects.into_iter().nth(4) {
+                    it.values.push(("golld".to_owned(), map::MapValue::Number(5.0)));
+                }
+            });
+        });
+    }),
+    ("map-entity-typing", |app| {
+        app.sample_entities(Some(4), None);
+        app.art.begin_typing("value-of gold", "50");
+    }),
+    ("map-entity-kind", |app| app.sample_entities(Some(1), Some(MapPopup::Kind))),
+    ("map-entity-link", |app| app.sample_entities(Some(4), Some(MapPopup::Link(1)))),
     ("map-shapes", |app| {
         app.show(".map");
         app.map_art.tools.tool = MapTool::Object;
@@ -2522,10 +2627,140 @@ pub const SCENES: &[Scene] = &[
     }),
     ("shader", |app| app.show(".wgsl")),
     ("data", |app| app.show(".json")),
-    ("kinds", |app| {
-        app.settings.is_by_type = true;
-        app.show(".png");
+    ("table", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 1));
+        }
     }),
+    ("table-range", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 0));
+            editor.grid.table_mut().cells_mut().extend_to(CellCoord::new(3, 1));
+        }
+    }),
+    ("table-typing", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            _ = editor.grid.begin_edit(CellCoord::new(2, 1), "Baroness", None, None, None);
+        }
+    }),
+    ("table-delete", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 1));
+        }
+        app.art.popup = Some(Popup::Rows);
+    }),
+    ("table-new", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("");
+        }
+    }),
+    ("document", |app| write_in(app, "A cat walks", "not* dec")),
+    ("document-link", |app| write_in(app, "What the cat", "of ranks")),
+    ("document-code", |app| write_in(app, "// Whoever", "")),
+    ("document-source", |app| write_in(app, "| Gold", "")),
+    ("document-kinds", |app| {
+        write_in(app, "A cat walks", "");
+        app.art.popup = Some(Popup::Kind);
+    }),
+    ("document-block", |app| {
+        write_in(app, "How something", "");
+        let id = app.writing().and_then(crate::writing::Writing::block).map(|it| it.1.id);
+        app.art.popup = id.map(Popup::Block);
+    }),
+    ("document-offers", |app| {
+        app.show("design.md");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("# Ideas\n\nWhat could be in it:\n\n/");
+            editor.follow_text();
+        }
+        app.go_to_block(2, 1);
+    }),
+    ("document-new", |app| {
+        app.show("design.md");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("# Ideas\n\n");
+            editor.follow_text();
+        }
+        app.write_at_end();
+    }),
+    ("resources", |app| {
+        app.find_entities_now();
+        app.show("cat.gs");
+        let open =
+            ["scripts", "sprites", "scenes/garden.map", "entities/garden", "entities/cat.gs"];
+        app.folders.extend(open.map(str::to_owned));
+    }),
+    ("resources-closed", |app| {
+        app.find_entities_now();
+        app.show("main.gs");
+        app.folders.clear();
+    }),
+    ("resources-new", |app| {
+        app.find_entities_now();
+        app.show("garden.map");
+        let naming = Naming::New { folder: "entities".to_owned(), is_folder: false };
+        app.explorer.naming = Some(naming);
+        app.explorer.typed = TextEdit::new("1st");
+        app.check_naming();
+    }),
+    ("resources-menu", |app| {
+        app.find_entities_now();
+        app.show("garden.map");
+        let folder = explorer::Spot::folder("entities");
+        let spot = explorer::Spot { place: explorer::Place::Group, ..folder };
+        app.explorer.menu = Some((spot, PointerPress { x: 90.0, y: 230.0 }));
+    }),
+    ("resources-files", |app| {
+        app.find_entities_now();
+        app.settings.shows_files = true;
+        app.show("garden.map");
+    }),
+    ("library", |app| app.sample_pack(&[1])),
+    ("library-none", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(|it| it.typed = TextEdit::new("dragon"));
+    }),
+    ("library-reading", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(Looked::sample_reading);
+    }),
+    ("library-unreadable", |app| {
+        app.sample_pack(&[]);
+        let why = "can't read `library/meadow-pack`: Permission denied".to_owned();
+        app.pack_mut().into_iter().for_each(|it| it.pack = Some(Err(why.clone())));
+    }),
+    ("library-license", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(|it| it.is_license_open = true);
+    }),
+    ("organize", |app| app.sample_organizing(&[])),
+    ("organize-left", |app| {
+        app.sample_organizing(&[
+            ("scripts/battle.gs", 41, "let look = new Sprite(`resources/${foe.look}`);"),
+            ("tools/export.py", 12, "FOLDER = 'resources/characters'"),
+        ]);
+    }),
+    ("organize-wrong", |app| {
+        app.sample_organizing(&[]);
+        app.no_game = Some("save `resources/village.map` first".to_owned());
+    }),
+    ("library-add", |app| app.sample_taking(&[1])),
+    ("library-add-tiles", |app| {
+        app.sample_taking(&[8]);
+        app.take_as(studio_core::library::As::Tileset);
+    }),
+    ("library-add-wrong", |app| {
+        app.sample_taking(&[1]);
+        app.typed = TextEdit::new("cat");
+        app.take_as(studio_core::library::As::Entity);
+    }),
+    ("library-add-many", |app| app.sample_taking(&[1, 2, 3, 9])),
+    ("library-unusable", |app| app.sample_pack(&[19])),
     ("files-more", |app| app.is_more_open = true),
     ("wave", |app| app.show(".wav")),
     ("menu", |app| app.is_menu_open = true),

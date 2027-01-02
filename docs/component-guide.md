@@ -30,6 +30,7 @@ points. Where the app does something else than this page, the page is right and 
 | Set something by feeling | [Slider](#slider), or in an instrument a [knob](#knob) |
 | Choose a color | [Swatch and color picker](#swatch-and-color-picker) |
 | Go through many things | [List](#list), or a [tree](#tree) if some are inside others |
+| Find something by how it looks | [Grid](#grid) |
 | Take a tool | [Tool column](#tool-column) |
 | Change how the tool works | [Options bar](#options-bar) |
 | Make a new file | [Tile of a new file](#tile-of-a-new-file), then a [dialog](#dialog) |
@@ -255,16 +256,26 @@ and what it is called in the code. It only says what is different from this:
 - **In the code** Rows from `row()`, and for a list to choose from `entry` in `view/palette.rs`. A long one uses `.virtual_rows()`, and what is read lands at once with
   `.instant_changes()`.
 
+### Grid
+
+- **For** things that are told apart by how they look, such as the files of a pack in the *Library*.
+- **Made of** cells with a picture, as large as whole pixels allow, and its name below it in one line. What has no picture shows the icon of its
+  kind. Folders are headings with the count of what is in them. *Size:* 112 × 116 a cell.
+- **States** A chosen cell has the fill `select` and its name in `ink`. What can't be used is paler. The status line has the whole path of what is chosen, so a
+  name may be cut short.
+- **Keys and VoiceOver** One stop, and the arrows go through it, also over the end of a row. Shift and ⌘ choose several, as in a list.
+- **In the code** `items()` in `view/library.rs`.
+
 ### Tree
 
 - **For** things inside others: files in folders, results in files, what a program declares.
 - **Made of** a list with an arrow before whatever can be opened, and a step to the right for each level. *Size:* As a list. The whole row opens and closes a folder,
-  not only the arrow.
+  not only the arrow. What is both, as an entity with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28 with **+** at its end, and no arrow while it is empty.
 - **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise, and a folder that will take what is dragged is
   blue.
 - **Keys and VoiceOver** Those of a list. Right opens and goes in, Left closes and goes out. In the files Space shows one, and Enter renames on a Mac and opens
   elsewhere. Roles `tree` and `treeitem`, with `.level()` and `.expanded()`.
-- **In the code** `folder_row` and `file_row` in `view/panels/files.rs`, and `on_files_key` in `choosing.rs` for the keys.
+- **In the code** `group_row` and `resource_row` for resources, `folder_row` and `file_row` for files, in `view/panels/files.rs`, and `on_files_key` in `choosing.rs` for the keys.
 
 ### Tabs
 

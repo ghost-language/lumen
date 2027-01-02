@@ -40,7 +40,7 @@ pub fn new_song(app: &App, look: &Look, layer: &mut Vec<El>, is_sound: bool) {
             .items_center()
             .child(row().w(72.0).child(text(name).font(BODY).color(look.ink)))
     };
-    let folder = app.songs_folder();
+    let folder = app.songs_folder(is_sound);
     let folder = if folder.is_empty() { "Game folder" } else { &folder };
     let mut fields = vec![
         entry("Name").child(el().grow(1.0).w(0.0).child(input)),

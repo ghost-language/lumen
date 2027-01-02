@@ -40,7 +40,7 @@ pub const GROUPS: [&[Tool]; 13] = [
 ];
 
 /// Something that opens from a button, until something else is pressed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Popup {
     /// The tools of a group.
     Group(usize),
@@ -50,6 +50,14 @@ pub enum Popup {
     Blend,
     Font,
     More,
+    /// What is taken out of a table.
+    Rows,
+    /// What can be done to a cell of a table, at the pointer.
+    Cell(PointerPress),
+    /// What the block is that somebody writes in.
+    Kind,
+    /// What can be done to a block, which is known by its number.
+    Block(u64),
 }
 
 /// What a menu of the timeline is for.
@@ -632,6 +640,6 @@ pub fn sample() -> SpriteFile {
         color,
     };
     sprite.animations =
-        vec![part("idle", 0, 1, crate::act::COLORS[0]), part("hop", 2, 5, crate::act::COLORS[2])];
+        vec![part("idle", 0, 1, Animation::COLORS[0]), part("hop", 2, 5, Animation::COLORS[2])];
     SpriteFile::new(sprite)
 }

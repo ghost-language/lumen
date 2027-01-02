@@ -81,6 +81,18 @@ pub struct Animation {
     pub color: Rgba,
 }
 
+impl Animation {
+    /// What animations are marked with, one after the other.
+    pub const COLORS: [Rgba; 6] = [
+        [240, 138, 28, 255],
+        [47, 167, 90, 255],
+        [35, 121, 234, 255],
+        [138, 85, 221, 255],
+        [229, 72, 61, 255],
+        [30, 166, 180, 255],
+    ];
+}
+
 /// What is drawn on a layer in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cel {

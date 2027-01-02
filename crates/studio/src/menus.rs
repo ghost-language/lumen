@@ -23,6 +23,7 @@ use crate::explorer::FileAct;
 use crate::files::Content;
 use crate::font_act::{self, FontAct};
 use crate::map_act::{self, MapAct};
+use crate::page_act::{self, PageAct};
 use crate::particle_act::{self, ParticleAct};
 use crate::song_act::{self, SongAct};
 use crate::text_act::TextAct;
@@ -81,6 +82,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     games.push(called(ClearGames, "Clear Menu"));
     let mut file = acts(&[NewFile, NewTab]);
     file.push(More("New", acts(&new)));
+    file.extend(acts(&[AddPack, AddToGame, Organize]));
     file.extend([Gap, act(New), act(Open), act(OpenPackage), More("Open Recent", games)]);
     file.extend([Gap, act(Save), act(SaveAll), Gap]);
     file.extend(acts(&[FileAct::Rename, FileAct::Duplicate, FileAct::Trash].map(Command::File)));
@@ -164,6 +166,17 @@ fn of_open(app: &App, act: impl Fn(Command) -> Line) -> Vec<Line> {
         Some(Content::Particles(_)) => {
             let gaps = [Particles(ParticleAct::Delete)];
             some(particle_act::ALL.iter().map(|it| Particles(it.0)).collect(), &gaps)
+        }
+        Some(Content::Text(_)) if app.page().is_some_and(|it| it.table().is_some()) => {
+            let is_here = |it: &PageAct| it.is_of_table() || it.is_of_both();
+            let of_table = page_act::ALL.iter().map(|it| it.0).filter(is_here);
+            some(of_table.map(Page).collect(), &[Page(PageAct::RemoveRow)])
+        }
+        Some(Content::Text(_)) if app.writing().is_some() => {
+            let of_words = page_act::ALL.iter().map(|it| it.0).filter(|it| !it.is_of_table());
+            let gaps = [PageAct::Text, PageAct::Bullets, PageAct::Quote, PageAct::Indent];
+            let gaps = gaps.into_iter().chain([PageAct::Duplicate]).map(Page);
+            some(of_words.map(Page).collect(), &gaps.collect::<Vec<Command>>())
         }
         _ => of_text(act),
     }

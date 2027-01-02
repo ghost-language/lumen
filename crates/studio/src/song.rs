@@ -966,9 +966,12 @@ impl App {
     }
 
     /// The folder that a new sound or song goes to: where the others are, or the pictures.
-    pub fn songs_folder(&self) -> String {
+    pub fn songs_folder(&self, is_sound: bool) -> String {
         if let Some(folder) = &self.explorer.new_in {
             return folder.clone();
+        }
+        if let Some(home) = self.home_for(if is_sound { "sounds" } else { "music" }) {
+            return home;
         }
         let mut files = self.project.iter().flat_map(|it| &it.files);
         let other = files.clone().find(|it| it.is_song());
@@ -979,7 +982,7 @@ impl App {
     }
 
     fn song_path(&self, is_sound: bool) -> String {
-        let (folder, name) = (self.songs_folder(), self.typed.text.trim());
+        let (folder, name) = (self.songs_folder(is_sound), self.typed.text.trim());
         let name = format!("{name}.{}", if is_sound { "sound" } else { "song" });
         if folder.is_empty() { name } else { format!("{folder}/{name}") }
     }

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "2.0"]
   pull_request:
   # Lets a branch be checked before a pull request exists for it.
   workflow_dispatch:

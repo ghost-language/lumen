@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rune::{KeyEvent, Tx};
-use studio_core::{Move, keep};
+use studio_core::{Move, Moves, keep};
 
 use crate::app::App;
 use crate::explorer::Spot;
@@ -34,6 +34,8 @@ pub struct Kept {
 #[derive(Clone, Debug)]
 enum What {
     Move(Vec<Move>),
+    /// What moves at once, and is all done or nothing of it.
+    Together(Moves),
     PutBack(Vec<Kept>),
     ThrowAway(Vec<Spot>),
 }
@@ -120,12 +122,15 @@ impl App {
         }
     }
 
+    /// Remembers what was moved at once.
+    pub fn note_moved_together(&mut self, moves: &Moves, name: &'static str) {
+        self.note(Step { what: What::Together(moves.back()), name }, Way::New);
+    }
+
     /// Remembers that files were made, by their paths.
     pub fn note_made(&mut self, paths: &[String], name: &'static str) {
         let Some(folder) = self.project.as_ref().map(|it| &it.folder) else { return };
-        let spot =
-            |path: &String| Spot { is_folder: folder.join(path).is_dir(), path: path.clone() };
-        let spots: Vec<Spot> = paths.iter().map(spot).collect();
+        let spots: Vec<Spot> = paths.iter().map(|it| Spot::at(folder, it)).collect();
         if !spots.is_empty() {
             self.note(Step { what: What::ThrowAway(spots), name }, Way::New);
         }
@@ -213,6 +218,13 @@ impl App {
                 let done: Vec<Move> = done.into_iter().rev().map(back).collect();
                 self.note_parts(What::Move(done), What::Move(left), name, [way, other]);
             }
+            What::Together(moves) => match self.put_all_elsewhere(&moves) {
+                Ok(()) => self.note(Step { what: What::Together(moves.back()), name }, way),
+                Err(why) => {
+                    self.problem = Some(why);
+                    self.note(Step { what: What::Together(moves), name }, other);
+                }
+            },
             What::PutBack(kept) => {
                 let (done, left) = self.each(kept, |app, it| {
                     let game = app.project.as_ref().ok_or("no game is open")?;
@@ -270,6 +282,7 @@ impl App {
         for (what, way) in [(left, ways[1]), (done, ways[0])] {
             let is_empty = match &what {
                 What::Move(all) => all.is_empty(),
+                What::Together(all) => all.all().is_empty(),
                 What::PutBack(all) => all.is_empty(),
                 What::ThrowAway(all) => all.is_empty(),
             };

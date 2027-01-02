@@ -133,6 +133,8 @@ impl Keys {
                     Key::Enter => it == "Enter",
                     Key::Home => it == "Home",
                     Key::End => it == "End",
+                    Key::Up => it == "Up",
+                    Key::Down => it == "Down",
                     Key::Delete | Key::Backspace => it == "Delete",
                     Key::Text(typed) => it == "Space" && typed == " ",
                     _ => false,
@@ -166,6 +168,8 @@ impl Keys {
             On::Char(it) => all.push(it.to_ascii_uppercase()),
             On::Function(it) => all += &format!("F{it}"),
             On::Named("Delete") if is_mac => all.push('⌫'),
+            On::Named("Up") => all.push('↑'),
+            On::Named("Down") => all.push('↓'),
             On::Named(it) => all += it,
         }
         all
@@ -203,6 +207,19 @@ const fn function(it: u8) -> Option<Keys> {
 
 pub const fn named(it: &'static str) -> Option<Keys> {
     Some(Keys::new(On::Named(it)))
+}
+
+/// With the command key and Option or Alt.
+pub const fn cmd_alt(it: char) -> Option<Keys> {
+    Some(Keys { is_cmd: true, is_alt: true, ..Keys::new(On::Char(it)) })
+}
+
+pub const fn alt_named(it: &'static str) -> Option<Keys> {
+    Some(Keys { is_alt: true, ..Keys::new(On::Named(it)) })
+}
+
+pub const fn cmd_named(it: &'static str) -> Option<Keys> {
+    Some(Keys { is_cmd: true, ..Keys::new(On::Named(it)) })
 }
 
 /// What is known of one of them.
@@ -545,7 +562,7 @@ impl Act {
             Act::Animation => {
                 let frames = document.frames();
                 let count = document.sprite().animations.len();
-                let color = COLORS[count % COLORS.len()];
+                let color = Animation::COLORS[count % Animation::COLORS.len()];
                 let has =
                     |name: &str| document.sprite().animations.iter().any(|it| it.name == name);
                 let name = (1..).map(|at| format!("animation{at}")).find(|it| !has(it));
@@ -632,16 +649,6 @@ pub fn held(join: Join) -> Option<&'static str> {
 pub fn seen(is_seen: bool) -> &'static str {
     if is_seen { "Show Layer" } else { "Hide Layer" }
 }
-
-/// What animations are marked with, one after the other.
-pub const COLORS: [[u8; 4]; 6] = [
-    [240, 138, 28, 255],
-    [47, 167, 90, 255],
-    [35, 121, 234, 255],
-    [138, 85, 221, 255],
-    [229, 72, 61, 255],
-    [30, 166, 180, 255],
-];
 
 /// The layers that something is done to: those that are picked, or the one that is seen.
 fn layers_of(editor: &Editor) -> Vec<usize> {

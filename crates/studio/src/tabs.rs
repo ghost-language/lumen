@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 
-use studio_core::{Edge, File, Move, Pages};
+use studio_core::{Edge, File, Moves, Pages};
 
 use rune::{ScrollPos, Tx};
 
@@ -24,7 +24,7 @@ pub struct Shown {
     pub opened: Opened,
     /// Where a picture is looked at from.
     pub camera: Option<Camera>,
-    /// Whether Markdown is shown as it was written.
+    /// Whether Markdown or a table is shown as it was written.
     pub is_source: bool,
     /// The line of a text that something led to, from 0.
     pub line: Option<usize>,
@@ -96,7 +96,8 @@ impl Shown {
 
     /// Whether it can be shown as a page.
     pub fn has_page(&self) -> bool {
-        matches!(&self.opened.content, Content::Text(editor) if editor.has_page())
+        matches!(&self.opened.content, Content::Text(editor)
+            if editor.has_page() || editor.table().is_some())
     }
 
     pub fn scrolled(&self) -> [f32; 2] {
@@ -126,7 +127,10 @@ impl Shown {
 
     /// Whether it is only there for now, so the next start of the app has none of it.
     pub fn is_passing(&self) -> bool {
-        matches!(self.opened.content, Content::New | Content::Game | Content::Changes)
+        matches!(
+            self.opened.content,
+            Content::New | Content::Game | Content::Changes | Content::Pack(_)
+        )
     }
 
     /// Goes where it was left, once it is there.
@@ -647,7 +651,7 @@ impl Tabs {
     }
 
     /// Goes on knowing those that were closed when something has moved.
-    pub fn closed_moved(&mut self, it: &Move) {
+    pub fn closed_moved(&mut self, it: &Moves) {
         for (path, _) in &mut self.closed {
             *path = it.of(path).unwrap_or(std::mem::take(path));
         }
