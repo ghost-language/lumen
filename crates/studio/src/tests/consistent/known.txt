@@ -53,8 +53,8 @@ distance | font | a gap or a padding of 5 isn't in the style guide. The nearest 
 distance | font | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | font-side > font-side > convert-font; font-side > font-side > copy-character; font-side > font-side > copy-font; font-side > font-side > export-font
 distance | font | a gap or a padding of 9 isn't in the style guide. The nearest is 8 | font-scroll > font-scroll > font-sizes
 distance | map | a gap or a padding of 14 isn't in the style guide. The nearest is 12 | map > tiles-dock > about-object; map > tiles-dock > object-values; map-middle > canvas-room > asking; page of * > map > status
-distance | map | a gap or a padding of 5 isn't in the style guide. The nearest is 4 | layers-scroll > layer-list > map-layer N; layers-scroll > layers-scroll > layer-list; map > options > options-left; map > tiles-dock > object-values; tiles-dock > object-values > add-link; tiles-dock > object-values > add-value
-distance | map | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | layers > objects > objects; objects > objects > object N
+distance | map | a gap or a padding of 5 isn't in the style guide. The nearest is 4 | map > options > options-left; map > tiles-dock > object-values; tiles-dock > object-values > add-link; tiles-dock > object-values > add-value
+distance | map | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | layers > objects > objects
 distance | map | a gap or a padding of 9 isn't in the style guide. The nearest is 8 | layers > objects > objects; tiles-dock > brushes > brushes
 distance | models-content | a gap or a padding of 10 isn't in the style guide. The nearest is 8 | models-content > body
 distance | models-content | a gap or a padding of 13 isn't in the style guide. The nearest is 12 | models-content > body > manage-models
@@ -166,7 +166,6 @@ height | new tab | a button is 36 tall. The nearest in the style guide is 32 | o
 height | new tab | a row is 36 tall. The nearest in the style guide is 32 | new-tab-page > found-in-new-tab > do NewTiles; new-tab-page > found-in-new-tab > open *; new-tab-page > found-in-new-tab > read *
 height | palette | a row is 36 tall. The nearest in the style guide is 32 | found-rows > do File(Duplicate) > it; found-rows > do New > it; found-rows > do NewFile > it; found-rows > do NewFolder > it; found-rows > do NewMap > it; found-rows > do NewSong > it; found-rows > do NewSound > it; found-rows > do NewSprite > it; found-rows > do NewTab > it; found-rows > do NewTiles > it; found-rows > do Play > it; found-rows > do SplitDown > it; found-rows > do SplitRight > it; found-rows > do Text(Replace) > it; found-rows > go to N > it; found-rows > open * > it; found-rows > read * > it; found-rows > theme Alucard > it; found-rows > theme Ayu Light > it; found-rows > theme Catppuccin Latte > it; found-rows > theme GitHub Light > it; found-rows > theme Gruvbox Light > it; found-rows > theme Lumen Light > it; found-rows > theme Night Owl Light > it; found-rows > theme One Light > it; found-rows > theme Quiet Light > it; found-rows > theme Rosé Pine Dawn > it
 height | panel Chat | a button is 26 tall. The nearest in the style guide is 24 | changed-files > changed-files > *; composer > models-trigger > model; composer > modes-trigger > mode; writing > changed > changed-title; writing > composer > mode; writing > composer > model; writing > composer > send
-height | panel Chat | a button is 30 tall. The nearest in the style guide is 28 | all-chats > all-chats > N; all-chats > all-chats > dash
 height | panel Chat | a row is 27 tall. The nearest in the style guide is 28 | writing > offers > offer N
 height | panel Resources | a button is 26 tall. The nearest in the style guide is 24 | inside Resources > files-panel > find
 height | panel Game | a button is 22 tall. The nearest in the style guide is 24 | panel Player > control * > swatch; panel Player > control * > text
@@ -204,7 +203,7 @@ same-part | Stop | this button is 26 × 26 with an icon of 10, and 30 × 26 with
 
 # Finding 43: corners as bare numbers.
 corner | dialogs | a corner of 2 isn't in the style guide. The nearest is `4` | asked > sizes > N × N
-corner | map | a corner of 5 isn't in the style guide. The nearest is `4` | canvas-room > asking > spot N N; layer-list > map-layer N > eye
+corner | map | a corner of 5 isn't in the style guide. The nearest is `4` | canvas-room > asking > spot N N
 corner | palette | a corner of 5 isn't in the style guide. The nearest is `4` | found-rows > theme Alucard > it; found-rows > theme Ayu Light > it; found-rows > theme Catppuccin Latte > it; found-rows > theme GitHub Light > it; found-rows > theme Gruvbox Light > it; found-rows > theme Lumen Light > it; found-rows > theme Night Owl Light > it; found-rows > theme One Light > it; found-rows > theme Quiet Light > it; found-rows > theme Rosé Pine Dawn > it
 corner | panel Chat | a corner of 2 isn't in the style guide. The nearest is `4` | writing > composer > send
 corner | panel Chat | a corner of 5 isn't in the style guide. The nearest is `4` | chat-talk > dash > block N
@@ -222,7 +221,6 @@ corner | text | a corner of 5 isn't in the style guide. The nearest is `4` | acr
 icon-size | dialogs | an icon of 11 isn't in the style guide. The nearest is 12 | about-layer > tint-card-trigger > tint; layers > about-layer > tint
 icon-size | dialogs | an icon of 13 isn't in the style guide. The nearest is 12 | body > asked > asked
 icon-size | font | an icon of 13 isn't in the style guide. The nearest is 12 | font-side > font-side > convert-font; font-side > font-side > copy-character; font-side > font-side > copy-font; font-side > font-side > export-font
-icon-size | map | an icon of 13 isn't in the style guide. The nearest is 12 | layer-list > map-layer N > eye; layers-scroll > layer-list > map-layer N
 icon-size | models-content | an icon of 13 isn't in the style guide. The nearest is 12 | find-model > value > leading; list-of-models > list-of-models > anthropic large; list-of-models > list-of-models > anthropic medium; list-of-models > list-of-models > anthropic small; list-of-models > list-of-models > ollama *; list-of-models > list-of-models > openai coder; list-of-models > list-of-models > openai mini
 icon-size | new tab | an icon of 13 isn't in the style guide. The nearest is 12 | new-tab-page > found-in-new-tab > do NewTiles; new-tab-page > found-in-new-tab > open *
 icon-size | new tab | an icon of 15 isn't in the style guide. The nearest is 14 | new-tab-page > found-in-new-tab > read *; offered > lately > *; offered > others > Command Palette; offered > others > Documentation
