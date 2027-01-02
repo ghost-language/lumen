@@ -9,11 +9,12 @@ use std::rc::Rc;
 
 use rune::{Caret as RuneCaret, TextEdit};
 use rune_kit::syntax::Syntax;
-use rune_kit::{CodeLayoutHandle, FoldRange};
+use rune_kit::{CodeLayoutHandle, FoldRange, GridEditState};
 use studio_core::code::{
     self, Caret, Change, Colored, Entry, Finder, Indent, LineAct, Pair, Part, Problem, Search,
     difference, line_at,
 };
+use studio_core::table::Table;
 use studio_core::{Coding, Edit, Kind, pictures_in_tables};
 
 use crate::files::{self, Page};
@@ -46,6 +47,8 @@ pub struct Known {
     pub problems: Vec<Problem>,
     /// It as a page, if it is Markdown.
     pub page: Option<Rc<Page>>,
+    /// It as a table, if it is data that is one.
+    pub table: Option<Rc<Table>>,
     is_changed: bool,
 }
 
@@ -106,6 +109,8 @@ pub struct TextEditor {
     pub open: Option<usize>,
     /// Where the caret was before more and more was selected.
     grown_from: Option<usize>,
+    /// What is chosen in it as a table.
+    pub grid: GridEditState,
 }
 
 impl TextEditor {
@@ -135,6 +140,7 @@ impl TextEditor {
             spot: None,
             open: None,
             grown_from: None,
+            grid: GridEditState::new().key(format!("table {path}")),
             edit,
         }
     }
@@ -276,6 +282,13 @@ impl TextEditor {
         self.path.to_ascii_lowercase().ends_with(".md")
     }
 
+    /// It as a table, if it is one.
+    pub fn table(&self) -> Option<Rc<Table>> {
+        // Most files can't be one, and what is known of those needn't be found out for this.
+        let can_be = !self.is_tiled && Table::can_be(&self.path);
+        can_be.then(|| self.known().table.clone()).flatten()
+    }
+
     /// Makes it another text, and changes only what is different.
     pub fn set_text(&mut self, new: &str) {
         if let Some(change) = difference(&self.edit.text, new) {
@@ -349,6 +362,7 @@ impl TextEditor {
                 let in_tables = Rc::new(pictures_in_tables(&text));
                 Rc::new(Page { text: (&*text).into(), in_tables })
             }),
+            table: Table::read(&self.path, &text).map(Rc::new),
             pairs: if has_blocks { code::pairs(&text, &parts) } else { Vec::new() },
             folds: if has_blocks { code::folds(&text, &parts) } else { Vec::new() },
             is_changed: text != self.saved,
@@ -705,13 +719,13 @@ impl TextEditor {
 
 impl Work for TextEditor {
     fn is_changed(&self) -> bool {
-        self.known().is_changed
+        self.known().is_changed || self.has_typed_cell()
     }
     fn revision(&self) -> u64 {
         self.edit.content_revision()
     }
     fn is_busy(&self) -> bool {
-        self.edit.is_composing()
+        self.edit.is_composing() || self.grid.is_editing()
     }
     fn bytes(&self) -> Result<Vec<u8>, String> {
         Ok(self.whole().into_bytes())

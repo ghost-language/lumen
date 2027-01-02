@@ -44,6 +44,7 @@ pub mod specimen;
 pub mod splash;
 mod sprite;
 mod suggesting;
+mod table;
 mod tabs;
 mod tiles;
 mod toolbar;

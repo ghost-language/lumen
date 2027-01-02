@@ -145,6 +145,9 @@ what it has to look like.
   in time, as notes do. Both are a `View`, and know nothing of Rune. `view/viewport.rs` gives every `View` the wheel, the
   trackpad, the drags, the keys and the buttons, so that they are the same everywhere: whatever can be zoomed or panned
   is a `Sight` there, and hears nothing of a wheel by itself.
+- `page_act.rs` is all that is done to a text that is seen as a page, which is a table of data now. The text stays the only truth: `studio_core::table` reads
+  it as rows and columns and answers changes to the text, so undo, saving and the source know nothing of tables. `App::text` is the text that is
+  seen as code, and `App::page` the one that is seen as a page. `view/table.rs` draws it with Rune's `EditableGrid`.
 - `view/keys.rs` is what makes something work without a pointer: `turns`, `presses` and `roams`. Whatever can be pressed is
   `.focusable(true)`, and `tests/keyboard.rs` finds what isn't. Tab is never a shortcut. `tests/heard.rs` finds what is
   too small to press, and what is chosen without VoiceOver hearing it.

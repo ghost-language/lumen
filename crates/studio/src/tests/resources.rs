@@ -77,6 +77,7 @@ fn a_game_is_shown_as_what_it_is_made_of() {
         "Cat",
         "Scripts",
         "Sprites",
+        "Data",
     ];
     assert_eq!(listed(&window.state), first);
 

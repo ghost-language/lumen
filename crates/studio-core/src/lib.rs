@@ -25,6 +25,7 @@ pub mod resources;
 mod run;
 mod settings;
 pub mod sprite;
+pub mod table;
 pub mod terminal;
 mod tree;
 pub mod update;

@@ -164,6 +164,7 @@ it once, in System Settings under *Privacy & Security*.
 - **[Fonts](fonts.md)**: a preview of any TrueType or OpenType font at every size, with all of its characters.
 - **[Pixel fonts](pixel-fonts.md)**: draw your own font, one character at a time, with kerning and TrueType export. Load
   it with `new Font("hero.font")`.
+- **[Data](data.md)**: CSV and JSON as a table, with cells to type in and to paste from a spreadsheet.
 - **[Code](code.md)**: completions, inline errors, go to definition, rename, multiple cursors and the
   shortcuts of VS Code.
 - **[Chat](chat.md)**: a language model that knows your game, writes code and plays it. Use Claude Code, Claude, ChatGPT,

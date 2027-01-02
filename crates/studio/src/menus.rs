@@ -23,6 +23,7 @@ use crate::explorer::FileAct;
 use crate::files::Content;
 use crate::font_act::{self, FontAct};
 use crate::map_act::{self, MapAct};
+use crate::page_act::{self, PageAct};
 use crate::particle_act::{self, ParticleAct};
 use crate::song_act::{self, SongAct};
 use crate::text_act::TextAct;
@@ -165,6 +166,10 @@ fn of_open(app: &App, act: impl Fn(Command) -> Line) -> Vec<Line> {
         Some(Content::Particles(_)) => {
             let gaps = [Particles(ParticleAct::Delete)];
             some(particle_act::ALL.iter().map(|it| Particles(it.0)).collect(), &gaps)
+        }
+        Some(Content::Text(_)) if app.page().is_some_and(|it| it.table().is_some()) => {
+            let gaps = [PageAct::RemoveRow].map(Page);
+            some(page_act::ALL.iter().map(|it| Page(it.0)).collect(), &gaps)
         }
         _ => of_text(act),
     }

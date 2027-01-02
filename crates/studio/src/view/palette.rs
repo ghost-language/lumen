@@ -101,6 +101,7 @@ pub fn found(app: &App, typed: &str) -> Vec<Found> {
                 | Command::Song(_)
                 | Command::Particles(_)
                 | Command::Font(_)
+                | Command::Page(_)
         )
     });
     let command = |it: Command| (rank(typed, it.name(app), it.known_as()), Found::Command(it));

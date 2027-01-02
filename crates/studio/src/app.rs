@@ -13,7 +13,7 @@ use rune::{
     Tx, Waker,
 };
 use rune_kit::shell::PaneState;
-use rune_kit::{CopyButton, CopyButtonState, Hsv, SelectState};
+use rune_kit::{CellCoord, CopyButton, CopyButtonState, GridEditState, Hsv, SelectState};
 use studio_core::code::{Ask, Change, Problem};
 use studio_core::docs::Docs;
 use studio_core::library::is_pack;
@@ -51,6 +51,7 @@ use crate::maps::{MapArt, MapPopup};
 use crate::menus;
 use crate::new_tab::{self, NewTab};
 use crate::outside::Outside;
+use crate::page_act;
 use crate::particle_act;
 use crate::particles::templates::Template;
 use crate::particles::{self, ParticleArt, ParticleEditor};
@@ -254,6 +255,8 @@ pub struct App {
     pub settings: Settings,
     /// The page of the settings that was open last.
     pub page: Page,
+    /// The grid of no table, for what asks after one was closed.
+    pub no_grid: GridEditState,
     /// The pages of the settings that were open before it, and those that were gone back from.
     pub pages_before: Vec<Page>,
     pub pages_after: Vec<Page>,
@@ -426,6 +429,7 @@ impl App {
             kept: settings.clone(),
             settings,
             page: page.unwrap_or_default(),
+            no_grid: GridEditState::new(),
             asked: TextEdit::new(""),
             settings_width: Cell::default(),
             is_in_front: Cell::new(true),
@@ -1088,6 +1092,11 @@ impl App {
         self.tabs.shown_mut()?.camera.as_mut()
     }
 
+    /// What the command is called that shows a text as a page.
+    pub fn called_page(&self) -> &'static str {
+        if self.has_table() { "Show Table" } else { "Show Preview" }
+    }
+
     /// Whether the Markdown that is seen is shown as it was written.
     pub fn is_source(&self) -> bool {
         self.tabs.shown().is_some_and(|shown| shown.is_source)
@@ -1538,6 +1547,9 @@ impl App {
             return true;
         }
         if self.reading().is_some() && view::docs::on_key(self, key, tx) {
+            return true;
+        }
+        if self.page().is_some() && page_act::on_key(self, key, tx) {
             return true;
         }
         if self.text().is_some() && text_act::on_key(self, key, tx) {
@@ -2601,6 +2613,38 @@ pub const SCENES: &[Scene] = &[
     }),
     ("shader", |app| app.show(".wgsl")),
     ("data", |app| app.show(".json")),
+    ("table", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 1));
+        }
+    }),
+    ("table-range", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 0));
+            editor.grid.table_mut().cells_mut().extend_to(CellCoord::new(3, 1));
+        }
+    }),
+    ("table-typing", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            _ = editor.grid.begin_edit(CellCoord::new(2, 1), "Baroness", None, None, None);
+        }
+    }),
+    ("table-delete", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.grid.select_cell(CellCoord::new(1, 1));
+        }
+        app.art.popup = Some(Popup::Rows);
+    }),
+    ("table-new", |app| {
+        app.show(".csv");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("");
+        }
+    }),
     ("resources", |app| {
         app.find_entities_now();
         app.show("cat.gs");

@@ -250,6 +250,7 @@ impl App {
     /// Saves something. `tidies` says whether it is formatted before, which somebody who is still
     /// writing it doesn't want.
     fn save_with(&mut self, path: &str, tidies: bool) -> bool {
+        self.end_cell(path);
         let Some(folder) = self.project.as_ref().map(|it| it.folder.clone()) else { return false };
         let art = &self.art;
         let Some(shown) = self.tabs.find_mut(path) else { return false };

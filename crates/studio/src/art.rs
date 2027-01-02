@@ -40,7 +40,7 @@ pub const GROUPS: [&[Tool]; 13] = [
 ];
 
 /// Something that opens from a button, until something else is pressed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Popup {
     /// The tools of a group.
     Group(usize),
@@ -50,6 +50,10 @@ pub enum Popup {
     Blend,
     Font,
     More,
+    /// What is taken out of a table.
+    Rows,
+    /// What can be done to a cell of a table, at the pointer.
+    Cell(PointerPress),
 }
 
 /// What a menu of the timeline is for.

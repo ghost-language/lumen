@@ -6,7 +6,7 @@ use rune_kit::ScrollBar;
 use super::toolbar::TALL;
 use super::{
     changes, code, docs, document, font, library, map, new_tab, particles, playing, preview, song,
-    sound, specimen, splash, sprite, tabs, tiles,
+    sound, specimen, splash, sprite, table, tabs, tiles,
 };
 use crate::app::App;
 use crate::commands::Command;
@@ -65,7 +65,8 @@ fn welcome(app: &App, look: &Look) -> El {
 fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>) -> El {
     let opened = &shown.opened;
     let inside = match &opened.content {
-        Content::Text(editor) if shown.is_page() => match &editor.known().page {
+        Content::Text(editor) if shown.is_page() && editor.has_page() => match &editor.known().page
+        {
             Some(page) => document::page(page, app, look)
                 .key(shown.key())
                 .on_scroll_offset(shown.hears_scroll())
@@ -73,6 +74,9 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
                 .scroll_bar_styled(look.bar()),
             None => el(),
         },
+        Content::Text(editor) if let Some(table) = editor.table().filter(|_| shown.is_page()) => {
+            table::page(app, shown, editor, &table, look, layer)
+        }
         Content::Text(editor) => {
             let code = code::page(app, shown, editor, look, cx, layer);
             if editor.is_tiled {

@@ -14,6 +14,7 @@ use crate::icons;
 use crate::live::Live;
 use crate::map_act::{self, MapAct};
 use crate::new_tab;
+use crate::page_act::{self, PageAct};
 use crate::particle_act::{self, ParticleAct};
 use crate::song_act::{self, SongAct};
 use crate::tabs::Shown;
@@ -149,6 +150,7 @@ pub enum Command {
     Particles(ParticleAct),
     /// Something that is done to the font of pixels that is seen.
     Font(FontAct),
+    Page(PageAct),
 }
 
 use Command::*;
@@ -249,6 +251,7 @@ impl Command {
         let of_songs = song_act::ALL.iter().map(|it| Song(it.0));
         let of_particles = particle_act::ALL.iter().map(|it| Particles(it.0));
         let of_fonts = font_act::ALL.iter().map(|it| Font(it.0));
+        let of_pages = page_act::ALL.iter().map(|it| Page(it.0));
         let of_sprites = act::ALL.iter().map(|it| Sprite(it.0));
         let panels = Panel::ALL.into_iter().map(Command::Panel);
         let taken_out = Panel::ALL.into_iter().map(TakeOut);
@@ -270,6 +273,7 @@ impl Command {
             .chain(of_songs)
             .chain(of_particles)
             .chain(of_fonts)
+            .chain(of_pages)
     }
 
     /// What *Undo* and *Redo* are called where there is room to say what they do: *Undo Move
@@ -334,12 +338,13 @@ impl Command {
             Song(act) => act.name(app),
             Particles(act) => act.name(app),
             Font(act) => act.title(),
+            Page(act) => act.name(app),
             ClearGames => self.title(),
             New => "New Game…",
             Open => "Open Game…",
             OpenPackage => "Open Package…",
             Find => "Go to File",
-            Source => either(app.is_source(), "Show Preview", "Show Source"),
+            Source => either(app.is_source(), app.called_page(), "Show Source"),
             Left => either(app.is_open(Dock::Left), "Hide Left Sidebar", "Show Left Sidebar"),
             Right => either(app.is_open(Dock::Right), "Hide Right Sidebar", "Show Right Sidebar"),
             Bottom => either(app.is_open(Dock::Bottom), "Hide Bottom Panel", "Show Bottom Panel"),
@@ -455,6 +460,7 @@ impl Command {
             Text(act) => act.title(),
             Song(act) => act.title(),
             Particles(act) => act.title(),
+            Page(act) => act.title(),
             Font(act) => act.title(),
             Find => "Go to File",
             ReadAgain => "Refresh Files",
@@ -515,6 +521,7 @@ impl Command {
             Song(act) => act.icon(),
             Particles(act) => act.icon(),
             Font(act) => act.icon(),
+            Page(act) => act.icon(),
             New => &icons::NEW,
             Open => &icons::FOLDER_OPEN,
             OpenPackage => &icons::PACKAGE,
@@ -591,7 +598,7 @@ impl Command {
             ZoomToFit | UsualSize => &["mod+0"],
             ActualSize => &["mod+alt+0"],
             // Its keys are in the list of what can be done to one.
-            Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
+            Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) | Page(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | AddPack | AddToGame
             | Organize | FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles
             | EditOutside | NewTiles | JoinPages => &[],
@@ -622,6 +629,7 @@ impl Command {
             Song(act) => return act.keys(),
             Particles(act) => return act.keys(),
             Font(act) => return act.keys(),
+            Page(act) => return act.keys(),
             _ => {}
         }
         Some(written(&Chord::parse(self.chords().first()?).ok()?))
@@ -655,6 +663,7 @@ impl Command {
                 | Song(_)
                 | Particles(_)
                 | Font(_)
+                | Page(_)
         );
         !is_done_at_once || self.name(app).ends_with('…') && self != Build
     }
@@ -709,6 +718,7 @@ impl Command {
             Song(act) => act.can(app),
             Particles(act) => act.can(app),
             Font(act) => act.can(app),
+            Page(act) => act.can(app),
             CloseFile => app.opened().is_some(),
             OpenClosed => app.tabs.has_closed(),
             NextFile | LastFile => app.tabs.all().len() > 1,
@@ -789,6 +799,7 @@ impl Command {
             Song(act) => act.run(app, tx),
             Particles(act) => act.run(app, tx),
             Font(act) => act.run(app, tx),
+            Page(act) => act.run(app, tx),
             New => app.show_over(Some(Over::NewGame), tx),
             Open => app.ask_for_project(tx),
             OpenPackage => app.ask_for_package(tx),

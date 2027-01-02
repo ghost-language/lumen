@@ -317,7 +317,7 @@ fn choice(name: impl Into<String>, act: impl Fn(&mut App, &mut Tx) + 'static) ->
 }
 
 /// A menu that opens from a button.
-fn popup_menu(app: &App, key: &'static str, popup: Popup, trigger: El) -> Menu {
+pub fn popup_menu(app: &App, key: &'static str, popup: Popup, trigger: El) -> Menu {
     Menu::new(key)
         .trigger(trigger)
         .open(app.art.popup == Some(popup))

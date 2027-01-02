@@ -205,6 +205,10 @@ pub const fn named(it: &'static str) -> Option<Keys> {
     Some(Keys::new(On::Named(it)))
 }
 
+pub const fn cmd_named(it: &'static str) -> Option<Keys> {
+    Some(Keys { is_cmd: true, ..Keys::new(On::Named(it)) })
+}
+
 /// What is known of one of them.
 type Row = (Act, &'static str, &'static Icon, Option<Keys>);
 

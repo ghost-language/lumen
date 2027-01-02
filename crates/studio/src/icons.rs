@@ -13,6 +13,8 @@ macro_rules! icons {
 
 icons! {
     ADD_FOLDER = "folder-plus";
+    ADD_COLUMN = "between-vertical-end";
+    ADD_ROW = "between-horizontal-end";
     AGAIN = "rotate-cw";
     ALL_LAYERS = "layers";
     ANIMATION = "film";

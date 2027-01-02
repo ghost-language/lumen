@@ -434,7 +434,11 @@ pub fn template(folder: &str, typed: &str) -> Option<(String, String)> {
         }
         "data" => {
             let name = if name.contains('.') { name.to_owned() } else { format!("{name}.json") };
-            let text = if name.ends_with(".json") { "{}\n" } else { "" };
+            // A list with one thing in it, so that it opens as a table with a column.
+            let is_json = name.ends_with(".json");
+            let text = if is_json { "[\n  { \"name\": \"\" }\n]\n" } else { "name\n" };
+            let is_table = is_json || name.ends_with(".csv") || name.ends_with(".tsv");
+            let text = if is_table { text } else { "" };
             return Some((format!("{folder}/{within}{name}"), text.to_owned()));
         }
         _ => return None,
@@ -682,7 +686,10 @@ mod tests {
         assert_eq!(path, "entities/garden/iron-gate.gs");
         assert!(text.contains("export class IronGate extends Entity {"), "{text}");
         assert_eq!(template("scenes", "Harbor").unwrap().0, "scenes/harbor.gs");
-        assert_eq!(template("data", "foes.csv").unwrap(), ("data/foes.csv".into(), "".into()));
+        assert_eq!(
+            template("data", "foes.csv").unwrap(),
+            ("data/foes.csv".into(), "name\n".into())
+        );
         assert_eq!(template("documents", "Ideas").unwrap().0, "documents/Ideas.md");
         assert_eq!(template("sprites", "orc"), None);
     }

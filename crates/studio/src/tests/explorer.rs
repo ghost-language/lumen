@@ -623,6 +623,12 @@ fn every_command_is_in_the_menu_bar() {
         settle(&mut window);
         found.extend(bar(&window));
     }
+    fs::write(game.0.join("foes.csv"), "name\n").unwrap();
+    window.update(|app, _| app.read_again());
+    settle(&mut window);
+    window.update(|app, _| app.open_and_keep("foes.csv"));
+    settle(&mut window);
+    found.extend(bar(&window));
     window.update(|app, tx| Command::NewTiles.run(app, tx));
     settle(&mut window);
     window.update(|_, tx| tx.focus("typed", false));

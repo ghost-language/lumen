@@ -24,7 +24,7 @@ pub struct Shown {
     pub opened: Opened,
     /// Where a picture is looked at from.
     pub camera: Option<Camera>,
-    /// Whether Markdown is shown as it was written.
+    /// Whether Markdown or a table is shown as it was written.
     pub is_source: bool,
     /// The line of a text that something led to, from 0.
     pub line: Option<usize>,
@@ -96,7 +96,8 @@ impl Shown {
 
     /// Whether it can be shown as a page.
     pub fn has_page(&self) -> bool {
-        matches!(&self.opened.content, Content::Text(editor) if editor.has_page())
+        matches!(&self.opened.content, Content::Text(editor)
+            if editor.has_page() || editor.table().is_some())
     }
 
     pub fn scrolled(&self) -> [f32; 2] {
