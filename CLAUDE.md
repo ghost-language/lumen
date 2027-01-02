@@ -107,6 +107,10 @@ what it has to look like.
 - `studio_core::resources` is what the panel *Resources* shows: the groups, which are the folders that Lumen knows, a row for each
   resource, which can be several files, and what each uses. `resources.rs` in the app finds that in the thread of `checking.rs`
   and has what is done to a resource: made, and its class named. A game that isn't laid out is seen as files.
+- `studio_core::library` has the packs in `library/`: how a ZIP or a folder gets there, what is in one, how large a frame
+  is, and how a file becomes a resource, with its line in `documents/credits.md`. `library.rs` in the app reads them in threads and has
+  what is chosen, and `view/library.rs` draws a pack's page and the dialog. A pack is a folder that is open like a file (`is_pack`). Nothing
+  in it is a part of the game: no list of files, build or watch may go into one (`lumen::folders::left_out`).
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its

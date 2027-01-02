@@ -46,6 +46,7 @@ fn listed(app: &App) -> Vec<String> {
         Part::Group { group, .. } => Some(group.title.to_owned()),
         Part::Other { .. } => Some("Other Files".to_owned()),
         Part::Folder { path, .. } => Some(format!("{path}/")),
+        Part::Pack { path } => Some(format!("# {path}")),
         Part::Resource { name, .. } => Some(name),
         Part::Used { name, .. } => Some(format!("- {name}")),
     };

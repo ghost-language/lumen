@@ -84,12 +84,14 @@ fn watch(
 /// When everything in a folder was saved, but for what is hidden.
 fn stamps(folder: &Path) -> HashMap<PathBuf, Stamp> {
     let mut found = HashMap::new();
+    let library = crate::folders::left_out(folder).first().map(|it| folder.join(it));
     let mut folders = vec![folder.to_owned()];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
             let is_hidden = entry.file_name().to_string_lossy().starts_with('.');
             let Ok(about) = entry.metadata() else { continue };
-            if is_hidden || found.len() >= MOST {
+            let is_library = library.as_ref().is_some_and(|it| entry.path() == *it);
+            if is_hidden || is_library || found.len() >= MOST {
                 continue;
             }
             if about.is_dir() {

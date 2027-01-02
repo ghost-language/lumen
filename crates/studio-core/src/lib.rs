@@ -9,6 +9,7 @@ mod edit;
 pub mod entities;
 mod find;
 pub mod game_docs;
+pub mod library;
 pub mod map;
 mod moves;
 mod new_game;

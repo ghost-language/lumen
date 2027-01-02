@@ -81,6 +81,7 @@ pub fn all(app: &App) -> Vec<(&'static str, Vec<Line>)> {
     games.push(called(ClearGames, "Clear Menu"));
     let mut file = acts(&[NewFile, NewTab]);
     file.push(More("New", acts(&new)));
+    file.extend(acts(&[AddPack, AddToGame]));
     file.extend([Gap, act(New), act(Open), act(OpenPackage), More("Open Recent", games)]);
     file.extend([Gap, act(Save), act(SaveAll), Gap]);
     file.extend(acts(&[FileAct::Rename, FileAct::Duplicate, FileAct::Trash].map(Command::File)));

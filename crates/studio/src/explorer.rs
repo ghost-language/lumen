@@ -62,7 +62,7 @@ impl Spot {
         match part {
             Part::Group { group, .. } => Spot { place: Place::Group, ..Spot::folder(group.folder) },
             Part::Other { .. } => Spot { place: Place::Group, ..Spot::folder(OTHER) },
-            Part::Folder { path, .. } => Spot::folder(path),
+            Part::Folder { path, .. } | Part::Pack { path } => Spot::folder(path),
             Part::Resource { file, .. } => Spot::file(&file.path),
             Part::Used { file, of, .. } => {
                 Spot { place: Place::Under(of.clone()), ..Spot::file(&file.path) }
@@ -655,6 +655,13 @@ impl App {
 
     /// Takes files from elsewhere into a folder of the game.
     pub fn take_in(&mut self, paths: &[PathBuf], folder: &str) {
+        if self.project.is_none() {
+            return;
+        }
+        let paths = &self.without_packs(paths, folder)[..];
+        if paths.is_empty() {
+            return;
+        }
         let Some(project) = &self.project else { return };
         let folder = if folder == OTHER { "" } else { folder };
         // What doesn't belong there goes where it is found.

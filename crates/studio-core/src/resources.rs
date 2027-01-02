@@ -10,12 +10,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use lumen::folders::{self, ENTITIES, FONTS, PARTICLES, SHADERS, SOUNDS, SPRITES, Sought};
 
 use crate::entities::Entity;
+use crate::library::{self, LIBRARY};
 use crate::map::{MAP_ENDING, TILES_ENDING};
 use crate::moves::{imports_of, leads_to};
 use crate::{File, Kind, Project, folders_of};
 
-/// Where downloads are kept, of which a game uses parts.
-pub const LIBRARY: &str = "library";
 /// The group of all that is in none of the folders. No folder of a game can be called this.
 pub const OTHER: &str = "/other";
 
@@ -112,6 +111,11 @@ pub enum Part {
         depth: usize,
         /// Whether what is in it is shown.
         is_open: bool,
+    },
+    /// A pack in the library, which is opened as one.
+    Pack {
+        /// Its folder.
+        path: String,
     },
     /// A resource.
     Resource {
@@ -224,15 +228,9 @@ impl Project {
             let within = format!("{}/", group.folder);
             let all = self.files.iter().filter(|it| it.path.starts_with(&within));
             let all: Vec<&File> = all.filter(|it| is_first(&it.path)).collect();
-            // There is only a library once something was taken in.
-            if group.folder == LIBRARY && !self.folders.iter().any(|it| it == LIBRARY) {
-                continue;
-            }
             let is_open = open.contains(group.folder);
             let count = if group.folder == LIBRARY {
-                let is_pack = |it: &&String| it.matches('/').count() == 1;
-                let packs = self.folders.iter().filter(|it| it.starts_with(&within));
-                packs.filter(is_pack).count()
+                self.folders.iter().filter(|it| library::is_pack(it)).count()
             } else {
                 all.len()
             };
@@ -294,7 +292,11 @@ impl List<'_> {
             let depth = folders_of(&path).count() - from;
             let Some(file) = file else {
                 let is_open = open.contains(&path);
-                rows.push(Part::Folder { path, depth, is_open });
+                rows.push(if library::is_pack(&path) {
+                    Part::Pack { path }
+                } else {
+                    Part::Folder { path, depth, is_open }
+                });
                 continue;
             };
             let mut name = name_of(&path);
@@ -501,6 +503,7 @@ mod tests {
             name: String::new(),
             files: files.iter().map(file).collect(),
             folders: all.into_iter().collect(),
+            has_library: true,
         }
     }
 
@@ -515,6 +518,7 @@ mod tests {
             Part::Folder { path, depth, is_open } => {
                 format!("{}{} {path}/", "  ".repeat(depth + 1), sign(*is_open))
             }
+            Part::Pack { path } => format!("  # {path}"),
             Part::Resource { file, name, depth, is_open } => {
                 let sign = is_open.map_or("-", sign);
                 format!("{}{sign} {name} = {}", "  ".repeat(depth + 1), file.path)
@@ -565,6 +569,7 @@ mod tests {
             "> Fonts 0",
             "> Data 1",
             "> Documents 0",
+            "> Library 0",
             "> Other",
         ];
         assert_eq!(shown(&rows), closed);
@@ -611,6 +616,7 @@ mod tests {
             "> Fonts 0",
             "> Data 1",
             "> Documents 0",
+            "> Library 0",
             "v Other",
             "  > src/",
             "  - README.md = README.md",

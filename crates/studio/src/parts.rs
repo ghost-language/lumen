@@ -59,9 +59,9 @@ impl Look {
             .a11y_selected(is_seen)
             .focusable(true)
             .h(HEAD)
-            .pl(11.0)
-            .pr(13.0)
-            .gap(7.0)
+            .pl(12.0)
+            .pr(12.0)
+            .gap(6.0)
             .items_center();
         let it = if is_seen {
             let from = if is_first { 0.0 } else { ROUND };

@@ -11,7 +11,8 @@ use rune::{
 use rune_kit::{
     FieldMetrics, Menu, MenuEntry, MenuItem, Placement, ScrollBar, TextInput, context_menu,
 };
-use studio_core::resources::{self, Group, LIBRARY, OTHER, Part};
+use studio_core::library::{self, LIBRARY};
+use studio_core::resources::{self, Group, OTHER, Part};
 use studio_core::{Changed, File, Panel, Project, Row};
 
 use super::Inside;
@@ -39,7 +40,7 @@ const BESIDE: f32 = 7.0;
 const INDENT: f32 = 6.0;
 
 /// How wide a button is in the head.
-const BUTTON: f32 = 24.0;
+const BUTTON: f32 = 28.0;
 
 pub fn files(app: &App, look: &Look, layer: &mut Vec<El>) -> Inside {
     let find = el().w_full().px(7.0).py(7.0).child(find(app, look));
@@ -163,7 +164,7 @@ fn head_button(key: &'static str, image: &'static Icon, help: &str, look: &Look)
         .role("button")
         .label(help)
         .help(help)
-        .size(BUTTON, 24.0)
+        .size(BUTTON, 28.0)
         .center()
         .radius(6.0)
         .focusable(true)
@@ -204,8 +205,14 @@ fn with_menu(app: &App, list: El, look: &Look, layer: &mut Vec<El>) -> El {
                 app.begin_new(Some(folder.clone()), true, tx);
             })
         });
+        let pack = group.filter(|it| it.folder == LIBRARY).map(|_| {
+            MenuItem::new(Command::AddPack.name(app)).on_select_tx(|app: &mut App, tx: &mut Tx| {
+                app.explorer.menu = None;
+                app.ask_for_pack(tx);
+            })
+        });
         let groups = [
-            vec![make, folder],
+            vec![make, folder, pack],
             vec![FileAct::Paste.item(own)],
             vec![group.and_then(|_| FileAct::FindIn.item(own)), FileAct::Reveal.item(own)],
         ];
@@ -485,6 +492,9 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
                         let it = folder_row(app, path, *depth, *is_open, &rows_look);
                         joined(app, it, &entries, at)
                     }
+                    Part::Pack { path } => {
+                        joined(app, pack_row(app, path, &rows_look), &entries, at)
+                    }
                     Part::Resource { .. } | Part::Used { .. } => {
                         joined(app, resource_row(app, part, &rows_look), &entries, at)
                     }
@@ -746,8 +756,9 @@ fn group_row(
         (0, _) => (None, name.to_owned()),
         (_, _) => (Some(count.to_string()), format!("{name}, {count}")),
     };
-    let add = group.filter(|it| it.folder != LIBRARY).map(|group| {
-        let help = format!("New {}", asked(group));
+    let add = group.map(|group| {
+        let is_library = group.folder == LIBRARY;
+        let help = if is_library { "Add Pack".to_owned() } else { format!("New {}", asked(group)) };
         row()
             .key(format!("new-{path}"))
             .role("button")
@@ -760,7 +771,11 @@ fn group_row(
             .hover(look.hover)
             .child(icon(&icons::PLUS, 14.0).color(look.muted))
             .on_press(move |app: &mut App, tx: &mut Tx| {
-                app.begin_resource(group, group.folder, tx);
+                if is_library {
+                    app.ask_for_pack(tx);
+                } else {
+                    app.begin_resource(group, group.folder, tx);
+                }
             })
     });
     let it = row()
@@ -899,6 +914,32 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
         .child(icon(image, 14.0).color(look.soft).ml(4.0).mr(BESIDE).a11y_hidden())
         .child(line(name, BODY, changed.map_or(look.soft, |it| it.0)));
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
+}
+
+/// A pack of the library. It opens as a page, where its files are.
+fn pack_row(app: &App, path: &str, look: &Look) -> El {
+    let spot = Spot::folder(path);
+    if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
+        return naming_row(app, None, 0, "New name", look);
+    }
+    let name = library::name_of(path);
+    let is_seen = app.opened().is_some_and(|it| it.file.path == path);
+    let (style, color) = if is_seen { (TITLE, look.ink) } else { (BODY, look.soft) };
+    let it = row()
+        .role("treeitem")
+        .label(name.clone())
+        .level(2)
+        .w_full()
+        .h(ROW)
+        .px(4.0)
+        .radius(CONTROL)
+        .items_center()
+        .checked(is_seen)
+        .child(branch(0, look))
+        .child(el().w(STEP))
+        .child(kinds::named(path).drawn(14.0, look).ml(4.0).mr(BESIDE))
+        .child(line(&name, style, color).grow(1.0));
+    takes(handled(app, it, &spot, look, |app, it| app.open_pack(&it.path)), LIBRARY)
 }
 
 /// How something is written that was changed since the last commit, and what it is called.

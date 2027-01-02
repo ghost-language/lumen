@@ -452,6 +452,8 @@ fn write_all(archive: &[u8], folder: &Path) -> Result<(), String> {
 fn files(folder: &Path, target: Option<&Path>) -> Result<Vec<PathBuf>, String> {
     let target = target.and_then(|it| std::path::absolute(it).ok());
     let mut files = Vec::new();
+    let left_out: Vec<PathBuf> =
+        crate::folders::left_out(folder).iter().map(|it| folder.join(it)).collect();
     let mut folders = vec![folder.to_owned()];
     while let Some(folder) = folders.pop() {
         let failed =
@@ -460,7 +462,8 @@ fn files(folder: &Path, target: Option<&Path>) -> Result<Vec<PathBuf>, String> {
             let entry = entry.map_err(failed)?;
             let path = entry.path();
             let is_hidden = entry.file_name().as_encoded_bytes().starts_with(b".");
-            if is_hidden || target.is_some() && std::path::absolute(&path).ok() == target {
+            let is_target = target.is_some() && std::path::absolute(&path).ok() == target;
+            if is_hidden || is_target || left_out.contains(&path) {
                 continue;
             }
             if entry.file_type().map_err(failed)?.is_dir() {
@@ -735,6 +738,15 @@ mod tests {
         }
         let found = files(&folder, Some(&folder.join("My.app"))).unwrap();
         assert_eq!(found, [folder.join("images/a.png"), folder.join("main.gs")]);
+        // Nobody who plays it gets the library and the documents.
+        for name in ["scenes/a.map", "library/pack/b.png", "documents/c.md"] {
+            let path = folder.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "").unwrap();
+        }
+        let found = files(&folder, Some(&folder.join("My.app"))).unwrap();
+        let own = ["images/a.png", "main.gs", "scenes/a.map"];
+        assert_eq!(found, own.map(|it| folder.join(it)));
         std::fs::remove_dir_all(folder).unwrap();
     }
 

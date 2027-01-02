@@ -88,6 +88,9 @@ impl App {
 
     /// The row that a file is found at. What isn't opened by itself is a part of another.
     pub fn row_of(&self, path: &str) -> Spot {
+        if self.has_pack(path) {
+            return Spot::folder(path);
+        }
         let parts = self.parts_of(path);
         Spot::file(parts.first().map_or(path, String::as_str))
     }

@@ -2,7 +2,8 @@
 //! does what makes a new one.
 
 use rune::{Color, El, Icon, icon};
-use studio_core::resources::{Group, LIBRARY};
+use studio_core::library::{LIBRARY, is_pack};
+use studio_core::resources::Group;
 use studio_core::{File, Kind};
 
 use crate::app::App;
@@ -91,6 +92,7 @@ fn image_and_hue(file: &File) -> (&'static Icon, Hue) {
         playing::PLACE => return (&icons::PLAY, Plain),
         chatting::CHANGES => return (&icons::CHANGES, Plain),
         path if docs::is_doc(path) => return (&icons::PAGE, Plain),
+        path if is_pack(path) => return (&icons::PACKAGE, Amber),
         _ => {}
     }
     match file.kind {

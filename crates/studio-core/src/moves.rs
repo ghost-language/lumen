@@ -11,6 +11,7 @@ use ghost_lang::token::TokenKind;
 use lumen::folders::{self, FONTS, MAPS, PARTICLES, SCENES, SHADERS, SOUNDS, SPRITES, Sought};
 
 use crate::entities::tokens;
+use crate::library::CREDITS;
 use crate::pack::{self, Pack};
 use crate::{Edit, File, Kind, Project};
 
@@ -36,6 +37,22 @@ impl Move {
     fn after(&self, path: &str) -> String {
         self.of(path).unwrap_or_else(|| path.to_owned())
     }
+}
+
+/// The credits name what came from a pack, each on a line that starts with it.
+fn edits_of_credits(text: &str, it: &Move, there: &HashSet<String>) -> Vec<Edit> {
+    let (mut edits, mut at) = (Vec::new(), 0);
+    for line in text.split_inclusive('\n') {
+        let named = line.strip_prefix("- `").and_then(|it| it.split_once('`')).map(|it| it.0);
+        if let Some(old) = named.filter(|old| there.contains(*old))
+            && let Some(new) = it.of(old)
+        {
+            let range = at + 3..at + 3 + old.len();
+            edits.push(Edit { file: it.after(CREDITS), range, old: old.to_owned(), new });
+        }
+        at += line.len();
+    }
+    edits
 }
 
 /// How the parts of a file name others.
@@ -136,6 +153,9 @@ pub(crate) fn imports_of(text: &str, path: &str) -> Vec<String> {
 /// What has to be written differently in the text of a file once something has moved, which may be
 /// the file itself. `file` is where it was, and `there` all files that there were.
 pub fn edits_of(text: &str, file: &str, it: &Move, there: &HashSet<String>) -> Vec<Edit> {
+    if file == CREDITS {
+        return edits_of_credits(text, it, there);
+    }
     let Some(names) = names_of(file) else { return Vec::new() };
     let now = it.after(file);
     let [own, own_now] = [folder_of(file), folder_of(&now)];
@@ -296,7 +316,8 @@ impl Project {
     /// edits are for afterwards.
     pub fn edits_after(&self, it: &Move) -> Vec<Edit> {
         let paths: HashSet<String> = self.files.iter().map(|it| it.path.clone()).collect();
-        let read = |file: &&File| names_of(&file.path).is_some() && file.size <= MOST_READ;
+        let has_names = |path: &str| names_of(path).is_some() || path == CREDITS;
+        let read = |file: &&File| has_names(&file.path) && file.size <= MOST_READ;
         let edits = |file: &File| {
             let bytes = fs::read(self.place(file)).unwrap_or_default();
             let text = pack::text_of(&file.path, bytes.clone()).unwrap_or_default();
@@ -463,6 +484,17 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_credits_know_where_something_went() {
+        let text =
+            "# Credits\n\n- `sprites/axe.sprite` from `Axe.png`\n- `sprites/b.png` from `b`\n";
+        let it = Move { from: "sprites/axe.sprite".into(), to: "sprites/tools/ax.sprite".into() };
+        let there = ["sprites/axe.sprite", "sprites/b.png"].map(str::to_owned).into();
+        let edits = edits_of(text, CREDITS, &it, &there);
+        assert_eq!(edits.len(), 1);
+        assert_eq!((&text[edits[0].range.clone()], &*edits[0].new), (&*it.from, &*it.to));
+    }
     use crate::pack::Pack;
 
     const THERE: [&str; 8] = [

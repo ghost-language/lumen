@@ -46,6 +46,7 @@ mod explorer;
 mod heard;
 mod keyboard;
 mod large;
+mod library;
 mod maps;
 mod motion;
 mod outside;

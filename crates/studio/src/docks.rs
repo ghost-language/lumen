@@ -130,7 +130,14 @@ impl App {
                     || self.map().is_some_and(|it| it.map().layers.iter().any(|it| !it.objects().is_empty()))
             }
             Panel::Details => content.is_some_and(|it| {
-                !matches!(it, Content::Doc(_) | Content::New | Content::Game | Content::Changes)
+                !matches!(
+                    it,
+                    Content::Doc(_)
+                        | Content::New
+                        | Content::Game
+                        | Content::Changes
+                        | Content::Pack(_)
+                )
             }),
             Panel::Colors => matches!(content, Some(Content::Picture { .. })),
             Panel::Game => self.live.is_some(),

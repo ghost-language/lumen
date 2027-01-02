@@ -82,6 +82,8 @@ pub enum Content {
     Game,
     /// The changes that were made in the chat.
     Changes,
+    /// A pack of the library, with its name.
+    Pack(String),
     /// Nothing, and why.
     Nothing(String),
 }
@@ -94,6 +96,7 @@ impl Opened {
             Content::New => "New Tab",
             Content::Game => "Game",
             Content::Changes => "Changes",
+            Content::Pack(name) => name,
             _ => self.file.name(),
         }
     }

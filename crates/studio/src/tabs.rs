@@ -126,7 +126,10 @@ impl Shown {
 
     /// Whether it is only there for now, so the next start of the app has none of it.
     pub fn is_passing(&self) -> bool {
-        matches!(self.opened.content, Content::New | Content::Game | Content::Changes)
+        matches!(
+            self.opened.content,
+            Content::New | Content::Game | Content::Changes | Content::Pack(_)
+        )
     }
 
     /// Goes where it was left, once it is there.

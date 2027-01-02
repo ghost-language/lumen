@@ -45,7 +45,7 @@ echo "[${steps%,}]" >"$script"
 cd "$root"
 cargo build --quiet -p studio
 game=examples/60_rpg how=(--size 1200x760)
-case $scene in map-entit* | resources*) game=examples/18_scenes ;; map*) game=examples/10_maps ;; settings*) how=(--window settings) ;; esac
+case $scene in map-entit* | resources* | library*) game=examples/18_scenes ;; map*) game=examples/10_maps ;; settings*) how=(--window settings) ;; esac
 # The app keeps its settings, and those of whoever runs this stay as they are.
 export HOME=$home XDG_CONFIG_HOME=$home
 [ -z "${SETTINGS:-}" ] || { mkdir "$home/Lumen Studio" && echo "$SETTINGS" >"$home/Lumen Studio/settings"; }

@@ -26,6 +26,22 @@ pub const FOLDERS: [&str; 12] = [
     "documents",
 ];
 
+/// Packs that somebody got elsewhere and takes things from, which aren't a part of the game.
+pub const LIBRARY: &str = "library";
+
+/// The folders of a game that nobody gets who plays it: its library, and what is written about it.
+/// A game that isn't laid out in the folders above may call its own like that, and keeps them.
+pub fn left_out(game: &Path) -> &'static [&'static str] {
+    let has = |name: &str| game.join(name).is_dir();
+    if has("scenes") || has("entities") {
+        &[LIBRARY, "documents"]
+    } else if game.join(LIBRARY).join(".gitignore").is_file() {
+        &[LIBRARY]
+    } else {
+        &[]
+    }
+}
+
 /// A kind of thing that a game asks for by its name.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Sought {

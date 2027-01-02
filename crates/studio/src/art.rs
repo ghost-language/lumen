@@ -632,6 +632,6 @@ pub fn sample() -> SpriteFile {
         color,
     };
     sprite.animations =
-        vec![part("idle", 0, 1, crate::act::COLORS[0]), part("hop", 2, 5, crate::act::COLORS[2])];
+        vec![part("idle", 0, 1, Animation::COLORS[0]), part("hop", 2, 5, Animation::COLORS[2])];
     SpriteFile::new(sprite)
 }

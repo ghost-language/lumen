@@ -52,6 +52,7 @@ pub fn all() -> &'static Arc<Docs> {
         });
         let own = [
             ("files", include_str!("../../../docs/files.md")),
+            ("library", include_str!("../../../docs/library.md")),
             ("code", include_str!("../../../docs/code.md")),
             ("sprites", include_str!("../../../docs/sprites.md")),
             ("maps", include_str!("../../../docs/maps.md")),

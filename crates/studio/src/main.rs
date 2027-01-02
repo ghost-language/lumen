@@ -27,6 +27,7 @@ mod fonts;
 mod icons;
 mod kinds;
 mod lettering;
+mod library;
 mod live;
 mod map_act;
 mod maps;

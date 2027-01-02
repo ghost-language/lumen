@@ -545,7 +545,7 @@ impl Act {
             Act::Animation => {
                 let frames = document.frames();
                 let count = document.sprite().animations.len();
-                let color = COLORS[count % COLORS.len()];
+                let color = Animation::COLORS[count % Animation::COLORS.len()];
                 let has =
                     |name: &str| document.sprite().animations.iter().any(|it| it.name == name);
                 let name = (1..).map(|at| format!("animation{at}")).find(|it| !has(it));
@@ -632,16 +632,6 @@ pub fn held(join: Join) -> Option<&'static str> {
 pub fn seen(is_seen: bool) -> &'static str {
     if is_seen { "Show Layer" } else { "Hide Layer" }
 }
-
-/// What animations are marked with, one after the other.
-pub const COLORS: [[u8; 4]; 6] = [
-    [240, 138, 28, 255],
-    [47, 167, 90, 255],
-    [35, 121, 234, 255],
-    [138, 85, 221, 255],
-    [229, 72, 61, 255],
-    [30, 166, 180, 255],
-];
 
 /// The layers that something is done to: those that are picked, or the one that is seen.
 fn layers_of(editor: &Editor) -> Vec<usize> {

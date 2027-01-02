@@ -12,6 +12,7 @@ mod finding;
 mod fixing;
 mod font;
 pub mod keys;
+pub mod library;
 mod making;
 mod map;
 mod marks;
@@ -241,6 +242,7 @@ pub fn window(app: &App, cx: &mut Cx<App>) -> El {
             provider::provider(app, &look, &mut layer);
         }
         Some(Over::Splash) => splash::splash(app, &look, &mut layer),
+        Some(Over::Taking) => library::adding(app, &look, &mut layer),
         Some(Over::Provider) | None => {}
     }
     new_sprite::closing(app, &look, &mut layer);

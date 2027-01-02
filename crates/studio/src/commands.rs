@@ -106,6 +106,10 @@ pub enum Command {
     NewParticles,
     /// Makes a font of pixels.
     NewFont,
+    /// Takes a pack of pictures and sounds into the library.
+    AddPack,
+    /// Makes resources of what is chosen in a pack.
+    AddToGame,
     /// Makes one of ours of the map of Tiled that is seen.
     FromTiled,
     /// Says of the tiles in the picture that is seen which are in the way, and more.
@@ -165,7 +169,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 65] = [
+    const OWN: [Command; 67] = [
         Play,
         Stop,
         Save,
@@ -182,6 +186,8 @@ impl Command {
         NewSong,
         NewParticles,
         NewFont,
+        AddPack,
+        AddToGame,
         FromTiled,
         MarkTiles,
         DrawTiles,
@@ -307,6 +313,8 @@ impl Command {
             NewSong => "New Song…",
             NewParticles => "New Particles…",
             NewFont => "New Font…",
+            AddPack => "Add Pack…",
+            AddToGame => "Add to Game…",
             FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | Docs
             | SearchDocs | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
@@ -429,6 +437,8 @@ impl Command {
             NewSong => "New Song",
             NewParticles => "New Particles",
             NewFont => "New Font",
+            AddPack => "Add Pack",
+            AddToGame => "Add to Game",
             FromTiled => "Convert to Lumen Map",
             MarkTiles => "New Tileset from Image",
             DrawTiles => "Draw Tiles",
@@ -488,6 +498,7 @@ impl Command {
             NewSong => &icons::MUSIC,
             NewParticles => &icons::PARTICLES,
             NewFont => &icons::FONT,
+            AddPack | AddToGame => &icons::PACKAGE,
             MarkTiles | SetUpTiles => &icons::EDIT_TILES,
             DrawTiles => &icons::PENCIL,
             ReplaceTiles => &icons::PICTURE,
@@ -575,9 +586,9 @@ impl Command {
             ActualSize => &["mod+alt+0"],
             // Its keys are in the list of what can be done to one.
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
-            New | NewFolder | NewSound | NewSong | NewParticles | NewFont | FromTiled
-            | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | NewTiles
-            | JoinPages => &[],
+            New | NewFolder | NewSound | NewSong | NewParticles | NewFont | AddPack | AddToGame
+            | FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside
+            | NewTiles | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
@@ -666,7 +677,8 @@ impl Command {
             Build => app.project.is_some(),
             ClearGames => app.other_games().next().is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
-            | NewParticles | NewFont => app.project.is_some(),
+            | NewParticles | NewFont | AddPack => app.project.is_some(),
+            AddToGame => app.pack().is_some_and(|it| !it.1.usable().is_empty()),
             NewFile | NewFolder | NewTab | Search | GoToFiles => app.project.is_some(),
             CloseFolders => !app.folders.is_empty(),
             SaveAll => app.tabs.every().any(Shown::is_changed),
@@ -753,6 +765,8 @@ impl Command {
             NewSong => app.show_over(Some(Over::NewSong), tx),
             NewParticles => app.show_over(Some(Over::NewParticles), tx),
             NewFont => app.show_over(Some(Over::NewFont), tx),
+            AddPack => app.ask_for_pack(tx),
+            AddToGame => app.begin_taking(tx),
             FromTiled => app.take_from_tiled(),
             MarkTiles => app.mark_picture(),
             DrawTiles => app.draw_tiles(),

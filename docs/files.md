@@ -15,6 +15,7 @@ Each kind has a group: *Scenes*, *Entities*, *Scripts*, *Sprites*, *Tilesets*, *
   sprite and scripts.
 - A scene can be a map, a class or both. They are one resource: renaming, duplicating or deleting it does so to both.
 - Renaming a resource also renames its class, and changes every place that names it, in code and on maps.
+- *Library* has the [packs](library.md) of art and sounds that you downloaded.
 - *Other Files* at the end has what is in none of these folders.
 
 [Scenes and entities](guides/scenes.md) explains how they work together.

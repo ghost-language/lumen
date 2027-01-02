@@ -312,6 +312,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | **document** | A page of Markdown in the group *Documents*, and nothing else | |
 | **file** | Whatever is in it. A page in *Documents* is the only one that is a document | asset |
 | **folder** | | directory |
+| **pack** | A download with art or sounds, in the *Library* | asset pack, bundle |
 | **package** | A `.lumen` file | archive, bundle |
 | **tab** | An open file | |
 | **split** | One of several areas for files, side by side | pane, group, column |

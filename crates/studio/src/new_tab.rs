@@ -2,12 +2,14 @@
 
 use rune::{TextEdit, Tx};
 use studio_core::docs::Docs;
+use studio_core::library::is_pack;
 use studio_core::{File, Kind};
 
 use crate::app::App;
 use crate::chatting::CHANGES;
 use crate::docs;
 use crate::files::{Content, Opened};
+use crate::library;
 use crate::playing;
 use crate::tabs::Shown;
 
@@ -28,7 +30,7 @@ pub struct NewTab {
 
 /// Whether a path is that of a page of the app, and no file of a game.
 pub fn is_own(path: &str) -> bool {
-    [PLACE, playing::PLACE, CHANGES].contains(&path) || docs::is_doc(path)
+    [PLACE, playing::PLACE, CHANGES].contains(&path) || docs::is_doc(path) || is_pack(path)
 }
 
 /// What the tab of such a page has for a file.
@@ -37,7 +39,7 @@ pub fn own_file(docs: &Docs, path: &str) -> Option<File> {
     if [PLACE, playing::PLACE, CHANGES].contains(&path) {
         Some(file())
     } else {
-        docs::file(docs, path)
+        library::file(path).or_else(|| docs::file(docs, path))
     }
 }
 
@@ -47,6 +49,7 @@ pub fn open_own(docs: &Docs, path: &str) -> Option<Shown> {
         PLACE => Content::New,
         playing::PLACE => Content::Game,
         CHANGES => Content::Changes,
+        _ if is_pack(path) => return library::open(path),
         _ => return docs::open(docs, path),
     };
     let mut shown = Shown::new(Opened { file: own_file(docs, path)?, content });

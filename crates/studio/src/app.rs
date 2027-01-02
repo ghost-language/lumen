@@ -16,6 +16,7 @@ use rune_kit::shell::PaneState;
 use rune_kit::{CopyButton, CopyButtonState, Hsv, SelectState};
 use studio_core::code::{Ask, Change, Problem};
 use studio_core::docs::Docs;
+use studio_core::library::is_pack;
 use studio_core::map::{self, MapTool, Source, Stamp};
 use studio_core::print::{NoteKind, Output, Place, Said, place_in};
 use studio_core::sprite::{Adjust, Area, Begin, Image, Mask, Reference, Slice, Tool};
@@ -43,6 +44,7 @@ use crate::fixing::Fixing;
 use crate::font_act;
 use crate::fonts::{self, SIZES, Use};
 use crate::lettering::{self, Lettering};
+use crate::library::{self, Library, Looked};
 use crate::live::{self, Live};
 use crate::map_act;
 use crate::maps::{MapArt, MapPopup};
@@ -107,6 +109,8 @@ pub enum Over {
     NewFont,
     /// Somebody who can be talked to is added to the chat.
     Provider,
+    /// Something from a pack goes into the game.
+    Taking,
     /// What is seen first: the last games, and where to begin.
     Splash,
 }
@@ -120,6 +124,8 @@ pub struct App {
     pub tabs: Tabs,
     /// What is being done in the list of files.
     pub explorer: Explorer,
+    /// The packs that somebody takes things from.
+    pub library: Library,
     /// What the menu bar says now.
     pub menus: Vec<(&'static str, Vec<menus::Line>)>,
     /// The menu of a field, where the system draws none.
@@ -395,6 +401,7 @@ impl App {
             entities: Entities::default(),
             resources: Resources::default(),
             comparing: Comparing::default(),
+            library: Library::default(),
             chatting: Chatting::new(settings_file.as_deref()),
             problems: BTreeMap::new(),
             lent: Vec::new(),
@@ -489,6 +496,7 @@ impl App {
             | has_told
             | self.follow_checking(tx)
             | self.follow_comparing()
+            | self.follow_library(tx)
             | self.follow_build()
             | self.follow_update(tx)
             | self.follow_searching(tx)
@@ -611,6 +619,7 @@ impl App {
                 self.tabs = if is_last { Tabs::beside(pages) } else { Tabs::default() };
                 self.folders.clear();
                 self.forget_steps();
+                self.forget_library();
                 self.outside = Outside::default();
                 let files = project.files.clone();
                 self.project = Some(project);
@@ -624,7 +633,9 @@ impl App {
                 for tab in was.iter().filter(|_| is_last) {
                     let file = || files.iter().find(|file| file.path == tab.path);
                     let read = || {
-                        new_tab::open_own(&self.docs, &tab.path).or_else(|| self.read_file(file()?))
+                        let is_gone = is_pack(&tab.path) && !self.has_pack(&tab.path);
+                        let own = new_tab::open_own(&self.docs, &tab.path).filter(|_| !is_gone);
+                        own.or_else(|| self.read_file(file()?))
                     };
                     let Some(shown) = read() else { continue };
                     self.tabs.open_as_kept(tab.page, tab.is_shown, shown);
@@ -955,7 +966,8 @@ impl App {
                 | Over::NewSong
                 | Over::NewParticles
                 | Over::NewFont
-                | Over::Provider,
+                | Over::Provider
+                | Over::Taking,
             ) => tx.focus_when_shown("typed", false),
             Some(Over::Splash) | None => {}
         }
@@ -1196,7 +1208,9 @@ impl App {
     pub fn open_closed(&mut self) {
         while let Some((path, at)) = self.tabs.take_closed() {
             let is_open = self.tabs.every().any(|shown| shown.path() == path);
-            if let Some(shown) = new_tab::open_own(&self.docs, &path).filter(|_| !is_open) {
+            if let Some(shown) = new_tab::open_own(&self.docs, &path)
+                .filter(|_| !is_open && (!is_pack(&path) || self.has_pack(&path)))
+            {
                 return self.change_tabs(|tabs| tabs.open_again(shown, at));
             }
             let Some(project) = self.project.as_ref().filter(|_| !is_open) else { continue };
@@ -1225,9 +1239,11 @@ impl App {
     pub fn turn_to_shown(&mut self) {
         let file = self.opened().map(|opened| opened.file.clone());
         self.copied = None;
-        if let Some(file) = file.as_ref().filter(|it| !new_tab::is_own(&it.path)) {
+        if let Some(file) =
+            file.as_ref().filter(|it| !new_tab::is_own(&it.path) || self.has_pack(&it.path))
+        {
             self.folders.extend(folders_of(&file.path).map(str::to_owned));
-            self.reveal = Some(self.row_of(&file.path).path);
+            self.reveal = Some(self.row_of(&file.path).key());
             self.choose_seen(&file.path);
         }
         self.pictures.turn_to(self.project.clone());
@@ -1241,6 +1257,9 @@ impl App {
 
     /// Opens a folder of the tree, or closes it.
     pub fn toggle_folder(&mut self, path: &str) {
+        if self.has_pack(path) {
+            return self.open_pack(path);
+        }
         if !self.folders.remove(path) {
             self.folders.insert(path.to_owned());
         }
@@ -1281,7 +1300,10 @@ impl App {
         self.compare();
         let Some(old) = &self.project else { return };
         let project = match Project::open(&old.folder) {
-            Ok(project) => project,
+            Ok(mut project) => {
+                project.folders.extend(self.library.sample.clone());
+                project
+            }
             Err(why) => return self.problem = Some(why),
         };
         let is_same = !is_all && project.files == old.files;
@@ -1303,7 +1325,9 @@ impl App {
         let now = |path: &str| {
             let files = || project.files.iter().chain(&inside);
             let file = || files().find(|file| file.path == path).cloned();
-            new_tab::own_file(&self.docs, path).or_else(file)
+            let is_gone = is_pack(path)
+                && !(project.is_pack(path) && project.folders.iter().any(|it| it == path));
+            new_tab::own_file(&self.docs, path).filter(|_| !is_gone).or_else(file)
         };
         self.tabs.read_again(is_all, now, |file| files::open(&project, file));
         let has = |spot: &explorer::Spot| project.has(&spot.path);
@@ -1506,6 +1530,9 @@ impl App {
             return true;
         }
         if self.font().is_some() && specimen::on_key(self, key, tx) {
+            return true;
+        }
+        if self.pack().is_some() && library::on_key(self, key, tx) {
             return true;
         }
         if self.reading().is_some() && view::docs::on_key(self, key, tx) {
@@ -2604,6 +2631,36 @@ pub const SCENES: &[Scene] = &[
         app.settings.shows_files = true;
         app.show("garden.map");
     }),
+    ("library", |app| app.sample_pack(&[1])),
+    ("library-none", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(|it| it.typed = TextEdit::new("dragon"));
+    }),
+    ("library-reading", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(Looked::sample_reading);
+    }),
+    ("library-unreadable", |app| {
+        app.sample_pack(&[]);
+        let why = "can't read `library/meadow-pack`: Permission denied".to_owned();
+        app.pack_mut().into_iter().for_each(|it| it.pack = Some(Err(why.clone())));
+    }),
+    ("library-license", |app| {
+        app.sample_pack(&[]);
+        app.pack_mut().into_iter().for_each(|it| it.is_license_open = true);
+    }),
+    ("library-add", |app| app.sample_taking(&[1])),
+    ("library-add-tiles", |app| {
+        app.sample_taking(&[8]);
+        app.take_as(studio_core::library::As::Tileset);
+    }),
+    ("library-add-wrong", |app| {
+        app.sample_taking(&[1]);
+        app.typed = TextEdit::new("cat");
+        app.take_as(studio_core::library::As::Entity);
+    }),
+    ("library-add-many", |app| app.sample_taking(&[1, 2, 3, 9])),
+    ("library-unusable", |app| app.sample_pack(&[19])),
     ("files-more", |app| app.is_more_open = true),
     ("wave", |app| app.show(".wav")),
     ("menu", |app| app.is_menu_open = true),

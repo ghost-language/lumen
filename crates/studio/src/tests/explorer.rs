@@ -334,7 +334,7 @@ fn several_files_are_chosen_and_moved_together() {
 }
 
 /// Does what the system does with its trash, but for keeping what is in it.
-fn empty_trash(window: &mut Runtime<App>) {
+pub fn empty_trash(window: &mut Runtime<App>) {
     for asked in window.take_trash_requests() {
         for path in &asked.paths {
             if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }.unwrap();

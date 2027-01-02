@@ -5,8 +5,8 @@ use rune_kit::ScrollBar;
 
 use super::toolbar::TALL;
 use super::{
-    changes, code, docs, document, font, map, new_tab, particles, playing, preview, song, sound,
-    specimen, splash, sprite, tabs, tiles,
+    changes, code, docs, document, font, library, map, new_tab, particles, playing, preview, song,
+    sound, specimen, splash, sprite, tabs, tiles,
 };
 use crate::app::App;
 use crate::commands::Command;
@@ -131,6 +131,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
         Content::New => new_tab::page(app, look),
         Content::Game => playing::page(app, look, cx),
         Content::Changes => changes::page(app, look),
+        Content::Pack(_) => library::page(app, &opened.file.path, look, cx),
         Content::Nothing(why) => {
             let empty =
                 look.empty(kinds::of(&opened.file).image, "Can't show this file", &told(why));

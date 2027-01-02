@@ -284,7 +284,8 @@ impl App {
     /// Left closes a folder, or goes to the one that something is in. Right opens one, or goes to
     /// the first thing in it.
     fn go_in_or_out(&mut self, spot: &Spot, is_in: bool, tx: &mut Tx) {
-        let can_turn = spot.is_folder || self.opens_out(spot);
+        let is_pack = self.project.as_ref().is_some_and(|it| it.is_pack(&spot.path));
+        let can_turn = !is_pack && (spot.is_folder || self.opens_out(spot));
         if can_turn && self.turn_folder(&spot.path, is_in) {
             return;
         }

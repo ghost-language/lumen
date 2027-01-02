@@ -30,6 +30,7 @@ points. Where the app does something else than this page, the page is right and 
 | Set something by feeling | [Slider](#slider), or in an instrument a [knob](#knob) |
 | Choose a color | [Swatch and color picker](#swatch-and-color-picker) |
 | Go through many things | [List](#list), or a [tree](#tree) if some are inside others |
+| Find something by how it looks | [Grid](#grid) |
 | Take a tool | [Tool column](#tool-column) |
 | Change how the tool works | [Options bar](#options-bar) |
 | Make a new file | [Tile of a new file](#tile-of-a-new-file), then a [dialog](#dialog) |
@@ -254,6 +255,16 @@ and what it is called in the code. It only says what is different from this:
   that it is.
 - **In the code** Rows from `row()`, and for a list to choose from `entry` in `view/palette.rs`. A long one uses `.virtual_rows()`, and what is read lands at once with
   `.instant_changes()`.
+
+### Grid
+
+- **For** things that are told apart by how they look, such as the files of a pack in the *Library*.
+- **Made of** cells with a picture, as large as whole pixels allow, and its name below it in one line. What has no picture shows the icon of its
+  kind. Folders are headings with the count of what is in them. *Size:* 112 × 116 a cell.
+- **States** A chosen cell has the fill `select` and its name in `ink`. What can't be used is paler. The status line has the whole path of what is chosen, so a
+  name may be cut short.
+- **Keys and VoiceOver** One stop, and the arrows go through it, also over the end of a row. Shift and ⌘ choose several, as in a list.
+- **In the code** `items()` in `view/library.rs`.
 
 ### Tree
 
