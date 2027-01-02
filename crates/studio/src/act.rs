@@ -133,6 +133,8 @@ impl Keys {
                     Key::Enter => it == "Enter",
                     Key::Home => it == "Home",
                     Key::End => it == "End",
+                    Key::Up => it == "Up",
+                    Key::Down => it == "Down",
                     Key::Delete | Key::Backspace => it == "Delete",
                     Key::Text(typed) => it == "Space" && typed == " ",
                     _ => false,
@@ -166,6 +168,8 @@ impl Keys {
             On::Char(it) => all.push(it.to_ascii_uppercase()),
             On::Function(it) => all += &format!("F{it}"),
             On::Named("Delete") if is_mac => all.push('⌫'),
+            On::Named("Up") => all.push('↑'),
+            On::Named("Down") => all.push('↓'),
             On::Named(it) => all += it,
         }
         all
@@ -203,6 +207,15 @@ const fn function(it: u8) -> Option<Keys> {
 
 pub const fn named(it: &'static str) -> Option<Keys> {
     Some(Keys::new(On::Named(it)))
+}
+
+/// With the command key and Option or Alt.
+pub const fn cmd_alt(it: char) -> Option<Keys> {
+    Some(Keys { is_cmd: true, is_alt: true, ..Keys::new(On::Char(it)) })
+}
+
+pub const fn alt_named(it: &'static str) -> Option<Keys> {
+    Some(Keys { is_alt: true, ..Keys::new(On::Named(it)) })
 }
 
 pub const fn cmd_named(it: &'static str) -> Option<Keys> {

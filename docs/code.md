@@ -1,7 +1,7 @@
 # Code
 
 Edit programs, shaders, data and the source of Markdown files. Press ⌥⌘P to switch between a
-Markdown file's preview and its source. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥,
+[document](documents.md) or a [table](data.md) and its source. On Windows and Linux, use Ctrl instead of ⌘ and Alt instead of ⌥,
 unless the table below says otherwise.
 
 Files up to 50 MB can be opened. Those over 1 MB are shown without syntax highlighting.

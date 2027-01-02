@@ -681,6 +681,9 @@ impl Command {
             return None;
         }
         let one = if first.can(app) { Some(first) } else { those.find(|it| it.can(app)) };
+        if page_act::is_for_words(app, event, tx) {
+            return None;
+        }
         // Those keys do something else where there is nothing to draw larger.
         let is_shared = matches!(first, ZoomIn | ZoomOut | ZoomToFit | ActualSize);
         one.or((!is_shared).then_some(first))

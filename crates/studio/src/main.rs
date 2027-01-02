@@ -70,6 +70,7 @@ mod undoing;
 mod updating;
 mod view;
 mod windows;
+mod writing;
 
 use app::App;
 use rune::AppSpec;

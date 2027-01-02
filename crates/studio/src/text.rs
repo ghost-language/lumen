@@ -20,6 +20,7 @@ use studio_core::{Coding, Edit, Kind, pictures_in_tables};
 use crate::files::{self, Page};
 use crate::saving::{Upkeep, Work};
 use crate::view::across::Across;
+use crate::writing::Writing;
 
 /// Text longer than this is shown without colours, which take too long to find.
 const MOST_COLORED: usize = 1_000_000;
@@ -111,6 +112,8 @@ pub struct TextEditor {
     grown_from: Option<usize>,
     /// What is chosen in it as a table.
     pub grid: GridEditState,
+    /// The fields of its blocks, while it is written on as a page.
+    pub writing: Writing,
 }
 
 impl TextEditor {
@@ -122,7 +125,7 @@ impl TextEditor {
         let text = if is_crlf { text.replace("\r\n", "\n") } else { text.to_owned() };
         let mut edit = TextEdit::new(text.clone());
         edit.set_selection(0, 0);
-        TextEditor {
+        let mut editor = TextEditor {
             path: path.to_owned(),
             is_tiled: false,
             is_crlf,
@@ -141,8 +144,11 @@ impl TextEditor {
             open: None,
             grown_from: None,
             grid: GridEditState::new().key(format!("table {path}")),
+            writing: Writing::default(),
             edit,
-        }
+        };
+        editor.follow_text();
+        editor
     }
 
     /// What the program declares, in the order it does.

@@ -206,4 +206,18 @@ icons! {
     WITHIN = "text-select";
     WRAP = "text-wrap";
     ZOOM = "zoom-in";
+    BOLD = "bold";
+    ITALIC = "italic";
+    STRIKE = "strikethrough";
+    HEADING_1 = "heading-1";
+    HEADING_2 = "heading-2";
+    HEADING_3 = "heading-3";
+    OUTDENT = "indent-decrease";
+    PARAGRAPH = "pilcrow";
+    NUMBERS = "list-ordered";
+    TASKS = "list-todo";
+    BULLETS = "list";
+    QUOTE = "quote";
+    CODE_BLOCK = "square-code";
+    GRIP = "grip-vertical";
 }

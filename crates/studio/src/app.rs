@@ -510,7 +510,8 @@ impl App {
             | self.follow_chat(tx)
             | self.follow_arrows(tx)
             | self.follow_terminal(tx)
-            | self.follow_suggesting(tx);
+            | self.follow_suggesting(tx)
+            | self.follow_writing(tx);
         let has_taken = self.follow_outside(false);
         if self.has_outside() {
             tx.wake_after(Duration::from_secs(1));
@@ -1900,6 +1901,18 @@ pub const PLAY: &str = "--play";
 /// A name, and what is done to show it.
 type Scene = (&'static str, fn(&mut App));
 
+/// Shows the document of the example with the caret after some words of a block, which is known by how it begins.
+fn write_in(app: &mut App, block: &str, after: &str) {
+    app.show("design.md");
+    let found = app.writing().and_then(|writing| {
+        let at = writing.blocks.iter().position(|it| it.words.starts_with(block))?;
+        Some((at, writing.blocks[at].words.find(after).map_or(0, |it| it + after.len())))
+    });
+    if let Some((block, at)) = found {
+        app.go_to_block(block, at);
+    }
+}
+
 /// What `--scene` can show, for pictures of the window.
 pub const SCENES: &[Scene] = &[
     ("code", |app| app.show(".gs")),
@@ -2644,6 +2657,35 @@ pub const SCENES: &[Scene] = &[
         if let Some(editor) = app.page_mut() {
             editor.set_text("");
         }
+    }),
+    ("document", |app| write_in(app, "A cat walks", "not* dec")),
+    ("document-link", |app| write_in(app, "What the cat", "of ranks")),
+    ("document-code", |app| write_in(app, "// Whoever", "")),
+    ("document-source", |app| write_in(app, "| Gold", "")),
+    ("document-kinds", |app| {
+        write_in(app, "A cat walks", "");
+        app.art.popup = Some(Popup::Kind);
+    }),
+    ("document-block", |app| {
+        write_in(app, "How something", "");
+        let id = app.writing().and_then(crate::writing::Writing::block).map(|it| it.1.id);
+        app.art.popup = id.map(Popup::Block);
+    }),
+    ("document-offers", |app| {
+        app.show("design.md");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("# Ideas\n\nWhat could be in it:\n\n/");
+            editor.follow_text();
+        }
+        app.go_to_block(2, 1);
+    }),
+    ("document-new", |app| {
+        app.show("design.md");
+        if let Some(editor) = app.page_mut() {
+            editor.set_text("# Ideas\n\n");
+            editor.follow_text();
+        }
+        app.write_at_end();
     }),
     ("resources", |app| {
         app.find_entities_now();

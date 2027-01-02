@@ -42,7 +42,7 @@ fn read(game: &Game, path: &str) -> String {
 /// What is in the list, without the groups that have nothing.
 fn listed(app: &App) -> Vec<String> {
     let row = |it: Part| match it {
-        Part::Group { count: 0, .. } => None,
+        Part::Group { is_empty: true, .. } => None,
         Part::Group { group, .. } => Some(group.title.to_owned()),
         Part::Other { .. } => Some("Other Files".to_owned()),
         Part::Folder { path, .. } => Some(format!("{path}/")),
@@ -78,6 +78,7 @@ fn a_game_is_shown_as_what_it_is_made_of() {
         "Scripts",
         "Sprites",
         "Data",
+        "Documents",
     ];
     assert_eq!(listed(&window.state), first);
 

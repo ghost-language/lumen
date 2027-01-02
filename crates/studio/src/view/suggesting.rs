@@ -91,7 +91,7 @@ fn wide_of(words: &str, style: TextStyle) -> f32 {
 }
 
 /// A card on the text.
-fn floats(it: El, look: &Look) -> El {
+pub fn floats(it: El, look: &Look) -> El {
     let shadows = look.float();
     let it = look.raise(it.cursor(Cursor::Default), CARD);
     shadows.into_iter().fold(it, El::box_shadow)

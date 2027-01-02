@@ -168,8 +168,15 @@ fn of_open(app: &App, act: impl Fn(Command) -> Line) -> Vec<Line> {
             some(particle_act::ALL.iter().map(|it| Particles(it.0)).collect(), &gaps)
         }
         Some(Content::Text(_)) if app.page().is_some_and(|it| it.table().is_some()) => {
-            let gaps = [PageAct::RemoveRow].map(Page);
-            some(page_act::ALL.iter().map(|it| Page(it.0)).collect(), &gaps)
+            let is_here = |it: &PageAct| it.is_of_table() || it.is_of_both();
+            let of_table = page_act::ALL.iter().map(|it| it.0).filter(is_here);
+            some(of_table.map(Page).collect(), &[Page(PageAct::RemoveRow)])
+        }
+        Some(Content::Text(_)) if app.writing().is_some() => {
+            let of_words = page_act::ALL.iter().map(|it| it.0).filter(|it| !it.is_of_table());
+            let gaps = [PageAct::Text, PageAct::Bullets, PageAct::Quote, PageAct::Indent];
+            let gaps = gaps.into_iter().chain([PageAct::Duplicate]).map(Page);
+            some(of_words.map(Page).collect(), &gaps.collect::<Vec<Command>>())
         }
         _ => of_text(act),
     }

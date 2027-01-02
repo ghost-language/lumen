@@ -2,6 +2,7 @@
 //! be tested without one.
 
 pub mod base64;
+pub mod blocks;
 mod changed;
 pub mod code;
 pub mod docs;

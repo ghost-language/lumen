@@ -71,7 +71,7 @@ On Windows and Linux, use Ctrl instead of ⌘, and Alt instead of ⌥.
 | ⌘I | Show or hide the right sidebar |
 | ⇧⌘Y | Show or hide the bottom panel |
 | ⌃` | Show or hide the [terminal](panels.md) |
-| ⌥⌘P | Switch between a Markdown preview and its source |
+| ⌥⌘P | Switch between a document or a table and its source |
 | Space | Play or pause a sound |
 | ← and → | Seek in a sound |
 | ⌘+ and ⌘− | [Zoom](files.md#zoom-and-pan), or change the size of code |
@@ -165,6 +165,7 @@ it once, in System Settings under *Privacy & Security*.
 - **[Pixel fonts](pixel-fonts.md)**: draw your own font, one character at a time, with kerning and TrueType export. Load
   it with `new Font("hero.font")`.
 - **[Data](data.md)**: CSV and JSON as a table, with cells to type in and to paste from a spreadsheet.
+- **[Documents](documents.md)**: notes and plans in Markdown, written on the page as it looks.
 - **[Code](code.md)**: completions, inline errors, go to definition, rename, multiple cursors and the
   shortcuts of VS Code.
 - **[Chat](chat.md)**: a language model that knows your game, writes code and plays it. Use Claude Code, Claude, ChatGPT,

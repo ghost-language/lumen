@@ -59,6 +59,7 @@ pub fn all() -> &'static Arc<Docs> {
             ("sounds", include_str!("../../../docs/sounds.md")),
             ("particles", include_str!("../../../docs/particles.md")),
             ("data", include_str!("../../../docs/data.md")),
+            ("documents", include_str!("../../../docs/documents.md")),
             ("fonts", include_str!("../../../docs/fonts.md")),
             ("pixel-fonts", include_str!("../../../docs/pixel-fonts.md")),
             ("panels", include_str!("../../../docs/panels.md")),

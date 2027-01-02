@@ -49,6 +49,7 @@ mod tabs;
 mod tiles;
 mod toolbar;
 pub mod viewport;
+mod writing;
 
 use std::rc::Rc;
 

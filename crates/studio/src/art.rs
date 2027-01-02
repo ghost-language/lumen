@@ -54,6 +54,10 @@ pub enum Popup {
     Rows,
     /// What can be done to a cell of a table, at the pointer.
     Cell(PointerPress),
+    /// What the block is that somebody writes in.
+    Kind,
+    /// What can be done to a block, which is known by its number.
+    Block(u64),
 }
 
 /// What a menu of the timeline is for.

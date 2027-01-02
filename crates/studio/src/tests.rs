@@ -65,6 +65,7 @@ mod terminal;
 mod texts;
 mod updates;
 mod viewports;
+mod writing;
 
 /// A small game, which is there for one test.
 struct Game(PathBuf);
@@ -269,6 +270,11 @@ fn every_command_has_a_key_of_its_own() {
             .filter(|it| *it != Command::Keep && *it != Command::Docs && !others(it))
             // The keys that zoom change how large letters are where there is nothing to zoom.
             .filter(|it| !matches!(it, Command::Larger | Command::Smaller | Command::UsualSize))
+            // These are about words while somebody writes a document, as everywhere on a Mac.
+            .filter(|it| {
+                use crate::page_act::PageAct::{Bold, Italic, Link};
+                !matches!(it, Command::Page(Bold | Italic | Link))
+            })
             .filter_map(Command::keys)
             .collect();
         keys.sort();

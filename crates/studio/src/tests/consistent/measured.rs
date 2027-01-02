@@ -67,8 +67,8 @@ const THEIRS: [&str; 10] = [
     "sample",
 ];
 /// What Rune draws by itself from a text: a page of Markdown, which has the letters and distances of `document::style`,
-/// what changed in a file, and the numbers beside code.
-const TEXTS: [&str; 3] = ["words", "diff", "gutter"];
+/// what changed in a file, and the numbers beside code. A page that is written on has the same letters and distances.
+const TEXTS: [&str; 4] = ["words", "written", "diff", "gutter"];
 
 impl<'a> Window<'a> {
     fn new(how: How, all: &'a [ElementInfo], heard: &'a Value) -> Window<'a> {

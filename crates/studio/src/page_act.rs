@@ -1,14 +1,15 @@
-//! Everything that can be done to a text that is shown as a page: a table of data. It is a part of the
-//! list of commands. Undo and the like are those of the text, as a page is only another way to see it.
+//! Everything that can be done to a text that is shown as a page: a table of data, or words in blocks. It is a part
+//! of the list of commands. Undo and the like are those of the text, as a page is only another way to see it.
 
 use std::rc::Rc;
 
 use rune::{Icon, KeyEvent, Tx};
 use rune_kit::{CellCoord, GridCellEdit, GridEditState};
+use studio_core::blocks::{self, Kind, Mark};
 use studio_core::code::Change;
 use studio_core::table::{Put, Table};
 
-use crate::act::{Keys, cmd, cmd_named, cmd_shift};
+use crate::act::{Keys, alt_named, cmd, cmd_alt, cmd_named, cmd_shift};
 use crate::app::App;
 use crate::files::Content;
 use crate::icons;
@@ -25,6 +26,27 @@ pub enum PageAct {
     AddColumn,
     RemoveRow,
     RemoveColumn,
+    Bold,
+    Italic,
+    Strike,
+    Code,
+    Link,
+    Text,
+    Heading1,
+    Heading2,
+    Heading3,
+    Bullets,
+    Numbers,
+    Tasks,
+    Quote,
+    CodeBlock,
+    Divider,
+    Indent,
+    Outdent,
+    BlockUp,
+    BlockDown,
+    Duplicate,
+    RemoveBlock,
 }
 
 use PageAct::*;
@@ -40,7 +62,35 @@ pub const ALL: &[Row] = &[
     (AddColumn, "Add Column", &icons::ADD_COLUMN, None),
     (RemoveRow, "Delete Row", &icons::DELETE, None),
     (RemoveColumn, "Delete Column", &icons::DELETE, None),
+    (Bold, "Bold", &icons::BOLD, cmd('b')),
+    (Italic, "Italic", &icons::ITALIC, cmd('i')),
+    (Strike, "Strikethrough", &icons::STRIKE, cmd_shift('x')),
+    (Code, "Code", &icons::SOURCE, cmd('e')),
+    (Link, "Link", &icons::CEL_LINK, cmd('k')),
+    (Text, "Text", &icons::PARAGRAPH, None),
+    (Heading1, "Heading 1", &icons::HEADING_1, cmd_alt('1')),
+    (Heading2, "Heading 2", &icons::HEADING_2, cmd_alt('2')),
+    (Heading3, "Heading 3", &icons::HEADING_3, cmd_alt('3')),
+    (Bullets, "Bulleted List", &icons::BULLETS, None),
+    (Numbers, "Numbered List", &icons::NUMBERS, None),
+    (Tasks, "Task List", &icons::TASKS, None),
+    (Quote, "Quote", &icons::QUOTE, None),
+    (CodeBlock, "Code Block", &icons::CODE_BLOCK, None),
+    (Divider, "Divider", &icons::MINUS, None),
+    (Indent, "Indent", &icons::INDENT, cmd(']')),
+    (Outdent, "Outdent", &icons::OUTDENT, cmd('[')),
+    (BlockUp, "Move Block Up", &icons::UP, alt_named("Up")),
+    (BlockDown, "Move Block Down", &icons::DOWN, alt_named("Down")),
+    (Duplicate, "Duplicate Block", &icons::COPY, cmd('d')),
+    (RemoveBlock, "Delete Block", &icons::DELETE, None),
 ];
+
+/// Those that say what a block is, in the order they are offered.
+pub const KINDS: &[PageAct] =
+    &[Text, Heading1, Heading2, Heading3, Bullets, Numbers, Tasks, Quote, CodeBlock, Divider];
+
+/// Those that are about some of the words in a block.
+pub const MARKS: [PageAct; 5] = [Bold, Italic, Strike, Code, Link];
 
 impl PageAct {
     fn row(self) -> &'static Row {
@@ -57,6 +107,68 @@ impl PageAct {
         if rows.is_some_and(|it| it.0.row < it.1.row) { "Delete Rows" } else { self.title() }
     }
 
+    /// What others call it, for who looks for it.
+    pub fn known_as(self) -> &'static str {
+        match self {
+            Text => "paragraph, plain",
+            Heading1 => "h1, title",
+            Heading2 => "h2, subtitle",
+            Heading3 => "h3",
+            Bullets => "unordered, ul",
+            Numbers => "ordered, ol",
+            Tasks => "todo, to-do, checkbox",
+            Quote => "blockquote",
+            CodeBlock => "program, ghost",
+            Divider => "line, rule, hr",
+            Strike => "cross out",
+            _ => "",
+        }
+    }
+
+    /// What it makes a block.
+    pub fn kind(self) -> Option<Kind> {
+        Some(match self {
+            Text => Kind::Text,
+            Heading1 => Kind::Heading(1),
+            Heading2 => Kind::Heading(2),
+            Heading3 => Kind::Heading(3),
+            Bullets => Kind::Bullet,
+            Numbers => Kind::Numbered(1),
+            Tasks => Kind::Task(false),
+            Quote => Kind::Quote,
+            CodeBlock => Kind::Code,
+            Divider => Kind::Rule,
+            _ => return None,
+        })
+    }
+
+    /// The one that makes a block what it is.
+    pub fn of_kind(kind: Kind) -> Option<PageAct> {
+        KINDS.iter().copied().find(|it| it.kind().is_some_and(|it| it.is_like(kind)))
+    }
+
+    /// What it makes words.
+    pub fn mark(self) -> Option<Mark> {
+        Some(match self {
+            Bold => Mark::Bold,
+            Italic => Mark::Italic,
+            Strike => Mark::Strike,
+            Code => Mark::Code,
+            Link => Mark::Link,
+            _ => return None,
+        })
+    }
+
+    /// Whether it is about a table, and not about words in blocks.
+    pub fn is_of_table(self) -> bool {
+        matches!(self, AddRow | AddColumn | RemoveRow | RemoveColumn)
+    }
+
+    /// Whether it is about both.
+    pub fn is_of_both(self) -> bool {
+        matches!(self, Undo | Redo | Find)
+    }
+
     pub fn icon(self) -> &'static Icon {
         self.row().2
     }
@@ -71,6 +183,7 @@ impl PageAct {
         match self {
             Undo | Redo => return editor.edit.has_history(),
             Find => return true,
+            _ if !self.is_of_table() => return self.can_write(app),
             _ => {}
         }
         let Some(table) = editor.table() else { return false };
@@ -78,12 +191,54 @@ impl PageAct {
         match self {
             Undo | Redo | Find => true,
             AddRow => !table.columns.is_empty(),
-            AddColumn => true,
             RemoveRow => cell.is_some_and(|it| it.row < table.len()),
             RemoveColumn => {
                 cell.is_some_and(|it| it.column_of(&table).is_some_and(|it| !table.is_fixed(it)))
             }
+            _ => true,
         }
+    }
+
+    /// The same for what is done to a block.
+    fn can_write(self, app: &App) -> bool {
+        let Some(writing) = app.writing() else { return false };
+        let Some((here, (block, _))) = writing.here().zip(writing.block()) else { return false };
+        let (all, kind) = (&writing.blocks, block.kind);
+        match self {
+            Indent | Outdent => {
+                let text = app.page().map_or("", TextEditor::text);
+                blocks::indented(text, all, here, self == Indent, 0).is_some()
+            }
+            BlockUp => here > 0,
+            BlockDown => here + 1 < all.len(),
+            Duplicate | RemoveBlock => true,
+            _ if self.mark().is_some() => kind.is_words(),
+            _ => !matches!(kind, Kind::Rule | Kind::Other),
+        }
+    }
+
+    /// Does it to the block that somebody is in.
+    fn write(self, app: &mut App, tx: &mut Tx) {
+        if self == Link {
+            return app.begin_link(tx);
+        }
+        if let Some(mark) = self.mark() {
+            return app.mark(mark);
+        }
+        if let Some(kind) = self.kind() {
+            app.change_block(|text, all, block, at| {
+                // What it is already makes it plain again.
+                let is_same = all[block].kind.is_like(kind);
+                blocks::turned(text, all, block, if is_same { Kind::Text } else { kind }, at)
+            });
+            return;
+        }
+        app.change_block(|text, all, block, at| match self {
+            Indent | Outdent => blocks::indented(text, all, block, self == Indent, at),
+            BlockUp | BlockDown => blocks::moved(text, all, block, self == BlockUp, at),
+            Duplicate => blocks::doubled(text, all, block),
+            _ => blocks::removed(text, all, block),
+        });
     }
 
     /// Does it, if it can be done now.
@@ -107,8 +262,12 @@ impl PageAct {
             }
             if editor.edit.content_revision() != before {
                 app.has_typed();
+                app.go_to_change();
             }
             return;
+        }
+        if !self.is_of_table() {
+            return self.write(app, tx);
         }
         (app.art.note, app.art.said) = (None, None);
         let Some(editor) = app.page_mut() else { return };
@@ -117,7 +276,6 @@ impl PageAct {
         let cell = cells.map_or(CellCoord::new(0, 0), |it| it.0);
         let (row, column) = (cells.map(|it| it.1.row), cells.map(|it| it.1.col));
         let (changes, next) = match self {
-            Undo | Redo | Find => return,
             AddRow => {
                 let after = row.or(table.len().checked_sub(1));
                 let at = after.filter(|_| !table.is_empty()).map_or(0, |it| it + 1);
@@ -140,6 +298,7 @@ impl PageAct {
                 let next = CellCoord::new(cell.row, cell.col.saturating_sub(1));
                 (table.remove_column(text, cell.col), next)
             }
+            _ => return,
         };
         editor.write_table(&changes);
         editor.grid.select_cell(next);
@@ -160,10 +319,22 @@ impl Within for CellCoord {
     }
 }
 
+/// Whether a key is one of these while somebody writes on a page. Three of them do something else in the app
+/// otherwise, but everywhere on a Mac they make words bold and italic, and a link.
+pub fn is_for_words(app: &App, event: &KeyEvent, tx: &Tx) -> bool {
+    let is_it =
+        |it: &&Row| MARKS.contains(&it.0) && it.3.is_some_and(|it| it.are(event, tx.key_base()));
+    app.writing().is_some_and(|it| it.rows.iter().any(|it| it.edit.focused))
+        && ALL.iter().find(is_it).is_some_and(|it| it.0.can(app))
+}
+
 /// The keys while a page is seen. Says whether it was one.
 pub fn on_key(app: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
     let base = tx.key_base();
-    let Some(act) = ALL.iter().find(|it| it.3.is_some_and(|keys| keys.are(event, base))) else {
+    let is_words = app.writing().is_some();
+    let is_here = |it: PageAct| it.is_of_both() || it.is_of_table() != is_words;
+    let is_it = |it: &&Row| it.3.is_some_and(|keys| keys.are(event, base)) && is_here(it.0);
+    let Some(act) = ALL.iter().find(is_it) else {
         return false;
     };
     let can = act.0.can(app);
