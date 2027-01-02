@@ -8,7 +8,7 @@ instead of ⌥.
 Each kind has a group: *Scenes*, *Objects*, *Scripts*, *Sprites*, *Tilesets*, *Sounds*, *Music*, *Particles*, *Shaders*,
 *Fonts*, *Data* and *Documents*. A group is a folder of the game with the same name, so you always know where something is.
 
-- Click **+** beside a group to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
+- Point at a group and click the **+** at its end to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
   `iron-gate.gs` with the class `IronGate`.
 - Create folders inside a group to put things in order. They change nothing in the game.
 - Click the arrow before a resource to see what it uses. A scene shows its class and the objects on its map, an object its
@@ -19,6 +19,15 @@ Each kind has a group: *Scenes*, *Objects*, *Scripts*, *Sprites*, *Tilesets*, *S
 - *Other Files* at the end has what is in none of these folders.
 
 [Scenes and objects](guides/scenes.md) explains how they work together.
+
+If the game is in a Git repository, the end of a row shows what has changed since the last commit:
+
+| | |
+|---|---|
+| **M** | Modified |
+| **U** | Untracked: a new file that Git doesn't know yet |
+| **!** | A conflict, which you have to resolve |
+| A dot | Something inside has changed: in a folder, in a group, or in what a closed resource consists of or uses |
 
 To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `objects`
 folder, or with most of its files elsewhere, is always shown that way.

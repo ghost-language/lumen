@@ -270,8 +270,8 @@ and what it is called in the code. It only says what is different from this:
 
 - **For** things inside others: files in folders, results in files, what a program declares.
 - **Made of** a list with an arrow before whatever can be opened, and a step to the right for each level. *Size:* As a list. The whole row opens and closes a folder,
-  not only the arrow. What is both, as an object with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28 with **+** at its end, and no arrow while it is empty. It is a level too: what is in it stands a step to the right, under a line from its arrow. What ends a row, such as the **M** of a changed file or *First*, is in the column of **+**.
-- **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise, and a folder that will take what is dragged is
+  not only the arrow. What is both, as an object with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28, and has no arrow while it is empty. Its **+** is at the end, under the pointer or while it has the keys. It is a level too: what is in it stands a step to the right, under a line from its arrow. What ends a row is in one column with that **+**: the **M** of a changed file, *First*, and the dot of 6 of a folder, group or closed resource with changes in it. The dot of a group gives way to its **+**.
+- **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise. A group is only blue while it has them. A ring is there if several rows are chosen with the keys, around the one that the arrows go on from, and never after a click. A folder that will take what is dragged is
   blue.
 - **Keys and VoiceOver** Those of a list. Right opens and goes in, Left closes and goes out. In the files Space shows one, and Enter renames on a Mac and opens
   elsewhere. Roles `tree` and `treeitem`, with `.level()` and `.expanded()`.

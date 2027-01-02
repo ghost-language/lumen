@@ -257,7 +257,7 @@ fn what_is_wrong_with_a_map_is_said() {
         (
             "kind-two",
             object("Front", "Table", [0, 0], ""),
-            "can't find the object `Table`, which `Front` is on `harbor`; \
+            "can't find the class `Table`, which `Front` is on `harbor`; \
              Lumen looks for `table.gs` in `objects`",
         ),
         (

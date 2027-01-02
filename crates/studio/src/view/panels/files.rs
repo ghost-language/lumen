@@ -41,6 +41,8 @@ const INDENT: f32 = 6.0;
 /// How far the middle of what ends a row is from its edge: the button of a group, and the letter of
 /// what has changed, which are in one column.
 const END: f32 = 15.0;
+/// How wide the letter and the dot are. A row ends 4 from its edge.
+const LETTER: f32 = (END - 4.0) * 2.0;
 
 /// How wide a button is in the head.
 const BUTTON: f32 = 28.0;
@@ -470,6 +472,7 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
             let spot = app.listed().into_iter().find(|it| it.key() == key);
             if let Some(spot) = spot {
                 app.choose_file(&spot, How::Alone);
+                app.explorer.choice.is_by_keys = true;
                 app.come_to(&spot, tx);
             }
         })
@@ -686,15 +689,14 @@ fn handled(
     let is_typed = app.explorer.naming.is_some();
     let it = match (is_chosen, choice.has_keys && !is_typed && app.is_in_front.get()) {
         _ if is_into => it.fill(look.blue.back),
-        // A title is never drawn as chosen, but for the keys that go on from it.
-        _ if spot.place == Place::Group => it,
+        // A title is only drawn as chosen while the keys go on from it.
+        (true, false) if spot.place == Place::Group => it.hover(look.hover),
         // As in the Finder, it is only blue while the keys go there.
         (true, true) => it.fill(look.blue.back),
         (true, false) => it.fill(look.select),
         (false, _) => it.hover(look.hover),
     };
-    let has_keys = spot.place == Place::Group && is_chosen && choice.has_keys;
-    let it = if (choice.is_marked(spot) || has_keys) && !is_typed {
+    let it = if choice.is_marked(spot) && !is_typed {
         it.border(1.0, look.blue.ink)
     } else if is_asked && !is_chosen {
         it.border(1.0, look.edge)
@@ -704,6 +706,7 @@ fn handled(
     let choose = |spot: Spot, how: How| {
         move |app: &mut App, tx: &mut Tx| {
             app.choose_file(&spot, how);
+            app.explorer.choice.is_by_keys = false;
             tx.focus_in(ROWS, spot.key(), false);
         }
     };
@@ -715,6 +718,7 @@ fn handled(
         .opacity(if choice.cut.contains(spot) { 0.5 } else { 1.0 })
         .on_press(move |app: &mut App| {
             app.choose_file(&pressed, How::Alone);
+            app.explorer.choice.is_by_keys = false;
             opens(app, &pressed);
         })
         .on_press_with(Mods::CMD, choose(too, How::Too))
@@ -784,7 +788,11 @@ fn group_row(
                 }
             })
     });
-    let it = row()
+    let changed = match group {
+        Some(group) => app.comparing.within(group.folder),
+        None => app.comparing.elsewhere(),
+    };
+    let mut it = row()
         .role("treeitem")
         .label(name)
         .level(1)
@@ -797,8 +805,25 @@ fn group_row(
         .items_center()
         .child(row().w(STEP).center().children(arrow))
         .child(line(name, SMALL, look.soft).ml(4.0))
-        .child(el().grow(1.0))
-        .children(add);
+        .child(el().grow(1.0));
+    // Both are in one place: the button is there under the pointer, and once the keys have come to
+    // the group.
+    let choice = &app.explorer.choice;
+    let is_told = choice.has_keys && choice.is_by_keys && choice.at.as_ref() == Some(&spot);
+    if let Some(changed) = changed {
+        it = it.help(inside(changed));
+    }
+    let dot = changed.map(|changed| {
+        let dot = dot(path, changed, look).w(BUTTON).h(24.0);
+        if add.is_some() {
+            dot.absolute(0.0, 0.0).group_opacity(f32::from(!is_told), 0.0)
+        } else {
+            dot
+        }
+    });
+    let add = add.map(|it| it.group_opacity(f32::from(is_told), 1.0));
+    let end = row().size(BUTTON, 24.0).children(dot).children(add);
+    let it = it.hover_group().child(end);
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
 }
 
@@ -820,9 +845,15 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     let is_seen = *seen == file.path
         || !is_used && is_open != Some(true) && parts.iter().any(|it| it == seen);
     let (style, color) = if is_seen { (TITLE, look.ink) } else { (BODY, look.soft) };
-    let changed = parts.iter().filter_map(|it| app.comparing.of(it)).next();
-    let changed = changed.map(|it| mark(it, look));
-    let color = changed.map_or(color, |it| it.0);
+    let changed = app.comparing.of(&file.path).map(|it| mark(it, look));
+    // What is below it has rows of its own once it is open.
+    let is_closed = !is_used && is_open != Some(true) && changed.is_none();
+    let below = if is_closed { app.changed_below(&file.path) } else { None };
+    let color = match (changed, below) {
+        (Some(it), _) => it.0,
+        (None, Some(below)) => mark(below, look).0,
+        (None, None) => color,
+    };
     let arrow = is_open.map(|is_open| {
         let path = file.path.clone();
         let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
@@ -855,7 +886,8 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     let first = is_first.then(|| {
         let chosen = app.explorer.choice.has(&spot);
         // It ends where the button and the letter do, and before the letter if there is one.
-        let after = if changed.is_some() { 0.0 } else { END - 8.0 };
+        let after =
+            if changed.or(below.map(|it| mark(it, look))).is_some() { 0.0 } else { END - 8.0 };
         let first = line("First", SMALL, look.quiet(chosen)).ml(4.0).mr(after);
         first.help("The game starts with this scene.")
     });
@@ -879,6 +911,9 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     }
     if let Some(changed) = changed {
         it = it.help(changed.2).child(letter(&file.path, changed));
+    }
+    if let Some(below) = below {
+        it = it.help(inside(below)).child(dot(&file.path, below, look));
     }
     let twice = spot.clone();
     let it = handled(app, it, &spot, look, |app, it| app.look_at(&it.path));
@@ -905,8 +940,9 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
     let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     let image = if is_open { &icons::FOLDER_OPEN } else { &icons::FOLDER };
-    let changed = app.comparing.within(path).map(|it| mark(it, look));
-    let it = row()
+    let changed = app.comparing.within(path);
+    let color = changed.map_or(look.soft, |it| mark(it, look).0);
+    let mut it = row()
         .role("treeitem")
         .label(name.to_owned())
         .level(depth as u32 + 1)
@@ -919,7 +955,10 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
         .child(branch(depth, look))
         .child(row().w(STEP).center().child(icon(arrow, 12.0).color(look.muted)))
         .child(icon(image, 14.0).color(look.soft).ml(4.0).mr(BESIDE).a11y_hidden())
-        .child(line(name, BODY, changed.map_or(look.soft, |it| it.0)));
+        .child(line(name, BODY, color).grow(1.0));
+    if let Some(changed) = changed {
+        it = it.help(inside(changed)).child(dot(path, changed, look));
+    }
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)
 }
 
@@ -961,7 +1000,21 @@ fn mark(changed: Changed, look: &Look) -> (Color, &'static str, &'static str) {
 /// The letter at the end of a row, under the buttons of the groups.
 fn letter(path: &str, (color, letter, _): (Color, &str, &str)) -> El {
     let letter = text(letter).font(SMALL).color(color).a11y_hidden();
-    row().key(format!("changed {path}")).w((END - 4.0) * 2.0).center().child(letter)
+    row().key(format!("changed {path}")).w(LETTER).center().child(letter)
+}
+
+/// The dot of what has something changed in it, in the same column.
+fn dot(path: &str, changed: Changed, look: &Look) -> El {
+    let dot = el().size(6.0, 6.0).radius(3.0).fill(mark(changed, look).0);
+    row().key(format!("changed {path}")).w(LETTER).center().child(dot)
+}
+
+/// What is said of something that has changes in it.
+fn inside(changed: Changed) -> &'static str {
+    match changed {
+        Changed::Conflict => "Has a conflict",
+        _ => "Has changes",
+    }
 }
 
 /// A file, at its place in the tree.

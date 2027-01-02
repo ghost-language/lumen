@@ -71,7 +71,7 @@ pub fn palette(app: &App, look: &Look) -> El {
     let list = roams(row().key("class-list"))
         .focus_group_active(format!("class {taken}"))
         .role("radiogroup")
-        .label("Object")
+        .label("Kind")
         .w_full()
         .flex_wrap()
         .gap(12.0)
@@ -96,7 +96,7 @@ pub fn taken(app: &App, look: &Look, layer: &mut Vec<El>) -> Option<El> {
     let kind = &app.map_art.tools.kind;
     let here = app.objects.named(kind);
     let words = here.map_or("Object", |it| &it.name);
-    let trigger = drop_down(look, words, "Object").key("map-class").w(132.0);
+    let trigger = drop_down(look, words, "Kind").key("map-class").w(132.0);
     let mut menu = popup_menu(app, "class-menu", MapPopup::Class, trigger).min_width(170.0);
     let item = |name: &str, title: &str| {
         let (kind, is_it) = (name.to_owned(), here.map_or("", |it| &it.name) == name);

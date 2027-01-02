@@ -9,7 +9,7 @@ use rune::Tx;
 use studio_core::map::{MAP_ENDING, Map};
 use studio_core::objects::ObjectClass;
 use studio_core::resources::{self, Group, Links, OTHER, OnMap, Part};
-use studio_core::{Move, pack};
+use studio_core::{Changed, Move, pack};
 
 use crate::app::{App, Over};
 use crate::explorer::{Place, Spot};
@@ -101,6 +101,14 @@ impl App {
             Some(project) => project.parts_of(path),
             None => vec![path.to_owned()],
         }
+    }
+
+    /// What was changed below a resource: its other files, and what it uses.
+    pub fn changed_below(&self, path: &str) -> Option<Changed> {
+        let parts = self.parts_of(path);
+        let used = self.resources.links.uses.get(path).into_iter().flatten();
+        let all = parts.iter().chain(used).filter(|it| *it != path);
+        all.filter_map(|it| self.comparing.of(it)).max()
     }
 
     /// Everything that goes along when something is done to these. What is pressed below its own

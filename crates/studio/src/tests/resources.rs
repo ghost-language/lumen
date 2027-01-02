@@ -228,20 +228,35 @@ fn all_files_of_a_resource_move_and_go_together() {
 }
 
 #[test]
-fn the_letter_of_a_changed_file_is_under_the_button_of_its_group() {
+fn what_has_changed_is_told_at_the_end_of_a_row() {
     let mut window = with_game(&game("resource-letters"));
     window.update(|app, _| {
-        let all = ["main.gs", "scenes/title.gs", "objects/cat.gs"];
+        let all = ["main.gs", "scenes/garden.gs", "objects/cat.gs", "objects/garden/sign.gs"];
         let all = all.map(|it| (it.to_owned(), studio_core::Changed::Modified));
         app.comparing.sample(all.into_iter().collect());
     });
     settle(&mut window);
-    // `find` answers the middle of something.
-    let middle = |key: &str| window.find(key).unwrap().0;
-    let plus = middle("new-objects");
-    for path in ["main.gs", "scenes/title.gs", "objects/cat.gs"] {
-        assert_eq!(middle(&format!("changed {path}")), plus, "{path}");
-    }
+    let told = |window: &Runtime<App>| {
+        let all = ["main.gs", "scenes", "scenes/garden.map", "objects", "objects/garden"];
+        let more = ["objects/cat.gs", "scenes/title.gs", "scripts", "scenes/garden.gs"];
+        let all = all.into_iter().chain(more);
+        // `find` answers the middle of something.
+        let all = all.filter_map(|it| Some((it, window.find(&format!("changed {it}"))?.0)));
+        all.collect::<Vec<_>>()
+    };
+    // The class of the garden has no row while the garden is closed, so that has the dot.
+    let all = told(&window);
+    let names: Vec<&str> = all.iter().map(|it| it.0).collect();
+    let wanted = ["main.gs", "scenes", "scenes/garden.map", "objects", "objects/garden"];
+    assert_eq!(names, [&wanted[..], &["objects/cat.gs"]].concat());
+    // All of it is in one column, where the button of a group is.
+    let plus = window.find("new-objects").unwrap().0;
+    assert!(all.iter().all(|it| it.1 == plus), "{all:?} {plus}");
+
+    window.update(|app, _| app.toggle_folder("scenes/garden.map"));
+    settle(&mut window);
+    let names: Vec<&str> = told(&window).iter().map(|it| it.0).collect();
+    assert!(!names.contains(&"scenes/garden.map") && names.contains(&"scenes/garden.gs"));
 }
 
 #[test]

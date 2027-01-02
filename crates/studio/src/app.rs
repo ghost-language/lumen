@@ -2699,7 +2699,10 @@ pub const SCENES: &[Scene] = &[
         app.show("title.gs");
         let all = [("main.gs", Changed::Modified), ("scenes/title.gs", Changed::Modified)];
         let more = [("objects/cat.gs", Changed::New), ("data/ranks.csv", Changed::Conflict)];
-        let all = all.into_iter().chain(more).map(|(path, it)| (path.to_owned(), it));
+        // These are below something that is closed.
+        let below =
+            [("scenes/garden.gs", Changed::Modified), ("objects/garden/sign.gs", Changed::New)];
+        let all = all.into_iter().chain(more).chain(below).map(|(path, it)| (path.to_owned(), it));
         app.comparing.sample(all.collect());
     }),
     ("resources-closed", |app| {
