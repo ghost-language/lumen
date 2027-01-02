@@ -766,6 +766,21 @@ fn the_outline_of_a_map_has_its_objects() {
     press(&mut window, &format!("outline object {layer} 0"));
     let document = &window.state.map().unwrap().document;
     assert_eq!((document.layer(), document.object()), (layer, Some(0)));
+
+    // It has the same menu there as beside the map.
+    window.update(|app, _| {
+        app.change_map(|it| it.editor.document.choose_object(None));
+    });
+    ask(&mut window, &format!("outline object {layer} 0"), "Rename Object");
+    letters(&mut window, "door");
+    type_key(&mut window, Key::Enter);
+    let objects = |window: &Runtime<App>| -> Vec<String> {
+        let map = window.state.map().unwrap().map();
+        map.layers[layer].objects().iter().map(|it| it.name.clone()).collect()
+    };
+    assert_eq!(objects(&window), ["door"]);
+    ask(&mut window, &format!("outline object {layer} 0"), "Delete Object");
+    assert!(objects(&window).is_empty());
 }
 
 /// The editor and a game have the same tiles for the same drawing.
@@ -842,6 +857,85 @@ const SNAIL: &str = "import { Object } from \"lumen:scene\";
 // It takes its house along.
 export class Snail extends Object { speed = 8; isAsleep = false; says = \"\"; guards = null; }
 ";
+
+/// Presses something in a list with the other button, and chooses from its menu.
+fn ask(window: &mut Runtime<App>, row: &str, name: &str) {
+    let (x, y) = window.find(row).unwrap_or_else(|| panic!("there is no `{row}`"));
+    window.secondary_down(x, y);
+    window.secondary_up(x, y);
+    settle(window);
+    choose(window, name);
+}
+
+#[test]
+fn what_is_listed_beside_a_map_has_a_menu() {
+    let game = game("map-menus");
+    let mut window = with_map(&game);
+    type_key(&mut window, Key::Text("o".to_owned()));
+    tiles(&mut window, [0, 0], [1, 1]);
+    tiles(&mut window, [4, 2], [5, 3]);
+    let names = |window: &Runtime<App>| -> Vec<String> {
+        let layer = window.state.map().unwrap().document.at_layer().unwrap();
+        layer.objects().iter().map(|it| it.name.clone()).collect()
+    };
+    assert_eq!(names(&window), ["object 1", "object 2"]);
+
+    // The one that is pressed is meant, and not the one that was chosen.
+    ask(&mut window, "object 0", "Rename Object");
+    letters(&mut window, "door");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(names(&window), ["door", "object 2"]);
+    ask(&mut window, "object 1", "Duplicate Object");
+    assert_eq!(names(&window).len(), 3);
+    ask(&mut window, "object 0", "Delete Object");
+    assert!(!names(&window).contains(&"door".to_owned()));
+    type_key(&mut window, Key::Command('z'));
+    assert_eq!(names(&window)[0], "door");
+
+    // What is typed stays with its object when another is pressed, and Escape takes none of it.
+    ask(&mut window, "object 1", "Rename Object");
+    letters(&mut window, "chest");
+    press(&mut window, "object 0");
+    assert_eq!(names(&window)[..2], ["door", "chest"]);
+    ask(&mut window, "object 1", "Rename Object");
+    letters(&mut window, "crate");
+    type_key(&mut window, Key::Escape);
+    assert_eq!(names(&window)[1], "chest");
+
+    let layer = |window: &Runtime<App>| {
+        let document = &window.state.map().unwrap().document;
+        (document.layer(), document.at_layer().unwrap().name.clone())
+    };
+    let at = layer(&window).0;
+    ask(&mut window, &format!("map-layer {at}"), "Rename Layer");
+    letters(&mut window, "places");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(layer(&window), (at, "places".to_owned()));
+}
+
+#[test]
+fn what_tiles_are_marked_with_has_a_menu() {
+    let game = game("mark-menus");
+    let mut window = with_map(&game);
+    press(&mut window, "open-tiles");
+    window.update(|app, _| app.map_art.mark = Mark::Flags);
+    settle(&mut window);
+    for name in ["water", "ladder"] {
+        press(&mut window, "add-flag");
+        letters(&mut window, name);
+        type_key(&mut window, Key::Enter);
+    }
+    let names = |window: &Runtime<App>| -> Vec<String> {
+        let set = window.state.tiles().unwrap().document.set();
+        set.flags.iter().map(|it| it.name.clone()).collect()
+    };
+    ask(&mut window, "flag 0", "Rename");
+    letters(&mut window, "sea");
+    type_key(&mut window, Key::Enter);
+    assert_eq!(names(&window), ["sea", "ladder"]);
+    ask(&mut window, "flag 1", "Delete");
+    assert_eq!(names(&window), ["sea"]);
+}
 
 #[test]
 fn objects_with_a_class_have_a_field_for_each_value() {

@@ -40,6 +40,7 @@ pub enum Act {
     Outline,
     NewLayer,
     NewGroup,
+    RenameLayer,
     CopyLayer,
     LayerByCopy,
     LayerByCut,
@@ -252,6 +253,7 @@ pub const ALL: &[Row] = &[
     (Act::Outline, "Outline…", &icons::BOTH, shift('o')),
     (Act::NewLayer, "New Layer", &icons::PLUS, shift('n')),
     (Act::NewGroup, "New Group", &icons::ADD_FOLDER, None),
+    (Act::RenameLayer, "Rename Layer", &icons::PENCIL, None),
     (Act::CopyLayer, "Duplicate Layer", &icons::COPY_LAYER, None),
     (Act::LayerByCopy, "New Layer via Copy", &icons::ONION, None),
     (Act::LayerByCut, "New Layer via Cut", &icons::CUT, None),
@@ -438,6 +440,15 @@ impl Act {
             Act::ExportGif => return app.export_gif(tx),
             Act::Preview => return app.show_or_hide(Panel::Preview),
             Act::Reference => return app.ask_reference(tx),
+            Act::RenameLayer => {
+                let layer = app.sprite().map(|it| &it.sprite().layers[it.document.layer()]);
+                let Some((key, name)) = layer.map(|it| (layer_field(it.id), it.name.clone()))
+                else {
+                    return;
+                };
+                app.art.begin_typing(&key, &name);
+                return tx.focus_when_shown("layer-field", true);
+            }
             _ => {}
         }
         if matches!(self, Act::Undo | Act::Redo) {
@@ -629,7 +640,12 @@ impl Act {
                 }
                 document.edit("New Palette", |sprite| sprite.palette = colors);
             }
-            Act::ExportSheet | Act::ExportGif | Act::Preview | Act::Reference | Act::ToFrame => {}
+            Act::ExportSheet
+            | Act::ExportGif
+            | Act::Preview
+            | Act::Reference
+            | Act::ToFrame
+            | Act::RenameLayer => {}
         }
         Ok(())
     }
@@ -643,6 +659,11 @@ pub fn held(join: Join) -> Option<&'static str> {
         Join::Take => Some(if is_mac { "⌥" } else { "Alt" }),
         Join::Replace | Join::Both => None,
     }
+}
+
+/// What the name of a layer is known by while it is typed in the list of them.
+pub fn layer_field(id: u32) -> String {
+    format!("layer {id}")
 }
 
 /// What it is called that a layer comes to be seen, or no longer is.

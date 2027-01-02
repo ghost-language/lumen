@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use rune::{
     Color, Cursor, Cx, Drag, El, ImageFilter, LineCap, Phase, PointerButton, PointerEvent,
-    ScrollFade, ScrollSpec, Shape, Tx, col, el, icon, row, text,
+    PointerPress, ScrollFade, ScrollSpec, Shape, Tx, col, el, icon, row, text,
 };
-use rune_kit::ScrollBar;
+use rune_kit::{MenuItem, ScrollBar, context_menu};
 use studio_core::map::{CELLS, Flag, MOST_CORNERS, Ready, TileSet, TileShape};
 use studio_core::sprite::{Area, Rgba};
 
@@ -23,7 +23,7 @@ use crate::camera::Camera;
 use crate::commands::Command;
 use crate::icons;
 use crate::map_act::MapAct;
-use crate::maps::MapArt;
+use crate::maps::{Listed, MapArt};
 use crate::pages::on_page;
 use crate::parts::{Off, line, told};
 use crate::saving::Work;
@@ -36,7 +36,14 @@ const WIDE: f32 = auto::INNER + 2.0 * PAD + 1.0;
 /// From when on tiles have lines between them.
 const GRID_FROM: f32 = 7.0;
 
-pub fn page(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &Cx<App>) -> El {
+pub fn page(
+    app: &App,
+    editor: &TilesEditor,
+    camera: &Camera,
+    look: &Look,
+    cx: &Cx<App>,
+    layer: &mut Vec<El>,
+) -> El {
     let middle = match &editor.picture {
         Ok(_) => canvas(app, editor, camera, look, cx),
         Err(why) => {
@@ -55,7 +62,7 @@ pub fn page(app: &App, editor: &TilesEditor, camera: &Camera, look: &Look, cx: &
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .child(side(app, editor, look))
+                .child(side(app, editor, look, layer))
                 .child(el().key("canvas-room").grow(1.0).w(0.0).h_full().child(middle)),
         )
         .child(status(app, editor, look))
@@ -171,12 +178,12 @@ pub fn words(look: &Look, words: impl Into<String>) -> El {
     text(words.into()).font(SMALL).color(look.muted).wrap().px(2.0)
 }
 
-fn side(app: &App, editor: &TilesEditor, look: &Look) -> El {
+fn side(app: &App, editor: &TilesEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let set = editor.document.set();
     let mark = match app.map_art.mark {
         Mark::Solid => collision(app, editor, look),
-        Mark::Flags => flags(app, editor, look),
-        Mark::Terrain => auto::terrains(app, editor, look),
+        Mark::Flags => flags(app, editor, look, layer),
+        Mark::Terrain => auto::terrains(app, editor, look, layer),
         Mark::Depth => depth(app, editor, look),
         Mark::Moving => moving(app, editor, look),
         Mark::Values => of_tile(app, editor, look),
@@ -236,6 +243,7 @@ pub fn named(
     take: fn(&mut TilesEditor, usize),
     rename: fn(&mut TileSet, usize, String),
     delete: fn(&mut TilesEditor, usize),
+    layer: &mut Vec<El>,
 ) -> El {
     let Named { kind, at, is_taken, .. } = *it;
     let name =
@@ -260,7 +268,7 @@ pub fn named(
             app.change_tiles(|it, _, _| delete(it, at));
         });
     let count = text(it.count.to_string()).font(SMALL).color(look.muted).px(4.0);
-    row()
+    let line_of = row()
         .key(format!("{kind} {at}"))
         .role("button")
         .focusable(true)
@@ -270,7 +278,7 @@ pub fn named(
         .h(32.0)
         .pl(8.0)
         .pr(4.0)
-        .gap(7.0)
+        .gap(6.0)
         .items_center()
         .radius(CONTROL)
         .fill(if is_taken { look.select } else { Color::TRANSPARENT })
@@ -285,6 +293,32 @@ pub fn named(
         .on_press(move |app: &mut App| {
             app.change_tiles(|it, _, _| take(it, at));
         })
+        .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
+            app.change_tiles(|it, _, _| take(it, at));
+            app.map_art.menu = Some((Listed::Mark(kind, at), point));
+        });
+    let Some((_, point)) = app.map_art.menu.filter(|it| it.0 == Listed::Mark(kind, at)) else {
+        return line_of;
+    };
+    let name = it.name.to_owned();
+    context_menu("mark-menu", line_of, Some(point))
+        .min_width(170.0)
+        .on_close(|app: &mut App| app.map_art.menu = None)
+        .item(MenuItem::new("Rename").icon(&icons::PENCIL).on_select_tx(
+            move |app: &mut App, tx: &mut Tx| {
+                app.map_art.menu = None;
+                app.art.begin_typing(&format!("{kind}-name {at}"), &name);
+                tx.focus_when_shown("typed-field", true);
+            },
+        ))
+        .separator()
+        .item(MenuItem::new("Delete").icon(&icons::DELETE).danger(true).on_select(
+            move |app: &mut App| {
+                app.map_art.menu = None;
+                app.change_tiles(|it, _, _| delete(it, at));
+            },
+        ))
+        .build(&look.kit, layer)
 }
 
 /// What adds another of them, whose name can be typed at once. `add` answers which one it is.
@@ -318,7 +352,7 @@ pub fn adds(
     row().child(button)
 }
 
-fn flags(app: &App, editor: &TilesEditor, look: &Look) -> El {
+fn flags(app: &App, editor: &TilesEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let entry = |(at, it): (usize, &Flag)| {
         let (kind, is_taken) = ("flag", editor.flag == at);
         let it =
@@ -330,6 +364,7 @@ fn flags(app: &App, editor: &TilesEditor, look: &Look) -> El {
             |it, at| it.flag = at,
             |set, at, name| set.flags[at].name = name,
             |it, at| it.document.delete_flag(at),
+            layer,
         )
     };
     let all = &editor.document.set().flags;

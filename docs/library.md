@@ -5,7 +5,7 @@ Art and sounds that you download come as *packs*: a ZIP or a folder with many fi
 
 ## Add a pack
 
-Click **+** beside *Library* in the *Resources* panel and choose a ZIP or a folder. You can also drop it on *Library*, or
+In the *Resources* panel, point at *Library*, click **+** and choose a ZIP or a folder. You can also drop it on *Library*, or
 choose *File > Add Pack…*.
 
 The pack is unpacked into `library/` in the folder of your game. It is no part of the game: it isn't in what you build and

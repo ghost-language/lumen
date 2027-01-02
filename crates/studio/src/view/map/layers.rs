@@ -6,7 +6,7 @@ use rune_kit::{
     SegmentedControl, TextInput, context_menu,
 };
 use studio_core::map::{
-    Collision, Content, MOST_PARALLAX, MOST_TILES, MapLayer, MapObject, MapValue, NO_TINT,
+    Collision, Content, MOST_PARALLAX, MOST_TILES, Map, MapLayer, MapObject, MapValue, NO_TINT,
 };
 use studio_core::sprite::{Rgba, color, hex};
 
@@ -14,8 +14,8 @@ use super::{act_item, color_of, objects, offered, popup_menu, tile_items};
 use crate::act::seen;
 use crate::app::App;
 use crate::icons;
-use crate::map_act::{MapAct, resize};
-use crate::maps::{MapEditor, MapPopup};
+use crate::map_act::{MapAct, object_field, resize};
+use crate::maps::{Listed, MapEditor, MapPopup};
 use crate::parts::{grouped, line};
 use crate::theme::*;
 use crate::view::field::{field, field_before};
@@ -37,12 +37,12 @@ pub fn layers(app: &App, editor: &MapEditor, look: &Look, layer: &mut Vec<El>) -
         let words = "No layers yet. Click + to add one.";
         text(words).font(SMALL).color(look.muted).wrap().px(PAD).py(8.0)
     });
-    let list = col().key("layer-list").w_full().px(5.0).py(5.0).gap(1.0).children(rows);
+    let list = col().key("layer-list").w_full().px(4.0).py(4.0).gap(1.0).children(rows);
     let list = roams(list).focus_group_active(format!("map-layer {}", editor.document.layer()));
-    let list = menu(app, look, list.children(none), layer);
+    let list = menu(app, look, Listed::Layer, list.children(none), layer);
     let about = editor.document.at_layer().map(|it| match &it.content {
         Content::Tiles { collision, .. } => of_tiles(app, editor, look, it, *collision, layer),
-        Content::Objects(_) => of_objects(app, editor, look, it),
+        Content::Objects(_) => of_objects(app, editor, look, it, layer),
     });
     col()
         .key("layers")
@@ -82,21 +82,28 @@ fn head(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .child(menu.build(&look.kit, layer))
 }
 
-/// The menu of a layer.
-fn menu(app: &App, look: &Look, list: El, layer: &mut Vec<El>) -> El {
-    if app.map_art.menu.is_none() {
-        return list;
-    }
-    let groups: [&[MapAct]; 4] = [
-        &[MapAct::HideLayer, MapAct::CopyLayer],
-        &[MapAct::Objects],
-        &[MapAct::OpenTiles, MapAct::ShareTiles, MapAct::KeepTiles],
-        &[MapAct::DeleteLayer],
-    ];
-    let menu = context_menu("map-layer-menu", list, app.map_art.menu)
+/// The menu of a layer or an object, which is chosen while it is open.
+pub fn menu(app: &App, look: &Look, listed: Listed, list: El, layer: &mut Vec<El>) -> El {
+    let Some((_, point)) = app.map_art.menu.filter(|it| it.0 == listed) else { return list };
+    let (key, groups): (_, &[&[MapAct]]) = match listed {
+        Listed::Object | Listed::OutlinedObject => (
+            "map-object-menu",
+            &[&[MapAct::RenameObject, MapAct::OpenClass, MapAct::CopyObject], &[MapAct::Delete]],
+        ),
+        _ => (
+            "map-layer-menu",
+            &[
+                &[MapAct::RenameLayer, MapAct::HideLayer, MapAct::CopyLayer],
+                &[MapAct::Objects],
+                &[MapAct::OpenTiles, MapAct::ShareTiles, MapAct::KeepTiles],
+                &[MapAct::DeleteLayer],
+            ],
+        ),
+    };
+    let menu = context_menu(key, list, Some(point))
         .min_width(220.0)
         .on_close(|app: &mut App| app.map_art.menu = None);
-    let groups = groups.into_iter().map(|group| group.iter().map(|act| offered(app, *act)));
+    let groups = groups.iter().map(|group| group.iter().map(|act| offered(app, *act)));
     grouped(menu, groups).build(&look.kit, layer)
 }
 
@@ -112,9 +119,9 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
             .help(name)
             .size(20.0, 20.0)
             .center()
-            .radius(5.0)
+            .radius(4.0)
             .hover(look.select)
-            .child(icon(image, 13.0).color(color))
+            .child(icon(image, 12.0).color(color))
     };
     let eye = if it.is_visible {
         small("eye", &icons::EYE, "Hide Layer", look.muted)
@@ -172,7 +179,6 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         _ => line(&it.name, SMALL, color).grow(1.0),
     };
     let image = if it.has_tiles() { &icons::GRID } else { &icons::OBJECTS };
-    let typed = key.clone();
     row()
         .key(key)
         .role("button")
@@ -183,14 +189,14 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
         .h(ROW)
         .pl(4.0)
         .pr(4.0)
-        .gap(5.0)
+        .gap(4.0)
         .items_center()
         .radius(CONTROL)
         .fill(if is_here { look.select } else { Color::TRANSPARENT })
         .hover(if is_here { look.select } else { look.hover })
         .hover_group_pointer()
         .child(eye)
-        .child(icon(image, 13.0).color(color).a11y_hidden())
+        .child(icon(image, 12.0).color(color).a11y_hidden())
         .child(words)
         .child(lock)
         .on_press(move |app: &mut App| {
@@ -199,14 +205,10 @@ fn layer_row(app: &App, editor: &MapEditor, look: &Look, at: usize) -> El {
                 it.editor.document.go_to_layer(at);
             });
         })
-        .on_double_press(move |app: &mut App, tx: &mut Tx| {
-            let name = app.map().map(|it| it.map().layers[at].name.clone());
-            app.art.begin_typing(&typed, &name.unwrap_or_default());
-            tx.focus_when_shown("layer-field", true);
-        })
+        .on_double_press(|app: &mut App, tx: &mut Tx| MapAct::RenameLayer.run(app, tx))
         .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
             app.change_map(|it| it.editor.document.go_to_layer(at));
-            app.map_art.menu = Some(point);
+            app.map_art.menu = Some((Listed::Layer, point));
         })
         .on_drag(move |app: &mut App, drag: &mut Drag, _: &mut Tx| {
             // One that is pulled goes over the one it is pulled to, or under it.
@@ -432,11 +434,31 @@ pub fn called(it: &MapObject) -> &str {
     }
 }
 
-fn of_objects(app: &App, editor: &MapEditor, look: &Look, layer: &MapLayer) -> El {
-    let (document, objects) = (&editor.document, layer.objects());
+fn of_objects(
+    app: &App,
+    editor: &MapEditor,
+    look: &Look,
+    it: &MapLayer,
+    layer: &mut Vec<El>,
+) -> El {
+    let (document, objects) = (&editor.document, it.objects());
+    let of = document.layer();
     let entry = |(at, it): (usize, &MapObject)| {
         let is_it = document.object() == Some(at);
         let (mark, name) = (objects::mark(app, it, MARK, look), called(it));
+        let typed = object_field(at);
+        let words = if is_it && app.art.typing.as_deref() == Some(&typed) {
+            let field = field(app, look, &typed, "Object name", &it.name, move |app, words| {
+                // Another may be chosen by now.
+                app.change_map(|it| {
+                    let edit = |map: &mut Map| map.rename_object(of, at, words);
+                    it.editor.document.edit("Rename Object", edit);
+                });
+            });
+            row().grow(1.0).w(0.0).child(field)
+        } else {
+            line(name, SMALL, if is_it { look.ink } else { look.soft }).grow(1.0)
+        };
         row()
             .key(format!("object {at}"))
             .role("button")
@@ -445,20 +467,25 @@ fn of_objects(app: &App, editor: &MapEditor, look: &Look, layer: &MapLayer) -> E
             .a11y_selected(is_it)
             .w_full()
             .h(24.0)
-            .px(7.0)
-            .gap(7.0)
+            .px(6.0)
+            .gap(6.0)
             .items_center()
             .radius(CONTROL)
             .fill(if is_it { look.select } else { Color::TRANSPARENT })
             .hover(if is_it { look.select } else { look.hover })
             .child(mark)
-            .child(line(name, SMALL, if is_it { look.ink } else { look.soft }).grow(1.0))
+            .child(words)
             .on_press(move |app: &mut App| {
                 app.change_map(|it| it.editor.document.choose_object(Some(at)));
+            })
+            .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
+                app.change_map(|it| it.editor.document.choose_object(Some(at)));
+                app.map_art.menu = Some((Listed::Object, point));
             })
             .on_double_press(move |app: &mut App, _: &mut Tx| app.go_to_object(at))
     };
     let list = roams(col().w_full().gap(1.0)).children(objects.iter().enumerate().map(entry));
+    let list = menu(app, look, Listed::Object, list, layer);
     let hint = objects.is_empty().then(|| {
         let words = "Named places for the game to find, such as a start point or a door. Drag \
             with the Object tool to add one.";

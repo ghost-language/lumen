@@ -300,13 +300,21 @@ fn chats_are_listed_renamed_and_deleted() {
     window.update(|app, tx| app.open_chat(&older, tx));
     settle(&mut window);
     assert_eq!(window.state.chatting.talk().unwrap().id(), older);
-    window.update(|app, tx| app.begin_renaming_chat(&older, tx));
+    window.update(|app, _| app.chatting.has_list = true);
+    settle(&mut window);
+    let ask = |window: &mut Runtime<App>, chat: &str, name: &str| {
+        let (x, y) = window.find(chat).unwrap();
+        window.secondary_down(x, y);
+        window.secondary_up(x, y);
+        settle(window);
+        choose(window, name);
+    };
+    ask(&mut window, &older, "Rename");
     window.state.chatting.renaming.as_mut().unwrap().1 = TextEdit::new("Oldest");
     window.update(|app, _| app.rename_chat());
     let newer = id(&window, "Newer");
     // It asks first, as nothing brings a chat back.
-    window.update(|app, _| app.ask_to_delete_chat(&newer));
-    settle(&mut window);
+    ask(&mut window, &newer, "Delete…");
     press(&mut window, "Cancel");
     assert_eq!(titles(&window).len(), 2);
     window.update(|app, _| app.ask_to_delete_chat(&newer));

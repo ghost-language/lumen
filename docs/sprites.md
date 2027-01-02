@@ -50,7 +50,7 @@ cels or the layer.
 ## Layers, frames and animations
 
 In the timeline, rows are layers and columns are frames. Drag to select several cels or frames. Drag a cel to
-move it, or hold ⌘ to copy it. Right-click for more. Double-click a layer to rename it. Layers have a blend mode and
+move it, or hold ⌘ to copy it. Right-click a layer, a frame or a cel for more. Double-click a layer to rename it. Layers have a blend mode and
 opacity, and can be hidden, locked and grouped.
 
 | Shortcut | |

@@ -290,7 +290,6 @@ no-scene | view/changes.rs, acts | no scene shows `keep-changed`, `open-changed`
 no-scene | view/changes.rs, page | no scene shows `no-changes`, so nothing checks it. Add one to `SCENES`
 no-scene | view/code.rs | no scene shows `headings`, so nothing checks it. Add one to `SCENES`
 no-scene | view/font.rs | no scene shows `remove-pair`, so nothing checks it. Add one to `SCENES`
-no-scene | view/map/layers.rs, layer_row | no scene shows `layer-field`, so nothing checks it. Add one to `SCENES`
 no-scene | view/map/options.rs, options | no scene shows `map-everywhere`, `map-size`, so nothing checks it. Add one to `SCENES`
 no-scene | view/page.rs, problem | no scene shows `problem`, so nothing checks it. Add one to `SCENES`
 no-scene | view/page.rs, welcome | no scene shows `no-file`, so nothing checks it. Add one to `SCENES`
@@ -330,10 +329,8 @@ no-scene | view/sprite/options.rs, by_tile | no scene shows `by-tile`, so nothin
 no-scene | view/sprite/options.rs, options | no scene shows `solid`, so nothing checks it. Add one to `SCENES`
 no-scene | view/sprite/strip.rs, tool | no scene shows `tools {at}`, so nothing checks it. Add one to `SCENES`
 no-scene | view/sprite/timeline.rs, buttons | no scene shows `new-empty`, `to-end`, `to-start`, so nothing checks it. Add one to `SCENES`
-no-scene | view/sprite/timeline.rs, name | no scene shows `fold`, `layer-field`, so nothing checks it. Add one to `SCENES`
 no-scene | view/suggesting.rs, all | no scene shows `wrong`, so nothing checks it. Add one to `SCENES`
 no-scene | view/suggesting.rs, said | no scene shows `guess`, so nothing checks it. Add one to `SCENES`
-no-scene | view/tiles.rs | no scene shows `{kind}-gone`, so nothing checks it. Add one to `SCENES`
 no-scene | view/tiles.rs, depth | no scene shows `tile-foot`, so nothing checks it. Add one to `SCENES`
 no-scene | view/tiles.rs, moving | no scene shows `moving-gone`, `tile-time`, so nothing checks it. Add one to `SCENES`
 no-scene | view/tiles.rs, page | no scene shows `no-picture`, so nothing checks it. Add one to `SCENES`

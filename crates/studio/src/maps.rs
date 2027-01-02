@@ -60,6 +60,18 @@ pub enum MapPopup {
     Image,
 }
 
+/// What is in a list and has a menu there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listed {
+    Layer,
+    Object,
+    /// The same two in the outline.
+    OutlinedLayer,
+    OutlinedObject,
+    /// What tiles are marked with: its kind, and which of them it is.
+    Mark(&'static str, usize),
+}
+
 /// Where the tiles of a layer are from.
 #[derive(Clone, Debug)]
 pub enum Tiles {
@@ -114,8 +126,8 @@ pub struct MapArt {
     pub tall: f32,
     pub looking: Looking,
     pub popup: Option<MapPopup>,
-    /// Where the menu of a layer is open.
-    pub menu: Option<PointerPress>,
+    /// What the menu is open for, and where.
+    pub menu: Option<(Listed, PointerPress)>,
     /// The saved brush that the menu is open for, and where.
     pub brush_menu: Option<(usize, PointerPress)>,
     /// The tint as it is picked, as the hue of gray would be lost otherwise.

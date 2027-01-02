@@ -178,6 +178,7 @@ and what it is called in the code. It only says what is different from this:
 ### Context menu
 
 - **For** what can be done to the thing that was clicked. All of it can be done in another way too.
+  **Everything in a list that has a name or can be deleted has one**, with *Rename* first and *Delete* last. A right-click also selects what it is about.
 - **Made of** at most about three groups, most used first, what destroys last. *Size:* That of a menu, at the pointer.
 - **States** What can't be done is left out, but Cut, Copy and Paste are dimmed. If the thing was one of several that are chosen, the menu is about all of them.
 - **Keys and VoiceOver** Arrows, Enter and Escape, as in every menu.

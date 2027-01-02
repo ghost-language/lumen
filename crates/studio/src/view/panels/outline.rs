@@ -1,6 +1,6 @@
 //! What is in the file that is open: what a program declares, or the headings of a page.
 
-use rune::{El, TextStyle, Tx, col, icon, row, text};
+use rune::{El, PointerPress, TextStyle, Tx, col, icon, row, text};
 use studio_core::code::Entry;
 use studio_core::{Heading, headings};
 
@@ -8,12 +8,12 @@ use crate::act::seen;
 use crate::app::App;
 use crate::files::Content;
 use crate::icons;
-use crate::maps::MapEditor;
+use crate::maps::{Listed, MapEditor};
 use crate::parts::line;
 use crate::text::TextEditor;
 use crate::theme::*;
 use crate::view::document::heading_key;
-use crate::view::map::layers::called;
+use crate::view::map::layers::{called, menu};
 use crate::view::map::objects::mark;
 use crate::view::{docs, suggesting};
 
@@ -21,12 +21,12 @@ use crate::view::{docs, suggesting};
 const ROW: f32 = 25.0;
 const STEP: f32 = 13.0;
 
-pub fn outline(app: &App, look: &Look) -> El {
+pub fn outline(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     if let Some(reading) = app.reading() {
         return docs::contents(reading, app, look);
     }
     if let Some(editor) = app.map() {
-        return of_map(app, editor, look);
+        return of_map(app, editor, look, layer);
     }
     let Some(Content::Text(editor)) = app.opened().map(|it| &it.content) else {
         return col();
@@ -72,7 +72,7 @@ fn entry(key: String, name: &str, depth: usize, is_here: bool, look: &Look) -> E
 
 /// The objects of a map under the layers they are on, the uppermost first. What has tiles is
 /// beside the map.
-fn of_map(app: &App, editor: &MapEditor, look: &Look) -> El {
+fn of_map(app: &App, editor: &MapEditor, look: &Look, over: &mut Vec<El>) -> El {
     let (document, map) = (&editor.document, editor.map());
     let mut rows = Vec::new();
     for (at, layer) in map.layers.iter().enumerate().rev().filter(|it| !it.1.has_tiles()) {
@@ -112,6 +112,13 @@ fn of_map(app: &App, editor: &MapEditor, look: &Look) -> El {
                         it.editor.document.settle();
                         it.editor.document.go_to_layer(at);
                     });
+                })
+                .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
+                    app.change_map(|it| {
+                        it.editor.document.settle();
+                        it.editor.document.go_to_layer(at);
+                    });
+                    app.map_art.menu = Some((Listed::OutlinedLayer, point));
                 }),
         );
         for (object, it) in layer.objects().iter().enumerate() {
@@ -130,11 +137,22 @@ fn of_map(app: &App, editor: &MapEditor, look: &Look) -> El {
                             it.editor.document.go_to_layer(at);
                         });
                         app.go_to_object(object);
+                    })
+                    .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
+                        app.change_map(|it| {
+                            it.editor.document.settle();
+                            it.editor.document.go_to_layer(at);
+                            it.editor.document.choose_object(Some(object));
+                        });
+                        app.map_art.menu = Some((Listed::OutlinedObject, point));
                     }),
             );
         }
     }
-    col().key("outline").role("tree").label("Outline").focus_group().w_full().children(rows)
+    let list =
+        col().key("outline").role("tree").label("Outline").focus_group().w_full().children(rows);
+    let list = menu(app, look, Listed::OutlinedLayer, list, over);
+    menu(app, look, Listed::OutlinedObject, list, over)
 }
 
 /// Something that a program declares, with what it takes.

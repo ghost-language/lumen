@@ -29,9 +29,11 @@ pub enum MapAct {
     Random,
     KeepBrush,
     Objects,
+    RenameLayer,
     CopyLayer,
     DeleteLayer,
     HideLayer,
+    RenameObject,
     CopyObject,
     /// Opens the program with the class of the object that is chosen.
     OpenClass,
@@ -66,9 +68,11 @@ pub const ALL: &[Row] = &[
     (MapAct::Random, "Random Tiles", &icons::RANDOM, key('r')),
     (MapAct::KeepBrush, "Save Brush", &icons::BOOKMARK, None),
     (MapAct::Objects, "New Object Layer", &icons::OBJECTS, shift('n')),
+    (MapAct::RenameLayer, "Rename Layer", &icons::PENCIL, None),
     (MapAct::CopyLayer, "Duplicate Layer", &icons::COPY_LAYER, None),
     (MapAct::DeleteLayer, "Delete Layer", &icons::DELETE, None),
     (MapAct::HideLayer, "Show or Hide Layer", &icons::EYE_OFF, shift('x')),
+    (MapAct::RenameObject, "Rename Object", &icons::PENCIL, None),
     (MapAct::CopyObject, "Duplicate Object", &icons::COPY, cmd_shift('d')),
     (MapAct::OpenClass, "Open Class", &icons::BOX, None),
     (MapAct::Grid, "Show or Hide Grid", &icons::GRID, cmd('\'')),
@@ -114,6 +118,10 @@ impl MapAct {
             MapAct::Grid => either(art.has_grid, "Hide Grid", "Show Grid"),
             MapAct::Solid => either(art.shows_solid, "Hide Collision", "Show Collision"),
             MapAct::Tiles => either(art.is_tiles_open, "Hide Tileset", "Show Tileset"),
+            MapAct::Delete => {
+                let object = app.map().and_then(|it| it.document.object());
+                either(object.is_some(), "Delete Object", "Delete")
+            }
             MapAct::HideLayer => {
                 let layer = app.map().and_then(|it| it.document.at_layer());
                 act::seen(layer.is_some_and(|it| !it.is_visible))
@@ -186,7 +194,9 @@ impl MapAct {
             MapAct::CopyLayer | MapAct::DeleteLayer | MapAct::HideLayer => {
                 document.at_layer().is_some()
             }
-            MapAct::CopyObject => document.object().is_some() && document.why_not().is_none(),
+            MapAct::CopyObject | MapAct::RenameObject => {
+                document.object().is_some() && document.why_not().is_none()
+            }
             MapAct::OpenClass => app.class_chosen().is_some(),
             MapAct::OpenTiles => editor.sheet().is_some(),
             MapAct::ShareTiles => editor.sheet().is_some_and(|it| editor.has_inside(it.0)),
@@ -207,6 +217,7 @@ impl MapAct {
             MapAct::Export => return app.export_map(tx),
             MapAct::OpenTiles => return app.open_sheet(),
             MapAct::OpenClass => return app.open_class(tx),
+            MapAct::RenameLayer | MapAct::RenameObject => return self.begin_renaming(app, tx),
             MapAct::ShareTiles => return app.share_sheet(),
             MapAct::KeepTiles => return app.keep_sheet(),
             MapAct::Objects => return app.add_layer(None),
@@ -235,6 +246,20 @@ impl MapAct {
             return;
         }
         app.change_map(|it| self.act(it));
+    }
+
+    /// Has the name be typed where the layers and the objects are listed.
+    fn begin_renaming(self, app: &mut App, tx: &mut Tx) {
+        let Some(document) = app.map().map(|it| &it.document) else { return };
+        let (key, name, field) = if self == MapAct::RenameLayer {
+            let name = document.at_layer().map(|it| it.name.clone());
+            (format!("map-layer {}", document.layer()), name, "layer-field")
+        } else {
+            let (at, name) = (document.object(), document.at_object().map(|it| it.name.clone()));
+            (object_field(at.unwrap_or_default()), name, "typed-field")
+        };
+        app.art.begin_typing(&key, &name.unwrap_or_default());
+        tx.focus_when_shown(field, true);
     }
 
     fn act(self, AtMap { editor, tools, .. }: &mut AtMap) {
@@ -275,6 +300,8 @@ impl MapAct {
             | MapAct::Copy
             | MapAct::Paste
             | MapAct::Objects
+            | MapAct::RenameLayer
+            | MapAct::RenameObject
             | MapAct::OpenClass
             | MapAct::OpenTiles
             | MapAct::ShareTiles
@@ -282,6 +309,11 @@ impl MapAct {
             | MapAct::Export => {}
         }
     }
+}
+
+/// What the name of an object is known by while it is typed in the list of them.
+pub fn object_field(at: usize) -> String {
+    format!("object-row {at}")
 }
 
 /// Changes how large the map is, as it was asked.

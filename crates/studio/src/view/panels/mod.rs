@@ -610,7 +610,7 @@ fn inside(app: &App, panel: Panel, look: &Look, cx: &Cx<App>, layer: &mut Vec<El
         Panel::Output => output::output(app, look),
         Panel::Problems => problems::problems(app, look),
         Panel::Terminal => terminal::terminal(app, look, cx, layer),
-        Panel::Outline => Inside::new(sheet(panel, outline::outline(app, look), look)),
+        Panel::Outline => Inside::new(sheet(panel, outline::outline(app, look, layer), look)),
         Panel::Details => Inside::new(sheet(panel, details::details(app, look), look)),
         Panel::Colors => Inside::new(sheet(panel, within(details::colors(app, look)), look)),
         Panel::Game => {

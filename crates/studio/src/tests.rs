@@ -2529,3 +2529,33 @@ fn the_system_knows_what_the_window_shows() {
     let last = last_place(&window.state.settings).unwrap();
     assert_eq!((last.content_size, last.maximized), ((900, 700), true));
 }
+
+#[test]
+fn the_menu_of_a_layer_leaves_the_timeline_as_it_is() {
+    let game = Game::new("layer-menu");
+    let mut window = sprite(&game);
+    // More of them than there is room for.
+    for _ in 0..12 {
+        window.update(|app, tx| Act::NewLayer.run(app, tx));
+    }
+    settle(&mut window);
+    let key = |window: &Runtime<App>, at: usize| {
+        crate::act::layer_field(window.state.sprite().unwrap().sprite().layers[at].id)
+    };
+    let row = key(&window, 5);
+    window.update({
+        let row = row.clone();
+        move |_, tx| tx.scroll_into_view(row)
+    });
+    settle(&mut window);
+    let (x, y) = window.find(&row).unwrap();
+    window.secondary_down(x, y);
+    window.secondary_up(x, y);
+    settle(&mut window);
+    assert_eq!(window.find(&row), Some((x, y)), "the rows stay where they are");
+    choose(&mut window, "Rename Layer");
+    window.update(|app, _| app.art.words = rune::TextEdit::new("shine"));
+    type_key(&mut window, Key::Enter);
+    assert_eq!(window.state.sprite().unwrap().sprite().layers[5].name, "shine");
+    assert_eq!(window.find(&row), Some((x, y)));
+}

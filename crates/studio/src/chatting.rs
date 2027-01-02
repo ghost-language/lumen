@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use rune::{TextEdit, Tx};
+use rune::{PointerPress, TextEdit, Tx};
 use rune_kit::diff::{DiffState, FileDiff, FileStatus};
 use studio_chat::agent::{self, End, Event, Work};
 use studio_chat::claude::Errand;
@@ -80,6 +80,8 @@ pub struct Chatting {
     /// All about this game, and whether they are listed.
     pub listed: Vec<Listed>,
     pub has_list: bool,
+    /// The one whose menu is open, and where.
+    pub asked: Option<(String, PointerPress)>,
     /// The one whose name is changed.
     pub renaming: Option<(String, TextEdit)>,
     /// The one that is to be deleted, until somebody has said that it may.
@@ -265,6 +267,7 @@ impl Chatting {
             shown: None,
             listed: Vec::new(),
             has_list: false,
+            asked: None,
             renaming: None,
             deleting: None,
             typed: TextEdit::new(""),
@@ -500,7 +503,7 @@ impl App {
 
     /// Asks first, as a chat can't be brought back.
     pub fn ask_to_delete_chat(&mut self, id: &str) {
-        self.chatting.menu = None;
+        (self.chatting.menu, self.chatting.asked) = (None, None);
         self.chatting.deleting = Some(id.to_owned());
     }
 
@@ -513,6 +516,7 @@ impl App {
 
     /// Begins to change what a conversation is called.
     pub fn begin_renaming_chat(&mut self, id: &str, tx: &mut Tx) {
+        self.chatting.asked = None;
         let Some(listed) = self.chatting.listed.iter().find(|it| it.id == id) else { return };
         let mut edit = TextEdit::new(&*listed.title);
         edit.set_selection(0, listed.title.len());

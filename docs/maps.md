@@ -104,6 +104,7 @@ right of the tiles, and are stored in the map.
 polygon to move them, or the dot in the middle of a line to add one. Right-click a corner to delete it. Corners snap to
 half tiles. Hold Alt to turn that off. *Add Link* points to another object, such as a switch to its gate, and is
 updated when that object is renamed. An object can have a [class](#classes-for-objects) of your game: choose what to place below the map.
+Right-click an object in the list or in the *Outline* to rename, duplicate or delete it.
 
 **Layers** have an opacity, a tint and a parallax. Parallax sets how far a layer moves when the camera moves: 50% for
 distant mountains, 130% for something in the foreground. The editor always shows layers without parallax.

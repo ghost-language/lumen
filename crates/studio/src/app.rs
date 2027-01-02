@@ -46,7 +46,7 @@ use crate::lettering::{self, Lettering};
 use crate::library::{self, Library, Looked};
 use crate::live::{self, Live};
 use crate::map_act;
-use crate::maps::{MapArt, MapPopup};
+use crate::maps::{Listed, MapArt, MapPopup};
 use crate::menus;
 use crate::new_tab::{self, NewTab};
 use crate::objects::Objects;
@@ -2444,6 +2444,36 @@ pub const SCENES: &[Scene] = &[
             it.editor.hover = Some([400.0, 400.0]);
         });
     }),
+    ("map-object-menu", |app| {
+        app.show(".map");
+        app.map_art.tools.tool = MapTool::Object;
+        app.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(Some(0));
+        });
+        app.map_art.menu = Some((Listed::Object, PointerPress { x: 290.0, y: 400.0 }));
+    }),
+    ("map-object-typing", |app| {
+        app.show(".map");
+        app.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(Some(1));
+        });
+        app.art.begin_typing(&map_act::object_field(1), "sign");
+    }),
+    ("map-layer-typing", |app| {
+        app.show(".map");
+        let at = app.map().map_or(0, |it| it.document.layer());
+        app.art.begin_typing(&format!("map-layer {at}"), "Ground");
+    }),
+    ("map-layer-menu", |app| {
+        app.show(".map");
+        app.map_art.menu = Some((Listed::Layer, PointerPress { x: 290.0, y: 130.0 }));
+    }),
     ("map-objects", |app| {
         app.show(".map");
         app.map_art.tools.tool = MapTool::Object;
@@ -2542,8 +2572,26 @@ pub const SCENES: &[Scene] = &[
         app.show_marks(crate::tiles::Mark::Terrain);
         app.make_auto_tiles();
     }),
+    ("tiles-terrain-menu", |app| {
+        app.show_marks(crate::tiles::Mark::Terrain);
+        app.change_tiles(|it, _, _| it.document.add_terrain());
+        let point = PointerPress { x: 340.0, y: 186.0 };
+        app.map_art.menu = Some((Listed::Mark("terrain", 0), point));
+    }),
     ("tiles-depth", |app| app.show_marks(crate::tiles::Mark::Depth)),
     ("tiles-moving", |app| app.show_marks(crate::tiles::Mark::Moving)),
+    ("sprite-group", |app| {
+        app.sample_sprite(0);
+        app.art.timeline = 260.0;
+        app.change_sprite(|editor, _| editor.document.add_layer(true));
+        let id = app.sprite().map(|it| it.sprite().layers[it.document.layer()].id);
+        app.art.begin_typing(&act::layer_field(id.unwrap_or_default()), "Eyes");
+    }),
+    ("sprite-layer-menu", |app| {
+        app.sample_sprite(0);
+        app.art.timeline = 260.0;
+        app.art.menu = Some((art::Listed::Layer, PointerPress { x: 300.0, y: 540.0 }));
+    }),
     ("sprite-animation", |app| {
         app.sample_sprite(3);
         app.art.timeline = 260.0;
@@ -2815,6 +2863,12 @@ pub const SCENES: &[Scene] = &[
     ("chat-list", |app| {
         app.sample_talk();
         app.chatting.has_list = true;
+    }),
+    ("chat-list-menu", |app| {
+        app.sample_talk();
+        app.chatting.has_list = true;
+        let first = app.chatting.listed.first().map(|it| it.id.clone());
+        app.chatting.asked = first.map(|it| (it, PointerPress { x: 940.0, y: 130.0 }));
     }),
     ("chat-delete", |app| {
         app.sample_talk();

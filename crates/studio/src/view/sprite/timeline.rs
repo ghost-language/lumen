@@ -10,7 +10,7 @@ use rune_kit::{ScrollBar, TextInput, context_menu};
 use studio_core::sprite::{Animation, Blend, Picked, Spot, Way};
 
 use super::{FIELD, Number, act_button, divider, drop_down, number, offered, popup_menu, srgb};
-use crate::act::{self, Act};
+use crate::act::{self, Act, layer_field};
 use crate::app::App;
 use crate::art::{Editor, Listed, Popup};
 use crate::icons;
@@ -460,7 +460,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
     } else {
         look.soft
     };
-    let key = format!("layer {}", it.id);
+    let key = layer_field(it.id);
     let words = match &app.art.typing {
         Some(typed) if *typed == key => TextInput::new(&app.art.words)
             .label("Layer name")
@@ -497,7 +497,8 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
                 .role("button")
                 .focusable(true)
                 .label(name)
-                .size(16.0, 20.0)
+                .help(name)
+                .size(20.0, 20.0)
                 .center()
                 .child(icon(image, 12.0).color(look.muted))
                 .on_press(move |app: &mut App| {
@@ -512,7 +513,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
     let ground = if is_here { look.select } else { look.page };
     let id = it.id;
     corner(look, ROW)
-        .key(key.clone())
+        .key(key)
         .focus_ring(RING, -RING, look.blue.ink)
         .role("button")
         .focusable(true)
@@ -534,11 +535,7 @@ fn name(app: &App, editor: &Editor, look: &Look, at: usize) -> El {
                 editor.document.go_to_layer(at);
             });
         })
-        .on_double_press(move |app: &mut App, tx: &mut Tx| {
-            let words = app.sprite().map(|it| it.sprite().layers[at].name.clone());
-            app.art.begin_typing(&key, &words.unwrap_or_default());
-            tx.focus_when_shown("layer-field", false);
-        })
+        .on_double_press(|app: &mut App, tx: &mut Tx| Act::RenameLayer.run(app, tx))
         .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
             app.change_sprite(|editor, _| editor.document.go_to_layer(at));
             app.art.menu = Some((Listed::Layer, point));
@@ -678,8 +675,8 @@ fn menus(app: &App, look: &Look, scroll: El, layer: &mut Vec<El>) -> El {
     let Some((listed, point)) = app.art.menu else { return asked(app, look, scroll) };
     let groups: &[&[Act]] = match listed {
         Listed::Layer => &[
-            &[Act::NewLayer, Act::NewGroup, Act::CopyLayer],
-            &[Act::HideLayer, Act::MergeDown],
+            &[Act::RenameLayer, Act::HideLayer, Act::CopyLayer],
+            &[Act::NewLayer, Act::NewGroup, Act::MergeDown],
             &[Act::DeleteLayer],
         ],
         Listed::Frame => &[
@@ -694,11 +691,12 @@ fn menus(app: &App, look: &Look, scroll: El, layer: &mut Vec<El>) -> El {
             &[Act::Delete],
         ],
     };
-    let menu = context_menu("cel-menu", scroll, Some(point))
+    let menu = context_menu("cel-menu", scroll.h_full(), Some(point))
         .min_width(220.0)
         .on_close(|app: &mut App| app.art.menu = None);
     let groups = groups.iter().map(|group| group.iter().map(|act| offered(app, *act)));
-    grouped(menu, groups).build(&look.kit, layer)
+    // What is in it keeps its room while the menu is open.
+    grouped(menu, groups).build(&look.kit, layer).w_full().grow(1.0).min_h(0.0)
 }
 
 /// What is asked about an animation, under the layers.
