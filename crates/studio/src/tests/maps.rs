@@ -37,7 +37,7 @@ pub(super) fn with_map(game: &Game) -> Runtime<App> {
     press(&mut window, "first-tiles");
     choose(&mut window, "land.png");
     press(&mut window, "Create");
-    assert_eq!(opened(&window), "resources/town.map");
+    assert!(opened(&window).ends_with("/town.map"), "{:?}", window.state.no_game);
     window
 }
 

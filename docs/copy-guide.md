@@ -307,12 +307,15 @@ One word for each thing and each action. If something isn't here, add it with th
 | Use | For | Not |
 |---|---|---|
 | **game** | The folder with `main.gs` | project, workspace |
-| **file** | Whatever is in it | document, asset |
+| **resource** | What a game is made of, such as a scene, an entity or a sprite. One can be several files | asset |
+| **scene**, **entity**, **script** | A place of the game, somebody or something in it, and code that others use | level, prefab, component |
+| **document** | A page of Markdown in the group *Documents*, and nothing else | |
+| **file** | Whatever is in it. A page in *Documents* is the only one that is a document | asset |
 | **folder** | | directory |
 | **package** | A `.lumen` file | archive, bundle |
 | **tab** | An open file | |
 | **split** | One of several areas for files, side by side | pane, group, column |
-| **panel** | *Files*, *Outline*, *Output* and the others | pane, tool window, view |
+| **panel** | *Resources*, *Outline*, *Output* and the others | pane, tool window, view |
 | **sidebar** | *Left Sidebar*, *Right Sidebar* | dock, side |
 | **bottom panel** | The area at the bottom, with panels in it | drawer, console |
 | **shortcut** | Keys for a command | hotkey, key binding |
@@ -327,7 +330,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | **selection**, **slice** | An area chosen now; one with a name that stays | region |
 | **tile**, **tileset** | | tile set, tile sheet, atlas |
 | **auto tiles** | Tiles that pick their own edges. *Auto Tiles* as a name | terrain, autotile, wang set |
-| **map**, **object**, **value** | A `.map`, what is placed in it, what it carries | scene, property |
+| **map**, **object**, **value** | A `.map`, what is placed in it, what it carries | property |
 | **entity** | A class that an object of a map can be. What is placed is an *object* | actor, prefab |
 | **collision**, **flag**, **depth** | What a tile has | solid, tag, z-index |
 | **sound** | A `.sound` file, or any sound in a game | sound effect, SFX, audio |

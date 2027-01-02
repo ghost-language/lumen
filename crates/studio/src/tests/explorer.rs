@@ -763,11 +763,11 @@ fn a_menu_closes_once_something_is_chosen() {
     type_key(&mut window, Key::Escape);
 
     press(&mut window, "files-more");
-    let [x, y, w, h] = window.find_by_role("menuitemradio", "Group by Type").unwrap().rect;
+    let [x, y, w, h] = window.find_by_role("menuitemradio", "View as Files").unwrap().rect;
     window.pointer_down(x + w / 2.0, y + h / 2.0);
     window.pointer_up(x + w / 2.0, y + h / 2.0);
     settle(&mut window);
-    assert!(!window.state.is_more_open && window.state.settings.is_by_type);
+    assert!(!window.state.is_more_open && window.state.settings.shows_files);
 }
 
 /// The lines of the menu that is open, from its top to its bottom.
@@ -776,7 +776,7 @@ fn lines(window: &mut Runtime<App>, row: &str) -> Vec<&'static str> {
     window.secondary_down(x, y);
     window.secondary_up(x, y);
     settle(window);
-    let others = ["New File", "New Folder", "New Asset", "Add to Chat", "Open"];
+    let others = ["New File", "New Folder", "New Resource", "Add to Chat", "Open"];
     let names = FileAct::ALL.map(FileAct::title).into_iter().chain(others);
     let line = |name: &'static str| {
         window.find_by_role("menuitem", name).ok().map(|it| (it.rect[1] as i32, name))
@@ -808,7 +808,7 @@ fn the_menu_of_the_files_is_in_the_order_of_vs_code() {
     ];
     assert_eq!(file, of_file);
     let folder = lines(&mut window, "resources/");
-    let begins = ["New File", "New Folder", "New Asset", reveal, "Find in Folder…"];
+    let begins = ["New File", "New Folder", "New Resource", reveal, "Find in Folder…"];
     let of_folder = ["Cut", "Copy", "Paste"].iter().chain(&of_file[6..]);
     assert_eq!(folder, begins.iter().chain(of_folder).copied().collect::<Vec<_>>());
     // The game's own folder can't be cut, renamed or thrown away.
@@ -835,9 +835,10 @@ fn what_is_new_goes_into_the_folder_that_is_chosen() {
     type_key(&mut window, Key::Enter);
     assert!(game.0.join("d.gs").is_file());
 
-    // One button closes every folder.
+    // One command closes every folder.
     assert!(window.find("resources/slime.gs").is_some());
-    press(&mut window, "close-folders");
+    window.update(|app, tx| Command::CloseFolders.run(app, tx));
+    settle(&mut window);
     assert!(window.find("resources/slime.gs").is_none());
     assert!(window.state.folders.is_empty());
 }

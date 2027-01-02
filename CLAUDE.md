@@ -104,6 +104,9 @@ what it has to look like.
   has the system know what the main window shows and where it was.
 - `view/settings.rs` has a page for each thing, in a window that `App::open_settings` opens. A new setting is a field of `Settings` in
   `studio_core`, a row there, and a word in `Page::words` so that it is found.
+- `studio_core::resources` is what the panel *Resources* shows: the groups, which are the folders that Lumen knows, a row for each
+  resource, which can be several files, and what each uses. `resources.rs` in the app finds that in the thread of `checking.rs`
+  and has what is done to a resource: made, and its class named. A game that isn't laid out is seen as files.
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its

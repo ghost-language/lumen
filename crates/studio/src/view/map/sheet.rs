@@ -167,7 +167,7 @@ fn terrains(app: &App, editor: &MapEditor, sheet: &Sheet, look: &Look) -> Option
     let chip = |(at, it): (usize, &studio_core::map::Terrain)| {
         let is_taken = app.map_art.tools.terrain == Some(at);
         let shown = it.face().and_then(|it| swatch(editor, &Stamp::one(Cell::new(it)), look, 16.0));
-        let spot = shown.unwrap_or_else(|| el().size(10.0, 10.0).radius(3.0).fill(srgb(it.color)));
+        let spot = shown.unwrap_or_else(|| el().size(10.0, 10.0).radius(4.0).fill(srgb(it.color)));
         let chip = row()
             .key(format!("terrain {at}"))
             .role("button")

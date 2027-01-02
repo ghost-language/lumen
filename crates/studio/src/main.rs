@@ -43,6 +43,7 @@ mod pixel_fonts;
 mod playing;
 mod previewing;
 mod renaming;
+mod resources;
 mod saving;
 mod searching;
 mod sheets;

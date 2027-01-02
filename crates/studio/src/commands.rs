@@ -449,7 +449,7 @@ impl Command {
             Docs => "Documentation",
             SearchDocs => "Search Documentation",
             Welcome => "Welcome",
-            GoToFiles => "Focus on Files",
+            GoToFiles => "Focus on Resources",
             NewChat => "New Chat",
             AddToChat => "Add to Chat",
             ChatChanges => "Review Changes from Chat",
@@ -667,9 +667,8 @@ impl Command {
             ClearGames => app.other_games().next().is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
             | NewParticles | NewFont => app.project.is_some(),
-            NewFile | NewFolder | NewTab | CloseFolders | Search | GoToFiles => {
-                app.project.is_some()
-            }
+            NewFile | NewFolder | NewTab | Search | GoToFiles => app.project.is_some(),
+            CloseFolders => !app.folders.is_empty(),
             SaveAll => app.tabs.every().any(Shown::is_changed),
             SplitRight | SplitDown => app.opened().is_some(),
             NextPage | LastPage | JoinPages => app.tabs.is_split(),

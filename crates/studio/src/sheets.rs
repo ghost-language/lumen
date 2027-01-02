@@ -360,6 +360,12 @@ impl App {
         self.art.taken = taken;
     }
 
+    /// The folder that a new tileset goes to.
+    pub fn tiles_folder(&self) -> String {
+        let home = self.home_for("tilesets").filter(|_| self.explorer.new_in.is_none());
+        home.unwrap_or_else(|| self.sprites_folder())
+    }
+
     /// Why the new tiles can't have the name that is typed.
     pub fn why_no_tiles(&self) -> Option<String> {
         let name = self.typed.text.trim();
@@ -367,7 +373,7 @@ impl App {
         if let Some(why) = why_no_name(name) {
             return Some(why);
         }
-        let place = project.folder.join(self.sprites_folder());
+        let place = project.folder.join(self.tiles_folder());
         let is_there = place.join(format!("{name}.{TILES_ENDING}")).exists();
         is_there.then(|| format!("`{name}` already exists."))
     }
@@ -376,7 +382,7 @@ impl App {
     pub fn first_tiles(&self, tile: [i32; 2]) -> TilesFile {
         let [_, count] = self.art.new_tiles;
         match &self.art.taken {
-            Some(it) => it.tiles(tile, &self.sprites_folder()),
+            Some(it) => it.tiles(tile, &self.tiles_folder()),
             None => TilesFile::new(tile, Image::new(tile[0] * count[0], tile[1] * count[1])),
         }
     }
@@ -388,7 +394,7 @@ impl App {
             return;
         }
         let tile = self.art.new_tiles[0];
-        let (name, inside) = (self.typed.text.trim(), self.sprites_folder());
+        let (name, inside) = (self.typed.text.trim(), self.tiles_folder());
         let name = format!("{name}.{TILES_ENDING}");
         let path = if inside.is_empty() { name } else { format!("{inside}/{name}") };
         let is_blank = self.art.taken.is_none();

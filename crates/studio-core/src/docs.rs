@@ -358,7 +358,10 @@ impl Docs {
                 step => path.push(step),
             }
         }
-        Some(Spot { doc: self.find(&path.join("/"))?, part: None })
+        let path = path.join("/");
+        // Those about the app and those about the engine are in one folder where they are written.
+        let beside = || self.find(&format!("lumen/{}", path.strip_prefix("editor/")?));
+        Some(Spot { doc: self.find(&path).or_else(beside)?, part: None })
     }
 
     /// What fits some words, the best first: pages and what is in them by their names, and then

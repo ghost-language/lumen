@@ -576,6 +576,9 @@ impl App {
         if let Some(folder) = &self.explorer.new_in {
             return folder.clone();
         }
+        if let Some(home) = self.home_for("sprites") {
+            return home;
+        }
         let shown = self.opened().map(|it| &it.file).filter(|it| it.kind == Kind::Picture);
         shown.map_or_else(|| self.resources_folder(), |it| it.folder().to_owned())
     }

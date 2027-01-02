@@ -34,6 +34,12 @@ pub struct Found {
     drawn: BTreeMap<String, Drawn>,
 }
 
+impl Found {
+    pub fn all(&self) -> &[Entity] {
+        &self.all
+    }
+}
+
 #[derive(Default)]
 pub struct Entities {
     pub all: Vec<Entity>,
@@ -132,7 +138,12 @@ impl App {
         };
         let programs = programs.filter_map(read).collect();
         let found = find(&project.folder, &programs, &self.entities.stamps());
+        let maps: Vec<String> =
+            project.files.iter().filter(|it| it.is_map()).map(|it| it.path.clone()).collect();
+        let known = self.resources.maps();
+        let links = crate::resources::find(&project.folder, &programs, found.all(), &maps, &known);
         self.take_entities(found);
+        self.resources.take(links);
     }
 
     /// The entity of the object that is chosen on the map.

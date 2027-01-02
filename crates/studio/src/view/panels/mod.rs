@@ -276,9 +276,11 @@ impl Side<'_> {
         let others = seen.panels.iter().map(|it| it.1).filter(|it| *it != seen.shown);
         let least = named(seen.shown) + others.map(|it| 38.0 + count(it)).sum::<f32>();
         let is_closable = !is_tight || !is_wider(least);
+        // Its icon says enough where its buttons need the room.
+        let has_name = is_closable || !is_wider(least - CLOSE - AFTER_CLOSE);
         let tabs = seen.panels.iter().enumerate().map(|(at, (_, panel))| {
             let is_seen = *panel == seen.shown;
-            let is_named = is_seen || !is_tight;
+            let is_named = is_seen && has_name || !is_tight;
             self.tab(*panel, is_seen, at == 0, is_named, is_named && is_closable)
         });
         let tabs = row().key("panel-tabs").role("tablist").h_full().children(tabs);

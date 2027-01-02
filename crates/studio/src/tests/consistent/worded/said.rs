@@ -55,7 +55,6 @@ fn punctuation(words: &str, kinds: &[Kind], place: &str) -> Vec<String> {
 /// Words that the guide says not to use, but that stand here for something else, in the names or sentences beside them.
 /// Each has the reason. A word that the guide no longer avoids has to go from here as well.
 const ELSEWHERE: &[(&str, &[&str], &str)] = &[
-    ("document", &["Format Document"], "what VS Code calls it, and people look for"),
     ("group", &["*"], "of layers, and of files by their type"),
     ("column", &["*"], "of a text, and of tiles"),
     ("view", &["View", "View as Tree", "in view"], "the menu, and the way that files are listed"),
@@ -69,7 +68,6 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("cell", &["*"], "of a table"),
     ("tag", &["*"], "of a page of HTML"),
     ("solid", &["*"], "a color without another"),
-    ("scene", &["*"], "of a game"),
     ("Run", &["Run "], "code and commands, where nothing is played"),
     ("No", &["*"], "*No results*, *No Changes*: only a button may not say it alone"),
     ("OK", &["*"], "a dialog without anything to decide"),

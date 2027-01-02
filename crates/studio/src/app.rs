@@ -58,6 +58,7 @@ use crate::pixel_fonts::{First, FontArt, FontEditor};
 use crate::playing::{self, Screen};
 use crate::previewing::Previewing;
 use crate::renaming::Renaming;
+use crate::resources::Resources;
 use crate::saving::Bar;
 use crate::searching::Searching;
 use crate::song::{self, SongArt};
@@ -199,6 +200,8 @@ pub struct App {
     pub checking: Checking,
     /// The classes of the game that an object of a map can be made of.
     pub entities: Entities,
+    /// What its resources use of each other.
+    pub resources: Resources,
     /// Which files were changed since the last commit.
     pub comparing: Comparing,
     /// The chat with a language model.
@@ -390,6 +393,7 @@ impl App {
             has_indents: false,
             checking: Checking::default(),
             entities: Entities::default(),
+            resources: Resources::default(),
             comparing: Comparing::default(),
             chatting: Chatting::new(settings_file.as_deref()),
             problems: BTreeMap::new(),
@@ -611,6 +615,8 @@ impl App {
                 let files = project.files.clone();
                 self.project = Some(project);
                 self.entities = Entities::default();
+                self.resources = Resources::default();
+                self.open_first_groups();
                 self.map_art.tools.kind.clear();
                 self.read_game_docs();
                 self.compare_anew();
@@ -1221,7 +1227,7 @@ impl App {
         self.copied = None;
         if let Some(file) = file.as_ref().filter(|it| !new_tab::is_own(&it.path)) {
             self.folders.extend(folders_of(&file.path).map(str::to_owned));
-            self.reveal = Some(file.path.clone());
+            self.reveal = Some(self.row_of(&file.path).path);
             self.choose_seen(&file.path);
         }
         self.pictures.turn_to(self.project.clone());
@@ -2566,9 +2572,37 @@ pub const SCENES: &[Scene] = &[
     }),
     ("shader", |app| app.show(".wgsl")),
     ("data", |app| app.show(".json")),
-    ("kinds", |app| {
-        app.settings.is_by_type = true;
-        app.show(".png");
+    ("resources", |app| {
+        app.find_entities_now();
+        app.show("cat.gs");
+        let open =
+            ["scripts", "sprites", "scenes/garden.map", "entities/garden", "entities/cat.gs"];
+        app.folders.extend(open.map(str::to_owned));
+    }),
+    ("resources-closed", |app| {
+        app.find_entities_now();
+        app.show("main.gs");
+        app.folders.clear();
+    }),
+    ("resources-new", |app| {
+        app.find_entities_now();
+        app.show("garden.map");
+        let naming = Naming::New { folder: "entities".to_owned(), is_folder: false };
+        app.explorer.naming = Some(naming);
+        app.explorer.typed = TextEdit::new("1st");
+        app.check_naming();
+    }),
+    ("resources-menu", |app| {
+        app.find_entities_now();
+        app.show("garden.map");
+        let folder = explorer::Spot::folder("entities");
+        let spot = explorer::Spot { place: explorer::Place::Group, ..folder };
+        app.explorer.menu = Some((spot, PointerPress { x: 90.0, y: 230.0 }));
+    }),
+    ("resources-files", |app| {
+        app.find_entities_now();
+        app.settings.shows_files = true;
+        app.show("garden.map");
     }),
     ("files-more", |app| app.is_more_open = true),
     ("wave", |app| app.show(".wav")),

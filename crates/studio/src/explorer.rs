@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use lumen::archive;
 use rune::{Icon, PointerPress, TextEdit, Tx};
 use rune_kit::MenuItem;
+use studio_core::resources::{self, OTHER, Part};
 use studio_core::sprite::SpriteFile;
 use studio_core::{Edge, File, Kind, Move, edits_of, folders_of, write_edits, write_file};
 
@@ -27,15 +28,46 @@ pub const NAMING: &str = "naming";
 pub struct Spot {
     pub path: String,
     pub is_folder: bool,
+    pub place: Place,
+}
+
+/// What a row in the list is, besides a file or a folder at a path.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    /// Nothing else.
+    #[default]
+    Own,
+    /// The title of a group of resources, which is a folder that is always there.
+    Group,
+    /// What the resource with this path uses, below it.
+    Under(String),
 }
 
 impl Spot {
     pub fn file(path: &str) -> Spot {
-        Spot { path: path.to_owned(), is_folder: false }
+        Spot { path: path.to_owned(), is_folder: false, place: Place::Own }
     }
 
     pub fn folder(path: &str) -> Spot {
-        Spot { path: path.to_owned(), is_folder: true }
+        Spot { path: path.to_owned(), is_folder: true, place: Place::Own }
+    }
+
+    /// What is at a path of the game in this folder now.
+    pub fn at(root: &Path, path: &str) -> Spot {
+        if root.join(path).is_dir() { Spot::folder(path) } else { Spot::file(path) }
+    }
+
+    /// The row of a resource.
+    pub fn of(part: &Part) -> Spot {
+        match part {
+            Part::Group { group, .. } => Spot { place: Place::Group, ..Spot::folder(group.folder) },
+            Part::Other { .. } => Spot { place: Place::Group, ..Spot::folder(OTHER) },
+            Part::Folder { path, .. } => Spot::folder(path),
+            Part::Resource { file, .. } => Spot::file(&file.path),
+            Part::Used { file, of, .. } => {
+                Spot { place: Place::Under(of.clone()), ..Spot::file(&file.path) }
+            }
+        }
     }
 
     pub fn name(&self) -> &str {
@@ -44,23 +76,35 @@ impl Spot {
 
     /// The folder that it is in.
     pub fn parent(&self) -> &str {
+        match &self.place {
+            Place::Own => self.folder_path(),
+            Place::Group => "",
+            Place::Under(of) => of,
+        }
+    }
+
+    fn folder_path(&self) -> &str {
         self.path.rsplit_once('/').map_or("", |it| it.0)
     }
 
     /// The folder that something goes to that is made here.
     pub fn inside(&self) -> &str {
-        if self.is_folder { &self.path } else { self.parent() }
+        if self.is_folder { &self.path } else { self.folder_path() }
     }
 
     /// Its row in the list. A file and a folder can't have the same path, but a title and a folder
     /// can.
     pub fn key(&self) -> String {
-        format!("{}{}", self.path, if self.is_folder { "/" } else { "" })
+        let end = if self.is_folder { "/" } else { "" };
+        match &self.place {
+            Place::Under(of) => format!("{} in {of}", self.path),
+            _ => format!("{}{end}", self.path),
+        }
     }
 
     /// Whether it can be moved. A game starts with its `main.gs`, and has none without it.
     pub fn can_move(&self) -> bool {
-        !self.path.is_empty() && self.path != "main.gs"
+        !self.path.is_empty() && self.path != "main.gs" && self.place != Place::Group
     }
 }
 
@@ -182,7 +226,7 @@ impl FileAct {
         match self {
             Rename => spots.len() == 1 && is_every(Spot::can_move),
             Cut | Trash => is_every(Spot::can_move),
-            Copy | Duplicate => is_every(|it| !it.path.is_empty()),
+            Copy | Duplicate => is_every(|it| !it.path.is_empty() && it.place != Place::Group),
             Beside | Outside => is_every(|it| !it.is_folder),
             Paste => !spots.is_empty(),
             Reveal => spots.len() == 1,
@@ -216,13 +260,16 @@ impl FileAct {
             }
             Reveal => {
                 let whole = whole(first);
+                // A group is there before its folder is.
+                let whole = if whole.exists() { whole } else { folder.clone() };
                 if let Err(why) = tx.reveal_path(&whole) {
                     app.problem = Some(format!("can't show `{}`: {why}", whole.display()));
                 }
             }
             Outside => spots.iter().for_each(|it| app.open_outside(&whole(it), tx)),
             Trash => {
-                app.throw_away(spots, Trash.title(), Way::New, tx);
+                let spots = app.with_parts(spots, false);
+                app.throw_away(&spots, Trash.title(), Way::New, tx);
             }
         }
     }
@@ -288,7 +335,7 @@ impl App {
             Naming::New { .. } => {}
             Naming::Of(spot) => {
                 self.show_in_tree(&spot.path);
-                let name = spot.name();
+                let name = &*self.called(spot);
                 typed = TextEdit::new(name);
                 // The ending mostly stays as it is.
                 let stem = name.rfind('.').filter(|at| *at > 0 && !spot.is_folder);
@@ -328,6 +375,14 @@ impl App {
         if let Some(why) = typed.split('/').find_map(why_no_name) {
             return Err(why);
         }
+        if let Some(made) = self.template_typed(naming, typed) {
+            return made.map(|it| it.0);
+        }
+        if let Naming::Of(spot) = naming
+            && let Some(path) = self.resource_typed(spot, typed)
+        {
+            return path;
+        }
         let (folder, name) = match naming {
             Naming::New { folder, is_folder: true } => (folder.as_str(), typed.to_owned()),
             Naming::New { folder, .. } => {
@@ -346,6 +401,22 @@ impl App {
         Ok(if folder.is_empty() { name } else { format!("{folder}/{name}") })
     }
 
+    /// The file that a new resource gets and what is in it, or why there can't be one. `None` is for
+    /// what is named like any file.
+    fn template_typed(
+        &self,
+        naming: &Naming,
+        typed: &str,
+    ) -> Option<Result<(String, String), String>> {
+        let Naming::New { folder, is_folder: false } = naming else { return None };
+        if !self.sees_resources() || typed.is_empty() {
+            return None;
+        }
+        let made = resources::template(folder, typed)?;
+        let why = resources::why_no_class(typed).filter(|_| made.0.ends_with(".gs"));
+        Some(why.map_or(Ok(made), Err))
+    }
+
     /// Looks whether what is typed can be the name.
     pub fn check_naming(&mut self) {
         let Some(naming) = &self.explorer.naming else { return };
@@ -353,18 +424,20 @@ impl App {
         let why = match self.path_typed(naming) {
             Err(why) => Some(why),
             Ok(path) => {
-                let is_own = matches!(naming, Naming::Of(it) if it.path == path);
-                let has = self.project.as_ref().is_some_and(|it| it.has(&path));
-                (has && !is_own && !self.is_same_file(naming, &path))
-                    .then(|| format!("`{}` already exists.", Spot::file(&path).name()))
+                let moves = match naming {
+                    Naming::Of(it) if !it.is_folder => self.moves_of(&it.path, &path),
+                    Naming::Of(it) => vec![Move { from: it.path.clone(), to: path }],
+                    Naming::New { .. } => vec![Move { from: String::new(), to: path }],
+                };
+                let has = |it: &&Move| {
+                    let is_there = self.project.as_ref().is_some_and(|game| game.has(&it.to));
+                    is_there && it.from.to_lowercase() != it.to.to_lowercase()
+                };
+                let there = moves.iter().find(has);
+                there.map(|it| format!("`{}` already exists.", Spot::file(&it.to).name()))
             }
         };
         self.explorer.why = why.filter(|_| is_typed);
-    }
-
-    /// Whether a name differs only in big and small letters, where those are the same.
-    fn is_same_file(&self, naming: &Naming, path: &str) -> bool {
-        matches!(naming, Naming::Of(it) if it.path.to_lowercase() == path.to_lowercase())
     }
 
     pub fn stop_naming(&mut self) {
@@ -392,11 +465,21 @@ impl App {
         let Some(naming) = self.explorer.naming.take() else { return };
         let done = self.path_typed(&naming).and_then(|path| match &naming {
             Naming::New { is_folder: true, .. } => self.make_folder(&path),
-            Naming::New { .. } => self.make_file(&path, tx),
-            Naming::Of(spot) if spot.path == path => Ok(()),
+            Naming::New { .. } => {
+                let typed = self.explorer.typed.text.trim().trim_matches('/').to_owned();
+                match self.template_typed(&naming, &typed) {
+                    Some(Ok((_, text))) => self.make_text(&path, &text, tx),
+                    _ => self.make_file(&path, tx),
+                }
+            }
             Naming::Of(spot) => {
-                let it = Move { from: spot.path.clone(), to: path };
-                self.put_elsewhere(it.clone()).map(|()| self.note_moved(vec![it], "Rename"))
+                let moves = match spot.is_folder {
+                    true => vec![Move { from: spot.path.clone(), to: path }],
+                    false => self.moves_of(&spot.path, &path),
+                };
+                let (done, problem) = self.put_each_elsewhere(moves);
+                self.note_moved(done, "Rename");
+                problem.map_or(Ok(()), Err)
             }
         });
         let is_made = done.is_ok();
@@ -445,6 +528,11 @@ impl App {
             ));
         }
         let text = if matches!(&*end, "json" | "tmj") { "{}\n" } else { "" };
+        self.make_text(path, text, tx)
+    }
+
+    /// Makes a file with a text in it, and has it written in.
+    pub fn make_text(&mut self, path: &str, text: &str, tx: &mut Tx) -> Result<(), String> {
         let Some(project) = &self.project else { return Ok(()) };
         project.make_file(path, text)?;
         let file = file_at(&project.folder, path);
@@ -463,7 +551,7 @@ impl App {
         let mut copies = Vec::new();
         for spot in spots {
             match self.copy_beside(spot) {
-                Ok(path) => copies.push(path),
+                Ok(paths) => copies.extend(paths),
                 Err(why) => {
                     self.problem = Some(why);
                     break;
@@ -477,39 +565,53 @@ impl App {
         self.note_made(&copies, "Duplicate");
         self.choose_all(&copies);
         match (&*copies, spots) {
-            ([path], [spot]) => {
-                let copy = Spot { path: path.clone(), is_folder: spot.is_folder };
+            ([path, ..], [spot]) => {
+                let copy = Spot { path: path.clone(), place: Place::Own, ..spot.clone() };
                 self.begin_naming(Naming::Of(copy), tx);
             }
             _ => self.go_to_files(tx),
         }
     }
 
-    fn copy_beside(&self, spot: &Spot) -> Result<String, String> {
+    fn copy_beside(&self, spot: &Spot) -> Result<Vec<String>, String> {
         let Some(project) = &self.project else { return Err("no game is open".to_owned()) };
-        let path = project.free_path(&spot.path);
-        project.copy(&spot.path, &path)?;
-        own_picture(&project.folder, &path)?;
-        Ok(path)
+        let path = project.free_path(&self.row_of(&spot.path).path);
+        let moves = match spot.is_folder {
+            true => vec![Move { from: spot.path.clone(), to: project.free_path(&spot.path) }],
+            false => self.moves_of(&spot.path, &path),
+        };
+        for it in &moves {
+            project.copy(&it.from, &it.to)?;
+            own_picture(&project.folder, &it.to)?;
+        }
+        Ok(moves.into_iter().map(|it| it.to).collect())
+    }
+
+    /// Gives several files other paths. Answers those that have one, and why the next hasn't.
+    fn put_each_elsewhere(&mut self, moves: Vec<Move>) -> (Vec<Move>, Option<String>) {
+        let mut done = Vec::new();
+        for it in moves.into_iter().filter(|it| it.from != it.to) {
+            if let Err(why) = self.put_elsewhere(it.clone()) {
+                return (done, Some(why));
+            }
+            done.push(it);
+        }
+        (done, None)
     }
 
     /// Puts all of them into a folder that can go there.
     pub fn put_all_into(&mut self, spots: &[Spot], folder: &str) {
-        let (mut moved, mut moves) = (Vec::new(), Vec::new());
-        for spot in spots {
-            if !self.can_go_into(spot, folder) {
-                continue;
-            }
-            let name = spot.name();
-            let to = if folder.is_empty() { name.to_owned() } else { format!("{folder}/{name}") };
-            let it = Move { from: spot.path.clone(), to: to.clone() };
-            if let Err(why) = self.put_elsewhere(it.clone()) {
-                self.problem = Some(why);
-                break;
-            }
-            moved.push(to);
-            moves.push(it);
-        }
+        let spots = self.with_parts(spots, true);
+        let to = |it: &Spot| {
+            let name = it.name();
+            let is_in_game = folder.is_empty() || folder == OTHER;
+            if is_in_game { name.to_owned() } else { format!("{folder}/{name}") }
+        };
+        let can = spots.iter().filter(|it| self.can_go_into(it, folder));
+        let moves = can.map(|it| Move { from: it.path.clone(), to: to(it) }).collect();
+        let (moves, problem) = self.put_each_elsewhere(moves);
+        self.problem = problem.or(self.problem.take());
+        let moved: Vec<String> = moves.iter().map(|it| it.to.clone()).collect();
         self.note_moved(moves, "Move");
         if !moved.is_empty() {
             self.show_in_tree(&format!("{folder}/"));
@@ -537,7 +639,7 @@ impl App {
         let own = |path: &PathBuf| {
             let inside = path.strip_prefix(root).ok()?.to_str()?;
             let path = inside.replace(std::path::MAIN_SEPARATOR, "/");
-            (!path.is_empty()).then(|| Spot { is_folder: root.join(&path).is_dir(), path })
+            (!path.is_empty()).then(|| Spot::at(root, &path))
         };
         paths.iter().map(own).collect()
     }
@@ -547,18 +649,25 @@ impl App {
         let is_inside = spot.is_folder
             && (folder == spot.path || folder.starts_with(&format!("{}/", spot.path)));
         let own = spot.path.rsplit_once('/').map_or("", |it| it.0);
-        spot.can_move() && !is_inside && own != folder
+        let to = if folder == OTHER { "" } else { folder };
+        spot.can_move() && !is_inside && own != to && self.belongs_in(spot, folder)
     }
 
     /// Takes files from elsewhere into a folder of the game.
     pub fn take_in(&mut self, paths: &[PathBuf], folder: &str) {
         let Some(project) = &self.project else { return };
+        let folder = if folder == OTHER { "" } else { folder };
+        // What doesn't belong there goes where it is found.
+        let home = |path: &PathBuf| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let is_right = path.is_dir() || self.belongs_in(&Spot::file(&name), folder);
+            if is_right { folder } else { resources::home_of(&name) }
+        };
+        let homes: HashSet<&str> = paths.iter().map(home).filter(|it| !it.is_empty()).collect();
         let taken: Result<Vec<String>, String> =
-            paths.iter().map(|it| project.take_in(it, folder)).collect();
+            paths.iter().map(|it| project.take_in(it, home(it))).collect();
         let root = project.folder.clone();
-        if !folder.is_empty() {
-            self.folders.insert(folder.to_owned());
-        }
+        self.folders.extend(homes.into_iter().map(str::to_owned));
         let named = taken
             .and_then(|all| all.iter().try_for_each(|it| own_picture(&root, it)).map(|()| all));
         self.catch_up();
@@ -605,7 +714,9 @@ impl App {
                     self.open_file(&file_at(&root, &own));
                 }
                 None => {
-                    let folder = self.sprites_folder();
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    let home = self.home_for(resources::home_of(&name));
+                    let folder = home.unwrap_or_else(|| self.sprites_folder());
                     self.take_in(std::slice::from_ref(path), &folder);
                 }
             }

@@ -1,6 +1,6 @@
 # Drawing a pixel font
 
-Choose *New Font* in the *File → New* menu, or from the + button in the *Files* panel. A font can start as a copy of the
+Choose *New Font* in the *File → New* menu, or from the + button in the *Resources* panel. A font can start as a copy of the
 font that comes with Lumen, or blank at 8 or 16 pixels. It is saved as a `.font` file, which your game loads directly:
 
 ```ghost

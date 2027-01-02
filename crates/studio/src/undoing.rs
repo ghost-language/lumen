@@ -123,9 +123,7 @@ impl App {
     /// Remembers that files were made, by their paths.
     pub fn note_made(&mut self, paths: &[String], name: &'static str) {
         let Some(folder) = self.project.as_ref().map(|it| &it.folder) else { return };
-        let spot =
-            |path: &String| Spot { is_folder: folder.join(path).is_dir(), path: path.clone() };
-        let spots: Vec<Spot> = paths.iter().map(spot).collect();
+        let spots: Vec<Spot> = paths.iter().map(|it| Spot::at(folder, it)).collect();
         if !spots.is_empty() {
             self.note(Step { what: What::ThrowAway(spots), name }, Way::New);
         }

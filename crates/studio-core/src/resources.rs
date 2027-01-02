@@ -173,9 +173,14 @@ pub fn name_of(path: &str) -> String {
 }
 
 impl Project {
-    /// Whether the game is laid out in the folders that Lumen knows.
+    /// Whether the game is laid out in the folders that Lumen knows. A game from before may have a
+    /// folder that only has the name of one, and most of its files elsewhere.
     pub fn is_laid_out(&self) -> bool {
-        self.folders.iter().any(|it| it == "scenes" || it == "entities")
+        let is_part = |it: &&File| it.kind != Kind::Other && it.path != "main.gs";
+        let (inside, outside): (Vec<&File>, Vec<&File>) =
+            self.files.iter().filter(is_part).partition(|it| group_of(&it.path).is_some());
+        let has_scenes = self.folders.iter().any(|it| it == "scenes" || it == "entities");
+        has_scenes && outside.len() <= inside.len()
     }
 
     /// All files of the resource that one belongs to, and first the one that is opened for it.
@@ -209,7 +214,7 @@ impl Project {
             let before = known.iter().take(at.unwrap_or(0));
             before.into_iter().all(|it| !has.contains(&format!("{stem}.{it}").to_lowercase()))
         };
-        let list = List { project: self, open, links, files: &files };
+        let list = List { open, links, files: &files };
         let mut rows = Vec::new();
         if let Some(main) = files.get("main.gs") {
             let (file, name) = ((*main).clone(), "main".to_owned());
@@ -254,7 +259,6 @@ impl Project {
 
 /// What is needed to list a group.
 struct List<'a> {
-    project: &'a Project,
     open: &'a HashSet<String>,
     links: &'a Links,
     /// All files of the game by their paths.
@@ -270,13 +274,15 @@ impl List<'_> {
         files: Vec<&'a File>,
         from: usize,
     ) {
-        let &List { project, open, links, files: known } = self;
+        let &List { open, links, files: known } = self;
         let is_shown = |path: &str| folders_of(path).skip(from).all(|folder| open.contains(folder));
         let mut names: HashMap<(&str, String), usize> = HashMap::new();
         for it in &files {
             *names.entry((it.folder(), name_of(&it.path))).or_default() += 1;
         }
-        let mut all: Vec<(Vec<(bool, String)>, String, Option<&File>)> = Vec::new();
+        // Where it goes in the list, its path, and the file if it is no folder.
+        type Row<'a> = (Vec<(bool, String)>, String, Option<&'a File>);
+        let mut all: Vec<Row> = Vec::new();
         for folder in folders.filter(|it| is_shown(it)) {
             all.push((in_order(folder, true), folder.clone(), None));
         }
@@ -300,17 +306,16 @@ impl List<'_> {
             let mut used: Vec<&File> =
                 used.filter_map(|it| known.get(it.as_str()).copied()).collect();
             // The class of a scene is a part of it, but somebody has to get to it.
-            let parts = project.parts_of(&path);
-            let code = parts.iter().skip(1).filter(|it| it.ends_with(".gs"));
-            let code: Vec<&File> = code.filter_map(|it| known.get(it.as_str()).copied()).collect();
-            used.splice(0..0, code);
+            let own = format!("{}.gs", parts(&path).0);
+            let own = known.get(own.as_str()).filter(|it| file.is_map() && it.path != path);
+            used.splice(0..0, own.copied());
             let is_open = (!used.is_empty()).then(|| open.contains(&path));
             rows.push(Part::Resource { file: file.clone(), name, depth, is_open });
             if is_open != Some(true) {
                 continue;
             }
             for it in used {
-                let is_own = parts.contains(&it.path);
+                let is_own = own.is_some_and(|own| own.path == it.path);
                 let name = if is_own { it.name().to_owned() } else { name_of(&it.path) };
                 rows.push(Part::Used { file: it.clone(), name, of: path.clone(), depth });
             }
@@ -404,7 +409,7 @@ impl OnMap {
 pub fn template(folder: &str, typed: &str) -> Option<(String, String)> {
     let (within, name) = typed.rsplit_once('/').map_or(("", typed), |it| (it.0, it.1));
     let within = if within.is_empty() { String::new() } else { format!("{within}/") };
-    let class = folders::class_name(name);
+    let class = folders::class_name(name.strip_suffix(".gs").unwrap_or(name));
     let file = folders::file_name(&class);
     let of = |what: &str, body: &str| {
         format!(
@@ -433,6 +438,35 @@ pub fn template(folder: &str, typed: &str) -> Option<(String, String)> {
         _ => return None,
     };
     Some((format!("{folder}/{within}{file}.gs"), text))
+}
+
+/// The group that a file from elsewhere goes to, by its ending.
+pub fn home_of(name: &str) -> &'static str {
+    let (_, ending) = parts(name);
+    match &*ending.to_ascii_lowercase() {
+        "gs" => "scripts",
+        MAP_ENDING | "tmj" | "tmx" => "scenes",
+        TILES_ENDING | "tsx" => "tilesets",
+        "song" => "music",
+        "sound" | "wav" | "ogg" | "mp3" | "flac" => "sounds",
+        "particles" => "particles",
+        "wgsl" => "shaders",
+        "font" | "ttf" | "otf" => "fonts",
+        "md" | "markdown" | "txt" | "pdf" => "documents",
+        _ if Kind::of(name) == Kind::Picture => "sprites",
+        _ => "data",
+    }
+}
+
+/// Why a class can't be called after what is typed.
+pub fn why_no_class(typed: &str) -> Option<String> {
+    let name = typed.rsplit('/').next().unwrap_or(typed);
+    let class = folders::class_name(name.strip_suffix(".gs").unwrap_or(name));
+    match class.chars().next() {
+        None => Some("Enter a name with a letter in it.".to_owned()),
+        Some(it) if it.is_alphabetic() => None,
+        Some(it) => Some(format!("A class can't start with `{it}`.")),
+    }
 }
 
 /// Whether a file is what its group is for, rather than something beside it.
@@ -593,6 +627,8 @@ mod tests {
         assert_eq!(game.parts_of("entities/orc.gs"), ["entities/orc.gs"]);
         assert_eq!(game.parts_of("sprites/orc.txt"), ["sprites/orc.txt"]);
         assert!(!project(&["main.gs", "sprites/a.png"], &[]).is_laid_out());
+        assert!(project(&["main.gs"], &["scenes", "entities"]).is_laid_out());
+        assert!(!project(&["main.gs", "scenes/menu.gs", "src/a.gs", "b.gs"], &[]).is_laid_out());
     }
 
     #[test]

@@ -136,7 +136,7 @@ fn held(app: &App, editor: &MapEditor, look: &Look) -> El {
         let color = crate::view::sprite::srgb(it.color);
         let face = it.face().and_then(|it| swatch(editor, &Stamp::one(Cell::new(it)), look, 24.0));
         return band
-            .child(face.unwrap_or_else(|| rune::el().size(10.0, 10.0).radius(3.0).fill(color)))
+            .child(face.unwrap_or_else(|| rune::el().size(10.0, 10.0).radius(4.0).fill(color)))
             .child(text(it.name.clone()).font(SMALL).color(look.soft));
     }
     let size = [tools.stamp.w, tools.stamp.h];

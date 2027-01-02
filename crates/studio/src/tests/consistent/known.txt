@@ -16,7 +16,6 @@ cut | group Right N > panel-tabs > Game | this control goes out of the room ther
 cut | options-right > map-more-trigger > map-more | this control goes out of the room there is, without "…". Let it get narrower: `line()`, or `shrink()` and `min_w(0.0)` around it
 cut | options-right > more-menu-trigger > more | this control goes out of the room there is, without "…". Let it get narrower: `line()`, or `shrink()` and `min_w(0.0)` around it
 cut | room N > group Bottom N > close-output | this control goes out of the room there is, without "…". Let it get narrower: `line()`, or `shrink()` and `min_w(0.0)` around it
-cut | room N > group Bottom N > copy-output | this control goes out of the room there is, without "…". Let it get narrower: `line()`, or `shrink()` and `min_w(0.0)` around it
 cut | song > lower > tumble | this control goes out of the room there is, without "…". Let it get narrower: `line()`, or `shrink()` and `min_w(0.0)` around it
 
 # To be decided: which of two is the main button while the chat asks something, as `Send` or `Stop` is always there.
@@ -26,7 +25,6 @@ one-main | panel Chat | `Keep` and `Send` all have the strong color. Only what i
 # Finding 37 of the design audit: the sides of a panel, which are 6, 10, 11 and 14 where 12 is meant.
 side | panel Chat | its words and icons begin 6 from its side, and 12 is where they begin in each panel
 side | panel Details | its words and icons begin 14 from its side, and 12 is where they begin in each panel
-side | panel Files | its words and icons begin 11 from its side, and 12 is where they begin in each panel
 side | panel Game | its words and icons begin 14 from its side, and 12 is where they begin in each panel
 side | panel Outline | its words and icons begin 14 from its side, and 12 is where they begin in each panel
 side | panel Output | its words and icons begin 11 from its side, and 12 is where they begin in each panel
@@ -79,8 +77,7 @@ distance | panel Chat | a gap or a padding of 7 isn't in the style guide. The ne
 distance | panel Chat | a gap or a padding of 9 isn't in the style guide. The nearest is 8 | chat-talk > dash > trouble; makers > makers > anthropic; makers > makers > claude-code; makers > makers > custom; makers > makers > google; makers > makers > ollama; makers > makers > openai; makers > makers > openrouter
 distance | panel Details | a gap or a padding of 10 isn't in the style guide. The nearest is 8 | sheet Details > sheet Details > details
 distance | panel Details | a gap or a padding of 11 isn't in the style guide. The nearest is 12 | sheet Details > sheet Details > details
-distance | panel Files | a gap or a padding of 10 isn't in the style guide. The nearest is 8 | list > files > Images; list > files > Sounds
-distance | panel Files | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | inside > inside Files > files-panel; inside Files > files-panel > find
+distance | panel Resources | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | inside > inside Resources > files-panel; inside Resources > files-panel > find
 distance | panel Game | a gap or a padding of 10 isn't in the style guide. The nearest is 8 | game > panel Player > control *
 distance | panel Game | a gap or a padding of 13 isn't in the style guide. The nearest is 12 | game > variables > variable *; inside > inside Game > unkept
 distance | panel Game | a gap or a padding of 26 isn't in the style guide. The nearest is 24 | game > variables > variable *
@@ -120,10 +117,10 @@ distance | sprite | a gap or a padding of 14 isn't in the style guide. The neare
 distance | sprite | a gap or a padding of 3 isn't in the style guide. The nearest is 2 | sprite > options > options-left; sprite > sprite-middle > asking
 distance | sprite | a gap or a padding of 5 isn't in the style guide. The nearest is 4 | sprite > options > options-left; sprite > sprite-middle > asking; sprite > status > color
 distance | sprite | a gap or a padding of 9 isn't in the style guide. The nearest is 8 | animation-page > ways > backward; animation-page > ways > forward; animation-page > ways > ping-pong; sprite > timeline > animation-page; sprite-middle > colors > chosen
-distance | tabs and heads | a gap or a padding of 11 isn't in the style guide. The nearest is 12 | group Bottom N > panel-tabs > Files; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Files; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Files; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
+distance | tabs and heads | a gap or a padding of 11 isn't in the style guide. The nearest is 12 | group Bottom N > panel-tabs > Resources; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Resources; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Resources; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
 distance | tabs and heads | a gap or a padding of 13 isn't in the style guide. The nearest is 12 | group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Right N > panel-tabs > Details; group Right N > panel-tabs > Outline
-distance | tabs and heads | a gap or a padding of 5 isn't in the style guide. The nearest is 4 | group Bottom N > panel-tabs > Files; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Files; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Files; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page > page-head > controls of *; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
-distance | tabs and heads | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | group Bottom N > panel-tabs > Files; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Files; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Files; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
+distance | tabs and heads | a gap or a padding of 5 isn't in the style guide. The nearest is 4 | group Bottom N > panel-tabs > Resources; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Resources; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Resources; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page > page-head > controls of *; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
+distance | tabs and heads | a gap or a padding of 7 isn't in the style guide. The nearest is 6 | group Bottom N > panel-tabs > Resources; group Bottom N > panel-tabs > Output; group Bottom N > panel-tabs > Problems; group Bottom N > panel-tabs > Terminal; group Left N > panel-tabs > Resources; group Left N > panel-tabs > Search; group Right N > panel-tabs > Chat; group Right N > panel-tabs > Details; group Right N > panel-tabs > Resources; group Right N > panel-tabs > Game; group Right N > panel-tabs > Outline; group Right N > panel-tabs > Preview; page-head > tabs of pane N > tab *; page-head > tabs of pane N > tab chat changes; page-head > tabs of pane N > tab new tab; panel-menu-trigger > panel-tabs > Details; panel-menu-trigger > panel-tabs > Outline; tab-menu-trigger > tabs of pane N > tab *
 distance | text | a gap or a padding of 10 isn't in the style guide. The nearest is 8 | across text * > sheet > open-report; card-spot of pane N > card > card; docs-all > Getting Started > *; names-spot of pane N > name-more > name-more; open-report > fixes > fix N; picking-spot of pane N > picking > picked; sheet > call-spot of pane N > call; sheet > open-report > N; sheet > picking-spot of pane N > picking; text * > * > part N; text * > docs-all > Getting Started
 distance | text | a gap or a padding of 11 isn't in the style guide. The nearest is 12 | * > overview > part N; * > overview > row N; docs-all > Getting Started > *
 distance | text | a gap or a padding of 13 isn't in the style guide. The nearest is 12 | bN > example N > card
@@ -175,8 +172,7 @@ height | palette | a row is 36 tall. The nearest in the style guide is 32 | foun
 height | panel Chat | a button is 26 tall. The nearest in the style guide is 24 | changed-files > changed-files > *; composer > models-trigger > model; composer > modes-trigger > mode; writing > changed > changed-title; writing > composer > mode; writing > composer > model; writing > composer > send
 height | panel Chat | a button is 30 tall. The nearest in the style guide is 28 | all-chats > all-chats > N; all-chats > all-chats > dash
 height | panel Chat | a row is 27 tall. The nearest in the style guide is 28 | writing > offers > offer N
-height | panel Files | a button is 26 tall. The nearest in the style guide is 24 | inside Files > files-panel > find
-height | panel Files | a row is 26 tall. The nearest in the style guide is 24 | list > files > *
+height | panel Resources | a button is 26 tall. The nearest in the style guide is 24 | inside Resources > files-panel > find
 height | panel Game | a button is 22 tall. The nearest in the style guide is 24 | panel Player > control * > swatch; panel Player > control * > text
 height | panel Game | a field is 22 tall. The nearest in the style guide is 24 | panel Player > control * > field
 height | panel Game | a row is 26 tall. The nearest in the style guide is 24 | game > variables > variable *
@@ -192,7 +188,6 @@ height | song | a button is 26 tall. The nearest in the style guide is 24 | tran
 height | song | a tab is 38 tall. The nearest in the style guide is 32 | lower > device > part-Effect(Crush); lower > device > part-Effect(Drive); lower > device > part-Effect(Echo); lower > device > part-Effect(Reverb); lower > device > part-Effect(Tape); lower > device > part-Section(N); song > device > part-Effect(Crush); song > device > part-Effect(Drive); song > device > part-Effect(Echo); song > device > part-Effect(Reverb); song > device > part-Effect(Tape); song > device > part-Section(N)
 height | sprite | a button is 22 tall. The nearest in the style guide is 24 | colors > chosen > hex; sprite > bar > Discard Changes; sprite > bar > Save
 height | sprite | a button is 26 tall. The nearest in the style guide is 24 | colors > chosen > back; colors > chosen > front
-height | tabs and heads | a button is 26 tall. The nearest in the style guide is 24 | group Bottom N > files-more-menu-trigger > files-more; group Left N > files-more-menu-trigger > files-more; group Right N > files-more-menu-trigger > files-more; room N > group Bottom N > close-folders; room N > group Bottom N > new-file; room N > group Bottom N > new-folder; room N > group Left N > close-folders; room N > group Left N > new-file; room N > group Left N > new-folder; room N > group Right N > close-folders; room N > group Right N > new-file; room N > group Right N > new-folder
 height | text | a button is 26 tall. The nearest in the style guide is 24 | open-report > fixes > fix N
 height | text | a button is 38 tall. The nearest in the style guide is 32 | docs-all > docs-hero > docs-search
 height | text | a field is 26 tall. The nearest in the style guide is 24 | text > finding > find-words; text > finding > replace-words
@@ -207,14 +202,12 @@ same-part | Eyedropper | this button is 28 × 28 with an icon of 16, and 30 × 3
 same-part | Fill | this button is 28 × 28 with an icon of 16, and 30 × 30 with an icon of 16. The same one has the same size everywhere
 same-part | Hand | this button is 28 × 28 with an icon of 16, and 30 × 30 with an icon of 16. The same one has the same size everywhere
 same-part | Line | this button is 28 × 28 with an icon of 16, and 30 × 30 with an icon of 16. The same one has the same size everywhere
-same-part | More Actions | this button is 26 × 26 with an icon of 16, and 28 × 28 with an icon of 16. The same one has the same size everywhere
 same-part | Play | this button is 28 × 28 with an icon of 16, and 30 × 26 with an icon of 13, and 38 × 38 with an icon of 16. The same one has the same size everywhere
 same-part | Rectangle | this button is 28 × 28 with an icon of 16, and 30 × 30 with an icon of 16. The same one has the same size everywhere
 same-part | Stop | this button is 26 × 26 with an icon of 10, and 30 × 26 with an icon of 13. The same one has the same size everywhere
 
 # Finding 43: corners as bare numbers.
 corner | dialogs | a corner of 2 isn't in the style guide. The nearest is `4` | asked > sizes > N × N; asked > starts > Player
-corner | map | a corner of 3 isn't in the style guide. The nearest is `4` | brushes > brush-list > brush N; options > options-left > map-held
 corner | map | a corner of 5 isn't in the style guide. The nearest is `4` | canvas-room > asking > spot N N; layer-list > map-layer N > eye
 corner | palette | a corner of 5 isn't in the style guide. The nearest is `4` | found-rows > theme Alucard > it; found-rows > theme Ayu Light > it; found-rows > theme Catppuccin Latte > it; found-rows > theme GitHub Light > it; found-rows > theme Gruvbox Light > it; found-rows > theme Lumen Light > it; found-rows > theme Night Owl Light > it; found-rows > theme One Light > it; found-rows > theme Quiet Light > it; found-rows > theme Rosé Pine Dawn > it
 corner | panel Chat | a corner of 2 isn't in the style guide. The nearest is `4` | writing > composer > send
@@ -226,7 +219,7 @@ corner | particles | a corner of 5 isn't in the style guide. The nearest is `4` 
 corner | settings | a corner of 5 isn't in the style guide. The nearest is `4` | Appearance > dark themes > Ayu Dark; Appearance > dark themes > Catppuccin Mocha; Appearance > dark themes > Dracula; Appearance > dark themes > GitHub Dark; Appearance > dark themes > Gruvbox Dark; Appearance > dark themes > Lumen Dark; Appearance > dark themes > Monokai; Appearance > dark themes > Nord; Appearance > dark themes > One Dark; Appearance > dark themes > Rosé Pine; Appearance > dark themes > Solarized Dark; Appearance > dark themes > Tokyo Night; Appearance > sides > Dark; Appearance > sides > Light; Appearance > sides > System
 corner | sprite | a corner of 3 isn't in the style guide. The nearest is `4` | palette > palette-rows > color N
 corner | sprite | a corner of 5 isn't in the style guide. The nearest is `4` | sprite-middle > asking > spot N N
-corner | tabs and heads | a corner of 5 isn't in the style guide. The nearest is `4` | panel-tabs > Chat > close; panel-tabs > Details > close; panel-tabs > Files > close; panel-tabs > Game > close; panel-tabs > Outline > close; panel-tabs > Output > close; panel-tabs > Preview > close; panel-tabs > Problems > close; panel-tabs > Search > close; panel-tabs > Terminal > close; tabs of pane N > tab * > close; tabs of pane N > tab chat changes > close; tabs of pane N > tab new tab > close
+corner | tabs and heads | a corner of 5 isn't in the style guide. The nearest is `4` | panel-tabs > Chat > close; panel-tabs > Details > close; panel-tabs > Resources > close; panel-tabs > Game > close; panel-tabs > Outline > close; panel-tabs > Output > close; panel-tabs > Preview > close; panel-tabs > Problems > close; panel-tabs > Search > close; panel-tabs > Terminal > close; tabs of pane N > tab * > close; tabs of pane N > tab chat changes > close; tabs of pane N > tab new tab > close
 corner | text | a corner of 5 isn't in the style guide. The nearest is `4` | across text * > sheet > open-report; across text * > sheet > said N; status > indentation-trigger > indentation; text > status > place; text > status > problems
 
 # Finding 43: icons as bare numbers.
@@ -243,8 +236,6 @@ icon-size | palette | an icon of 15 isn't in the style guide. The nearest is 14 
 icon-size | panel Chat | an icon of 10 isn't in the style guide. The nearest is 12 | attached > with N > remove; writing > composer > send
 icon-size | panel Chat | an icon of 11 isn't in the style guide. The nearest is 12 | composer > models-trigger > model; composer > modes-trigger > mode; writing > composer > mode; writing > composer > model
 icon-size | panel Chat | an icon of 13 isn't in the style guide. The nearest is 12 | changed-files > changed-files > *; chat-talk > dash > doing; dash > block N > step N; writing > offers > offer N
-icon-size | panel Files | an icon of 13 isn't in the style guide. The nearest is 12 | list > files > *
-icon-size | panel Files | an icon of 15 isn't in the style guide. The nearest is 14 | list > files > *; list > files > what is new
 icon-size | panel Game | an icon of 11 isn't in the style guide. The nearest is 12 | sheet Game > changes > variable *
 icon-size | panel Output | an icon of 11 isn't in the style guide. The nearest is 12 | output-lines > printed > said-N
 icon-size | panel Output | an icon of 13 isn't in the style guide. The nearest is 12 | inside Output > output > line-room; printed > said-N > N
@@ -255,7 +246,7 @@ icon-size | settings | an icon of 15 isn't in the style guide. The nearest is 14
 icon-size | song | an icon of 10 isn't in the style guide. The nearest is 12 | song > lower > length-trigger; song > lower > pattern-trigger; song > lower > presets-trigger; song > lower > snap-trigger; transport > row of ways to play > song-root-trigger; transport > row of ways to play > song-scale-trigger
 icon-size | song | an icon of 13 isn't in the style guide. The nearest is 12 | lower > lower-tabs > Instrument; lower > lower-tabs > Notes; page of * > song > status; transport > row of ways to play > play-song
 icon-size | sprite | an icon of 11 isn't in the style guide. The nearest is 12 | options > options-left > brush; options-left > brush-page-trigger > brush; sprite > status > chosen
-icon-size | tabs and heads | an icon of 13 isn't in the style guide. The nearest is 12 | panel-tabs > Chat > close; panel-tabs > Details > close; panel-tabs > Files > close; panel-tabs > Game > close; panel-tabs > Outline > close; panel-tabs > Output > close; panel-tabs > Preview > close; panel-tabs > Problems > close; panel-tabs > Search > close; panel-tabs > Terminal > close; tabs of pane N > tab * > close; tabs of pane N > tab chat changes > close; tabs of pane N > tab new tab > close
+icon-size | tabs and heads | an icon of 13 isn't in the style guide. The nearest is 12 | panel-tabs > Chat > close; panel-tabs > Details > close; panel-tabs > Resources > close; panel-tabs > Game > close; panel-tabs > Outline > close; panel-tabs > Output > close; panel-tabs > Preview > close; panel-tabs > Problems > close; panel-tabs > Search > close; panel-tabs > Terminal > close; tabs of pane N > tab * > close; tabs of pane N > tab chat changes > close; tabs of pane N > tab new tab > close
 icon-size | text | an icon of 11 isn't in the style guide. The nearest is 12 | across text * > sheet > folded N
 icon-size | text | an icon of 13 isn't in the style guide. The nearest is 12 | * > docs-above > docs-source; * > overview > part N; * > overview > row N; card > card > said; card > leads > made; card > leads > read-more; name-more > leads > held; name-more > leads > made; name-more > leads > read-more; name-more > name-more > said; open-report > fixes > fix N; sheet > open-report > N
 icon-size | text | an icon of 15 isn't in the style guide. The nearest is 14 | text * > * > part N
@@ -267,11 +258,8 @@ bare-color | view/panels/preview.rs | it names a color by its number. Give it a 
 bare-color | view/song/roll.rs | it names a color by its number. Give it a name in `theme.rs`, one for the dark and one for the light
 bare-color | view/tiles.rs | it names a color by its number. Give it a name in `theme.rs`, one for the dark and one for the light
 
-# Words. Two names that are for the owner to choose: *New Asset* is in the docs and in the tests too, and a `.sound` is told
-# from a `.wav` by its kind.
+# Words. A name that is for the owner to choose: a `.sound` is told from a `.wav` by its kind.
 words | studio-core/project.rs, what | `Sound Effect`: not `sound effect`: the guide has `sound`
-words | view/panels/files.rs, more | `New Asset`: not `asset`: the guide has `file`
-words | view/panels/files.rs, with_menu | `New Asset`: not `asset`: the guide has `file`
 
 # Words. The guide says *particles* for an emitter, and has no word for the place that they come from.
 words | view/particles.rs, stage | `Drag to move the emitter`: not `emitter`: the guide has `particles`
@@ -308,7 +296,6 @@ no-scene | view/code.rs | no scene shows `headings`, so nothing checks it. Add o
 no-scene | view/font.rs | no scene shows `remove-pair`, so nothing checks it. Add one to `SCENES`
 no-scene | view/map/layers.rs, layer_row | no scene shows `layer-field`, so nothing checks it. Add one to `SCENES`
 no-scene | view/map/options.rs, options | no scene shows `map-everywhere`, `map-size`, so nothing checks it. Add one to `SCENES`
-no-scene | view/map/sheet.rs, terrains | no scene shows `terrain {at}`, `terrains`, so nothing checks it. Add one to `SCENES`
 no-scene | view/page.rs, problem | no scene shows `problem`, so nothing checks it. Add one to `SCENES`
 no-scene | view/page.rs, welcome | no scene shows `no-file`, so nothing checks it. Add one to `SCENES`
 no-scene | view/palette.rs, hints | no scene shows `>`, `?`, `@`, so nothing checks it. Add one to `SCENES`

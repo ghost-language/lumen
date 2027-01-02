@@ -1,11 +1,30 @@
-# Files and tabs
+# Resources, files and tabs
 
-The *Files* panel shows the files in the game's folder. On Windows and Linux, use Ctrl instead of ⌘ and Alt
+The *Resources* panel shows what the game is made of. On Windows and Linux, use Ctrl instead of ⌘ and Alt
 instead of ⌥.
+
+## Resources
+
+Each kind has a group: *Scenes*, *Entities*, *Scripts*, *Sprites*, *Tilesets*, *Sounds*, *Music*, *Particles*, *Shaders*,
+*Fonts*, *Data* and *Documents*. A group is a folder of the game with the same name, so you always know where something is.
+
+- Click **+** beside a group to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
+  `iron-gate.gs` with the class `IronGate`.
+- Create folders inside a group to put things in order. They change nothing in the game.
+- Click the arrow before a resource to see what it uses. A scene shows its class and the entities on its map, an entity its
+  sprite and scripts.
+- A scene can be a map, a class or both. They are one resource: renaming, duplicating or deleting it does so to both.
+- Renaming a resource also renames its class, and changes every place that names it, in code and on maps.
+- *Other Files* at the end has what is in none of these folders.
+
+[Scenes and entities](guides/scenes.md) explains how they work together.
+
+To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `entities`
+folder, or with most of its files elsewhere, is always shown that way.
 
 ## Create a file
 
-Press ⌘N, or click **New File** above the list, then type a name:
+In *View as Files*, press ⌘N or click **New File** above the list, then type a name:
 
 - A name without an extension creates a Ghost file: `player` creates `player.gs`.
 - A `/` creates folders: `enemies/slime` creates `slime.gs` in `enemies`.
@@ -15,12 +34,11 @@ Press Enter to create it or Escape to cancel. The buttons above the list are:
 
 | | |
 |---|---|
-| New File | Creates a file in the selected folder, or next to the selected file |
+| New File | Creates a file in the selected folder, or next to the selected file. Only in *View as Files* |
 | New Folder | Creates a folder there |
-| Collapse All Folders | Closes every open folder |
-| ⋯ | *New Asset*, *View as Tree* or *Group by Type*, and *Refresh Files* |
+| ⋯ | *New Resource*, *View as Resources* or *View as Files*, *Collapse All Folders* and *Refresh Files* |
 
-*New Asset* creates a sprite, tileset, map, sound, song, particles or font. To create something in another folder,
+*New Resource* creates a sprite, tileset, map, sound, song, particles or font. To create something in another folder,
 right-click that folder.
 
 ## Navigate with the keyboard
@@ -70,7 +88,7 @@ A folder also has:
 
 | | macOS | Windows and Linux | |
 |---|---|---|---|
-| New File, New Folder, New Asset | | | Creates something in that folder |
+| New File, New Folder, New Resource | | | Creates something in that folder |
 | Find in Folder… | ⌥⇧F | Alt Shift F | [Searches](code.md#find-in-files) only the files in it |
 | Paste | ⌘V | Ctrl V | Also from Finder or File Explorer |
 

@@ -71,7 +71,11 @@ pub fn place_of(path: &str) -> String {
 fn draw(scene: &'static str, show: fn(&mut App), how: How) -> Drawn {
     let mut app = App::new(Settings::default(), None);
     // Only one example has classes that are placed on a map.
-    let game = if scene.starts_with("map-entit") { "18_scenes" } else { "60_rpg" };
+    let game = if ["map-entit", "resources"].iter().any(|it| scene.starts_with(it)) {
+        "18_scenes"
+    } else {
+        "60_rpg"
+    };
     let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
     app.open_project(&std::path::Path::new(examples).join(game));
     show(&mut app);

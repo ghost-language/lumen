@@ -52,6 +52,7 @@ mod outside;
 mod panels;
 mod particles;
 mod pixel_fonts;
+mod resources;
 mod scrolling;
 mod songs;
 mod specimens;
@@ -242,11 +243,6 @@ fn the_folders_of_a_file_that_is_opened_are_open() {
     assert!(window.find("resources/hero.png").is_some());
     press(&mut window, "resources/");
     assert!(window.find("resources/hero.png").is_none());
-
-    window.update(|app, _| app.settings.is_by_type = true);
-    settle(&mut window);
-    assert!(window.find("resources/").is_none());
-    assert!(window.find("resources/hero.png").is_some());
 }
 
 /// No two commands have the same key, and each key does what the list says it does.
@@ -2316,11 +2312,11 @@ fn what_is_new_goes_where_the_pictures_are_and_not_deeper() {
     fs::create_dir(game.0.join("resources/blue")).unwrap();
     fs::write(game.0.join("resources/blue/tank.png"), picture).unwrap();
     let mut window = window(Some(&game));
-    assert_eq!(window.state.songs_folder(), "resources");
+    assert_eq!(window.state.songs_folder(false), "resources");
     // One that is open says where the next one goes, but not where sounds do.
     window.update(|app, _| app.open_and_keep("resources/blue/tank.png"));
     let app = &window.state;
-    assert_eq!([app.sprites_folder(), app.songs_folder()], ["resources/blue", "resources"]);
+    assert_eq!([app.sprites_folder(), app.songs_folder(false)], ["resources/blue", "resources"]);
 }
 
 /// The window that builds a game, for one with this Lumen. It isn't made of a real one.

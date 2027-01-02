@@ -51,7 +51,7 @@ pub struct Seen {
 /// What a panel is called.
 pub fn name(panel: Panel) -> &'static str {
     match panel {
-        Panel::Files => "Files",
+        Panel::Files => "Resources",
         Panel::Search => "Search",
         Panel::Outline => "Outline",
         Panel::Details => "Details",
@@ -68,7 +68,7 @@ pub fn name(panel: Panel) -> &'static str {
 /// How it is said that a panel is shown, or hidden.
 pub fn said(panel: Panel) -> [&'static str; 2] {
     match panel {
-        Panel::Files => ["Show Files", "Hide Files"],
+        Panel::Files => ["Show Resources", "Hide Resources"],
         Panel::Search => ["Show Search", "Hide Search"],
         Panel::Outline => ["Show Outline", "Hide Outline"],
         Panel::Details => ["Show Details", "Hide Details"],
@@ -85,7 +85,7 @@ pub fn said(panel: Panel) -> [&'static str; 2] {
 /// How it is said that a panel gets a window of its own.
 pub fn taken_out(panel: Panel) -> &'static str {
     match panel {
-        Panel::Files => "Move Files into New Window",
+        Panel::Files => "Move Resources into New Window",
         Panel::Search => "Move Search into New Window",
         Panel::Outline => "Move Outline into New Window",
         Panel::Details => "Move Details into New Window",

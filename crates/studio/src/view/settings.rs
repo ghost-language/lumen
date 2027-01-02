@@ -142,7 +142,7 @@ impl Page {
                 "ai models providers api key sign in chatgpt openai claude code program anthropic google gemini openrouter ollama permissions agent play game delete files without asking"
             }
             Page::About | Page::Font(_) => {
-                "version source ghost problem report issue check for updates update automatically new download install beta early prerelease"
+                "version source ghost problem report issue check for updates update automatically new download install get beta versions early prerelease"
             }
         }
     }
@@ -397,12 +397,12 @@ fn general(app: &App, look: &Look) -> Vec<El> {
         app.settings.is_saving = !app.settings.is_saving;
     });
     let list =
-        SegmentedControl::new(&["Folder", "Type"], Some(usize::from(app.settings.is_by_type)))
+        SegmentedControl::new(&["Resources", "Files"], Some(usize::from(app.settings.shows_files)))
             .key("list-by")
-            .label("Group files by")
+            .label("Show game as")
             .fit()
             .on_pick(|app: &mut App, at, _| {
-                app.settings.is_by_type = at == 1;
+                app.settings.shows_files = at == 1;
                 app.keep_settings();
             })
             .build(&look.kit);

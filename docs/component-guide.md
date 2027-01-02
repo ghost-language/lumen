@@ -259,12 +259,12 @@ and what it is called in the code. It only says what is different from this:
 
 - **For** things inside others: files in folders, results in files, what a program declares.
 - **Made of** a list with an arrow before whatever can be opened, and a step to the right for each level. *Size:* As a list. The whole row opens and closes a folder,
-  not only the arrow.
+  not only the arrow. What is both, as an entity with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28 with a number and **+** at its end.
 - **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise, and a folder that will take what is dragged is
   blue.
 - **Keys and VoiceOver** Those of a list. Right opens and goes in, Left closes and goes out. In the files Space shows one, and Enter renames on a Mac and opens
   elsewhere. Roles `tree` and `treeitem`, with `.level()` and `.expanded()`.
-- **In the code** `folder_row` and `file_row` in `view/panels/files.rs`, and `on_files_key` in `choosing.rs` for the keys.
+- **In the code** `group_row` and `resource_row` for resources, `folder_row` and `file_row` for files, in `view/panels/files.rs`, and `on_files_key` in `choosing.rs` for the keys.
 
 ### Tabs
 

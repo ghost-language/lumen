@@ -364,6 +364,8 @@ impl Project {
         let name = name.ok_or_else(|| format!("`{}` can't be copied", from.display()))?;
         let path = if folder.is_empty() { name } else { format!("{folder}/{name}") };
         let path = self.free_path(&path);
+        fs::create_dir_all(self.folder.join(folder))
+            .map_err(|why| format!("can't create `{folder}`: {why}"))?;
         let to = self.folder.join(&path);
         if to.starts_with(from) {
             return Err(format!("`{}` can't go into itself", from.display()));

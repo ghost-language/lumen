@@ -163,8 +163,8 @@ pub struct Settings {
     pub app_icon: Option<String>,
     /// How large the interface is, in percent, if it isn't as large as the system says.
     pub interface_size: Option<u16>,
-    /// Whether files are listed by type.
-    pub is_by_type: bool,
+    /// Whether a game is listed as its files, and not as its resources.
+    pub shows_files: bool,
     /// The letters of the interface, of which only the font can be another.
     pub interface_letters: Letters,
     /// The letters of code.
@@ -279,7 +279,7 @@ impl Settings {
                     settings.interface_size = size;
                 }
                 "app-icon" => settings.app_icon = Some(value.to_owned()),
-                "group-files" => settings.is_by_type = value == "type",
+                "list-game" => settings.shows_files = value == "files",
                 "code-tab-size" => {
                     let size = value.parse().ok().filter(|it| Indent::SIZES.contains(it));
                     settings.code.indent_size = size.unwrap_or(settings.code.indent_size);
@@ -382,8 +382,8 @@ impl Settings {
         if let Some(icon) = &self.app_icon {
             add("app-icon", icon);
         }
-        if self.is_by_type {
-            add("group-files", "type");
+        if self.shows_files {
+            add("list-game", "files");
         }
         for (name, letters) in [
             ("interface", &self.interface_letters),
@@ -552,7 +552,7 @@ mod tests {
             dark_theme: Some("Rosé Pine".to_owned()),
             app_icon: Some("Pixel".to_owned()),
             interface_size: Some(125),
-            is_by_type: true,
+            shows_files: true,
             code_letters: Letters {
                 family: Some("A Font".to_owned()),
                 size: Some(13.5),
