@@ -14,7 +14,7 @@
 # Betas are only installed for who asks for them, with a flag or with LUMEN_PRERELEASE=yes. That
 # takes the newest version of all, which is a release again once there is a newer one:
 #
-#   curl -fsSL https://github.com/ghost-language/lumen/raw/2.0/install.sh | sh -s -- --prerelease
+#   curl -fsSL … | sh -s -- --prerelease
 #
 # To uninstall, delete the folder, and the app.
 #
