@@ -19,6 +19,7 @@ mod panels;
 mod picture;
 pub mod print;
 mod project;
+pub mod resources;
 mod run;
 mod settings;
 pub mod sprite;

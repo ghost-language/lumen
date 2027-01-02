@@ -1,10 +1,16 @@
 //! Puts files and folders somewhere else, or gives them another name, and finds what names them:
-//! an import in a program, the tiles of a map, the picture of a tileset.
+//! an import in a program, the tiles of a map, the picture of a tileset. A game that is laid out in the
+//! folders of Lumen names most of it without a path, and a class like its file, so those change too.
 
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
 
+use ghost_lang::token::TokenKind;
+use lumen::folders::{self, FONTS, MAPS, PARTICLES, SCENES, SHADERS, SOUNDS, SPRITES, Sought};
+
+use crate::entities::tokens;
 use crate::pack::{self, Pack};
 use crate::{Edit, File, Kind, Project};
 
@@ -55,7 +61,7 @@ fn folder_of(path: &str) -> &str {
 }
 
 /// Where a path leads that is counted from a folder, if it stays in the game.
-fn leads_to(folder: &str, words: &str) -> Option<String> {
+pub(crate) fn leads_to(folder: &str, words: &str) -> Option<String> {
     let mut parts: Vec<&str> = folder.split('/').filter(|part| !part.is_empty()).collect();
     for part in words.split('/') {
         match part {
@@ -116,9 +122,20 @@ fn texts(text: &str) -> Vec<(Range<usize>, bool)> {
     all
 }
 
+/// The files that a program imports, by their paths in the game. Each can be counted from the folder of
+/// the program or from that of the game, so both are here, whether they are there or not.
+pub(crate) fn imports_of(text: &str, path: &str) -> Vec<String> {
+    let imports = texts(text).into_iter().filter(|it| it.1).map(|it| &text[it.0]);
+    let files = imports.filter(|it| !it.contains(':'));
+    files
+        .flat_map(|it| [folder_of(path), ""].map(|from| leads_to(from, &format!("{it}.gs"))))
+        .flatten()
+        .collect()
+}
+
 /// What has to be written differently in the text of a file once something has moved, which may be
-/// the file itself. `file` is where it was. `is_there` says whether there was a file at a path.
-pub fn edits_of(text: &str, file: &str, it: &Move, is_there: impl Fn(&str) -> bool) -> Vec<Edit> {
+/// the file itself. `file` is where it was, and `there` all files that there were.
+pub fn edits_of(text: &str, file: &str, it: &Move, there: &HashSet<String>) -> Vec<Edit> {
     let Some(names) = names_of(file) else { return Vec::new() };
     let now = it.after(file);
     let [own, own_now] = [folder_of(file), folder_of(&now)];
@@ -137,7 +154,8 @@ pub fn edits_of(text: &str, file: &str, it: &Move, is_there: impl Fn(&str) -> bo
             (Names::Program, false) => &[("", "")],
         };
         let found = folders.iter().find_map(|(was, is)| {
-            let path = leads_to(was, &format!("{old}{ending}")).filter(|path| is_there(path))?;
+            let path =
+                leads_to(was, &format!("{old}{ending}")).filter(|path| there.contains(path))?;
             Some((written_from(is, &it.after(&path)), it.of(&path).is_some() || was != is))
         });
         let (path, _) = found.filter(|it| it.1)?;
@@ -148,20 +166,141 @@ pub fn edits_of(text: &str, file: &str, it: &Move, is_there: impl Fn(&str) -> bo
         let same = leads_to(own_now, &new) == leads_to(own_now, old) && own == own_now;
         (new != old && !same).then(|| Edit { file: now.clone(), range, old: old.to_owned(), new })
     };
-    texts(text).into_iter().filter_map(edit).collect()
+    let mut all: Vec<Edit> = texts(text).into_iter().filter_map(edit).collect();
+    let mut add = |range: Range<usize>, new: String| {
+        let old = text[range.clone()].to_owned();
+        if old != new && all.iter().all(|it| it.range != range) {
+            all.push(Edit { file: now.clone(), range, old, new });
+        }
+    };
+    for (range, is_import) in texts(text) {
+        let old = &text[range.clone()];
+        let before = text[..range.start - 1].trim_end();
+        if names == Names::Program && !is_import {
+            let new = named_by(before).and_then(|sought| name_after(old, sought, it, there));
+            new.into_iter().for_each(|new| add(range.clone(), new));
+        }
+    }
+    let Some([old, new]) = classes_of(it) else { return all };
+    if names == Names::Beside {
+        // The kind of an object is the name of its class.
+        let is_kind = |range: &Range<usize>| {
+            text[range.clone()] == old && text[..range.start - 1].trim_end().ends_with("\"kind\":")
+        };
+        if it.from.starts_with("entities/") {
+            texts(text)
+                .into_iter()
+                .map(|it| it.0)
+                .filter(is_kind)
+                .for_each(|it| add(it, new.clone()));
+        }
+    } else if file == it.from || imports_of(text, file).contains(&it.from) {
+        names_in(text, &old).into_iter().for_each(|it| add(it, new.clone()));
+    }
+    all.sort_by_key(|it| it.range.start);
+    all
+}
+
+/// What a program means with a string that comes after this: the name of a sprite or of a scene, as
+/// the classes of Lumen take it.
+fn named_by(before: &str) -> Option<&'static [&'static Sought]> {
+    let is_word = |it: char| it.is_alphanumeric() || it == '_';
+    if let Some(call) = before.strip_suffix('(') {
+        let name = call.rsplit(|it| !is_word(it)).next()?;
+        let before = call[..call.len() - name.len()].trim_end();
+        return match name {
+            "go" if before.ends_with('.') => Some(SCENE),
+            _ if !before.ends_with("new") => None,
+            "Sprite" | "Image" => Some(&[&SPRITES]),
+            "Source" => Some(&[&SOUNDS]),
+            "Particles" => Some(&[&PARTICLES]),
+            "Shader" => Some(&[&SHADERS]),
+            "Font" => Some(&[&FONTS]),
+            "Tilemap" => Some(&[&MAPS]),
+            _ => None,
+        };
+    }
+    let line = before.strip_suffix('=')?.rsplit(['\n', ';', '{']).next()?.trim();
+    if line.ends_with("game.first") {
+        return Some(SCENE);
+    }
+    let field = line.strip_prefix("static ")?.split(':').next()?.trim();
+    (field == "sprite").then_some(&[&SPRITES])
+}
+
+/// A scene is a map, a class, or both.
+const SCENE: &[&Sought] = &[&MAPS, &SCENES];
+
+/// How something is named once it has moved that a program names without its folder and its ending.
+fn name_after(
+    name: &str,
+    sought: &[&Sought],
+    it: &Move,
+    there: &HashSet<String>,
+) -> Option<String> {
+    // Those that it can be, by their paths without the endings, and how early each ending counts.
+    let mut found: BTreeMap<&str, (usize, &str)> = BTreeMap::new();
+    let endings = sought.iter().flat_map(|of| of.endings.iter().map(move |ending| (of, ending)));
+    for (rank, (of, ending)) in endings.enumerate() {
+        for path in there {
+            let Some((stem, own)) = path.rsplit_once('.') else { continue };
+            let is_in = of.folders.iter().any(|it| stem.starts_with(&format!("{it}/")));
+            let is_it = is_in && own.eq_ignore_ascii_case(ending);
+            if is_it && (stem == name || stem.ends_with(&format!("/{name}"))) {
+                let first = found.entry(stem).or_insert((rank, path));
+                *first = (*first).min((rank, path));
+            }
+        }
+    }
+    let whole = |stem: &str| stem == name || stem.split_once('/').is_some_and(|it| it.1 == name);
+    if found.len() > 1 {
+        found.retain(|stem, _| whole(stem));
+    }
+    let [(_, path)] = found.into_values().collect::<Vec<_>>()[..] else { return None };
+    let now = it.of(path)?;
+    let (stem, _) = now.rsplit_once('.')?;
+    let parts: Vec<&str> = stem.split('/').skip(1).collect();
+    // As many folders as before, as those told it apart.
+    let count = name.split('/').count().min(parts.len());
+    Some(parts[parts.len() - count..].join("/"))
+}
+
+/// The class that is called like a file, before and after that has another name.
+fn classes_of(it: &Move) -> Option<[String; 2]> {
+    let is_class = |path: &str| {
+        ["entities/", "scenes/", "scripts/"].iter().any(|folder| path.starts_with(folder))
+    };
+    let class = |path: &str| {
+        let stem = path.rsplit('/').next()?.strip_suffix(".gs")?;
+        is_class(path).then(|| folders::class_name(stem))
+    };
+    let [old, new] = [class(&it.from)?, class(&it.to)?];
+    (old != new && !new.is_empty()).then_some([old, new])
+}
+
+/// Where a program has a name, and not that of a member.
+fn names_in(text: &str, name: &str) -> Vec<Range<usize>> {
+    let mut is_member = false;
+    let mut all = Vec::new();
+    for token in tokens(text) {
+        if token.kind == TokenKind::Name && token.words == name && !is_member {
+            all.push(token.at.clone());
+        }
+        is_member = token.kind == TokenKind::Dot;
+    }
+    all
 }
 
 impl Project {
     /// What has to be written differently in the files of the game once something has moved. The
     /// edits are for afterwards.
     pub fn edits_after(&self, it: &Move) -> Vec<Edit> {
-        let paths: std::collections::HashSet<&str> =
-            self.files.iter().map(|it| it.path.as_str()).collect();
+        let paths: HashSet<String> = self.files.iter().map(|it| it.path.clone()).collect();
         let read = |file: &&File| names_of(&file.path).is_some() && file.size <= MOST_READ;
         let edits = |file: &File| {
             let bytes = fs::read(self.place(file)).unwrap_or_default();
             let text = pack::text_of(&file.path, bytes.clone()).unwrap_or_default();
-            let mut edits = edits_of(&text, &file.path, it, |path| paths.contains(path));
+            let mut edits = edits_of(&text, &file.path, it, &paths);
             // What a file has inside goes with it, whatever else has that name.
             if pack::is_pack(&file.path) {
                 let pack = Pack::read(&bytes).unwrap_or_default();
@@ -338,8 +477,13 @@ mod tests {
     /// The text of a file after something has moved.
     fn after(text: &str, file: &str, from: &str, to: &str) -> String {
         let it = Move { from: from.to_owned(), to: to.to_owned() };
+        edited(text, file, &it, &THERE)
+    }
+
+    fn edited(text: &str, file: &str, it: &Move, there: &[&str]) -> String {
+        let there = there.iter().map(|it| (*it).to_owned()).collect();
         let mut text = text.to_owned();
-        for edit in edits_of(&text.clone(), file, &it, |it| THERE.contains(&it)).iter().rev() {
+        for edit in edits_of(&text.clone(), file, it, &there).iter().rev() {
             assert_eq!(text[edit.range.clone()], edit.old);
             text.replace_range(edit.range.clone(), &edit.new);
         }
@@ -388,6 +532,60 @@ mod tests {
             after(tiles, file, "maps/ground.png", "art/ground.png"),
             tiles.replace("ground.png", "../art/ground.png")
         );
+    }
+
+    #[test]
+    fn what_is_named_without_a_path_gets_the_new_name() {
+        let there = [
+            "main.gs",
+            "entities/orc.gs",
+            "scenes/harbor.gs",
+            "scenes/harbor.map",
+            "scripts/patrol.gs",
+            "sprites/orc.png",
+            "sprites/orc.sprite",
+            "sprites/old/orc.sprite",
+            "sprites/old/hat.png",
+            "sounds/orc.wav",
+        ];
+        let after = |text: &str, file: &str, from: &str, to: &str| {
+            edited(text, file, &Move { from: from.to_owned(), to: to.to_owned() }, &there)
+        };
+        let main = "import { Orc } from \"./entities/orc\";\ngame.first = \"harbor\";\n\
+            new Sprite(\"orc\"); new Sprite(\"old/orc\"); new Source(\"orc\"); new Orc(); // Orc\n\
+            game.go(\"harbor\"); let hat = new Sprite(\"hat\"); scene.find(\"orc\"); it.Orc;\n";
+        // The string that an entity is found by isn't the name of a sprite.
+        let sprite = main.replace("Sprite(\"orc\")", "Sprite(\"ogre\")");
+        assert_eq!(after(main, "main.gs", "sprites/orc.sprite", "sprites/ogre.sprite"), sprite);
+        // The picture that a sprite writes isn't what is found by that name.
+        assert_eq!(after(main, "main.gs", "sprites/orc.png", "sprites/ogre.png"), main);
+        let old = main.replace("old/orc", "foes/orc");
+        assert_eq!(after(main, "main.gs", "sprites/old", "sprites/foes"), old);
+        let scene = main.replace("harbor", "port");
+        assert_eq!(after(main, "main.gs", "scenes/harbor.map", "scenes/port.map"), scene);
+        assert_eq!(after(main, "main.gs", "scenes/harbor.gs", "scenes/port.gs"), main);
+        let class = main
+            .replace("{ Orc }", "{ BigOrc }")
+            .replace("entities/orc", "entities/big-orc")
+            .replace("new Orc", "new BigOrc");
+        assert_eq!(after(main, "main.gs", "entities/orc.gs", "entities/big-orc.gs"), class);
+
+        let orc = "import { Patrol } from \"../scripts/patrol\";\nexport class Orc extends Entity {\n  \
+            static sprite: string = \"orc\";\n  static of = Orc;\n  sprite = \"orc\";\n}\n";
+        let own = orc.replace("Orc", "Ogre");
+        assert_eq!(after(orc, "entities/orc.gs", "entities/orc.gs", "entities/ogre.gs"), own);
+        let sprite = orc.replacen("= \"orc\"", "= \"ogre\"", 1);
+        let moved = after(orc, "entities/orc.gs", "sprites/orc.sprite", "sprites/ogre.sprite");
+        assert_eq!(moved, sprite);
+        let script = orc.replace("Patrol", "Walk").replace("patrol", "walk");
+        assert_eq!(after(orc, "entities/orc.gs", "scripts/patrol.gs", "scripts/walk.gs"), script);
+        // Another class of that name is none of it.
+        let other = "class Orc {}\n";
+        assert_eq!(after(other, "main.gs", "entities/orc.gs", "entities/ogre.gs"), other);
+
+        let map = "{\"objects\": [{\"name\": \"Orc\", \"kind\": \"Orc\"}, {\"kind\": \"Orca\"}]}";
+        let moved = after(map, "scenes/harbor.map", "entities/orc.gs", "entities/ogre.gs");
+        assert_eq!(moved, map.replace("\"kind\": \"Orc\"", "\"kind\": \"Ogre\""));
     }
 
     #[test]

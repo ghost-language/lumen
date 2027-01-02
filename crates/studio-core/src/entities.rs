@@ -160,11 +160,11 @@ struct Field {
     value: Option<Written>,
 }
 
-struct Token {
-    kind: TokenKind,
-    at: Range<usize>,
+pub(crate) struct Token {
+    pub kind: TokenKind,
+    pub at: Range<usize>,
     /// A name, or what a string says.
-    words: String,
+    pub words: String,
 }
 
 /// The parts of a program that are about classes, and constants at its top.
@@ -182,7 +182,8 @@ struct Program {
     has_scene: bool,
 }
 
-fn tokens(program: &str) -> Vec<Token> {
+/// What a program is made of, without its comments.
+pub(crate) fn tokens(program: &str) -> Vec<Token> {
     let mut sources = Sources::default();
     let source = sources.add("", program);
     // A mark at the start of a file is left out by Ghost, which moves everything.

@@ -654,7 +654,7 @@ impl App {
             if let Content::Text(editor) = &mut shown.opened.content
                 && is_changed
             {
-                editor.write_edits(&edits_of(editor.text(), &path, &it, |it| there.contains(it)));
+                editor.write_edits(&edits_of(editor.text(), &path, &it, &there));
             }
             let mut file = file_at(&folder, now.as_deref().unwrap_or(&path));
             if edited.contains(&path) && !is_changed {
