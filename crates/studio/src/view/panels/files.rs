@@ -38,6 +38,9 @@ const GROUP: f32 = 28.0;
 /// same place there.
 const BESIDE: f32 = 7.0;
 const INDENT: f32 = 6.0;
+/// How far the middle of what ends a row is from its edge: the button of a group, and the letter of
+/// what has changed, which are in one column.
+const END: f32 = 15.0;
 
 /// How wide a button is in the head.
 const BUTTON: f32 = 28.0;
@@ -104,7 +107,7 @@ fn made_resources(app: &App, look: &Look) -> Vec<MenuItem> {
 /// What a new one is called in a menu. Dots say that a dialog comes, and not only a name.
 fn asked(group: &Group) -> String {
     let has_dialog =
-        !matches!(group.folder, "entities" | "scripts" | "shaders" | "data" | "documents");
+        !matches!(group.folder, "objects" | "scripts" | "shaders" | "data" | "documents");
     format!("{}{}", group.one, if has_dialog { "…" } else { "" })
 }
 
@@ -608,7 +611,7 @@ fn placeholder(app: &App, is_folder: bool) -> &'static str {
     };
     match group.map(|it| it.folder) {
         _ if is_folder => "folder",
-        Some("entities") => "Player",
+        Some("objects") => "Player",
         Some("scripts") => "Patrol",
         Some("shaders") => "water",
         Some("data") => "enemies.json",
@@ -767,7 +770,7 @@ fn group_row(
             .role("button")
             .label(help.clone())
             .help(help)
-            .size(28.0, 24.0)
+            .size(BUTTON, 24.0)
             .center()
             .radius(6.0)
             .focusable(true)
@@ -789,7 +792,7 @@ fn group_row(
         .w_full()
         .h(GROUP)
         .pl(4.0)
-        .pr(1.0)
+        .pr(END - BUTTON / 2.0)
         .radius(CONTROL)
         .items_center()
         .child(row().w(STEP).center().children(arrow))
@@ -833,11 +836,11 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
             .on_press(move |app: &mut App| app.toggle_folder(&path))
     });
     let arrow = arrow.unwrap_or_else(|| el().w(STEP));
-    // An entity looks as it does on a map.
-    let face = app.entities.all.iter().find(|it| it.path == file.path);
-    let face = face.and_then(|it| app.entities.face(&it.name));
+    // An object looks as it does on a map.
+    let face = app.objects.all.iter().find(|it| it.path == file.path);
+    let face = face.and_then(|it| app.objects.face(&it.name));
     let image = match face {
-        Some(face) => crate::view::map::entities::picture(face, 16.0).ml(3.0).mr(BESIDE - 1.0),
+        Some(face) => crate::view::map::objects::picture(face, 16.0).ml(3.0).mr(BESIDE - 1.0),
         None => image.drawn(14.0, look).ml(4.0).mr(BESIDE),
     };
     let stem = file.name().rsplit_once('.').map_or(file.name(), |it| it.0);
@@ -851,7 +854,10 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
             .is_some_and(|it| it.rsplit('/').next() == Some(stem));
     let first = is_first.then(|| {
         let chosen = app.explorer.choice.has(&spot);
-        line("First", SMALL, look.quiet(chosen)).mx(4.0).help("The game starts with this scene.")
+        // It ends where the button and the letter do, and before the letter if there is one.
+        let after = if changed.is_some() { 0.0 } else { END - 8.0 };
+        let first = line("First", SMALL, look.quiet(chosen)).ml(4.0).mr(after);
+        first.help("The game starts with this scene.")
     });
     let mut it = row()
         .role("treeitem")
@@ -871,9 +877,8 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     if let Some(is_open) = is_open {
         it = it.expanded(is_open);
     }
-    if let Some((color, letter, name)) = changed {
-        let letter = text(letter).font(SMALL).color(color).a11y_hidden();
-        it = it.help(name).child(row().w(16.0).center().child(letter));
+    if let Some(changed) = changed {
+        it = it.help(changed.2).child(letter(&file.path, changed));
     }
     let twice = spot.clone();
     let it = handled(app, it, &spot, look, |app, it| app.look_at(&it.path));
@@ -953,6 +958,12 @@ fn mark(changed: Changed, look: &Look) -> (Color, &'static str, &'static str) {
     }
 }
 
+/// The letter at the end of a row, under the buttons of the groups.
+fn letter(path: &str, (color, letter, _): (Color, &str, &str)) -> El {
+    let letter = text(letter).font(SMALL).color(color).a11y_hidden();
+    row().key(format!("changed {path}")).w((END - 4.0) * 2.0).center().child(letter)
+}
+
 /// A file, at its place in the tree.
 fn file_row(app: &App, file: &File, depth: usize, look: &Look) -> El {
     let spot = Spot::file(&file.path);
@@ -978,9 +989,8 @@ fn file_row(app: &App, file: &File, depth: usize, look: &Look) -> El {
         .child(branch(depth, look))
         .child(image.ml(STEP + 4.0).mr(BESIDE))
         .child(line(file.name(), style, color).grow(1.0));
-    if let Some((color, letter, name)) = changed {
-        let letter = text(letter).font(SMALL).color(color).a11y_hidden();
-        it = it.help(name).child(row().w(16.0).center().child(letter));
+    if let Some(changed) = changed {
+        it = it.help(changed.2).child(letter(&file.path, changed));
     }
     let twice = spot.clone();
     let it = handled(app, it, &spot, look, |app, it| app.look_at(&it.path));

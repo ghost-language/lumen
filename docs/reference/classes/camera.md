@@ -35,7 +35,7 @@ How much of the scene is seen down.
 
 ### `follow(target)`
 
-Keeps an entity in the middle, or anything else with an `x` and a `y`. It stops at the edges of the map. Pass `null` to stop following.
+Keeps an object in the middle, or anything else with an `x` and a `y`. It stops at the edges of the map. Pass `null` to stop following.
 
 ### `lookAt(x: number, y: number)`
 

@@ -10,7 +10,7 @@ use studio_core::map::{
 };
 use studio_core::sprite::{Rgba, color, hex};
 
-use super::{act_item, color_of, entities, offered, popup_menu, tile_items};
+use super::{act_item, color_of, objects, offered, popup_menu, tile_items};
 use crate::act::seen;
 use crate::app::App;
 use crate::icons;
@@ -436,7 +436,7 @@ fn of_objects(app: &App, editor: &MapEditor, look: &Look, layer: &MapLayer) -> E
     let (document, objects) = (&editor.document, layer.objects());
     let entry = |(at, it): (usize, &MapObject)| {
         let is_it = document.object() == Some(at);
-        let (mark, name) = (entities::mark(app, it, MARK, look), called(it));
+        let (mark, name) = (objects::mark(app, it, MARK, look), called(it));
         row()
             .key(format!("object {at}"))
             .role("button")
@@ -491,7 +491,7 @@ pub fn of_object(
     let name = field(app, look, "object-name", "Name", &it.name, |app, words| {
         app.change_map(|it| it.editor.document.rename_object(words));
     });
-    let kind = entities::kind(app, editor, look, it, layer);
+    let kind = objects::kind(app, editor, look, it, layer);
     let side = |key: &'static str,
                 name: &'static str,
                 value: i32,
@@ -549,8 +549,8 @@ pub fn of_object(
     let mut others: Vec<String> = others.map(|it| it.name.clone()).collect();
     others.sort_unstable();
     others.dedup();
-    let values = match app.entities.named(&it.kind) {
-        Some(entity) => entities::values(app, look, it, entity, &others, layer),
+    let values = match app.objects.named(&it.kind) {
+        Some(class) => objects::values(app, look, it, class, &others, layer),
         None => values(app, look, "object", &it.values, Some((&*others, layer)), |app, edit| {
             change(app, "Change Values", |it| edit(&mut it.values));
         }),

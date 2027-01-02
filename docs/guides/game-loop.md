@@ -2,7 +2,7 @@
 
 The functions that Lumen calls in your game.
 
-Define them in `main.gs`. All of them are optional. For a game with several places and many things in them, see [Scenes and entities](scenes.md).
+Define them in `main.gs`. All of them are optional. For a game with several places and many things in them, see [Scenes and objects](scenes.md).
 
 Lumen calls `load()` once, then `update()` and `draw()` once per frame until the game quits.
 

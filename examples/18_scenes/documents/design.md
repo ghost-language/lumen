@@ -21,12 +21,12 @@ What the cat is called depends on how much it has. That is in [the table of rank
 ## How something is added
 
 1. Draw a sprite for it.
-2. Make a class in `entities`.
+2. Make a class in `objects`.
 3. Put it on the map.
 
 ```ghost
-// Whoever extends `Entity` can be an object of a map.
-export class Crow extends Entity {
+// An object of a map can have any class that extends `Object`.
+export class Crow extends Object {
     fly() { this.y -= 1; }
 }
 ```

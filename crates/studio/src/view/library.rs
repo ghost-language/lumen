@@ -358,8 +358,8 @@ fn made(all: &[studio_core::library::Take]) -> String {
     let [it] = all else { return format!("Creates {} resources.", all.len()) };
     let name = if it.name.is_empty() { "…" } else { &it.name };
     match it.way {
-        As::Entity => {
-            format!("Creates the entity {} and its sprite.", lumen::folders::class_name(name))
+        As::Object => {
+            format!("Creates the object {} and its sprite.", lumen::folders::class_name(name))
         }
         As::Music => format!("Creates the piece of music {name}."),
         way => format!("Creates the {} {name}.", way.title().to_lowercase()),

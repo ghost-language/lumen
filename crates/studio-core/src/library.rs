@@ -446,8 +446,8 @@ pub enum As {
     Sprite,
     /// A tileset.
     Tileset,
-    /// An entity, and a sprite with its name that it looks like.
-    Entity,
+    /// An object, and a sprite with its name that it looks like.
+    Object,
     /// A sound.
     Sound,
     /// A piece of music.
@@ -462,7 +462,7 @@ impl As {
         match self {
             As::Sprite => "Sprite",
             As::Tileset => "Tileset",
-            As::Entity => "Entity",
+            As::Object => "Object",
             As::Sound => "Sound",
             As::Music => "Music",
             As::Same(folder) => resources::group_of(folder).map_or("File", |it| it.one),
@@ -474,7 +474,7 @@ impl As {
         match self {
             As::Sprite => "sprites",
             As::Tileset => "tilesets",
-            As::Entity => "entities",
+            As::Object => "objects",
             As::Sound => "sounds",
             As::Music => "music",
             As::Same(folder) => folder,
@@ -483,7 +483,7 @@ impl As {
 
     /// Whether it is made of a picture that is taken apart.
     pub fn is_cut(self) -> bool {
-        matches!(self, As::Sprite | As::Tileset | As::Entity)
+        matches!(self, As::Sprite | As::Tileset | As::Object)
     }
 }
 
@@ -495,8 +495,8 @@ impl Item {
     /// What it can become, the likeliest first. There is nothing for what Lumen can't use.
     pub fn ways(&self) -> &'static [As] {
         match &*self.ending() {
-            "png" | "jpg" | "jpeg" | "gif" => &[As::Sprite, As::Tileset, As::Entity],
-            ENDING => &[As::Sprite, As::Entity],
+            "png" | "jpg" | "jpeg" | "gif" => &[As::Sprite, As::Tileset, As::Object],
+            ENDING => &[As::Sprite, As::Object],
             TILES_ENDING => &[As::Tileset],
             "wav" | "ogg" | "mp3" | "sound" => &[As::Sound, As::Music],
             "song" => &[As::Music, As::Sound],
@@ -572,8 +572,8 @@ fn make(
         Ok(())
     };
     let mut folder = it.way.folder();
-    if it.way == As::Entity {
-        let (path, text) = resources::template("entities", &it.name).ok_or("it has no name")?;
+    if it.way == As::Object {
+        let (path, text) = resources::template("objects", &it.name).ok_or("it has no name")?;
         put(path, text.as_bytes())?;
         folder = As::Sprite.folder();
     }
@@ -600,7 +600,7 @@ fn size_of(image: &Image) -> [i32; 2] {
 /// or the same with a number. `taken` are the files of the game.
 pub fn free_name<'a>(name: &str, way: As, taken: impl Iterator<Item = &'a str> + Clone) -> String {
     let folders: &[&str] = match way {
-        As::Entity => &["entities", "sprites"],
+        As::Object => &["objects", "sprites"],
         As::Sound | As::Music => &["sounds", "music"],
         _ => &[way.folder()],
     };
@@ -749,17 +749,17 @@ mod tests {
         };
         let decode = |bytes: &[u8]| crate::sprite::from_png(bytes);
         let all = [
-            of("Art/Slime.png", As::Entity, "slime"),
+            of("Art/Slime.png", As::Object, "slime"),
             of("Art/Chest.png", As::Sprite, "chest"),
             of("Art/Slime.png", As::Tileset, "goo"),
             of("Art/Step.wav", As::Sound, "step"),
         ];
         let made = take(&game, &pack, &all, decode).unwrap();
-        let slime = ["entities/slime.gs", "sprites/slime.sprite"];
+        let slime = ["objects/slime.gs", "sprites/slime.sprite"];
         assert_eq!(made[..2], slime);
         assert_eq!(made[2..], ["sprites/chest.png", "tilesets/goo.tiles", "sounds/step.wav"]);
-        let class = fs::read_to_string(game.join("entities/slime.gs")).unwrap();
-        assert!(class.contains("export class Slime extends Entity"), "{class}");
+        let class = fs::read_to_string(game.join("objects/slime.gs")).unwrap();
+        assert!(class.contains("export class Slime extends Object"), "{class}");
         let sprite = SpriteFile::read(&fs::read(game.join(slime[1])).unwrap()).unwrap().sprite;
         assert_eq!((sprite.frames.len(), sprite.animations.len()), (6, 2));
         let credits = fs::read_to_string(game.join(CREDITS)).unwrap();

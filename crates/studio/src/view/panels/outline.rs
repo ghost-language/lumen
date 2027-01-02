@@ -13,8 +13,8 @@ use crate::parts::line;
 use crate::text::TextEditor;
 use crate::theme::*;
 use crate::view::document::heading_key;
-use crate::view::map::entities::mark;
 use crate::view::map::layers::called;
+use crate::view::map::objects::mark;
 use crate::view::{docs, suggesting};
 
 /// How tall a row is, and how far one is in for each that it is in.

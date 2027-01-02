@@ -838,29 +838,29 @@ fn a_game_fits_auto_tiles_as_the_editor_does() {
     assert!(!played.has_report(), "a game has other tiles than the editor");
 }
 
-const SNAIL: &str = "import { Entity } from \"lumen:scene\";
+const SNAIL: &str = "import { Object } from \"lumen:scene\";
 // It takes its house along.
-export class Snail extends Entity { speed = 8; isAsleep = false; says = \"\"; guards = null; }
+export class Snail extends Object { speed = 8; isAsleep = false; says = \"\"; guards = null; }
 ";
 
 #[test]
-fn entities_are_placed_and_have_a_field_for_each_value() {
-    let game = game("map-entities");
-    for folder in ["entities", "sprites"] {
+fn objects_with_a_class_have_a_field_for_each_value() {
+    let game = game("map-classes");
+    for folder in ["objects", "sprites"] {
         fs::create_dir_all(game.0.join(folder)).unwrap();
     }
-    fs::write(game.0.join("entities/snail.gs"), SNAIL).unwrap();
-    let spot = "import { Entity } from \"lumen:scene\";\nexport class Spot extends Entity {}\n";
-    fs::write(game.0.join("entities/spot.gs"), spot).unwrap();
+    fs::write(game.0.join("objects/snail.gs"), SNAIL).unwrap();
+    let spot = "import { Object } from \"lumen:scene\";\nexport class Spot extends Object {}\n";
+    fs::write(game.0.join("objects/spot.gs"), spot).unwrap();
     let snail = include_bytes!("../../../../examples/18_scenes/sprites/animals/snail.sprite");
     fs::write(game.0.join("sprites/snail.sprite"), snail).unwrap();
     let mut window = with_map(&game);
-    window.update(|app, _| app.find_entities_now());
+    window.update(|app, _| app.find_objects_now());
     let object = |window: &Runtime<App>| window.state.map().unwrap().document.at_object().cloned();
 
     // One is chosen above the map, and stands where somebody clicks.
     type_key(&mut window, Key::Text("o".to_owned()));
-    press(&mut window, "map-entity");
+    press(&mut window, "map-class");
     choose_one(&mut window, "Snail");
     pull(&mut window, [41.0, 65.0], [41.0, 65.0]);
     let it = object(&window).unwrap();
@@ -910,18 +910,18 @@ fn entities_are_placed_and_have_a_field_for_each_value() {
     choose_one(&mut window, "Snail");
 
     press(&mut window, "open-class");
-    assert_eq!(opened(&window), "entities/snail.gs");
+    assert_eq!(opened(&window), "objects/snail.gs");
     let text = window.state.text().unwrap();
     let [from, to] = text.caret();
     assert_eq!(&text.text()[from.min(to)..from.max(to)], "Snail");
 }
 
 #[test]
-fn a_game_without_entities_has_objects_as_before() {
-    let mut window = with_map(&game("map-no-entities"));
-    window.update(|app, _| app.find_entities_now());
+fn a_game_without_classes_has_objects_as_before() {
+    let mut window = with_map(&game("map-no-classes"));
+    window.update(|app, _| app.find_objects_now());
     type_key(&mut window, Key::Text("o".to_owned()));
-    assert!(window.find("map-entity").is_none() && window.find("entity-list").is_none());
+    assert!(window.find("map-class").is_none() && window.find("class-list").is_none());
     tiles(&mut window, [2, 1], [4, 2]);
     press(&mut window, "object-kind");
     letters(&mut window, "door");

@@ -44,7 +44,7 @@ impl Start {
             Start::Player => &[
                 ("scenes/start.map", include_bytes!("../games/player/start.map")),
                 ("scenes/start.gs", include_bytes!("../games/player/start.gs")),
-                ("entities/player.gs", include_bytes!("../games/player/player.gs")),
+                ("objects/player.gs", include_bytes!("../games/player/player.gs")),
                 ("sprites/player.sprite", include_bytes!("../games/player/player.sprite")),
             ],
         }
@@ -120,7 +120,7 @@ mod tests {
         assert_eq!(why, "`Empty game` already exists in that folder");
         let main = fs::read_to_string(folder.join("Empty game/main.gs")).unwrap();
         assert!(main.contains("game.title = \"Empty game\";"), "{main}");
-        assert!(!folder.join("Empty game/entities").exists());
+        assert!(!folder.join("Empty game/objects").exists());
         fs::remove_dir_all(folder).unwrap();
     }
 

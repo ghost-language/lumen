@@ -46,7 +46,7 @@ pub const TOOLS: &[Tool] = &[
         about: "Create a new game: a folder with a `main.gs` and a first scene, in Lumen's folders.",
         takes: r#"{"type": "object", "properties": {
             "name": {"type": "string", "description": "The name of its folder"},
-            "start": {"type": "string", "enum": ["empty", "player"], "description": "`empty` has a scene with nothing in it, `player` a scene with a map and a cat to move with the arrow keys, which is an entity with a sprite. `empty` if left out"}
+            "start": {"type": "string", "enum": ["empty", "player"], "description": "`empty` has a scene with nothing in it, `player` a scene with a map and a cat to move with the arrow keys, which is an object with a sprite. `empty` if left out"}
         }, "required": ["name"]}"#,
         only_reads: false,
     },
@@ -182,9 +182,9 @@ pub const TOOLS: &[Tool] = &[
 /// What an AI has to know before it uses any of them.
 pub const ADVICE: &str = "\
 Lumen is a 2D game engine. A game is a folder with a `main.gs`, written in Ghost, and is made of \
-scenes and entities in folders with fixed names: `scenes`, `entities`, `scripts`, `sprites`, \
+scenes and objects in folders with fixed names: `scenes`, `objects`, `scripts`, `sprites`, \
 `tilesets`, `sounds`, `music`, `particles`, `shaders`, `fonts`, `data` and `documents`. Folders \
-inside them are free. The name is the link: the class `IronGate` in `entities/iron-gate.gs` looks \
+inside them are free. The name is the link: the class `IronGate` in `objects/iron-gate.gs` looks \
 like `sprites/iron-gate.sprite`, and an object of a map with the kind `IronGate` becomes one. Make \
 what is new that way, and a class for each thing instead of one long `main.gs`. Read \
 `lumen/guides/scenes.md` for it. A game that has other folders, or only functions in `main.gs` \

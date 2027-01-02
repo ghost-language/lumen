@@ -37,8 +37,8 @@ In December 2026:
 In January 2027, for 2.0:
 
 9. **Lumen dictates the folders of a game**, as Rails and Laravel do, and a name is the link between a scene, its map,
-   its entities and their sprites. What it gives up is that everybody lays out a game as they like. What it gains is that
-   Lumen Studio can show a game as scenes, entities and sprites, and that one game is read like another.
+   its objects and their sprites. What it gives up is that everybody lays out a game as they like. What it gains is that
+   Lumen Studio can show a game as scenes, objects and sprites, and that one game is read like another.
 
    | Step | What | |
    |---|---|---|
@@ -49,6 +49,8 @@ In January 2027, for 2.0:
    | 5 | Games from before are brought into the folders | **Built** |
    | 6 | Tables for what is in `data` ([data.md](data.md)), and an editor for `documents` ([documents.md](documents.md)) | **Built** |
    | 7 | A new game begins with a scene and a player | **Built** |
+
+   In 2.0.0-beta.1 objects were called entities. A map had objects as well, and two words for one thing were one too many.
 
    All of it is on the branch `2.0`, which goes into `main` with the release of 2.0.0. What is put right in `main` until then
    is merged into it.
@@ -74,9 +76,9 @@ runs. These follow from that, and every feature is measured against them:
    that uses it. What is Lumen's own, such as a `.tiles` or a `.sprite`, is inside of it or a file that several share, as
    in Godot. A name is looked for inside first and then beside, so files from before 1.2 work, and are one file once they
    are saved.
-3. Lumen says how a game is laid out: a folder for each kind of thing, and a class for each scene and each entity
+3. Lumen says how a game is laid out: a folder for each kind of thing, and a class for each scene and each object
    that is named like its file ([scenes.md](guides/scenes.md)). That is how the engine finds them, so a game is the same
-   without the editor. There are entities and scripts, and no components or systems beside them. A game with nothing but
+   without the editor. There are objects and scripts, and no components or systems beside them. A game with nothing but
    callbacks in its `main.gs` goes on working.
 4. A file that was changed elsewhere, in VS Code or Aseprite, shows up at once. Nobody has
    to use all of its tools to use one. What is inside of a file goes to another app and back with *Edit Image in Another
@@ -216,7 +218,7 @@ Aseprite's manual, and nobody read its source for it.
 ### Maps
 Tiles from a sheet, several layers, stamp, erase, fill, rectangle, automatic edges between
 terrains, and objects: points and boxes with a name and values, for where a player starts
-or a door leads. An object whose kind is the name of a class is an entity in the game.
+or a door leads. An object whose kind is the name of a class is an instance of it in the game.
 
 Built, with a page for the tiles of a sheet: what part of each is in the way, with corners that
 are pulled, platforms, flags with names, auto tiles whose insides are painted over, as in Godot, animations, depth and
@@ -224,8 +226,8 @@ values. The sheet itself is drawn in
 the editor for sprites, which keeps to its tiles and shows how one repeats.
 [maps.md](maps.md) has all of it.
 
-The entities of a game, the classes in `entities`, are what an object can be. They and what can be set, which are their public
-fields, are read from the code as it is written, by `studio_core::entities`, so a game registers nothing and has no file more. The
+The classes in `objects` are what an object can be. They and what can be set, which are their public
+fields, are read from the code as it is written, by `studio_core::objects`, so a game registers nothing and has no file more. The
 editor draws them on the map, offers them below it and has a field for each value, and `check_game` and `lumen check` name the
 objects that don't fit.
 

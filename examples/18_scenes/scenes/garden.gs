@@ -2,7 +2,7 @@ import "lumen:color";
 import "lumen:canvas";
 import "lumen:window";
 import { Scene } from "lumen:scene";
-import { Cat } from "../entities/cat";
+import { Cat } from "../objects/cat";
 
 // Its map is `garden.map`, so everybody who is on that is here already.
 export class Garden extends Scene {

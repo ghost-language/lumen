@@ -25,12 +25,12 @@ let current = null;
 let next = null;
 let everywhere = [];
 
-// What entities, scripts and scenes have in common: the same things happen to all of them.
+// What objects, scripts and scenes have in common: the same things happen to all of them.
 abstract class Thing {
     private lumen = {
         owner: null,
         scripts: [],
-        entities: [],
+        objects: [],
         name: "",
         map: null,
         camera: null,
@@ -59,7 +59,7 @@ class Script extends Thing {
     remove() { take(this); }
 }
 
-class Entity extends Thing {
+class Object extends Thing {
     // The sprite it looks like, if that isn't the one with the name of its class.
     static sprite: string? = null;
 
@@ -137,19 +137,19 @@ class Scene extends Thing {
 
     get camera(): Camera { return known(this).camera; }
 
-    get entities(): list { return known(this).entities.filter((it) => !known(it).isRemoved); }
+    get objects(): list { return known(this).objects.filter((it) => !known(it).isRemoved); }
 
     find(what) {
-        let { entities } = this;
+        let { objects } = this;
 
-        return entities.find(type(what) == "string" ? (it) => it.name == what : (it) => it is what);
+        return objects.find(type(what) == "string" ? (it) => it.name == what : (it) => it is what);
     }
 
     add(what) {
-        if (!(what is Entity)) { return attach(this, known(this).scripts, what); }
+        if (!(what is Object)) { return attach(this, known(this).scripts, what); }
         belongTo(this, what);
         dress(what);
-        known(this).entities.push(what);
+        known(this).objects.push(what);
         added++;
 
         return what;
@@ -191,7 +191,7 @@ function attach(owner, scripts, script) {
     if (!(script is Script)) {
         wrong(
             `can't add ${describe(script)}`,
-            owner is Scene ? "a scene takes entities and scripts" : "it takes a script, which is a class that extends `Script`",
+            owner is Scene ? "a scene takes objects and scripts" : "it takes a script, which is a class that extends `Script`",
         );
     }
     belongTo(owner, script);
@@ -206,7 +206,7 @@ function take(it) {
     hasRemoved = true;
 }
 
-// Gives an entity its sprite, and the size of that if it has none of its own.
+// Gives an object its sprite, and the size of that if it has none of its own.
 function dress(it) {
     if (it.sprite == null) {
         let [Kind, names] = classesOf(it);
@@ -228,18 +228,21 @@ function inside(at, seen, whole) {
 
 function aim(camera) {
     let it = aimOf(camera);
-    if (it.target is Entity and it.target.isRemoved) { it.target = null; }
+    if (it.target is Object and it.target.isRemoved) { it.target = null; }
     if (it.target != null) { camera.lookAt(it.target.x, it.target.y); }
 }
 
 // From one scene to the next
 
-// Makes the entity that an object of a map is, without the values that were set there.
+// Makes what an object of a map is in the game, without the values that were set there.
 function make(object, scene) {
-    const Kind = classIn(entityFile(object.kind, object.name, scene.name), object.kind);
+    const Kind = classIn(objectFile(object.kind, object.name, scene.name), object.kind);
     let it = new Kind();
-    if (!(it is Entity)) {
-        wrong(`\`${object.kind}\` is no entity, so \`${object.name}\` can't be one`, "write `extends Entity` after its name");
+    if (!(it is Object)) {
+        wrong(
+            `\`${object.name}\` can't be a \`${object.kind}\`, as that isn't the class of an object`,
+            "write `extends Object` after its name",
+        );
     }
     belongTo(scene, it);
     it.name = object.name;
@@ -280,7 +283,7 @@ function populate(scene) {
             }
             give(it, name, value, object.name);
         }
-        known(scene).entities.push(it);
+        known(scene).objects.push(it);
     }
 }
 
@@ -288,7 +291,7 @@ function leave() {
     let scene = current;
     current = null;
     if (scene == null) { return; }
-    for (let it in known(scene).entities) { finish(it); }
+    for (let it in known(scene).objects) { finish(it); }
     finish(scene);
 }
 
@@ -332,7 +335,7 @@ function settle() {
         let now = added;
         for (let it in everywhere.slice(0)) { begin(it); }
         if (current != null) {
-            for (let it in known(current).entities.slice(0)) { begin(it); }
+            for (let it in known(current).objects.slice(0)) { begin(it); }
             begin(current);
         }
         settled = now;
@@ -362,7 +365,7 @@ function sweep() {
         everywhere = swept(everywhere);
         if (current != null) {
             let it = known(current);
-            it.entities = swept(it.entities);
+            it.objects = swept(it.objects);
             it.scripts = swept(it.scripts);
         }
     }
@@ -403,7 +406,7 @@ function update(dt) {
     for (let it in everywhere.slice(0)) { tick(it, dt); }
     if (current != null) {
         tick(current, dt);
-        let all = known(current).entities.slice(0);
+        let all = known(current).objects.slice(0);
         for (let it in all) {
             it.sprite?.update(dt);
             tick(it, dt);
@@ -424,7 +427,7 @@ function update(dt) {
 function draw() {
     if (current != null) {
         let { map, camera } = current;
-        let all = known(current).entities.map((it) => ({ y: it.y, draw: () => paint(it) }));
+        let all = known(current).objects.map((it) => ({ y: it.y, draw: () => paint(it) }));
         canvas.push("all");
         canvas.scale(camera.zoom);
         canvas.translate(-camera.x.round(), -camera.y.round());

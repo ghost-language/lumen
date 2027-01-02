@@ -7,11 +7,11 @@ use rune::{
 use studio_core::map::{MapLayer, MapObject, MapTool, MapValue};
 use studio_core::sprite::Area;
 
-use super::{color_of, entities, grip, is_for_objects};
+use super::{color_of, grip, is_for_objects, objects};
 use crate::app::App;
 use crate::camera::Camera;
-use crate::entities::Face;
 use crate::maps::{AtMap, MapEditor, Part, press_at};
+use crate::objects::Face;
 use crate::pages::on_page;
 use crate::theme::*;
 use crate::view::marks::{Seen, ants, blocker, grid, over, seen_line};
@@ -82,7 +82,7 @@ pub fn canvas(app: &App, editor: &MapEditor, camera: &Camera, look: &Look, cx: &
         stage = stage.child(over(grid(seen, map.area(), tile[0] >= 64.0)));
     }
     stage = stage.children(standing(app, editor, pixels));
-    if let Some((face, at)) = entities::ghost(app, editor) {
+    if let Some((face, at)) = objects::ghost(app, editor) {
         let area = studio_core::map::standing(face.size, at);
         stage = stage.child(sprite(face, area, pixels).key("ghost").group_opacity(0.6, 0.6));
     }
@@ -246,18 +246,18 @@ fn sprite(face: &Face, area: Area, seen: Seen) -> El {
     el().absolute(x, y).size(wide, tall).pixels(&face.pixels).image_filter(filter).a11y_hidden()
 }
 
-/// The entities of the map that have a sprite, from the back to the front.
+/// The objects of the map whose class has a sprite, from the back to the front.
 fn standing(app: &App, editor: &MapEditor, seen: Seen) -> Vec<El> {
     let mut all = Vec::new();
     for (layer, of) in editor.map().layers.iter().enumerate().filter(|it| it.1.is_visible) {
         let is_here = layer == editor.document.layer();
         for (at, it) in of.objects().iter().enumerate() {
             let Some(area) = editor.document.looks(it) else { continue };
-            let Some(face) = app.entities.face(&it.kind) else { continue };
+            let Some(face) = app.objects.face(&it.kind) else { continue };
             let [x, y] = seen.pixel([area.x, area.y]);
             let [wide, tall] = [area.w as f32 * seen.zoom[0], area.h as f32 * seen.zoom[1]];
             if is_in_sight([x, y, wide, tall], seen) {
-                let it = sprite(face, area, seen).key(format!("entity {layer} {at}"));
+                let it = sprite(face, area, seen).key(format!("sprite {layer} {at}"));
                 let strength = if is_here { 1.0 } else { 0.6 };
                 all.push((area.bottom(), it.group_opacity(strength, strength)));
             }

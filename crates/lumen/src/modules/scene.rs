@@ -3,7 +3,7 @@
 
 use crate::bind;
 use crate::engine::Engine;
-use crate::folders::{self, ENTITIES, MAPS, Missing, SCENES, SPRITES, Sought};
+use crate::folders::{self, MAPS, Missing, OBJECTS, SCENES, SPRITES, Sought};
 use crate::tilemap::Tilemap;
 use ghost_lang::fault::{Fault, Kind};
 use ghost_lang::host::{Answer, Call, Kept, Module, Value};
@@ -70,14 +70,14 @@ fn scene_named(engine: &Engine, call: &Call) -> Answer<Value> {
 }
 
 /// The file with the class that the kind of an object names.
-fn entity_file(engine: &Engine, call: &Call) -> Answer<Value> {
+fn object_file(engine: &Engine, call: &Call) -> Answer<Value> {
     let (kind, object, scene) = (call.string(0)?, call.string(1)?, call.string(2)?);
     let name = folders::file_name(kind);
-    folders::find(engine, &ENTITIES, &name).map(|path| from_folder(engine, &path).into()).map_err(
+    folders::find(engine, &OBJECTS, &name).map(|path| from_folder(engine, &path).into()).map_err(
         |missing| {
-            let (_, help) = missing.words(&ENTITIES, &name);
+            let (_, help) = missing.words(&OBJECTS, &name);
             let message =
-                format!("can't find the entity `{kind}`, which `{object}` is on `{scene}`");
+                format!("can't find the class `{kind}`, which `{object}` is on `{scene}`");
             mistake(message, help)
         },
     )
@@ -102,7 +102,7 @@ fn sprite_named(engine: &Engine, call: &Call) -> Answer<Value> {
     let Value::List(names) = call.value(0)? else { return Err(call.refuse(0, "a list")) };
     for name in names {
         let Value::String(name) = name else { continue };
-        if name == "Entity" {
+        if name == "Object" {
             break;
         }
         if let Some(path) = maybe(engine, &SPRITES, &folders::file_name(&name))? {
@@ -196,9 +196,9 @@ pub fn module(engine: &Rc<Engine>) -> Module {
     };
     let for_run = engine.clone();
     Module::new("scene")
-        .written(CODE, &["Scene", "Entity", "Script", "Camera", "game"])
+        .written(CODE, &["Scene", "Object", "Script", "Camera", "game"])
         .inside("sceneNamed", 1, with(scene_named))
-        .inside("entityFile", 3, with(entity_file))
+        .inside("objectFile", 3, with(object_file))
         .inside("spriteNamed", 1, with(sprite_named))
         .inside("classIn", 2, class_in)
         .inside("classesOf", 1, classes_of)

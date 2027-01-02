@@ -187,7 +187,7 @@ impl MapAct {
                 document.at_layer().is_some()
             }
             MapAct::CopyObject => document.object().is_some() && document.why_not().is_none(),
-            MapAct::OpenClass => app.entity_chosen().is_some(),
+            MapAct::OpenClass => app.class_chosen().is_some(),
             MapAct::OpenTiles => editor.sheet().is_some(),
             MapAct::ShareTiles => editor.sheet().is_some_and(|it| editor.has_inside(it.0)),
             MapAct::KeepTiles => {

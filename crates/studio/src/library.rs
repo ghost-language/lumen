@@ -591,7 +591,7 @@ impl App {
         if name.contains('/') {
             return Some("A name can't contain `/`.".to_owned());
         }
-        if taking.way == As::Entity
+        if taking.way == As::Object
             && let Some(why) = studio_core::resources::why_no_class(name)
         {
             return Some(why);
@@ -615,7 +615,7 @@ impl App {
             let there = files.iter().map(|it| &*it.path).chain(new.iter().map(|it| &**it));
             let name = if is_one {
                 let typed = self.typed.text.trim();
-                if way == As::Entity { library::slug(typed) } else { typed.to_owned() }
+                if way == As::Object { library::slug(typed) } else { typed.to_owned() }
             } else {
                 free_name(&tidy(item.stem()), way, there)
             };
@@ -711,7 +711,7 @@ impl App {
         let mut ways = all.next().unwrap_or_default().to_vec();
         all.for_each(|those| ways.retain(|it| those.contains(it)));
         // A class for each is rarely what somebody wants of a whole folder.
-        ways.retain(|it| *it != As::Entity || taking.items.len() == 1);
+        ways.retain(|it| *it != As::Object || taking.items.len() == 1);
         ways
     }
 }

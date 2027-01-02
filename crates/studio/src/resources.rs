@@ -6,8 +6,8 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use rune::Tx;
-use studio_core::entities::Entity;
 use studio_core::map::{MAP_ENDING, Map};
+use studio_core::objects::ObjectClass;
 use studio_core::resources::{self, Group, Links, OTHER, OnMap, Part};
 use studio_core::{Move, pack};
 
@@ -42,7 +42,7 @@ impl Resources {
 pub fn find(
     folder: &Path,
     programs: &BTreeMap<String, String>,
-    entities: &[Entity],
+    objects: &[ObjectClass],
     maps: &[String],
     known: &Maps,
 ) -> (Links, Maps) {
@@ -59,7 +59,7 @@ pub fn find(
     };
     let maps: Maps = maps.iter().map(read).collect();
     let all = maps.iter().map(|(path, it)| (path.clone(), it.1.clone())).collect();
-    (resources::links(programs, entities, &all), maps)
+    (resources::links(programs, objects, &all), maps)
 }
 
 impl App {
@@ -82,7 +82,7 @@ impl App {
     /// Opens what most of a game is made in, as it is opened.
     pub fn open_first_groups(&mut self) {
         if self.sees_resources() {
-            self.folders.extend(["scenes", "entities"].map(str::to_owned));
+            self.folders.extend(["scenes", "objects"].map(str::to_owned));
         }
     }
 
@@ -155,7 +155,7 @@ impl App {
         let typed = typed.strip_suffix(&format!(".{ending}")).unwrap_or(typed);
         let parent = first.rsplit_once('/').map_or("", |it| it.0);
         let (within, name) = typed.rsplit_once('/').unwrap_or(("", typed));
-        let has_class = matches!(group.folder, "scenes" | "entities" | "scripts");
+        let has_class = matches!(group.folder, "scenes" | "objects" | "scripts");
         let name = if has_class {
             if let Some(why) = resources::why_no_class(name) {
                 return Some(Err(why));

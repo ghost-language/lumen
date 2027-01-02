@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 
-use crate::entities::tokens;
 use crate::moves::{Left, Move, Moves};
+use crate::objects::{tokens, uses_scenes};
 use crate::resources::{GROUPS, Group, group_of, home_of};
 use crate::{File, Kind, Project};
 
@@ -34,7 +34,8 @@ const STAYS: [&str; 10] = [
 fn words_of(group: &str) -> &'static [&'static str] {
     match group {
         "scenes" => &["scenes", "maps", "levels", "map", "level", "rooms"],
-        "entities" => &["entities"],
+        // What the folder was called in 2.0.0-beta.1.
+        "objects" => &["objects", "entities"],
         "scripts" => &OF_CODE,
         "sprites" => &[
             "sprites", "sprite", "images", "image", "img", "art", "gfx", "graphics", "pictures",
@@ -83,12 +84,13 @@ impl Project {
             let within = format!("{from}/");
             count("documents", self.files.iter().filter(|it| it.path.starts_with(&within)).count());
         }
+        let has_scenes = self.has_code_of_scenes();
         for file in &self.files {
             let first = file.path.split('/').next().unwrap_or_default();
             if notes == Some(first) {
                 continue;
             }
-            let Some(home) = self.belongs(file) else { continue };
+            let Some(home) = self.belongs(file, has_scenes) else { continue };
             let to = within(home, &file.path);
             // Two with the same name keep the folder that told them apart.
             let choices = [format!("{home}/{to}"), format!("{home}/{}", file.path)];
@@ -98,7 +100,7 @@ impl Project {
             count(home, 1);
             moves.push(Move { from: file.path.clone(), to });
         }
-        let moves = Moves::from(moves);
+        let moves = Moves::from(moves).from_beta();
         let (edits, mut left) = self.look_for(&moves);
         left.extend(self.named_outside(&moves));
         let counts = counts.into_iter().map(|(at, many)| (&GROUPS[at], many)).collect();
@@ -121,8 +123,14 @@ impl Project {
             || is_told
     }
 
+    /// Whether the game is made with `lumen:scene`.
+    fn has_code_of_scenes(&self) -> bool {
+        let code = self.files.iter().filter(|it| it.kind == Kind::Code);
+        code.filter_map(|it| fs::read_to_string(self.place(it)).ok()).any(|it| uses_scenes(&it))
+    }
+
     /// The group that a file goes to. `None` if it stays where it is.
-    fn belongs(&self, file: &File) -> Option<&'static str> {
+    fn belongs(&self, file: &File, has_scenes: bool) -> Option<&'static str> {
         let path = &*file.path;
         let (folder, name) = (file.folder(), file.name());
         let first = path.split('/').next().unwrap_or_default();
@@ -144,6 +152,8 @@ impl Project {
             "json" | "csv" | "tsv" | "toml" | "yaml" | "yml" | "xml" | "ini" | "txt"
         );
         let home = match home_of(name) {
+            // What it extends can be another class there, so the folder says it.
+            "scripts" if has_scenes && first == "entities" => "objects",
             "scripts" => self.home_of_code(file),
             // What a program reads is data, and what somebody reads isn't called `.txt` in a game.
             _ if is_data => "data",
@@ -178,7 +188,7 @@ impl Project {
         self.files.iter().filter(is_tool).filter_map(named).collect()
     }
 
-    /// A class that is a scene or an entity already goes to the others.
+    /// A class that is a scene or an object already goes to the others.
     fn home_of_code(&self, file: &File) -> &'static str {
         let program = fs::read_to_string(self.place(file)).unwrap_or_default();
         let all = tokens(&program);
@@ -186,7 +196,7 @@ impl Project {
         pairs
             .find_map(|it| match &*it[1].words {
                 "Scene" => Some("scenes"),
-                "Entity" => Some("entities"),
+                "Object" | "Entity" => Some("objects"),
                 _ => None,
             })
             .unwrap_or("scripts")
@@ -334,6 +344,67 @@ mod tests {
         // It is laid out now, so there is nothing more to do.
         let now = Project::open(&game.folder).unwrap();
         assert!(now.is_laid_out() && now.plan().moves.all().is_empty());
+        let back = plan.moves.back();
+        let edits = now.edits_after(&back);
+        now.put_all_elsewhere(&back).unwrap();
+        crate::write_edits(&now.folder, &edits).unwrap();
+        assert_eq!(all(&now), before);
+        fs::remove_dir_all(&game.folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_of_the_first_beta_gets_the_names_of_now_and_back() {
+        let files = [
+            ("main.gs", "import { game } from \"lumen:scene\";\ngame.first = \"harbor\";\n"),
+            (
+                "entities/foes/foe.gs",
+                "import { Entity } from \"lumen:scene\";\n\
+                 // Everybody that bites. An Entity of its own.\n\
+                 export abstract class Foe extends Entity {\n  prey: Entity? = null;\n  \
+                 all() { return this.scene?.entities; }\n}\n",
+            ),
+            (
+                "entities/orc.gs",
+                "import { Foe } from \"foes/foe\";\nexport class Orc extends Foe {\n  \
+                 entities = 1;\n  own() { return this.entities; }\n}\n",
+            ),
+            (
+                "scenes/harbor.gs",
+                "import { Entity, Scene } from \"lumen:scene\";\n\
+                 import { Orc } from \"../entities/orc\";\nexport class Harbor extends Scene {\n  \
+                 begin() { print(this.entities.length(), this.find(Orc) is Entity); }\n}\n",
+            ),
+            ("scenes/harbor.map", "{\"layers\": [{\"name\": \"Entities\", \"objects\": []}]}"),
+            ("scripts/entity.gs", "export class Entity {}\nlet own = new Entity();\n"),
+        ];
+        let game = game("from-beta", &files);
+        let before = all(&game);
+        assert!(game.is_laid_out() && game.has_to_organize());
+        let plan = game.plan();
+        let edits = game.edits_after(&plan.moves);
+        game.put_all_elsewhere(&plan.moves).unwrap();
+        crate::write_edits(&game.folder, &edits).unwrap();
+        let after = all(&game);
+        let foe = &after["objects/foes/foe.gs"];
+        assert!(
+            foe.contains("import { Object } from") && foe.contains("extends Object {"),
+            "{foe}"
+        );
+        assert!(foe.contains("prey: Object?") && foe.contains("scene?.objects"), "{foe}");
+        // A name that the game gave to something itself stays.
+        assert_eq!(after["objects/orc.gs"], before["entities/orc.gs"]);
+        assert_eq!(after["scripts/entity.gs"], before["scripts/entity.gs"]);
+        assert_eq!(after["scenes/harbor.map"], before["scenes/harbor.map"]);
+        let harbor = &after["scenes/harbor.gs"];
+        assert!(
+            harbor.contains("{ Object, Scene }") && harbor.contains("../objects/orc"),
+            "{harbor}"
+        );
+        assert!(harbor.contains("this.objects.length(), this.find(Orc) is Object"), "{harbor}");
+        assert!(!game.folder.join("entities").exists());
+
+        let now = Project::open(&game.folder).unwrap();
+        assert!(now.is_laid_out() && !now.has_to_organize());
         let back = plan.moves.back();
         let edits = now.edits_after(&back);
         now.put_all_elsewhere(&back).unwrap();

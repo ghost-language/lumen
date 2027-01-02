@@ -1,18 +1,18 @@
-//! A game as what it is made of, rather than as folders: its scenes, its entities, its sprites.
+//! A game as what it is made of, rather than as folders: its scenes, its objects, its sprites.
 //!
 //! The groups are the folders that `lumen::folders` has, always the same and in the same order.
 //! What belongs together is one resource, such as the map of a scene and its class. Below it there
-//! is what it uses: the sprite and the scripts of an entity, the entities of a scene. All of it
+//! is what it uses: the sprite and the scripts of an object, the objects of a scene. All of it
 //! is read from the files, so nothing has to be kept in step with them.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use lumen::folders::{self, ENTITIES, FONTS, PARTICLES, SHADERS, SOUNDS, SPRITES, Sought};
+use lumen::folders::{self, FONTS, OBJECTS, PARTICLES, SHADERS, SOUNDS, SPRITES, Sought};
 
-use crate::entities::Entity;
 use crate::library::{self, LIBRARY};
 use crate::map::{MAP_ENDING, TILES_ENDING};
 use crate::moves::{imports_of, leads_to};
+use crate::objects::ObjectClass;
 use crate::{File, Kind, Project, folders_of};
 
 /// The group of all that is in none of the folders. No folder of a game can be called this.
@@ -43,7 +43,7 @@ const fn group(
 /// All of them, in the order that they are shown in.
 pub const GROUPS: [Group; 13] = [
     group("scenes", "Scenes", "Scene", &[MAP_ENDING, "gs"]),
-    group("entities", "Entities", "Entity", ENTITIES.endings),
+    group("objects", "Objects", "Object", OBJECTS.endings),
     group("scripts", "Scripts", "Script", &["gs"]),
     group("sprites", "Sprites", "Sprite", SPRITES.endings),
     group("tilesets", "Tilesets", "Tileset", &[TILES_ENDING, "png"]),
@@ -173,7 +173,7 @@ pub fn name_of(path: &str) -> String {
         return path.rsplit('/').next().unwrap_or(path).to_owned();
     }
     // An object of a map says the class.
-    if group.folder == "entities" { folders::class_name(name) } else { name.to_owned() }
+    if group.folder == "objects" { folders::class_name(name) } else { name.to_owned() }
 }
 
 impl Project {
@@ -183,7 +183,7 @@ impl Project {
         let is_part = |it: &&File| it.kind != Kind::Other && it.path != "main.gs";
         let (inside, outside): (Vec<&File>, Vec<&File>) =
             self.files.iter().filter(is_part).partition(|it| group_of(&it.path).is_some());
-        let has_scenes = self.folders.iter().any(|it| it == "scenes" || it == "entities");
+        let has_scenes = self.folders.iter().any(|it| it == "scenes" || it == "objects");
         has_scenes && outside.len() <= inside.len()
     }
 
@@ -336,28 +336,28 @@ fn in_order(path: &str, is_folder: bool) -> Vec<(bool, String)> {
 /// What the resources of a game use of each other, as its programs and maps say.
 pub fn links(
     programs: &BTreeMap<String, String>,
-    entities: &[Entity],
+    objects: &[ObjectClass],
     maps: &BTreeMap<String, OnMap>,
 ) -> Links {
     let mut uses: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let kind = |name: &str| entities.iter().find(|it| it.name == name).map(|it| it.path.clone());
+    let kind = |name: &str| objects.iter().find(|it| it.name == name).map(|it| it.path.clone());
     for (path, map) in maps.iter().filter(|it| it.0.starts_with("scenes/")) {
         let all = map.kinds.iter().filter_map(|it| kind(it)).chain(map.tiles.iter().cloned());
         uses.insert(path.clone(), all.collect());
     }
     for (path, text) in programs {
         let is_scene = path.starts_with("scenes/");
-        if !is_scene && !path.starts_with("entities/") {
+        if !is_scene && !path.starts_with("objects/") {
             continue;
         }
         // What a scene with a map uses is under that.
         let map = format!("{}.{MAP_ENDING}", parts(path).0);
         let own = if maps.contains_key(&map) { map } else { path.clone() };
         let all = uses.entry(own).or_default();
-        let sprite = entities.iter().find(|it| it.path == *path).and_then(|it| it.sprite.clone());
+        let sprite = objects.iter().find(|it| it.path == *path).and_then(|it| it.sprite.clone());
         let imports = imports_of(text, path)
             .into_iter()
-            .filter(|it| it.starts_with("scripts/") || is_scene && it.starts_with("entities/"));
+            .filter(|it| it.starts_with("scripts/") || is_scene && it.starts_with("objects/"));
         for it in sprite.into_iter().chain(imports) {
             if !all.contains(&it) && (!it.ends_with(".gs") || programs.contains_key(&it)) {
                 all.push(it);
@@ -390,7 +390,7 @@ pub fn sought(path: &str) -> Option<&'static Sought> {
         "particles" => Some(&PARTICLES),
         "shaders" => Some(&SHADERS),
         "fonts" => Some(&FONTS),
-        "entities" => Some(&ENTITIES),
+        "objects" => Some(&OBJECTS),
         "scenes" => Some(&folders::MAPS),
         _ => None,
     }
@@ -422,7 +422,7 @@ pub fn template(folder: &str, typed: &str) -> Option<(String, String)> {
     };
     let text = match group_of(folder)?.folder {
         "scenes" => of("Scene", "    update(dt) {\n    }\n\n    draw() {\n    }\n"),
-        "entities" => of("Entity", "    update(dt) {\n    }\n"),
+        "objects" => of("Object", "    update(dt) {\n    }\n"),
         "scripts" => of("Script", "    update(dt) {\n    }\n"),
         "documents" => {
             let name = name.strip_suffix(".md").unwrap_or(name);
@@ -480,7 +480,7 @@ pub fn why_no_class(typed: &str) -> Option<String> {
 pub fn is_at_home(file: &File) -> bool {
     match group_of(&file.path).map(|it| it.folder) {
         Some("scenes") => file.is_map() || file.kind == Kind::Code,
-        Some("entities" | "scripts") => file.kind == Kind::Code,
+        Some("objects" | "scripts") => file.kind == Kind::Code,
         Some("sprites") => file.kind == Kind::Picture,
         Some("sounds" | "music") => file.kind == Kind::Sound,
         Some(_) => true,
@@ -541,8 +541,8 @@ mod tests {
         "README.md",
         "src/old.gs",
         "data/foes.csv",
-        "entities/garden/iron-gate.gs",
-        "entities/orc.gs",
+        "objects/garden/iron-gate.gs",
+        "objects/orc.gs",
         "scenes/harbor.gs",
         "scenes/harbor.map",
         "scenes/title.gs",
@@ -564,7 +564,7 @@ mod tests {
         let closed = [
             "- main = main.gs",
             "> Scenes",
-            "> Entities",
+            "> Objects",
             "> Scripts",
             "> Sprites",
             "> Tilesets",
@@ -580,13 +580,13 @@ mod tests {
         ];
         assert_eq!(shown(&rows), closed);
 
-        let open = ["scenes", "entities", "entities/garden", "sprites", "sounds", "tilesets"];
-        let open = open.iter().chain(&["scenes/harbor.map", "entities/orc.gs", OTHER]);
+        let open = ["scenes", "objects", "objects/garden", "sprites", "sounds", "tilesets"];
+        let open = open.iter().chain(&["scenes/harbor.map", "objects/orc.gs", OTHER]);
         let open: HashSet<String> = open.map(|it| (*it).to_owned()).collect();
         let links = Links {
             uses: [
-                ("scenes/harbor.map", vec!["entities/orc.gs", "tilesets/town.tiles"]),
-                ("entities/orc.gs", vec!["sprites/orc.sprite", "gone.gs"]),
+                ("scenes/harbor.map", vec!["objects/orc.gs", "tilesets/town.tiles"]),
+                ("objects/orc.gs", vec!["sprites/orc.sprite", "gone.gs"]),
             ]
             .map(|(of, all)| (of.to_owned(), all.into_iter().map(str::to_owned).collect()))
             .into(),
@@ -598,13 +598,13 @@ mod tests {
             "v Scenes",
             "  v harbor = scenes/harbor.map",
             "    * harbor.gs = scenes/harbor.gs",
-            "    * Orc = entities/orc.gs",
+            "    * Orc = objects/orc.gs",
             "    * town = tilesets/town.tiles",
             "  - title = scenes/title.gs",
-            "v Entities",
-            "  v entities/garden/",
-            "    - IronGate = entities/garden/iron-gate.gs",
-            "  v Orc = entities/orc.gs",
+            "v Objects",
+            "  v objects/garden/",
+            "    - IronGate = objects/garden/iron-gate.gs",
+            "  v Orc = objects/orc.gs",
             "    * orc = sprites/orc.sprite",
             "> Scripts",
             "v Sprites",
@@ -636,10 +636,10 @@ mod tests {
         assert_eq!(game.parts_of("scenes/harbor.gs"), ["scenes/harbor.map", "scenes/harbor.gs"]);
         assert_eq!(game.parts_of("sprites/orc.sprite"), ["sprites/orc.sprite", "sprites/orc.png"]);
         assert_eq!(game.parts_of("tilesets/town.tiles"), ["tilesets/town.tiles"]);
-        assert_eq!(game.parts_of("entities/orc.gs"), ["entities/orc.gs"]);
+        assert_eq!(game.parts_of("objects/orc.gs"), ["objects/orc.gs"]);
         assert_eq!(game.parts_of("sprites/orc.txt"), ["sprites/orc.txt"]);
         assert!(!project(&["main.gs", "sprites/a.png"], &[]).is_laid_out());
-        assert!(project(&["main.gs"], &["scenes", "entities"]).is_laid_out());
+        assert!(project(&["main.gs"], &["scenes", "objects"]).is_laid_out());
         assert!(!project(&["main.gs", "scenes/menu.gs", "src/a.gs", "b.gs"], &[]).is_laid_out());
     }
 
@@ -647,46 +647,46 @@ mod tests {
     fn what_uses_what_is_read_from_the_programs_and_the_maps() {
         let texts = [
             ("main.gs", "import { game } from \"lumen:scene\";\ngame.first = \"harbor\";"),
-            ("entities/orc.gs", "import { Patrol } from \"../scripts/patrol\"; import \"./foe\";"),
+            ("objects/orc.gs", "import { Patrol } from \"../scripts/patrol\"; import \"./foe\";"),
             (
                 "scenes/harbor.gs",
-                "import { Cat } from \"../entities/cat\"; import \"scripts/gone\";",
+                "import { Cat } from \"../objects/cat\"; import \"scripts/gone\";",
             ),
             ("scenes/title.gs", "import \"lumen:color\";"),
-            ("entities/cat.gs", ""),
+            ("objects/cat.gs", ""),
             ("scripts/patrol.gs", ""),
         ];
         let programs = texts.map(|(path, text)| (path.to_owned(), text.to_owned())).into();
-        let entity = |name: &str, sprite: Option<&str>| Entity {
+        let class = |name: &str, sprite: Option<&str>| ObjectClass {
             name: name.to_owned(),
-            path: format!("entities/{}.gs", folders::file_name(name)),
+            path: format!("objects/{}.gs", folders::file_name(name)),
             at: 0..0,
             about: String::new(),
             sprite: sprite.map(str::to_owned),
             missing: None,
             values: Vec::new(),
         };
-        let entities = [entity("Cat", None), entity("Orc", Some("sprites/orc.sprite"))];
+        let objects = [class("Cat", None), class("Orc", Some("sprites/orc.sprite"))];
         let map = OnMap {
             kinds: ["Orc", "Gone"].map(str::to_owned).into(),
             tiles: ["tilesets/town.tiles".to_owned()].into(),
         };
-        let found = links(&programs, &entities, &[("scenes/harbor.map".to_owned(), map)].into());
+        let found = links(&programs, &objects, &[("scenes/harbor.map".to_owned(), map)].into());
         assert_eq!(found.first.as_deref(), Some("harbor"));
         let uses: Vec<(&str, String)> =
             found.uses.iter().map(|(of, all)| (of.as_str(), all.join(" "))).collect();
         let wanted = [
-            ("entities/orc.gs", "sprites/orc.sprite scripts/patrol.gs"),
-            ("scenes/harbor.map", "entities/orc.gs tilesets/town.tiles entities/cat.gs"),
+            ("objects/orc.gs", "sprites/orc.sprite scripts/patrol.gs"),
+            ("scenes/harbor.map", "objects/orc.gs tilesets/town.tiles objects/cat.gs"),
         ];
         assert_eq!(uses, wanted.map(|(of, all)| (of, all.to_owned())));
     }
 
     #[test]
     fn a_new_one_begins_with_what_it_needs() {
-        let (path, text) = template("entities", "garden/iron gate").unwrap();
-        assert_eq!(path, "entities/garden/iron-gate.gs");
-        assert!(text.contains("export class IronGate extends Entity {"), "{text}");
+        let (path, text) = template("objects", "garden/iron gate").unwrap();
+        assert_eq!(path, "objects/garden/iron-gate.gs");
+        assert!(text.contains("export class IronGate extends Object {"), "{text}");
         assert_eq!(template("scenes", "Harbor").unwrap().0, "scenes/harbor.gs");
         assert_eq!(
             template("data", "foes.csv").unwrap(),

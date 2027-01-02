@@ -13,24 +13,24 @@ The *Resources* panel shows what the game is made of:
 |---|---|---|
 | | `main` | Says which scene the game begins with |
 | Scenes | `start` | A map, and a class for what happens there |
-| Entities | `Player` | A class that says what the player does |
+| Objects | `Player` | A class that says what the player does |
 | Sprites | `player` | What the player looks like |
 
 **The name is the link.** The map has an object of the kind `Player`, so Lumen makes one of that class, and gives it the sprite
 with the same name. Nothing else has to connect them.
 
-Each of these is a file in the folder of the game, such as `entities/player.gs`. Without Lumen Studio, run `lumen --watch` in
+Each of these is a file in the folder of the game, such as `objects/player.gs`. Without Lumen Studio, run `lumen --watch` in
 that folder.
 
 ## Change the player
 
-Open `Player` under *Entities*. Lumen calls `update()` in every frame, and passes the duration of the last one in seconds:
+Open `Player` under *Objects*. Lumen calls `update()` in every frame, and passes the duration of the last one in seconds:
 
 ```ghost
 import "lumen:keyboard";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 
-export class Player extends Entity {
+export class Player extends Object {
     speed = 120;
 
     update(dt) {
@@ -47,21 +47,21 @@ Keep the game running, change `speed` to 200 and save. The game picks up the cha
 
 ## Add coins
 
-Press + beside *Entities*, and name the new one `Coin`:
+Press + beside *Objects*, and name the new one `Coin`:
 
-**`entities/coin.gs`** is new:
+**`objects/coin.gs`** is new:
 
 ```ghost
 import "lumen:canvas";
 import "lumen:color";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 import { Player } from "./player";
 
-export class Coin extends Entity {
+export class Coin extends Object {
     width = 10;
     height = 10;
 
-    // Called in every frame for each entity that it touches.
+    // Called in every frame for each object that it touches.
     touch(other) {
         if (other is Player) { this.remove(); }
     }
@@ -73,10 +73,10 @@ export class Coin extends Entity {
 }
 ```
 
-`x` and `y` are where an entity stands: the middle of its lower side. `width` and `height` are how much room it takes, and what
+`x` and `y` are where an object stands: the middle of its lower side. `width` and `height` are how much room it takes, and what
 others can touch.
 
-Now open `start` under *Scenes*, which shows its map. Choose `Coin` among the entities below the map, and click where you want
+Now open `start` under *Scenes*, which shows its map. Choose `Coin` among the objects below the map, and click where you want
 coins. Save, and play again to collect them.
 
 ## Count them
@@ -106,18 +106,18 @@ export class Start extends Scene {
 }
 ```
 
-Every entity knows the scene it is in. When a coin is collected, it adds to the score and goes to another place:
+Every object knows the scene it is in. When a coin is collected, it adds to the score and goes to another place:
 
-**`entities/coin.gs`** begins anew:
+**`objects/coin.gs`** begins anew:
 
 ```ghost
 import "ghost:random";
 import "lumen:canvas";
 import "lumen:color";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 import { Player } from "./player";
 
-export class Coin extends Entity {
+export class Coin extends Object {
     width = 10;
     height = 10;
 
@@ -140,7 +140,7 @@ export class Coin extends Entity {
 - Press + beside *Sprites*, draw a `coin`, and take `draw()` out of the class. The coin looks like the sprite with its name.
 - Draw a tileset, and paint the ground of the map with it.
 - Make a sound called `coin`, and play it with `new Source("coin").play()` when a coin is collected.
-- Read [Scenes and entities](scenes.md) for everything they can do.
+- Read [Scenes and objects](scenes.md) for everything they can do.
 
 A game doesn't need any of this: `main.gs` can also declare `update(dt)` and `draw()` and do all of it alone.
 [The game loop](game-loop.md) describes that.

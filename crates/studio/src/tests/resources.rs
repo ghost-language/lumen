@@ -30,7 +30,7 @@ fn copy(from: &Path, to: &Path) {
 
 fn with_game(game: &Game) -> Runtime<App> {
     let mut window = window(Some(game));
-    window.update(|app, _| app.find_entities_now());
+    window.update(|app, _| app.find_objects_now());
     settle(&mut window);
     window
 }
@@ -72,8 +72,8 @@ fn a_game_is_shown_as_what_it_is_made_of() {
         "Scenes",
         "garden",
         "title",
-        "Entities",
-        "entities/garden/",
+        "Objects",
+        "objects/garden/",
         "Cat",
         "Scripts",
         "Sprites",
@@ -87,8 +87,8 @@ fn a_game_is_shown_as_what_it_is_made_of() {
     assert_eq!(opened(&window), "main.gs");
     let used = ["garden", "- garden.gs", "- Cat", "- Chest", "- Sign", "- Snail", "title"];
     assert_eq!(listed(&window.state)[2..9], used);
-    press(&mut window, "entities/cat.gs in scenes/garden.map");
-    assert_eq!(opened(&window), "entities/cat.gs");
+    press(&mut window, "objects/cat.gs in scenes/garden.map");
+    assert_eq!(opened(&window), "objects/cat.gs");
     press(&mut window, "scenes/garden.map");
     assert_eq!(opened(&window), "scenes/garden.map");
 
@@ -102,7 +102,7 @@ fn a_game_is_shown_as_what_it_is_made_of() {
     assert_eq!(opened(&window), "scenes/garden.map");
     type_key(&mut window, Key::Up);
     type_key(&mut window, Key::Left);
-    assert_eq!(listed(&window.state)[1..3], ["Scenes", "Entities"]);
+    assert_eq!(listed(&window.state)[1..3], ["Scenes", "Objects"]);
 
     // A class that is opened from elsewhere is found at its scene.
     window.update(|app, tx| {
@@ -122,13 +122,13 @@ fn a_game_is_shown_as_what_it_is_made_of() {
 fn a_new_resource_begins_with_its_class() {
     let game = game("new-resource");
     let mut window = with_game(&game);
-    press(&mut window, "new-entities");
+    press(&mut window, "new-objects");
     type_key(&mut window, Key::Text("foes/Iron Gate".to_owned()));
     type_key(&mut window, Key::Enter);
-    assert_eq!(opened(&window), "entities/foes/iron-gate.gs");
-    assert!(read(&game, "entities/foes/iron-gate.gs").contains("class IronGate extends Entity"));
-    window.update(|app, _| app.find_entities_now());
-    assert!(window.state.entities.named("IronGate").is_some());
+    assert_eq!(opened(&window), "objects/foes/iron-gate.gs");
+    assert!(read(&game, "objects/foes/iron-gate.gs").contains("class IronGate extends Object"));
+    window.update(|app, _| app.find_objects_now());
+    assert!(window.state.objects.named("IronGate").is_some());
 
     // What can't be the name of a class says so before anything is made.
     press(&mut window, "new-scripts");
@@ -155,9 +155,9 @@ fn a_new_resource_begins_with_its_class() {
 fn a_resource_that_is_renamed_goes_on_being_found() {
     let game = game("renamed-resource");
     let mut window = with_game(&game);
-    rename(&mut window, Spot::file("entities/cat.gs"), "Tiger");
+    rename(&mut window, Spot::file("objects/cat.gs"), "Tiger");
     assert_eq!(window.state.problem, None);
-    assert!(read(&game, "entities/tiger.gs").contains("export class Tiger extends Entity"));
+    assert!(read(&game, "objects/tiger.gs").contains("export class Tiger extends Object"));
     let map = read(&game, "scenes/garden.map");
     assert!(map.contains("\"kind\": \"Tiger\"") && !map.contains("\"kind\": \"Cat\""));
     assert!(
@@ -174,7 +174,7 @@ fn a_resource_that_is_renamed_goes_on_being_found() {
     // The engine says the same.
     let missing = studio_core::code::check(
         &game.0,
-        &["main.gs", "scenes/title.gs", "scenes/old-park.gs", "entities/tiger.gs"]
+        &["main.gs", "scenes/title.gs", "scenes/old-park.gs", "objects/tiger.gs"]
             .map(str::to_owned),
         &Default::default(),
         lumen::modules::describe,
@@ -190,8 +190,8 @@ fn a_resource_that_is_renamed_goes_on_being_found() {
     assert!(read(&game, "scenes/garden.map").contains("\"kind\": \"Cat\""));
     settle(&mut window);
 
-    rename(&mut window, Spot::file("entities/cat.gs"), "garden/Snail");
-    assert!(window.state.explorer.why.is_some() && game.0.join("entities/cat.gs").exists());
+    rename(&mut window, Spot::file("objects/cat.gs"), "garden/Snail");
+    assert!(window.state.explorer.why.is_some() && game.0.join("objects/cat.gs").exists());
 }
 
 #[test]
@@ -208,9 +208,9 @@ fn all_files_of_a_resource_move_and_go_together() {
     // Each is only found in its own group.
     let app = &window.state;
     assert!(!app.can_go_into(&garden, "sprites"));
-    assert!(!app.can_go_into(&Spot::file("entities/cat.gs"), "sounds"));
-    assert!(app.can_go_into(&Spot::file("entities/cat.gs"), "entities/garden"));
-    let group = Spot { place: Place::Group, ..Spot::folder("entities") };
+    assert!(!app.can_go_into(&Spot::file("objects/cat.gs"), "sounds"));
+    assert!(app.can_go_into(&Spot::file("objects/cat.gs"), "objects/garden"));
+    let group = Spot { place: Place::Group, ..Spot::folder("objects") };
     assert!(!app.can_go_into(&group, "scenes"));
     for act in [FileAct::Rename, FileAct::Trash, FileAct::Cut, FileAct::Duplicate] {
         assert!(!act.can(std::slice::from_ref(&group)), "{act:?}");
@@ -228,6 +228,23 @@ fn all_files_of_a_resource_move_and_go_together() {
 }
 
 #[test]
+fn the_letter_of_a_changed_file_is_under_the_button_of_its_group() {
+    let mut window = with_game(&game("resource-letters"));
+    window.update(|app, _| {
+        let all = ["main.gs", "scenes/title.gs", "objects/cat.gs"];
+        let all = all.map(|it| (it.to_owned(), studio_core::Changed::Modified));
+        app.comparing.sample(all.into_iter().collect());
+    });
+    settle(&mut window);
+    // `find` answers the middle of something.
+    let middle = |key: &str| window.find(key).unwrap().0;
+    let plus = middle("new-objects");
+    for path in ["main.gs", "scenes/title.gs", "objects/cat.gs"] {
+        assert_eq!(middle(&format!("changed {path}")), plus, "{path}");
+    }
+}
+
+#[test]
 fn what_comes_from_elsewhere_goes_to_its_kind() {
     let game = game("dropped-resource");
     let other = Game::new("dropped-from");
@@ -236,6 +253,6 @@ fn what_comes_from_elsewhere_goes_to_its_kind() {
     window.update(|app, tx| app.open_dropped(&paths, tx));
     assert!(game.0.join("sounds/hit.wav").exists() && game.0.join("sprites/hero.png").exists());
     // Also where it was let go over another group.
-    window.update(|app, _| app.take_in(&paths[..1], "entities"));
-    assert!(!game.0.join("entities/hit.wav").exists());
+    window.update(|app, _| app.take_in(&paths[..1], "objects"));
+    assert!(!game.0.join("objects/hit.wav").exists());
 }

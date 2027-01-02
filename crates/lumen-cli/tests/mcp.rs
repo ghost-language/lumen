@@ -176,21 +176,21 @@ fn mistakes_are_found_in_every_file() {
 #[test]
 fn names_are_checked_in_a_game_of_scenes() {
     let main = "import { game } from \"lumen:scene\";\n\ngame.first = \"harbor\";\n";
-    let orc = "import { Entity } from \"lumen:scene\";\n\nexport class Orc extends Entity {}\n";
+    let orc = "import { Object } from \"lumen:scene\";\n\nexport class Orc extends Object {}\n";
     let map = r#"{"version": 1, "width": 1, "height": 1, "tileWidth": 8, "tileHeight": 8, "layers":
         [{"name": "All", "type": "objects", "objects": [{"name": "A", "kind": "Orc", "x": 0, "y": 0},
         {"name": "B", "kind": "Ork", "x": 0, "y": 0}, {"name": "C", "kind": "", "x": 0, "y": 0}]}]}"#;
     let files = [
         ("main.gs", main),
-        ("entities/orc.gs", orc),
-        ("entities/big-orc.gs", &orc.replace("Orc", "BigOrk")),
+        ("objects/orc.gs", orc),
+        ("objects/big-orc.gs", &orc.replace("Orc", "BigOrk")),
         ("scenes/harbor.map", map),
     ];
     let mut talk = Talk::new("names", &files);
     let (said, ..) = talk.call("check_game", "{}");
     assert!(said.starts_with("2 problems in 4 files:"), "{said}");
-    assert!(said.contains("`entities/big-orc.gs` has no class `BigOrc`"), "{said}");
-    let wanted = "`scenes/harbor.map`: `B` is a `Ork`, which is no entity; did you mean `orc`?";
+    assert!(said.contains("`objects/big-orc.gs` has no class `BigOrc`"), "{said}");
+    let wanted = "`scenes/harbor.map`: `B` is a `Ork`, which has no class; did you mean `orc`?";
     assert!(said.contains(wanted), "{said}");
 }
 
@@ -286,23 +286,23 @@ fn objects_are_held_to_the_classes_of_the_game() {
             "values": {{"{value}": 9}}}}]}}]}}"#
         )
     };
-    let snail = "import { Entity } from \"lumen:scene\";\n\n\
-        export class Snail extends Entity {\n    static sprite = \"snial\";\n\n    health = 3;\n}\n";
+    let snail = "import { Object } from \"lumen:scene\";\n\n\
+        export class Snail extends Object {\n    static sprite = \"snial\";\n\n    health = 3;\n}\n";
     let files = [
         ("main.gs", "import { game } from \"lumen:scene\";\n\ngame.first = \"fine\";\n"),
-        ("entities/snail.gs", snail),
+        ("objects/snail.gs", snail),
         ("scenes/fine.map", &map("Snail", "health")),
         ("scenes/bad.map", &map("Snial", "health")),
         ("scenes/other.map", &map("Snail", "helth")),
         ("elsewhere.map", &map("Door", "")),
     ];
-    let mut talk = Talk::new("entities", &files);
+    let mut talk = Talk::new("objects", &files);
     let (said, is_error, _) = talk.call("check_game", "{}");
     assert!(!is_error, "{said}");
     for it in [
         "3 problems in 6 files",
-        "`entities/snail.gs`: can't find the sprite `snial`; Lumen looks for `snial.sprite` in `sprites`",
-        "`scenes/bad.map`: `Anna` is a `Snial`, which is no entity; did you mean `snail`?",
+        "`objects/snail.gs`: can't find the sprite `snial`; Lumen looks for `snial.sprite` in `sprites`",
+        "`scenes/bad.map`: `Anna` is a `Snial`, which has no class; did you mean `snail`?",
         "`scenes/other.map`: `Anna` has a value `helth`, but `Snail` doesn't. Did you mean `health`?",
     ] {
         assert!(said.contains(it), "{it} isn't in:\n{said}");
@@ -318,7 +318,7 @@ fn objects_are_held_to_the_classes_of_the_game() {
         std::fs::remove_file(talk.folder.join(format!("scenes/{wrong}.map"))).unwrap();
     }
     let snail = snail.replace("    static sprite = \"snial\";\n\n", "");
-    std::fs::write(talk.folder.join("entities/snail.gs"), snail).unwrap();
+    std::fs::write(talk.folder.join("objects/snail.gs"), snail).unwrap();
     let out = check().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), "No problems in 4 files.\n");
     assert_eq!(out.status.code(), Some(0));

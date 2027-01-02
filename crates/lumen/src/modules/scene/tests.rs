@@ -119,7 +119,7 @@ fn everything_happens_in_its_order() {
     let hat = noting("Hat", "Script", "");
     let sun = noting("Sun", "Script", "") + "export const sun = new Sun();\n";
     let orc = "import { Hat } from \"../../scripts/hat\";\n".to_owned()
-        + &noting("Orc", "Entity", "this.add(new Hat());");
+        + &noting("Orc", "Object", "this.add(new Hat());");
     let harbor = "import { Wind } from \"../scripts/wind\";\n".to_owned()
         + &noting("Harbor", "Scene", "this.add(new Wind());");
     let orc = orc.replace("LOG", "import { note } from \"../../scripts/log\";");
@@ -135,7 +135,7 @@ fn everything_happens_in_its_order() {
             ("scripts/wind.gs", &wind),
             ("scripts/hat.gs", &hat),
             ("scripts/sun.gs", &sun),
-            ("entities/enemies/orc.gs", &orc),
+            ("objects/enemies/orc.gs", &orc),
             ("scenes/harbor.gs", &harbor),
             ("scenes/cave.gs", &noting("Cave", "Scene", "")),
         ],
@@ -168,8 +168,8 @@ fn nobody_tints_who_is_drawn_next() {
         )
     };
     let two = [object("One", "Coin", [20, 20], ""), object("Two", "Coin", [20, 40], "")];
-    let (entity, scene) = (coin("Coin", "Entity"), coin("Harbor", "Scene"));
-    let files = [("entities/coin.gs", &*entity), ("scenes/harbor.gs", &*scene)];
+    let (class, scene) = (coin("Coin", "Object"), coin("Harbor", "Scene"));
+    let files = [("objects/coin.gs", &*class), ("scenes/harbor.gs", &*scene)];
     let mut played = Played::new("tint", &two.join(", "), &files);
     played.frames(2);
     assert_eq!(played.log(), "true true true true true true");
@@ -177,8 +177,8 @@ fn nobody_tints_who_is_drawn_next() {
 
 const DOOR: &str = r#"
 LOG
-import { Entity } from "lumen:scene";
-export class Door extends Entity {
+import { Object } from "lumen:scene";
+export class Door extends Object {
     isLocked = false;
     key = null;
     private secret = 1;
@@ -188,7 +188,7 @@ export class Door extends Entity {
 "#;
 
 #[test]
-fn objects_become_entities_with_their_values() {
+fn objects_become_objects_with_their_values() {
     let objects = [
         object("Front", "Door", [20, 40], r#""isLocked": true, "key": {"object": "Small Key"}"#),
         object("Small Key", "", [60, 40], ""),
@@ -198,11 +198,8 @@ fn objects_become_entities_with_their_values() {
     ];
     let gate = "import { Door } from \"./door\";\nexport class IronGate extends Door {}\n\
         export class Other {}\n";
-    let files = [
-        ("entities/door.gs", DOOR),
-        ("entities/iron-gate.gs", gate),
-        ("sprites/old/door.png", "16"),
-    ];
+    let files =
+        [("objects/door.gs", DOOR), ("objects/iron-gate.gs", gate), ("sprites/old/door.png", "16")];
     let mut played = Played::new("values", &objects.join(","), &files);
     played.frames(1);
     assert_eq!(
@@ -210,7 +207,7 @@ fn objects_become_entities_with_their_values() {
         "Front:true:Small Key:1:harbor Back:false:Front:3:harbor Gate:false:null:1:harbor"
     );
     for (text, expected) in [
-        ("game.scene.entities.length()", "3"),
+        ("game.scene.objects.length()", "3"),
         // A box stands in the middle of its lower side, and is as large as it was drawn.
         (
             "let it = game.scene.find(\"Gate\"); [it.x, it.y, it.width, it.height]",
@@ -224,7 +221,7 @@ fn objects_become_entities_with_their_values() {
         ("game.scene.find(\"Gate\").sprite.getWidth()", "16"),
         ("game.scene.find(\"Back\").key == game.scene.find(\"Front\")", "true"),
         (
-            "import { IronGate } from \"./entities/iron-gate\"; game.scene.find(IronGate).name",
+            "import { IronGate } from \"./objects/iron-gate\"; game.scene.find(IronGate).name",
             "Gate",
         ),
         ("game.scene.find(\"Nobody\")", ""),
@@ -241,11 +238,11 @@ fn objects_can_have_the_same_name() {
         object("", "Door", [80, 40], "\"steps\": 3, \"key\": {\"object\": \"Door\"}"),
         object("", "Door", [90, 40], "\"steps\": 4"),
     ];
-    let mut played = Played::new("same", &objects.join(","), &[("entities/door.gs", DOOR)]);
+    let mut played = Played::new("same", &objects.join(","), &[("objects/door.gs", DOOR)]);
     played.frames(1);
-    let all = "game.scene.entities.map((it) => it.steps)";
+    let all = "game.scene.objects.map((it) => it.steps)";
     assert_eq!(played.read(all), "[1, 2, 3, 4]");
-    assert_eq!(played.read("game.scene.entities[2].key.steps"), "1");
+    assert_eq!(played.read("game.scene.objects[2].key.steps"), "1");
 }
 
 #[test]
@@ -255,13 +252,13 @@ fn what_is_wrong_with_a_map_is_said() {
         (
             "kind",
             object("Front", "Dor", [0, 0], ""),
-            "can't find the entity `Dor`, which `Front` is on `harbor`; did you mean `door`?",
+            "can't find the class `Dor`, which `Front` is on `harbor`; did you mean `door`?",
         ),
         (
             "kind-two",
             object("Front", "Table", [0, 0], ""),
-            "can't find the entity `Table`, which `Front` is on `harbor`; \
-             Lumen looks for `table.gs` in `entities`",
+            "can't find the object `Table`, which `Front` is on `harbor`; \
+             Lumen looks for `table.gs` in `objects`",
         ),
         (
             "value",
@@ -282,10 +279,10 @@ fn what_is_wrong_with_a_map_is_said() {
         (
             "class",
             object("Front", "Stone", [0, 0], ""),
-            "`Stone` is no entity, so `Front` can't be one; write `extends Entity` after its name",
+            "`Front` can't be a `Stone`, as that isn't the class of an object; write `extends Object` after its name",
         ),
     ] {
-        let files = [("entities/door.gs", DOOR), ("entities/stone.gs", "export class Stone {}\n")];
+        let files = [("objects/door.gs", DOOR), ("objects/stone.gs", "export class Stone {}\n")];
         let mut played = Played::new(name, &objects, &files);
         let found = played.mistake();
         assert!(found.starts_with(expected), "{name}: {found}");
@@ -317,8 +314,8 @@ fn a_scene_has_a_map_or_a_class_or_both() {
 }
 
 #[test]
-fn entities_come_and_go() {
-    let coin = "LOG\nimport { Entity } from \"lumen:scene\";\nexport class Coin extends Entity {\n\
+fn objects_come_and_go() {
+    let coin = "LOG\nimport { Object } from \"lumen:scene\";\nexport class Coin extends Object {\n\
         width = 10;\nheight = 10;\nbegin() { note(`begin:${this.x}`); }\n\
         touch(other) { note(`${this.name}-${other.name}`); if (this.name == \"A\") { this.remove(); } }\n\
         end() { note(`end:${this.name}`); }\n}\n";
@@ -327,18 +324,18 @@ fn entities_come_and_go() {
         object("B", "Coin", [26, 40], ""),
         object("C", "Coin", [60, 40], ""),
     ];
-    let mut played = Played::new("coins", &objects.join(","), &[("entities/coin.gs", coin)]);
+    let mut played = Played::new("coins", &objects.join(","), &[("objects/coin.gs", coin)]);
     played.frames(1);
     // The first one is gone at once, so nobody touches it any more.
     assert_eq!(played.log(), "begin:20 begin:26 begin:60 A-B end:A");
     played.frames(1);
     assert_eq!(played.log(), "");
-    let made = "import { Coin } from \"./entities/coin\";\n\
+    let made = "import { Coin } from \"./objects/coin\";\n\
         let coin = game.scene.add(new Coin());\ncoin.name = \"D\";\ncoin.x = 24;\ncoin.y = 41;";
     played.read(made);
     played.frames(1);
     assert_eq!(played.log(), "begin:24 B-D D-B");
-    assert_eq!(played.read("game.scene.entities.map((it) => it.name)"), "[\"B\", \"C\", \"D\"]");
+    assert_eq!(played.read("game.scene.objects.map((it) => it.name)"), "[\"B\", \"C\", \"D\"]");
     for (text, expected) in [
         ("game.scene.add(game.scene.find(\"C\"))", "can't add the same `Coin` twice"),
         ("game.scene.add(5)", "can't add a number"),
@@ -356,16 +353,16 @@ fn entities_come_and_go() {
 
 #[test]
 fn a_game_goes_on_after_a_mistake() {
-    let orc = "LOG\nimport { Entity } from \"lumen:scene\";\nexport class Orc extends Entity {\n\
+    let orc = "LOG\nimport { Object } from \"lumen:scene\";\nexport class Orc extends Object {\n\
         begin() { note(`begin:${this.name}`); null.broken; }\n\
         update(dt) { note(`update:${this.name}`); }\n}\n";
     let objects = [object("A", "Orc", [20, 40], ""), object("B", "Orc", [90, 40], "")];
-    let mut played = Played::new("mistakes", &objects.join(","), &[("entities/orc.gs", orc)]);
+    let mut played = Played::new("mistakes", &objects.join(","), &[("objects/orc.gs", orc)]);
     played.frames(1);
     assert!(played.game.has_report());
     // It is put right while the game runs, which then has the class that is there now.
-    played.write("entities/orc.gs", &orc.replace(" null.broken;", ""));
-    let saved = played.folder.join("entities/orc.gs");
+    played.write("objects/orc.gs", &orc.replace(" null.broken;", ""));
+    let saved = played.folder.join("objects/orc.gs");
     played.game.follow(&[saved]);
     played.frames(1);
     assert_eq!(played.log(), "begin:A begin:B update:A update:B");

@@ -71,7 +71,7 @@ pub fn place_of(path: &str) -> String {
 fn draw(scene: &'static str, show: fn(&mut App), how: How) -> Drawn {
     let mut app = App::new(Settings::default(), None);
     // Only one example has classes that are placed on a map.
-    let game = if ["map-entit", "resources", "library", "table", "document"]
+    let game = if ["map-class", "resources", "library", "table", "document"]
         .iter()
         .any(|it| scene.starts_with(it))
     {

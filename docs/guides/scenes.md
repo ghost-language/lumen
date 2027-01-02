@@ -1,6 +1,6 @@
-# Scenes and entities
+# Scenes and objects
 
-Build a game from scenes, entities and scripts that find each other by their names.
+Build a game from scenes, objects and scripts that find each other by their names.
 
 ## Folders
 
@@ -9,8 +9,8 @@ Each kind of thing has its folder. Make as many folders inside as you like.
 | Folder | What is in it |
 |---|---|
 | `scenes` | Places, each with a map, a class, or both |
-| `entities` | Who and what can be in a scene |
-| `scripts` | What entities, scenes or the game share |
+| `objects` | Who and what can be in a scene |
+| `scripts` | What objects, scenes or the game share |
 | `sprites` | Sprites and images |
 | `tilesets` | Tilesets that several maps use |
 | `sounds`, `music` | Sounds and songs |
@@ -35,7 +35,7 @@ A game that declares `update(dt)` and `draw()` in `main.gs` and uses none of thi
 | You write | Lumen finds |
 |---|---|
 | `game.go("harbor")` | `harbor.map` and `harbor.gs`, with the class `Harbor`, in `scenes` |
-| An object of the kind `Orc` | `orc.gs`, with the class `Orc`, in `entities` |
+| An object of the kind `Orc` | `orc.gs`, with the class `Orc`, in `objects` |
 | The class `Orc` | `orc.sprite` in `sprites` |
 | `new Particles("rain")` | `rain.particles` in `particles` |
 | `new Source("step")` | `step.sound` in `sounds` or `music` |
@@ -50,9 +50,9 @@ Put objects on a map, and give them the name of a class as their kind. When the 
 
 ```ghost
 import "lumen:keyboard";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 
-export class Player extends Entity {
+export class Player extends Object {
     speed = 70;
 
     update(dt) {
@@ -62,9 +62,14 @@ export class Player extends Entity {
 }
 ```
 
-The public fields of the class are its values. An object can have others: set `speed` to 90 on the map, and this one is faster. A value can be a link to another object, such as the key that opens a door. In the game the field holds that entity, so a door asks `this.key.isTaken`.
+The public fields of the class are its values. An object can have others: set `speed` to 90 on the map, and this one is faster. A value can be a link to another object, such as the key that opens a door. In the game the field holds that object, so a door asks `this.key.isTaken`.
 
-An object without a kind stays what it is. `this.scene.map.getObject("Entrance")` finds it.
+Every object can do without a class. Leave its kind empty, and it is only a place with a name, such as where a player starts. Nothing is made for it, so the map has it, and not the scene:
+
+| On the map | In the game |
+|---|---|
+| An object of the kind `Player` | The scene has it: `scene.find(Player)`, or `scene.find("Anna")` by its name |
+| An object without a kind, called `start` | The map has it: `scene.map.getObject("start")` answers its `x` and `y` |
 
 ## What happens when
 
@@ -74,16 +79,16 @@ Every class has the same methods. Write those you need:
 |---|---|
 | `begin()` | Once, when everything is there |
 | `update(dt)` | Every frame |
-| `touch(other)` | Every frame while two entities touch |
+| `touch(other)` | Every frame while two objects touch |
 | `draw()` | Every frame, after all updates |
 | `end()` | Once, when it is removed or the scene ends |
 
 ## Scripts
 
-If two entities do the same thing, or a class gets too long, write a script and add it:
+If two objects do the same thing, or a class gets too long, write a script and add it:
 
 ```ghost
-import { Entity, Script } from "lumen:scene";
+import { Object, Script } from "lumen:scene";
 
 class Patrol extends Script {
     private start = 0;
@@ -95,7 +100,7 @@ class Patrol extends Script {
     }
 }
 
-class Snail extends Entity {
+class Snail extends Object {
     begin() { this.add(new Patrol()); }
 }
 ```

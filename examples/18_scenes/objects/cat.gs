@@ -1,8 +1,8 @@
 import "lumen:keyboard";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 
 // The one that is moved with the arrows. It looks like `cat.sprite`, as that has its name.
-export class Cat extends Entity {
+export class Cat extends Object {
     speed = 70;
     // Only its feet are stopped by what is in the way.
     width = 14;
