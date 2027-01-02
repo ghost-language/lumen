@@ -70,10 +70,12 @@ struct Search {
     version: String,
     /// Whether it asks the server, or only looks for what is here already.
     asks: bool,
+    /// Whether a beta is good as well.
+    takes_betas: bool,
 }
 
 impl Search {
-    fn here(asks: bool) -> Search {
+    fn here(asks: bool, takes_betas: bool) -> Search {
         let others = std::env::var(OTHERS).ok().filter(|it| is_near(it));
         Search {
             app: this_app(),
@@ -82,6 +84,7 @@ impl Search {
             releases: others.unwrap_or_else(|| RELEASES.to_owned()),
             version: VERSION.to_owned(),
             asks,
+            takes_betas,
         }
     }
 
@@ -93,7 +96,9 @@ impl Search {
     /// Goes all the way, and says in between how far it is.
     fn run(&self, tell: &dyn Fn(State)) -> State {
         let updater = self.updater();
-        let here = updater.as_ref().and_then(Updater::tidy).zip(updater.clone());
+        let here = updater.as_ref().and_then(Updater::tidy);
+        // Somebody may not want betas any more.
+        let here = here.filter(|it| self.takes_betas || !it.is_beta()).zip(updater.clone());
         // One that was downloaded before is good also if there is no connection now.
         let here = here.map(|(version, updater)| State::Ready(version, updater));
         if !self.asks {
@@ -113,9 +118,15 @@ impl Search {
     ) -> Result<State, String> {
         let net = Net::new()?;
         let said = |why: Trouble| why.text;
-        // The last release sends whoever asks for it to its own page.
-        let page = net.follow(&format!("{}/latest", self.releases)).map_err(said)?.0;
-        let version = Version::in_address(&page).ok_or("there is no release yet")?;
+        let newest = if self.takes_betas {
+            let feed = net.text(&format!("{}.atom", self.releases)).map_err(said)?;
+            Version::in_feed(&feed).first().copied()
+        } else {
+            // The last release sends whoever asks for it to its own page.
+            let page = net.follow(&format!("{}/latest", self.releases)).map_err(said)?.0;
+            Version::in_address(&page)
+        };
+        let version = newest.ok_or("there is no release yet")?;
         if !version.is_after(&self.version) {
             return Ok(State::Newest);
         }
@@ -158,6 +169,12 @@ impl Search {
     }
 }
 
+/// Whether somebody wants betas. Who has installed one does until they say otherwise, as they would
+/// stay with it until the release.
+pub fn takes_betas(settings: &Settings) -> bool {
+    settings.takes_betas.unwrap_or(VERSION.contains('-'))
+}
+
 fn start(search: Search, waker: Option<Waker>) -> Receiver<State> {
     let (tell, told): (Sender<State>, _) = channel();
     thread::spawn(move || {
@@ -176,7 +193,8 @@ fn start(search: Search, waker: Option<Waker>) -> Receiver<State> {
 
 /// Looks for a new version and puts it in place, for `--update`.
 pub fn without_window() -> i32 {
-    let found = Search::here(true).run(&|_| {});
+    let settings = Settings::place().map(|it| Settings::read(&it)).unwrap_or_default();
+    let found = Search::here(true, takes_betas(&settings)).run(&|_| {});
     let done = match found {
         State::Ready(version, updater) => updater.put_in_place(version).map(|_| version),
         State::Failed(why) => Err(why),
@@ -234,7 +252,8 @@ impl App {
         // One that was downloaded before is offered also to those who only look themselves.
         if !self.updating.is_busy() {
             let asks = !self.settings.holds_updates;
-            self.updating.told = Some(start(Search::here(asks), self.waker()));
+            self.updating.told =
+                Some(start(Search::here(asks, takes_betas(&self.settings)), self.waker()));
         }
         has_heard
     }
@@ -251,7 +270,8 @@ impl App {
     pub fn look_for_update(&mut self) {
         if !self.updating.is_busy() {
             self.updating.state = State::Looking;
-            self.updating.told = Some(start(Search::here(true), self.waker()));
+            self.updating.told =
+                Some(start(Search::here(true, takes_betas(&self.settings)), self.waker()));
         }
     }
 
@@ -260,6 +280,15 @@ impl App {
         self.settings.holds_updates = !does;
         if does && self.updating.due.is_some() {
             self.updating.due = Some(Instant::now());
+        }
+    }
+
+    /// Whether betas are found as well. Somebody who wants them wants to know right away whether there
+    /// is one.
+    pub fn take_betas(&mut self, does: bool) {
+        self.settings.takes_betas = Some(does);
+        if does {
+            self.look_for_update();
         }
     }
 
@@ -349,7 +378,13 @@ mod tests {
                 let to = |path: String| head("302 Found", &format!("Location: {path}\r\n"), 0);
                 let file = files.iter().find(|it| path.ends_with(&format!("/{}", it.0)));
                 let mut body: &[u8] = &[];
-                let head = if path == "/releases/latest" {
+                let feed = format!(
+                    "<link href=\"https://x/releases/tag/v1.2.9\"/><link href=\"https://x/releases/tag/v{version}\"/>"
+                );
+                let head = if path == "/releases.atom" {
+                    body = feed.as_bytes();
+                    head("200 OK", "", body.len())
+                } else if path == "/releases/latest" {
                     to(format!("/releases/tag/v{version}"))
                 } else if path == format!("/releases/tag/v{version}") {
                     head("200 OK", "", 0)
@@ -394,6 +429,7 @@ mod tests {
                 releases: String::new(),
                 version: "1.2.0".to_owned(),
                 asks: true,
+                takes_betas: false,
             };
             Tried { at, search }
         }
@@ -460,6 +496,21 @@ mod tests {
         });
         let told = told.into_inner();
         assert_eq!((told.first(), told.last()), (Some(&0.0), Some(&1.0)));
+    }
+
+    #[test]
+    fn a_beta_is_only_for_who_wants_one() {
+        let mut tried = Tried::new("beta");
+        let file = archive(&tried.at, "2.0.0-beta.2");
+        assert!(file.0.starts_with("lumen-studio_2.0.0-beta.2_darwin_"), "{}", file.0);
+        let sums = format!("{}  {}\n", rune_sum(&file.1), file.0).into_bytes();
+        let files = vec![file, ("checksums.txt".to_owned(), sums)];
+        tried.search.releases = serve("2.0.0-beta.2", files);
+        tried.search.version = "2.0.0-beta.1".to_owned();
+        tried.search.takes_betas = true;
+        let State::Ready(version, updater) = tried.search.run(&|_| {}) else { panic!("not ready") };
+        assert!(version.is_beta());
+        assert_eq!(updater.put_in_place(version), Ok(true));
     }
 
     #[test]

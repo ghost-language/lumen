@@ -33,6 +33,9 @@ The `lumen` command is updated too, if it came from the same installer.
 *Update automatically*: then Lumen Studio only looks when you ask. It asks GitHub for the last release, and sends nothing
 about you or your games.
 
+*Get beta versions* beside it also finds versions that aren't finished. It is on in a beta, so that you get the next one. If you
+turn it off there, you get the release once it is out.
+
 An update needs an app in a folder that you can change, such as Applications. In its disk image Lumen Studio can only
 tell you that there is a new version.
 

@@ -187,6 +187,8 @@ pub struct Settings {
     pub is_coming_back: bool,
     /// Whether new versions are only looked for when somebody asks.
     pub holds_updates: bool,
+    /// Whether betas are found too. Nobody has said so if it is none.
+    pub takes_betas: Option<bool>,
     /// Whether it starts without the splash over the last game.
     pub hides_splash: bool,
     /// Whether a game is played in a tab instead of a window of its own.
@@ -286,6 +288,7 @@ impl Settings {
                 "start" => settings.reopens_game = value == "last-game",
                 "start-once" => settings.is_coming_back = value == "last-game",
                 "updates" => settings.holds_updates = value == "off",
+                "betas" => settings.takes_betas = Some(value == "on"),
                 "welcome" => settings.hides_splash = value == "off",
                 "run" => settings.plays_in_tab = value == "tab",
                 "left-side" => settings.sidebar = side(value),
@@ -428,6 +431,9 @@ impl Settings {
         if self.holds_updates {
             add("updates", "off");
         }
+        if let Some(takes_betas) = self.takes_betas {
+            add("betas", if takes_betas { "on" } else { "off" });
+        }
         if self.hides_splash {
             add("welcome", "off");
         }
@@ -569,6 +575,7 @@ mod tests {
             reopens_game: true,
             is_coming_back: true,
             holds_updates: true,
+            takes_betas: Some(false),
             hides_splash: true,
             plays_in_tab: true,
             sidebar: Some(Side { is_open: false, size: 256.5 }),

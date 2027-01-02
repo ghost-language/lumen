@@ -4,7 +4,6 @@
 //!
 //! Only an app on a Mac can do that so far, as only for Macs there is a download.
 
-use std::cmp::Ordering;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -22,20 +21,56 @@ const PART: &str = "part-";
 /// After this long nobody works on such a folder any more.
 const OLD: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// A version that was released: three numbers. Betas are none, and are never offered.
+/// A version: three numbers, and which beta of them it is. Betas are only offered to who wants them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Version([u32; 3]);
+pub struct Version {
+    numbers: [u32; 3],
+    stage: Stage,
+}
+
+/// How far a version is, in the order that they come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage {
+    Alpha(u32),
+    Beta(u32),
+    Candidate(u32),
+    Released,
+}
+
+impl Stage {
+    fn of(text: &str) -> Option<Stage> {
+        let (name, number) = text.split_once('.')?;
+        let number = number_of(number)?;
+        match name {
+            "alpha" => Some(Stage::Alpha(number)),
+            "beta" => Some(Stage::Beta(number)),
+            "rc" => Some(Stage::Candidate(number)),
+            _ => None,
+        }
+    }
+}
+
+fn number_of(text: &str) -> Option<u32> {
+    text.bytes().all(|it| it.is_ascii_digit()).then(|| text.parse().ok())?
+}
 
 impl Version {
     /// The one that is written like that, with or without a `v` before it.
     pub fn of(text: &str) -> Option<Version> {
-        let mut parts = text.strip_prefix('v').unwrap_or(text).split('.');
-        let mut next = || {
-            let part = parts.next()?;
-            part.bytes().all(|it| it.is_ascii_digit()).then(|| part.parse().ok())?
+        let text = text.strip_prefix('v').unwrap_or(text);
+        let (text, stage) = match text.split_once('-') {
+            Some((text, stage)) => (text, Stage::of(stage)?),
+            None => (text, Stage::Released),
         };
-        let all = [next()?, next()?, next()?];
-        parts.next().is_none().then_some(Version(all))
+        let mut parts = text.split('.');
+        let mut next = || parts.next().and_then(number_of);
+        let numbers = [next()?, next()?, next()?];
+        parts.next().is_none().then_some(Version { numbers, stage })
+    }
+
+    /// Whether it comes before a release.
+    pub fn is_beta(self) -> bool {
+        self.stage != Stage::Released
     }
 
     /// The one in the address of a release, which is where `releases/latest` leads to.
@@ -43,12 +78,24 @@ impl Version {
         Version::of(url.rsplit_once("/releases/tag/")?.1)
     }
 
-    /// Whether this is newer than a version that may be a beta, which comes before its release.
+    /// All that are in the feed of the releases, from the newest on. GitHub lists them as they were
+    /// made, and a small release can come after the beta of a large one.
+    pub fn in_feed(feed: &str) -> Vec<Version> {
+        let links = feed.split("/releases/tag/").skip(1);
+        let mut all: Vec<Version> =
+            links.filter_map(|it| Version::of(it.split(['"', '&', '<']).next()?)).collect();
+        all.sort_unstable_by(|one, other| other.cmp(one));
+        all.dedup();
+        all
+    }
+
+    /// Whether this is newer than another version. Of one that is written in a way of its own only
+    /// the numbers count, as if it came before its release.
     pub fn is_after(self, other: &str) -> bool {
-        let (number, is_beta) = other.split_once('-').map_or((other, false), |it| (it.0, true));
-        match Version::of(number).map(|it| self.cmp(&it)) {
-            Some(Ordering::Greater) => true,
-            Some(Ordering::Equal) => is_beta,
+        let number = other.split_once('-').map_or(other, |it| it.0);
+        match (Version::of(other), Version::of(number)) {
+            (Some(other), _) => self > other,
+            (None, Some(number)) => self >= number,
             _ => false,
         }
     }
@@ -56,8 +103,14 @@ impl Version {
 
 impl fmt::Display for Version {
     fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [major, minor, patch] = self.0;
-        write!(to, "{major}.{minor}.{patch}")
+        let [major, minor, patch] = self.numbers;
+        write!(to, "{major}.{minor}.{patch}")?;
+        match self.stage {
+            Stage::Alpha(number) => write!(to, "-alpha.{number}"),
+            Stage::Beta(number) => write!(to, "-beta.{number}"),
+            Stage::Candidate(number) => write!(to, "-rc.{number}"),
+            Stage::Released => Ok(()),
+        }
     }
 }
 
@@ -293,11 +346,22 @@ mod tests {
     #[test]
     fn a_newer_version_is_found_and_nothing_else() {
         assert_eq!(version("v1.10.2").to_string(), "1.10.2");
-        for wrong in ["", "1.2", "1.2.3.4", "1.2.x", "1.2.0-beta", "+1.2.3", "latest"] {
+        for wrong in
+            ["", "1.2", "1.2.3.4", "1.2.x", "1.2.0-beta", "1.2.0-new.1", "+1.2.3", "latest"]
+        {
             assert_eq!(Version::of(wrong), None, "{wrong}");
         }
         assert!(version("1.10.0").is_after("1.9.9"));
-        assert!(version("1.2.0").is_after("1.2.0-beta.1"));
+        let order =
+            ["1.3.0", "2.0.0-alpha.3", "2.0.0-beta.2", "2.0.0-beta.10", "2.0.0-rc.1", "2.0.0"];
+        for pair in order.windows(2) {
+            assert!(version(pair[1]).is_after(pair[0]), "{pair:?}");
+            assert!(!version(pair[0]).is_after(pair[1]), "{pair:?}");
+            assert_eq!(version(pair[0]).to_string(), pair[0]);
+        }
+        assert!(version("1.2.0").is_after("1.2.0-mine"));
+        let feed = "<a href=\"…/releases/tag/v1.3.1\"/><a href=\"…/releases/tag/v2.0.0-beta.1\"/>";
+        assert_eq!(Version::in_feed(feed), [version("2.0.0-beta.1"), version("1.3.1")]);
         for other in ["1.2.0", "1.2.1", "2.0.0", "1.3.0-beta", "strange"] {
             assert!(!version("1.2.0").is_after(other), "{other}");
         }
