@@ -43,12 +43,19 @@ In January 2027, for 2.0:
    | Step | What | |
    |---|---|---|
    | 1 | The engine: `lumen:scene`, and short names for what is in the folders | **Built** |
-   | 2 | Lumen Studio shows these in place of files | |
-   | 3 | They are made, renamed, moved and thrown away there | |
-   | 4 | Games from before are brought into the folders | |
-   | 5 | Viewers for what is in `data`, and an editor for `documents` | |
+   | 2 | Lumen Studio shows these in place of files ([files.md](files.md)) | **Built** |
+   | 3 | They are made, renamed, moved and thrown away there | **Built** |
+   | 4 | A library for packs of art and sounds, from which one is added to the game ([library.md](library.md)) | **Built** |
+   | 5 | Games from before are brought into the folders | **Built** |
+   | 6 | Tables for what is in `data` ([data.md](data.md)), and an editor for `documents` ([documents.md](documents.md)) | **Built** |
+   | 7 | A new game begins with a scene and a player | **Built** |
 
-   Not decided yet: how a script says whether it stops while the game is paused.
+   Left for after 2.0.0-beta.1:
+
+   - how a script says whether it stops while the game is paused, a scene over another, and saving
+   - the examples `60_rpg` and `70_rts`, and the tutorial of the latter, which have folders of their own
+   - dragging a block of a document, and selecting text across several
+   - an AI that organizes a game: only the app can do that now
 
 ## 1. What it is, and what it is not
 
