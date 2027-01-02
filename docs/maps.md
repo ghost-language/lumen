@@ -138,6 +138,9 @@ function draw() {
 - `getObjectsAt(x, y)` returns the objects at a position, and the `points` of an object are its corners, for
   `canvas.polygon()`. A link is the name of the other object, for `getObject()`.
 
+In a game of scenes, an object whose kind is the name of a class is an entity, and its values are the fields of that (see
+the guide *Scenes and entities*).
+
 Save the map or its tileset while the game runs to update it there. See the reference for `Tilemap` for everything else, and
 `examples/10_maps` for a small example.
 

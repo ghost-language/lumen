@@ -174,6 +174,27 @@ fn mistakes_are_found_in_every_file() {
 }
 
 #[test]
+fn names_are_checked_in_a_game_of_scenes() {
+    let main = "import { game } from \"lumen:scene\";\n\ngame.first = \"harbor\";\n";
+    let orc = "import { Entity } from \"lumen:scene\";\n\nexport class Orc extends Entity {}\n";
+    let map = r#"{"version": 1, "width": 1, "height": 1, "tileWidth": 8, "tileHeight": 8, "layers":
+        [{"name": "All", "type": "objects", "objects": [{"name": "A", "kind": "Orc", "x": 0, "y": 0},
+        {"name": "B", "kind": "Ork", "x": 0, "y": 0}, {"name": "C", "kind": "", "x": 0, "y": 0}]}]}"#;
+    let files = [
+        ("main.gs", main),
+        ("entities/orc.gs", orc),
+        ("entities/big-orc.gs", &orc.replace("Orc", "BigOrk")),
+        ("scenes/harbor.map", map),
+    ];
+    let mut talk = Talk::new("names", &files);
+    let (said, ..) = talk.call("check_game", "{}");
+    assert!(said.starts_with("2 problems in 4 files:"), "{said}");
+    assert!(said.contains("`entities/big-orc.gs` has no class `BigOrc`"), "{said}");
+    let wanted = "`scenes/harbor.map`: `B` is a `Ork`, which is no entity; did you mean `orc`?";
+    assert!(said.contains(wanted), "{said}");
+}
+
+#[test]
 fn a_tileset_has_its_image_and_a_map_its_tileset() {
     let mut talk = Talk::new("inside", &[("main.gs", "function draw() {}\n")]);
     let drawn = r##"{"path": "art/ground.tiles", "palette": {"a": "#ffcc00"},

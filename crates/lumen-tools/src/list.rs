@@ -186,7 +186,9 @@ functions which Lumen calls: `load()`, `update(dt)`, `draw()`, `keypressed(key)`
 Ghost looks like JavaScript but isn't: statements end with `;`, variables are made with `let` or \
 `const`, functions with `function`, and what Lumen has is imported, such as \
 `import \"lumen:canvas\";`. Read `ghost/tour.md` and `lumen/guides/first-game.md` with \
-`read_docs` before you write a program, and look up what you use with `search_docs`.
+`read_docs` before you write a program, and look up what you use with `search_docs`. \
+A new game with several places or many things in them is made of scenes and entities, in folders \
+with fixed names: read `lumen/guides/scenes.md`.
 
 Edit programs as files. After a change, use `check_game`, and then `play_game` to try it and look \
 at the pictures. Draw with `write_sprite`, and look at sprites, tilesets and maps with \

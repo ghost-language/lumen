@@ -245,8 +245,9 @@ pub fn class(engine: &Rc<Engine>) -> Class<Shader> {
         .text(|shader| format!("Shader: {}", shader.path));
     Bound::new(engine, class)
         .made_by(1, |engine, call| {
-            let source =
-                String::from_utf8_lossy(&crate::assets::read(engine, call, 0)?).into_owned();
+            let file = crate::assets::found(engine, call, 0, &crate::folders::SHADERS)?;
+            let source = crate::assets::read_from(call, 0, &file)?;
+            let source = String::from_utf8_lossy(&source).into_owned();
             let path = call.string(0)?.to_owned();
             let (module, layout) = assemble(&source).map_err(|mistake| {
                 let place = mistake.line.map_or(path.clone(), |line| format!("{path}:{line}"));
@@ -267,7 +268,7 @@ pub fn class(engine: &Rc<Engine>) -> Class<Shader> {
                 Box::new(call.fault_about(0, Kind::Value, format!("can't use `{path}`: {why}")))
             })?;
             let program = Rc::new(RefCell::new(program));
-            crate::assets::remember(&engine.shaders, engine.folder.join(&path), &program);
+            crate::assets::remember(&engine.shaders, file, &program);
             Ok(Shader { path, program })
         })
         .method("send", 2, |_, shader, call| shader.send(call))

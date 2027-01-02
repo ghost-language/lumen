@@ -335,6 +335,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `15_particles` | fire, smoke, snow and sparks |
 | `16_particle_files` | leaves, a campfire and fireworks from the particle editor |
 | `17_pathfinding` | walking to where you click, around walls and others |
+| `18_scenes` | a game of scenes, entities and scripts, in the folders that Lumen knows |
 | `50_conway` | Conway's Game of Life, simulated on the GPU by a shader |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |

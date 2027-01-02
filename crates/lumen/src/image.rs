@@ -5,6 +5,7 @@ use crate::bind::{self, Bound, PLACE};
 use crate::canvas::{Picture, Place, Surface};
 use crate::color::Color;
 use crate::engine::Engine;
+use crate::folders;
 use crate::paint::{Area, Filter};
 use crate::{assets, picture};
 use ghost_lang::fault::{Fault, Kind};
@@ -69,7 +70,7 @@ impl Image {
 
     /// Loads the image that an argument names.
     fn load(engine: &Engine, call: &Call, index: usize) -> Answer<Image> {
-        let path = assets::path(engine, call, index)?;
+        let path = assets::found(engine, call, index, &folders::SPRITES)?;
         let picture = engine.canvas.borrow_mut().picture(path.clone(), |path| {
             picture::decode(&std::fs::read(path).map_err(|why| assets::reason(&why))?)
         });

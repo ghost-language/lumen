@@ -20,6 +20,7 @@ pub mod clipboard;
 mod collide;
 pub mod color;
 pub mod engine;
+pub mod folders;
 pub mod game;
 pub mod gamepad;
 pub mod glyphs;

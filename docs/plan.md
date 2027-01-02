@@ -34,6 +34,22 @@ In December 2026:
 8. **Apple's Human Interface Guidelines are ours**, all that are about an app like this one, on every
    system. [design.md](design.md) has them, and [design-audit.md](design-audit.md) what is left to do.
 
+In January 2027, for 2.0:
+
+9. **Lumen dictates the folders of a game**, as Rails and Laravel do, and a name is the link between a scene, its map,
+   its entities and their sprites. What it gives up is that everybody lays out a game as they like. What it gains is that
+   Lumen Studio can show a game as scenes, entities and sprites, and that one game is read like another.
+
+   | Step | What | |
+   |---|---|---|
+   | 1 | The engine: `lumen:scene`, and short names for what is in the folders | **Built** |
+   | 2 | Lumen Studio shows these in place of files | |
+   | 3 | They are made, renamed, moved and thrown away there | |
+   | 4 | Games from before are brought into the folders | |
+   | 5 | Viewers for what is in `data`, and an editor for `documents` | |
+
+   Not decided yet: how a script says whether it stops while the game is paused.
+
 ## 1. What it is, and what it is not
 
 **The folder is the project.** A game stays a folder with a `main.gs`, which `lumen .`
@@ -48,8 +64,10 @@ runs. These follow from that, and every feature is measured against them:
    that uses it. What is Lumen's own, such as a `.tiles` or a `.sprite`, is inside of it or a file that several share, as
    in Godot. A name is looked for inside first and then beside, so files from before 1.2 work, and are one file once they
    are saved.
-3. It adds no scene tree, components or inspector that a game has to be written for.
-   Lumen has callbacks, and a map or a sprite is a file that they load.
+3. Lumen says how a game is laid out: a folder for each kind of thing, and a class for each scene and each entity
+   that is named like its file ([scenes.md](guides/scenes.md)). That is how the engine finds them, so a game is the same
+   without the editor. There are entities and scripts, and no components or systems beside them. A game with nothing but
+   callbacks in its `main.gs` goes on working.
 4. A file that was changed elsewhere, in VS Code or Aseprite, shows up at once. Nobody has
    to use all of its tools to use one. What is inside of a file goes to another app and back with *Edit Image in Another
    App*, and a tileset tells when the image it was copied from has changed.
@@ -188,7 +206,7 @@ Aseprite's manual, and nobody read its source for it.
 ### Maps
 Tiles from a sheet, several layers, stamp, erase, fill, rectangle, automatic edges between
 terrains, and objects: points and boxes with a name and values, for where a player starts
-or a door leads.
+or a door leads. An object whose kind is the name of a class is an entity in the game.
 
 Built, with a page for the tiles of a sheet: what part of each is in the way, with corners that
 are pulled, platforms, flags with names, auto tiles whose insides are painted over, as in Godot, animations, depth and

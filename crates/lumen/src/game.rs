@@ -228,6 +228,21 @@ impl Game {
         })
     }
 
+    /// Updates or draws the scenes of a game that has any.
+    fn run_scenes(&mut self, which: usize, name: &str, given: &[Value]) {
+        let scenes = self.engine.scenes.borrow();
+        let Some(run) = scenes.as_ref().map(|both| both[which].clone()) else { return };
+        drop(scenes);
+        if self.reports.shown.is_some() || self.is_over() {
+            return;
+        }
+        let answer = self.ghost.call_kept(&run, given);
+        self.follow_exit();
+        if let Err(fault) = answer {
+            self.raise(&[*fault], name, true);
+        }
+    }
+
     /// Tells the game of something that happened.
     pub fn handle(&mut self, event: Event) {
         let engine = self.engine.clone();
@@ -395,6 +410,7 @@ impl Game {
             clock.elapsed.set(clock.elapsed.get() + delta);
             self.follow_waits(delta);
             self.callback("update", &[delta.into()]);
+            self.run_scenes(0, "update()", &[delta.into()]);
         }
         if self.reports.shown.is_none() && !self.is_over() {
             {
@@ -402,6 +418,7 @@ impl Game {
                 canvas.time = clock.elapsed.get();
                 canvas.begin();
             }
+            self.run_scenes(1, "draw()", &[]);
             self.callback("draw", &[]);
             engine.canvas.borrow_mut().draw_bars();
         }

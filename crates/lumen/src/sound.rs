@@ -6,6 +6,7 @@
 use crate::assets;
 use crate::bind::{self, Bound};
 use crate::engine::Engine;
+use crate::folders;
 use crate::synth::{self, BEAT, Player, Song, file};
 use ghost_lang::host::{Answer, Call, Class, Value};
 use rune_media_av::audio::{AudioOutput, AudioOutputSpec, SampleFormat};
@@ -599,7 +600,7 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
     });
     Bound::new(engine, class)
         .made_by(1..=2, |engine, call| {
-            let path = assets::path(engine, call, 0)?;
+            let path = assets::found(engine, call, 0, &folders::SOUNDS)?;
             let is_stream = match call.count() {
                 2 => bind::choice(call, 1, &[("static", false), ("stream", true)], &[])?,
                 // Nobody has to say of a song that it is music.
@@ -609,7 +610,7 @@ pub fn class(engine: &Rc<Engine>) -> Class<Source> {
             let heard = match known {
                 Some(heard) => heard,
                 None => {
-                    let bytes = assets::read(engine, call, 0)?;
+                    let bytes = assets::read_from(call, 0, &path)?;
                     let heard = engine
                         .sound
                         .read(&path, &bytes)

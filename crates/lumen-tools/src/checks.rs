@@ -3,6 +3,7 @@
 use ghost_lang::Checker;
 use ghost_lang::color::Profile;
 use ghost_lang::render::{Layout, Look};
+use lumen::folders::{self, ENTITIES};
 use rune_json::Value;
 use std::fmt::Write;
 use std::path::Path;
@@ -39,6 +40,7 @@ pub fn check(folder: &Path) -> Result<String, String> {
             said.push(format!("`{}`: {why}", file.path));
         }
     }
+    said.extend(check_names(&project));
     let files = match project.files.len() {
         1 => "1 file".to_owned(),
         count => format!("{count} files"),
@@ -53,6 +55,55 @@ pub fn check(folder: &Path) -> Result<String, String> {
         _ = writeln!(out, "\n{} more that aren't shown.", count - MOST);
     }
     Ok(out)
+}
+
+/// Looks for what a game of scenes would not find by its name once it runs: the classes in the files
+/// of scenes and entities, and those of the objects on its maps.
+fn check_names(project: &Project) -> Vec<String> {
+    let text = |file: &File| std::fs::read_to_string(project.place(file)).unwrap_or_default();
+    let is_code = |it: &&File| it.kind == Kind::Code;
+    let programs: Vec<(&File, String)> =
+        project.files.iter().filter(is_code).map(|it| (it, text(it))).collect();
+    // The folders of any other game can have what it likes.
+    if !programs.iter().any(|(_, text)| text.contains("\"lumen:scene\"")) {
+        return Vec::new();
+    }
+    let mut said = Vec::new();
+    let has_class = |text: &str, class: &str| {
+        text.match_indices(&format!("class {class}")).any(|(at, found)| {
+            let next = text[at + found.len()..].chars().next();
+            next.is_none_or(|it| !it.is_alphanumeric() && it != '_')
+        })
+    };
+    for (file, text) in &programs {
+        let is_in = |folder: &str| file.path.starts_with(folder);
+        let stem = Path::new(&file.path).file_stem().unwrap_or_default().to_string_lossy();
+        let class = folders::class_name(&stem);
+        if (is_in("scenes/") || is_in("entities/")) && !has_class(text, &class) {
+            said.push(format!(
+                "`{}` has no class `{class}`, which is the one that Lumen looks for there",
+                file.path
+            ));
+        }
+    }
+    for file in project.files.iter().filter(|it| it.is_map() && it.path.starts_with("scenes/")) {
+        // One that can't be read is told of already.
+        let bytes = std::fs::read(project.place(file)).unwrap_or_default();
+        let map = pack::text_of(&file.path, bytes).and_then(|text| Map::read(&text));
+        let Ok(map) = map else { continue };
+        for it in map.layers.iter().flat_map(|layer| layer.objects()) {
+            if it.kind.is_empty() {
+                continue;
+            }
+            let name = folders::file_name(&it.kind);
+            if let Err(missing) = folders::find_in(&project.folder, &ENTITIES, &name) {
+                let (_, help) = missing.words(&ENTITIES, &name);
+                let what = format!("`{}` is a `{}`", it.name, it.kind);
+                said.push(format!("`{}`: {what}, which is no entity; {help}", file.path));
+            }
+        }
+    }
+    said
 }
 
 /// Reads a file as a game would.

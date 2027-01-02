@@ -381,9 +381,9 @@ pub fn class(engine: &Rc<Engine>) -> Class<Font> {
                 return Ok(Font::silver(size(call, 0)?, &bin));
             }
             let size = if call.count() > 1 { Some(size(call, 1)?) } else { None };
-            let data = crate::assets::read(engine, call, 0)?;
+            let path = crate::assets::found(engine, call, 0, &crate::folders::FONTS)?;
+            let data = crate::assets::read_from(call, 0, &path)?;
             let name = call.string(0)?.to_owned();
-            let path = engine.folder.join(&name);
             let is_smooth = !crate::pixel_font::file::is_one(&data);
             let font = Font::new(name, data.into(), size, is_smooth, &bin)
                 .map_err(|why| crate::assets::failure(call, 0, &path, &why))?;
