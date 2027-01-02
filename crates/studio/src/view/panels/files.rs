@@ -485,10 +485,10 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
                     joined(app, file_row(app, file, *depth, &rows_look), &entries, at)
                 }
                 Entry::Part(part) => match part {
-                    Part::Group { group, count, is_open } => {
-                        group_row(app, Some(group), *count, *is_open, &rows_look)
+                    Part::Group { group, is_empty, is_open } => {
+                        group_row(app, Some(group), *is_empty, *is_open, &rows_look)
                     }
-                    Part::Other { is_open } => group_row(app, None, 0, *is_open, &rows_look),
+                    Part::Other { is_open } => group_row(app, None, false, *is_open, &rows_look),
                     Part::Folder { path, depth, is_open } => {
                         let it = folder_row(app, path, *depth, *is_open, &rows_look);
                         joined(app, it, &entries, at)
@@ -745,7 +745,7 @@ fn handled(
 fn group_row(
     app: &App,
     group: Option<&'static Group>,
-    count: usize,
+    is_empty: bool,
     is_open: bool,
     look: &Look,
 ) -> El {
@@ -753,10 +753,8 @@ fn group_row(
     let spot = Spot { place: Place::Group, ..Spot::folder(path) };
     let name = group.map_or("Other Files", |it| it.title);
     let arrow = if is_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
-    let (words, more) = match (count, group) {
-        (0, _) => (None, name.to_owned()),
-        (_, _) => (Some(count.to_string()), format!("{name}, {count}")),
-    };
+    // There is nothing to open in an empty one.
+    let arrow = (!is_empty).then(|| icon(arrow, 12.0).color(look.muted));
     let add = group.map(|group| {
         let is_library = group.folder == LIBRARY;
         let help = if is_library { "Add Pack".to_owned() } else { format!("New {}", asked(group)) };
@@ -781,7 +779,7 @@ fn group_row(
     });
     let it = row()
         .role("treeitem")
-        .label(more)
+        .label(name)
         .level(1)
         .expanded(is_open)
         .w_full()
@@ -790,9 +788,8 @@ fn group_row(
         .pr(1.0)
         .radius(CONTROL)
         .items_center()
-        .child(row().w(STEP).center().child(icon(arrow, 12.0).color(look.muted)))
+        .child(row().w(STEP).center().children(arrow))
         .child(line(name, SMALL, look.soft).ml(4.0))
-        .children(words.map(|it| line(&it, SMALL, look.muted).ml(6.0).a11y_hidden()))
         .child(el().grow(1.0))
         .children(add);
     takes(handled(app, it, &spot, look, |app, it| app.toggle_folder(&it.path)), path)

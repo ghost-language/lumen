@@ -89,12 +89,12 @@ pub struct OnMap {
 /// A row of the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Part {
-    /// The title of a group, and how many there are in it.
+    /// The title of a group.
     Group {
         /// Which one.
         group: &'static Group,
-        /// How many resources there are.
-        count: usize,
+        /// Whether there is nothing in it.
+        is_empty: bool,
         /// Whether what is in it is shown.
         is_open: bool,
     },
@@ -229,12 +229,12 @@ impl Project {
             let all = self.files.iter().filter(|it| it.path.starts_with(&within));
             let all: Vec<&File> = all.filter(|it| is_first(&it.path)).collect();
             let is_open = open.contains(group.folder);
-            let count = if group.folder == LIBRARY {
-                self.folders.iter().filter(|it| library::is_pack(it)).count()
+            let is_empty = if group.folder == LIBRARY {
+                !self.folders.iter().any(|it| library::is_pack(it))
             } else {
-                all.len()
+                all.is_empty()
             };
-            rows.push(Part::Group { group, count, is_open });
+            rows.push(Part::Group { group, is_empty, is_open });
             if !is_open {
                 continue;
             }
@@ -515,8 +515,9 @@ mod tests {
     fn shown(rows: &[Part]) -> Vec<String> {
         let sign = |is_open: bool| if is_open { "v" } else { ">" };
         let row = |it: &Part| match it {
-            Part::Group { group, count, is_open } => {
-                format!("{} {} {count}", sign(*is_open), group.title)
+            Part::Group { group, is_empty, is_open } => {
+                let more = if *is_empty { " (empty)" } else { "" };
+                format!("{} {}{more}", sign(*is_open), group.title)
             }
             Part::Other { is_open } => format!("{} Other", sign(*is_open)),
             Part::Folder { path, depth, is_open } => {
@@ -561,19 +562,19 @@ mod tests {
         let rows = game.resources(&HashSet::new(), &Links::default());
         let closed = [
             "  - main = main.gs",
-            "> Scenes 2",
-            "> Entities 2",
-            "> Scripts 1",
-            "> Sprites 2",
-            "> Tilesets 1",
-            "> Sounds 2",
-            "> Music 0",
-            "> Particles 0",
-            "> Shaders 0",
-            "> Fonts 0",
-            "> Data 1",
-            "> Documents 0",
-            "> Library 0",
+            "> Scenes",
+            "> Entities",
+            "> Scripts",
+            "> Sprites",
+            "> Tilesets",
+            "> Sounds",
+            "> Music (empty)",
+            "> Particles (empty)",
+            "> Shaders (empty)",
+            "> Fonts (empty)",
+            "> Data",
+            "> Documents (empty)",
+            "> Library (empty)",
             "> Other",
         ];
         assert_eq!(shown(&rows), closed);
@@ -593,34 +594,34 @@ mod tests {
         let rows = shown(&game.resources(&open, &links));
         let all = [
             "  - main = main.gs",
-            "v Scenes 2",
+            "v Scenes",
             "  v harbor = scenes/harbor.map",
             "    * harbor.gs = scenes/harbor.gs",
             "    * Orc = entities/orc.gs",
             "    * town = tilesets/town.tiles",
             "  - title = scenes/title.gs",
-            "v Entities 2",
+            "v Entities",
             "  v entities/garden/",
             "    - IronGate = entities/garden/iron-gate.gs",
             "  v Orc = entities/orc.gs",
             "    * orc = sprites/orc.sprite",
-            "> Scripts 1",
-            "v Sprites 2",
+            "> Scripts",
+            "v Sprites",
             "  > sprites/old/",
             "  - orc = sprites/orc.sprite",
             "  - orc.txt = sprites/orc.txt",
-            "v Tilesets 1",
+            "v Tilesets",
             "  - town = tilesets/town.tiles",
-            "v Sounds 2",
+            "v Sounds",
             "  - step.ogg = sounds/step.ogg",
             "  - step.wav = sounds/step.wav",
-            "> Music 0",
-            "> Particles 0",
-            "> Shaders 0",
-            "> Fonts 0",
-            "> Data 1",
-            "> Documents 0",
-            "> Library 0",
+            "> Music (empty)",
+            "> Particles (empty)",
+            "> Shaders (empty)",
+            "> Fonts (empty)",
+            "> Data",
+            "> Documents (empty)",
+            "> Library (empty)",
             "v Other",
             "  > src/",
             "  - README.md = README.md",
