@@ -16,6 +16,10 @@ class Releases(http.server.BaseHTTPRequestHandler):
         if self.path == "/releases/latest":
             self.send_response(302)
             self.send_header("Location", f"/releases/tag/v{version}")
+        elif self.path == "/releases.atom":
+            # Where an app that is a beta looks.
+            body = f'<link href="http://localhost/releases/tag/v{version}"/>'.encode()
+            self.send_response(200)
         elif self.path.startswith("/releases/tag/"):
             self.send_response(200)
         elif os.path.isfile(name):
