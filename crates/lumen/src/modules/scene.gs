@@ -1,6 +1,7 @@
 // What `lumen:scene` has: the classes that games are made of, and what runs them. The functions that aren't declared
 // here are in `scene.rs`, beside this.
 import "lumen:canvas";
+import "lumen:color";
 import "lumen:window";
 import { Tilemap } from "lumen:map";
 import { Sprite } from "lumen:image";
@@ -384,9 +385,13 @@ function meet(it, other) {
     }
 }
 
+// What one sets, such as a color, is over when it was drawn. Otherwise it would tint who comes next.
 function paint(it) {
     if (known(it).isRemoved) { return; }
+    canvas.push("all");
+    canvas.setColor(color.white);
     it.draw();
+    canvas.pop();
     for (let script in known(it).scripts) { paint(script); }
 }
 

@@ -48,7 +48,7 @@ Called every frame for each entity that its owner touches, if that is an entity.
 
 ### `draw()`
 
-Called every frame after the `draw()` of its owner. Scripts of the game draw over the scene.
+Called every frame after the `draw()` of its owner. It begins in white, whatever its owner has set. Scripts of the game draw over the scene.
 
 ### `end()`
 

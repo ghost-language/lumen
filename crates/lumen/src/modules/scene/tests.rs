@@ -157,6 +157,24 @@ fn everything_happens_in_its_order() {
     assert_eq!(played.log(), expected);
 }
 
+#[test]
+fn nobody_tints_who_is_drawn_next() {
+    let coin = |class: &str, parent: &str| {
+        format!(
+            "LOG\nimport \"lumen:canvas\";\nimport \"lumen:color\";\n\
+             import {{ {parent} }} from \"lumen:scene\";\nexport class {class} extends {parent} {{\n\
+             draw() {{\nnote(`${{`${{canvas.getColor()}}` == `${{color.white}}`}}`);\n\
+             canvas.setColor(color.red);\ncanvas.translate(5, 5);\n}}\n}}\n"
+        )
+    };
+    let two = [object("One", "Coin", [20, 20], ""), object("Two", "Coin", [20, 40], "")];
+    let (entity, scene) = (coin("Coin", "Entity"), coin("Harbor", "Scene"));
+    let files = [("entities/coin.gs", &*entity), ("scenes/harbor.gs", &*scene)];
+    let mut played = Played::new("tint", &two.join(", "), &files);
+    played.frames(2);
+    assert_eq!(played.log(), "true true true true true true");
+}
+
 const DOOR: &str = r#"
 LOG
 import { Entity } from "lumen:scene";

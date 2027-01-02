@@ -76,7 +76,7 @@ Called every frame for each entity that it touches.
 
 ### `draw()`
 
-Draws it, inside the scene. Without a method of your own this is its sprite.
+Draws it, inside the scene. Without a method of your own this is its sprite. Drawing begins in white, and a color, transform or shader that you set here is only for this entity.
 
 ### `end()`
 
