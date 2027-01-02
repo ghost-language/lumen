@@ -68,8 +68,10 @@ folder to your `PATH`. Lumen Studio updates itself and the command. Without the 
 | `LUMEN_STUDIO=no` | Installs only the command |
 | `LUMEN_VERSION=1.0.0` | Installs a specific version |
 | `LUMEN_HOME=/opt/lumen` | Installs to another folder |
+| `LUMEN_PRERELEASE=yes` | Installs the newest version, also if it is a beta |
 
-Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. To uninstall, delete the folder and the app.
+Set them before `sh`: `curl … | LUMEN_STUDIO=no sh`. Betas also have a flag:
+`curl … | sh -s -- --prerelease`. To uninstall, delete the folder and the app.
 
 There is also a disk image on the [releases page](https://github.com/ghost-language/lumen/releases).
 Lumen Studio isn't notarized by Apple yet, so macOS blocks a copy that you downloaded with a browser.

@@ -11,6 +11,11 @@
 #
 #   curl -fsSL … | LUMEN_VERSION=1.0.0 LUMEN_HOME=/opt/lumen LUMEN_STUDIO=no sh
 #
+# Betas are only installed for who asks for them, with a flag or with LUMEN_PRERELEASE=yes. That
+# takes the newest version of all, which is a release again once there is a newer one:
+#
+#   curl -fsSL … | sh -s -- --prerelease
+#
 # To uninstall, delete the folder, and the app.
 #
 # In a terminal it draws what it does, with nothing but `sh`, as Ghost's own does. In
@@ -379,14 +384,29 @@ fetch_sums() {
 	during fetch -o "$folder/checksums.txt" "$releases/download/v$1/checksums.txt"
 }
 
+# The versions in the feed of releases, which was just fetched, from the newest on. GitHub lists them as
+# they were made, and a small release can come after the beta of a large one.
+versions() {
+	sed -n 's|.*href="[^"]*/releases/tag/v\([^"]*\)".*|\1|p' "$folder/said" | awk '
+		{
+			# A beta comes before its release.
+			count = split($0, part, /[.-]/)
+			stage = count > 3 ? part[4] : "~"
+			printf "%05d%05d%05d%-9s%05d %s\n", part[1], part[2], part[3], stage, part[5], $0
+		}
+	' | LC_ALL=C sort -r | sed 's/.* //'
+}
+
 # A release is there for some minutes before its downloads are, and the checksums are the last of
 # them. Until then the one before it is installed, and `$coming` is the one that isn't ready.
 find_ready() {
 	fetch_sums "$version" && return
 	grep -q 'error: 404' "$folder/why" || return
 	during fetch "$releases.atom" || return
-	older=$(sed -n 's|.*href="[^"]*/releases/tag/v\([^"]*\)".*|\1|p' "$folder/said" |
-		awk -v newest="$version" 'found && !/-/ { print } $0 == newest { found = 1 }' | head -n 3)
+	older=$(versions | awk -v newest="$version" -v betas="$betas" '
+		found && (betas == "yes" || !/-/) { print }
+		$0 == newest { found = 1 }
+	' | head -n 3)
 	for one in $older; do
 		if fetch_sums "$one"; then
 			coming=$version version=$one
@@ -482,6 +502,13 @@ shorten() {
 # arrives.
 main() {
 	draws=false
+	betas=${LUMEN_PRERELEASE:-no}
+	for option in "$@"; do
+		case "$option" in
+			--prerelease) betas=yes ;;
+			*) fail "there is no option \`$option\`; there is \`--prerelease\`, which installs betas too" ;;
+		esac
+	done
 	command -v curl >/dev/null || fail "curl is needed to download Lumen"
 	command -v tar >/dev/null || fail "tar is needed to unpack Lumen"
 	command -v sha256sum >/dev/null || command -v shasum >/dev/null ||
@@ -532,7 +559,11 @@ main() {
 		set_up
 	fi
 
-	if [ -z "$version" ]; then
+	if [ -z "$version" ] && [ "$betas" = yes ]; then
+		during fetch "$releases.atom" || fail "could not reach $releases"
+		version=$(versions | head -n 1)
+		[ -n "$version" ] || fail "there is no release yet; see $releases"
+	elif [ -z "$version" ]; then
 		# The latest release sends the browser on to its own page, which has the version in its
 		# address.
 		during fetch -o /dev/null -w '%{url_effective}' "$releases/latest" ||
@@ -630,4 +661,4 @@ main() {
 	fi
 }
 
-main
+main "$@"
