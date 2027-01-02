@@ -390,8 +390,11 @@ fn entries(app: &App, project: &Project) -> Vec<Entry> {
             let depth = match &all[at] {
                 Entry::New(_, depth)
                 | Entry::Row(Row::Folder { depth, .. } | Row::File { depth, .. })
-                | Entry::Part(Part::Folder { depth, .. } | Part::Resource { depth, .. }) => *depth,
-                Entry::Part(Part::Used { depth, .. }) => depth + 1,
+                | Entry::Part(
+                    Part::Folder { depth, .. }
+                    | Part::Resource { depth, .. }
+                    | Part::Used { depth, .. },
+                ) => *depth,
                 _ => 0,
             };
             all.insert(at + 1, Entry::Why(depth));
@@ -411,8 +414,6 @@ fn named_entries(app: &App, project: &Project) -> Vec<Entry> {
         _ => None,
     };
     let parts = app.parts();
-    // What is in a group is as far in as what is beside them.
-    let is_grouped = parts.is_some();
     let mut rows: Vec<Entry> = match parts {
         Some(parts) => parts.into_iter().map(Entry::Part).collect(),
         None => project.tree(&app.folders).into_iter().map(Entry::Row).collect(),
@@ -420,9 +421,14 @@ fn named_entries(app: &App, project: &Project) -> Vec<Entry> {
     if let Some((folder, is_folder)) = new {
         // It is the first in its folder, wherever its name will put it.
         let is_it = |it: &Entry| it.spot().is_some_and(|it| it.is_folder && it.path == *folder);
-        let at = rows.iter().position(is_it).map_or(0, |at| at + 1);
-        let depth = if folder.is_empty() { 0 } else { folder.split('/').count() };
-        rows.insert(at, Entry::New(is_folder, depth.saturating_sub(usize::from(is_grouped))));
+        let found = rows.iter().position(is_it);
+        let depth = found.map_or(0, |at| match &rows[at] {
+            Entry::Row(Row::Folder { depth, .. }) | Entry::Part(Part::Folder { depth, .. }) => {
+                depth + 1
+            }
+            _ => 1,
+        });
+        rows.insert(found.map_or(0, |at| at + 1), Entry::New(is_folder, depth));
     }
     rows
 }
@@ -504,11 +510,9 @@ fn list(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
                     let why = app.explorer.why.as_deref().unwrap_or_default();
                     let it =
                         row().w_full().h(ROW).items_center().role("alert").help(why.to_owned());
-                    it.pl(*depth as f32 * STEP + 45.0).child(line(
-                        &told(why),
-                        SMALL,
-                        rows_look.red.ink,
-                    ))
+                    it.pl(4.0)
+                        .child(branch(*depth, &rows_look))
+                        .child(line(&told(why), SMALL, rows_look.red.ink).ml(41.0))
                 }
                 Entry::New(is_folder, depth) => {
                     let typed = app.explorer.typed.text.trim();
@@ -799,7 +803,7 @@ fn group_row(
 fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     let (file, name, depth, is_open) = match part {
         Part::Resource { file, name, depth, is_open } => (file, name, *depth, *is_open),
-        Part::Used { file, name, depth, .. } => (file, name, depth + 1, None),
+        Part::Used { file, name, depth, .. } => (file, name, *depth, None),
         _ => return row(),
     };
     let (spot, is_used) = (Spot::of(part), matches!(part, Part::Used { .. }));
@@ -852,7 +856,7 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     let mut it = row()
         .role("treeitem")
         .label(if is_first { format!("{name}, first scene") } else { name.clone() })
-        .level(depth as u32 + 2)
+        .level(depth as u32 + 1)
         .w_full()
         .h(ROW)
         .px(4.0)
@@ -879,7 +883,7 @@ fn resource_row(app: &App, part: &Part, look: &Look) -> El {
     takes(it, spot.inside())
 }
 
-/// The start of a row of the tree: a line down from each folder that it is in.
+/// The start of a row of the tree: a line down from each group and folder that it is in.
 fn branch(depth: usize, look: &Look) -> El {
     let line = || {
         let line = el().w(1.0).h(ROW).fill(look.line);
@@ -918,7 +922,7 @@ fn folder_row(app: &App, path: &str, depth: usize, is_open: bool, look: &Look) -
 fn pack_row(app: &App, path: &str, look: &Look) -> El {
     let spot = Spot::folder(path);
     if app.explorer.naming.as_ref() == Some(&Naming::Of(spot.clone())) {
-        return naming_row(app, None, 0, "New name", look);
+        return naming_row(app, None, 1, "New name", look);
     }
     let name = library::name_of(path);
     let is_seen = app.opened().is_some_and(|it| it.file.path == path);
@@ -933,7 +937,7 @@ fn pack_row(app: &App, path: &str, look: &Look) -> El {
         .radius(CONTROL)
         .items_center()
         .checked(is_seen)
-        .child(branch(0, look))
+        .child(branch(1, look))
         .child(el().w(STEP))
         .child(kinds::named(path).drawn(14.0, look).ml(4.0).mr(BESIDE))
         .child(line(&name, style, color).grow(1.0));
