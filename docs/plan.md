@@ -55,7 +55,7 @@ In January 2027, for 2.0:
    All of it is on the branch `2.0`, which goes into `main` with the release of 2.0.0. What is put right in `main` until then
    is merged into it.
 
-   Left for after 2.0.0-beta.1:
+   Left for after 2.0.0-beta.2:
 
    - how a script says whether it stops while the game is paused, a scene over another, and saving
    - the examples `60_rpg` and `70_rts`, and the tutorial of the latter, which have folders of their own
