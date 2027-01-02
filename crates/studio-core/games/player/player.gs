@@ -1,8 +1,8 @@
 import "lumen:keyboard";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 
 // Looks like `player.sprite`, as that has its name.
-export class Player extends Entity {
+export class Player extends Object {
     speed = 120;
 
     // `dt` is how many seconds have passed since the last frame.

@@ -36,7 +36,6 @@ use crate::commands::Command;
 use crate::comparing::Comparing;
 use crate::docks::{Moving, Sides};
 use crate::docs;
-use crate::entities::Entities;
 use crate::explorer::{self, Explorer, Naming};
 use crate::files::{self, Content, Opened};
 use crate::finding::Finding;
@@ -47,9 +46,10 @@ use crate::lettering::{self, Lettering};
 use crate::library::{self, Library, Looked};
 use crate::live::{self, Live};
 use crate::map_act;
-use crate::maps::{MapArt, MapPopup};
+use crate::maps::{Listed, MapArt, MapPopup};
 use crate::menus;
 use crate::new_tab::{self, NewTab};
+use crate::objects::Objects;
 use crate::outside::Outside;
 use crate::page_act;
 use crate::particle_act;
@@ -208,7 +208,7 @@ pub struct App {
     pub picking: Option<Picking>,
     pub checking: Checking,
     /// The classes of the game that an object of a map can be made of.
-    pub entities: Entities,
+    pub objects: Objects,
     /// What its resources use of each other.
     pub resources: Resources,
     /// Which files were changed since the last commit.
@@ -403,7 +403,7 @@ impl App {
             fixing: Fixing::default(),
             has_indents: false,
             checking: Checking::default(),
-            entities: Entities::default(),
+            objects: Objects::default(),
             resources: Resources::default(),
             comparing: Comparing::default(),
             library: Library::default(),
@@ -630,7 +630,7 @@ impl App {
                 self.outside = Outside::default();
                 let files = project.files.clone();
                 self.project = Some(project);
-                self.entities = Entities::default();
+                self.objects = Objects::default();
                 self.resources = Resources::default();
                 self.open_first_groups();
                 self.map_art.tools.kind.clear();
@@ -1819,9 +1819,9 @@ impl App {
         self.map_art.popup = Some(popup);
     }
 
-    /// Shows a map with the entities of its game, and one of its objects chosen.
-    fn sample_entities(&mut self, object: Option<usize>, popup: Option<MapPopup>) {
-        self.find_entities_now();
+    /// Shows a map whose objects can have a class of the game, and one of them chosen.
+    fn sample_objects(&mut self, object: Option<usize>, popup: Option<MapPopup>) {
+        self.find_objects_now();
         self.show(".map");
         self.change_map(|it| {
             let map = it.editor.map();
@@ -1831,7 +1831,7 @@ impl App {
             it.camera.zoom_to(2.0, None);
             it.camera.look_at([200.0, 196.0]);
         });
-        self.take_entity(if object.is_none() { "Snail" } else { "" });
+        self.take_class(if object.is_none() { "Snail" } else { "" });
         self.map_art.popup = popup;
     }
 
@@ -2444,6 +2444,36 @@ pub const SCENES: &[Scene] = &[
             it.editor.hover = Some([400.0, 400.0]);
         });
     }),
+    ("map-object-menu", |app| {
+        app.show(".map");
+        app.map_art.tools.tool = MapTool::Object;
+        app.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(Some(0));
+        });
+        app.map_art.menu = Some((Listed::Object, PointerPress { x: 290.0, y: 400.0 }));
+    }),
+    ("map-object-typing", |app| {
+        app.show(".map");
+        app.change_map(|it| {
+            let map = it.editor.map();
+            let at = map.layers.iter().position(|it| !it.has_tiles()).unwrap_or_default();
+            it.editor.document.go_to_layer(at);
+            it.editor.document.choose_object(Some(1));
+        });
+        app.art.begin_typing(&map_act::object_field(1), "sign");
+    }),
+    ("map-layer-typing", |app| {
+        app.show(".map");
+        let at = app.map().map_or(0, |it| it.document.layer());
+        app.art.begin_typing(&format!("map-layer {at}"), "Ground");
+    }),
+    ("map-layer-menu", |app| {
+        app.show(".map");
+        app.map_art.menu = Some((Listed::Layer, PointerPress { x: 290.0, y: 130.0 }));
+    }),
     ("map-objects", |app| {
         app.show(".map");
         app.map_art.tools.tool = MapTool::Object;
@@ -2455,13 +2485,13 @@ pub const SCENES: &[Scene] = &[
             it.camera.zoom_to(2.0, None);
         });
     }),
-    ("map-entities", |app| {
-        app.sample_entities(None, None);
+    ("map-classes", |app| {
+        app.sample_objects(None, None);
         app.change_map(|it| it.editor.hover = Some([264.0, 250.0]));
     }),
-    ("map-entities-menu", |app| app.sample_entities(None, Some(MapPopup::Entity))),
-    ("map-entity", |app| {
-        app.sample_entities(Some(4), None);
+    ("map-classes-menu", |app| app.sample_objects(None, Some(MapPopup::Class))),
+    ("map-class", |app| {
+        app.sample_objects(Some(4), None);
         app.change_map(|it| {
             it.editor.document.edit("Sample", |map| {
                 let objects = map.layers.iter_mut().filter_map(|it| it.objects_mut()).flatten();
@@ -2471,12 +2501,12 @@ pub const SCENES: &[Scene] = &[
             });
         });
     }),
-    ("map-entity-typing", |app| {
-        app.sample_entities(Some(4), None);
+    ("map-class-typing", |app| {
+        app.sample_objects(Some(4), None);
         app.art.begin_typing("value-of gold", "50");
     }),
-    ("map-entity-kind", |app| app.sample_entities(Some(1), Some(MapPopup::Kind))),
-    ("map-entity-link", |app| app.sample_entities(Some(4), Some(MapPopup::Link(1)))),
+    ("map-class-kind", |app| app.sample_objects(Some(1), Some(MapPopup::Kind))),
+    ("map-class-link", |app| app.sample_objects(Some(4), Some(MapPopup::Link(1)))),
     ("map-shapes", |app| {
         app.show(".map");
         app.map_art.tools.tool = MapTool::Object;
@@ -2542,8 +2572,26 @@ pub const SCENES: &[Scene] = &[
         app.show_marks(crate::tiles::Mark::Terrain);
         app.make_auto_tiles();
     }),
+    ("tiles-terrain-menu", |app| {
+        app.show_marks(crate::tiles::Mark::Terrain);
+        app.change_tiles(|it, _, _| it.document.add_terrain());
+        let point = PointerPress { x: 340.0, y: 186.0 };
+        app.map_art.menu = Some((Listed::Mark("terrain", 0), point));
+    }),
     ("tiles-depth", |app| app.show_marks(crate::tiles::Mark::Depth)),
     ("tiles-moving", |app| app.show_marks(crate::tiles::Mark::Moving)),
+    ("sprite-group", |app| {
+        app.sample_sprite(0);
+        app.art.timeline = 260.0;
+        app.change_sprite(|editor, _| editor.document.add_layer(true));
+        let id = app.sprite().map(|it| it.sprite().layers[it.document.layer()].id);
+        app.art.begin_typing(&act::layer_field(id.unwrap_or_default()), "Eyes");
+    }),
+    ("sprite-layer-menu", |app| {
+        app.sample_sprite(0);
+        app.art.timeline = 260.0;
+        app.art.menu = Some((art::Listed::Layer, PointerPress { x: 300.0, y: 540.0 }));
+    }),
     ("sprite-animation", |app| {
         app.sample_sprite(3);
         app.art.timeline = 260.0;
@@ -2689,34 +2737,44 @@ pub const SCENES: &[Scene] = &[
         app.write_at_end();
     }),
     ("resources", |app| {
-        app.find_entities_now();
+        app.find_objects_now();
         app.show("cat.gs");
-        let open =
-            ["scripts", "sprites", "scenes/garden.map", "entities/garden", "entities/cat.gs"];
+        let open = ["scripts", "sprites", "scenes/garden.map", "objects/garden", "objects/cat.gs"];
         app.folders.extend(open.map(str::to_owned));
     }),
+    ("resources-changed", |app| {
+        app.find_objects_now();
+        app.show("title.gs");
+        let all = [("main.gs", Changed::Modified), ("scenes/title.gs", Changed::Modified)];
+        let more = [("objects/cat.gs", Changed::New), ("data/ranks.csv", Changed::Conflict)];
+        // These are below something that is closed.
+        let below =
+            [("scenes/garden.gs", Changed::Modified), ("objects/garden/sign.gs", Changed::New)];
+        let all = all.into_iter().chain(more).chain(below).map(|(path, it)| (path.to_owned(), it));
+        app.comparing.sample(all.collect());
+    }),
     ("resources-closed", |app| {
-        app.find_entities_now();
+        app.find_objects_now();
         app.show("main.gs");
         app.folders.clear();
     }),
     ("resources-new", |app| {
-        app.find_entities_now();
+        app.find_objects_now();
         app.show("garden.map");
-        let naming = Naming::New { folder: "entities".to_owned(), is_folder: false };
+        let naming = Naming::New { folder: "objects".to_owned(), is_folder: false };
         app.explorer.naming = Some(naming);
         app.explorer.typed = TextEdit::new("1st");
         app.check_naming();
     }),
     ("resources-menu", |app| {
-        app.find_entities_now();
+        app.find_objects_now();
         app.show("garden.map");
-        let folder = explorer::Spot::folder("entities");
+        let folder = explorer::Spot::folder("objects");
         let spot = explorer::Spot { place: explorer::Place::Group, ..folder };
         app.explorer.menu = Some((spot, PointerPress { x: 90.0, y: 230.0 }));
     }),
     ("resources-files", |app| {
-        app.find_entities_now();
+        app.find_objects_now();
         app.settings.shows_files = true;
         app.show("garden.map");
     }),
@@ -2757,7 +2815,7 @@ pub const SCENES: &[Scene] = &[
     ("library-add-wrong", |app| {
         app.sample_taking(&[1]);
         app.typed = TextEdit::new("cat");
-        app.take_as(studio_core::library::As::Entity);
+        app.take_as(studio_core::library::As::Object);
     }),
     ("library-add-many", |app| app.sample_taking(&[1, 2, 3, 9])),
     ("library-unusable", |app| app.sample_pack(&[19])),
@@ -2805,6 +2863,12 @@ pub const SCENES: &[Scene] = &[
     ("chat-list", |app| {
         app.sample_talk();
         app.chatting.has_list = true;
+    }),
+    ("chat-list-menu", |app| {
+        app.sample_talk();
+        app.chatting.has_list = true;
+        let first = app.chatting.listed.first().map(|it| it.id.clone());
+        app.chatting.asked = first.map(|it| (it, PointerPress { x: 940.0, y: 130.0 }));
     }),
     ("chat-delete", |app| {
         app.sample_talk();

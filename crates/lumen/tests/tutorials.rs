@@ -218,7 +218,7 @@ fn the_first_game_can_be_made() {
     files.insert("main.gs".to_owned(), lines(main));
     files.insert("scenes/start.map".to_owned(), lines(&map.replace(player, coin)));
     files.insert("scenes/start.gs".to_owned(), lines(&read("start.gs")));
-    files.insert("entities/player.gs".to_owned(), lines(&read("player.gs")));
+    files.insert("objects/player.gs".to_owned(), lines(&read("player.gs")));
 
     let folder = std::env::temp_dir().join(format!("lumen-first-{}", std::process::id()));
     let try_it = |files: &Files| {
@@ -253,7 +253,7 @@ fn the_first_game_can_be_made() {
                     try_it(&files);
                 }
                 // What is only shown is what the template has.
-                None => assert_eq!(bare(&code), bare(&files["entities/player.gs"])),
+                None => assert_eq!(bare(&code), bare(&files["objects/player.gs"])),
             }
         }
     }

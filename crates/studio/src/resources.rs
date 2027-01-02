@@ -6,10 +6,10 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use rune::Tx;
-use studio_core::entities::Entity;
 use studio_core::map::{MAP_ENDING, Map};
+use studio_core::objects::ObjectClass;
 use studio_core::resources::{self, Group, Links, OTHER, OnMap, Part};
-use studio_core::{Move, pack};
+use studio_core::{Changed, Move, pack};
 
 use crate::app::{App, Over};
 use crate::explorer::{Place, Spot};
@@ -42,7 +42,7 @@ impl Resources {
 pub fn find(
     folder: &Path,
     programs: &BTreeMap<String, String>,
-    entities: &[Entity],
+    objects: &[ObjectClass],
     maps: &[String],
     known: &Maps,
 ) -> (Links, Maps) {
@@ -59,7 +59,7 @@ pub fn find(
     };
     let maps: Maps = maps.iter().map(read).collect();
     let all = maps.iter().map(|(path, it)| (path.clone(), it.1.clone())).collect();
-    (resources::links(programs, entities, &all), maps)
+    (resources::links(programs, objects, &all), maps)
 }
 
 impl App {
@@ -82,7 +82,7 @@ impl App {
     /// Opens what most of a game is made in, as it is opened.
     pub fn open_first_groups(&mut self) {
         if self.sees_resources() {
-            self.folders.extend(["scenes", "entities"].map(str::to_owned));
+            self.folders.extend(["scenes", "objects"].map(str::to_owned));
         }
     }
 
@@ -101,6 +101,14 @@ impl App {
             Some(project) => project.parts_of(path),
             None => vec![path.to_owned()],
         }
+    }
+
+    /// What was changed below a resource: its other files, and what it uses.
+    pub fn changed_below(&self, path: &str) -> Option<Changed> {
+        let parts = self.parts_of(path);
+        let used = self.resources.links.uses.get(path).into_iter().flatten();
+        let all = parts.iter().chain(used).filter(|it| *it != path);
+        all.filter_map(|it| self.comparing.of(it)).max()
     }
 
     /// Everything that goes along when something is done to these. What is pressed below its own
@@ -155,7 +163,7 @@ impl App {
         let typed = typed.strip_suffix(&format!(".{ending}")).unwrap_or(typed);
         let parent = first.rsplit_once('/').map_or("", |it| it.0);
         let (within, name) = typed.rsplit_once('/').unwrap_or(("", typed));
-        let has_class = matches!(group.folder, "scenes" | "entities" | "scripts");
+        let has_class = matches!(group.folder, "scenes" | "objects" | "scripts");
         let name = if has_class {
             if let Some(why) = resources::why_no_class(name) {
                 return Some(Err(why));

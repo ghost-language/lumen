@@ -26,7 +26,7 @@ fn sheet() -> Vec<u8> {
 /// A game in the folders of Lumen, and a pack beside it.
 fn game(name: &str) -> (Game, Game) {
     let game = Game::new(name);
-    fs::create_dir_all(game.0.join("entities")).unwrap();
+    fs::create_dir_all(game.0.join("objects")).unwrap();
     let entry = |name: &str, bytes: &[u8]| (format!("Tiny Foes v1.2/{name}"), bytes.to_vec());
     let pack = zip::write(&[
         entry("Art/Slime.png", &sheet()),
@@ -99,17 +99,17 @@ fn a_zip_that_is_dropped_is_a_pack_that_can_be_looked_through() {
 }
 
 #[test]
-fn something_from_a_pack_becomes_an_entity_and_can_be_undone() {
-    let (game, pack) = game("pack-entity");
+fn something_from_a_pack_becomes_an_object_and_can_be_undone() {
+    let (game, pack) = game("pack-object");
     let mut window = with_pack(&game, &pack);
     choose(&mut window, &["Art/Slime.png"]);
     take(&mut window, |app| {
         assert_eq!(app.typed.text, "slime");
-        app.take_as(As::Entity);
+        app.take_as(As::Object);
     });
     let app = &window.state;
     assert_eq!((app.over, app.no_game.as_deref()), (None, None));
-    assert_eq!(app.opened().unwrap().file.path, "entities/slime.gs");
+    assert_eq!(app.opened().unwrap().file.path, "objects/slime.gs");
     let sprite = fs::read(game.0.join("sprites/slime.sprite")).unwrap();
     let sprite = sprite::SpriteFile::read(&sprite).unwrap().sprite;
     assert_eq!((sprite.frames.len(), sprite.animations.len()), (6, 2));
@@ -130,7 +130,7 @@ fn something_from_a_pack_becomes_an_entity_and_can_be_undone() {
     });
     settle(&mut window);
     explorer::empty_trash(&mut window);
-    assert!(!game.0.join("entities/slime.gs").exists());
+    assert!(!game.0.join("objects/slime.gs").exists());
     assert!(!game.0.join("sprites/slime.sprite").exists());
 }
 

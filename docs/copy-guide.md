@@ -307,8 +307,8 @@ One word for each thing and each action. If something isn't here, add it with th
 | Use | For | Not |
 |---|---|---|
 | **game** | The folder with `main.gs` | project, workspace |
-| **resource** | What a game is made of, such as a scene, an entity or a sprite. One can be several files | asset |
-| **scene**, **entity**, **script** | A place of the game, somebody or something in it, and code that others use | level, prefab, component |
+| **resource** | What a game is made of, such as a scene, an object or a sprite. One can be several files | asset |
+| **scene**, **object**, **script** | A place of the game, somebody or something in it, and code that others use | level, prefab, component |
 | **document** | A page of Markdown in the group *Documents*, and nothing else | |
 | **file** | Whatever is in it. A page in *Documents* is the only one that is a document | asset |
 | **folder** | | directory |
@@ -332,7 +332,7 @@ One word for each thing and each action. If something isn't here, add it with th
 | **tile**, **tileset** | | tile set, tile sheet, atlas |
 | **auto tiles** | Tiles that pick their own edges. *Auto Tiles* as a name | terrain, autotile, wang set |
 | **map**, **object**, **value** | A `.map`, what is placed in it, what it carries | property |
-| **entity** | A class that an object of a map can be. What is placed is an *object* | actor, prefab |
+| **object** | Somebody or something in a scene, and the resource with its class. Where both are meant at once, that one is *the class* | entity, actor, prefab, node |
 | **collision**, **flag**, **depth** | What a tile has | solid, tag, z-index |
 | **sound** | A `.sound` file, or any sound in a game | sound effect, SFX, audio |
 | **song**, **track**, **pattern**, **note** | A `.song` and its parts. A **clip** is a pattern placed on a track | tune, channel, region |

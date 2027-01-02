@@ -5,8 +5,10 @@ mod models;
 mod talk;
 mod writing;
 
-use rune::{El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Dialog, Menu, MenuItem, Placement, ScrollBar, TextInput};
+use rune::{El, Key, KeyEvent, PointerPress, ScrollSpec, Tx, col, el, icon, row, text};
+use rune_kit::{
+    Button, ButtonVariant, Dialog, Menu, MenuItem, Placement, ScrollBar, TextInput, context_menu,
+};
 use studio_chat::{Listed, MAKERS, Maker};
 
 use super::Inside;
@@ -36,7 +38,7 @@ pub fn chat(app: &App, look: &Look, layer: &mut Vec<El>) -> Inside {
     let buttons =
         vec![look.command_button("new-chat", Command::NewChat, app), chats, more(app, look, layer)];
     let body = if chat.has_list {
-        all(app, look)
+        all(app, look, layer)
     } else if chat.choices.added.is_empty() && chat.talk().is_none() {
         makers(app, look)
     } else {
@@ -206,7 +208,7 @@ fn since(changed: u64, now: u64) -> &'static str {
 }
 
 /// All conversations about this game.
-fn all(app: &App, look: &Look) -> El {
+fn all(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let list = col().key("all-chats").w_full().h_full().scroll(ScrollSpec::default());
     if app.chatting.listed.is_empty() {
         let empty = look.empty(&icons::CHATS, "No Chats", "Chats about this game appear here.");
@@ -224,19 +226,19 @@ fn all(app: &App, look: &Look) -> El {
             last = group;
             rows.push(text(group).font(HEADING).color(look.soft).px(8.0).pt(10.0).pb(4.0));
         }
-        rows.push(listed(app, it, look));
+        rows.push(listed(app, it, look, layer));
     }
     list.child(col().w_full().px(6.0).pb(8.0).children(rows)).scroll_bar_styled(look.bar())
 }
 
-fn listed(app: &App, it: &Listed, look: &Look) -> El {
+fn listed(app: &App, it: &Listed, look: &Look, layer: &mut Vec<El>) -> El {
     let chat = &app.chatting;
-    let row = row().key(it.id.clone()).w_full().h(30.0).px(8.0).gap(8.0).items_center();
+    let row = row().key(it.id.clone()).w_full().h(28.0).px(8.0).gap(8.0).items_center();
     if let Some((_, edit)) = chat.renaming.as_ref().filter(|now| now.0 == it.id) {
         let input = TextInput::new(edit)
             .label("Chat name")
             .text_style(BODY)
-            .height(26.0)
+            .height(24.0)
             .width(None)
             .on_edit(|app: &mut App| match &mut app.chatting.renaming {
                 Some((_, edit)) => edit,
@@ -266,6 +268,7 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
         _ => None,
     };
     let (open, rename, delete) = (it.id.clone(), it.id.clone(), it.id.clone());
+    let asked = it.id.clone();
     let is_shown = chat.talk().is_some_and(|now| now.id() == it.id);
     let rename = look.icon_button("rename-chat", &icons::PENCIL, "Rename", move |app, tx| {
         app.begin_renaming_chat(&rename, tx);
@@ -275,7 +278,8 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
         app.ask_to_delete_chat(&delete);
     });
     let delete = delete.label(format!("Delete {}", it.title));
-    row.role("button")
+    let row = row
+        .role("button")
         .focusable(true)
         .label(it.title.clone())
         .a11y_selected(is_shown)
@@ -287,4 +291,25 @@ fn listed(app: &App, it: &Listed, look: &Look) -> El {
         .child(rune::row().grow(1.0).w(0.0).child(line(&it.title, BODY, look.ink)))
         .children(state)
         .child(rune::row().group_opacity(0.0, 1.0).child(rename).child(delete))
+        .on_secondary_press(move |app: &mut App, point: PointerPress, _: &mut Tx| {
+            app.chatting.asked = Some((asked.clone(), point));
+        });
+    let Some((_, point)) = chat.asked.as_ref().filter(|asked| asked.0 == it.id) else { return row };
+    let (rename, delete) = (it.id.clone(), it.id.clone());
+    context_menu("chat-menu", row, Some(*point))
+        .min_width(170.0)
+        .on_close(|app: &mut App| app.chatting.asked = None)
+        .item(
+            MenuItem::new("Rename").icon(&icons::PENCIL).on_select_tx(
+                move |app: &mut App, tx: &mut Tx| app.begin_renaming_chat(&rename, tx),
+            ),
+        )
+        .separator()
+        .item(
+            MenuItem::new("Delete…")
+                .icon(&icons::DELETE)
+                .danger(true)
+                .on_select(move |app: &mut App| app.ask_to_delete_chat(&delete)),
+        )
+        .build(&look.kit, layer)
 }

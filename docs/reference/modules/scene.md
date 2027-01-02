@@ -1,6 +1,6 @@
 # lumen:scene
 
-What a game is made of: scenes, the entities in them, and scripts. Extend the classes `Scene`, `Entity` and `Script`, and Lumen makes, updates and draws them. [Scenes and entities](../../guides/scenes.md) explains how they work together.
+What a game is made of: scenes, the objects in them, and scripts. Extend the classes `Scene`, `Object` and `Script`, and Lumen makes, updates and draws them. [Scenes and objects](../../guides/scenes.md) explains how they work together.
 
 ```ghost
 import { game } from "lumen:scene";

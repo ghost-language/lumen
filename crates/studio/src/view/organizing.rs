@@ -69,8 +69,8 @@ fn counts(plan: &Plan, look: &Look) -> El {
 fn changed(plan: &Plan) -> String {
     let places = match plan.edits {
         0 => return "Nothing in the code names them by a path.".to_owned(),
-        1 => "1 path in the game changes".to_owned(),
-        many => format!("{many} paths in the game change"),
+        1 => "1 place in the game changes".to_owned(),
+        many => format!("{many} places in the game change"),
     };
     format!("{places} with them, in code, maps and documents.")
 }

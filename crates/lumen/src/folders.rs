@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// The folders of a game.
 pub const FOLDERS: [&str; 12] = [
     "scenes",
-    "entities",
+    "objects",
     "scripts",
     "sprites",
     "tilesets",
@@ -33,7 +33,7 @@ pub const LIBRARY: &str = "library";
 /// A game that isn't laid out in the folders above may call its own like that, and keeps them.
 pub fn left_out(game: &Path) -> &'static [&'static str] {
     let has = |name: &str| game.join(name).is_dir();
-    if has("scenes") || has("entities") {
+    if has("scenes") || has("objects") {
         &[LIBRARY, "documents"]
     } else if game.join(LIBRARY).join(".gitignore").is_file() {
         &[LIBRARY]
@@ -77,8 +77,8 @@ pub const FONTS: Sought =
 pub const MAPS: Sought = Sought { what: "map", folders: &["scenes"], endings: &["map"] };
 /// The class of a scene.
 pub const SCENES: Sought = Sought { what: "scene", folders: &["scenes"], endings: &["gs"] };
-/// The class of an entity.
-pub const ENTITIES: Sought = Sought { what: "entity", folders: &["entities"], endings: &["gs"] };
+/// The class that an object of a map is made from.
+pub const OBJECTS: Sought = Sought { what: "object", folders: &["objects"], endings: &["gs"] };
 
 /// Why nothing was found.
 #[derive(Debug, PartialEq, Eq)]

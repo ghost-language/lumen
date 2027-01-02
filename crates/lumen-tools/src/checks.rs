@@ -10,8 +10,8 @@ use std::ffi::OsString;
 use std::fmt::Write;
 use std::path::Path;
 use studio_core::code::{self, Indent};
-use studio_core::entities::{self, Entity};
 use studio_core::map::{Map, Sheet, TileSet};
+use studio_core::objects::{self, ObjectClass};
 use studio_core::pack::{self, Pack};
 use studio_core::sprite::SpriteFile;
 use studio_core::{File, Kind, Project, write_file};
@@ -78,10 +78,10 @@ fn look_through(folder: &Path) -> Result<(bool, String), String> {
 }
 
 /// Looks for what a game of scenes would not find by its name once it runs: the classes in the files
-/// of scenes and entities.
+/// of scenes and objects.
 fn check_names(project: &Project, game: &Game) -> Vec<String> {
     let mut said = Vec::new();
-    if !entities::is_of_scenes(&game.programs) {
+    if !objects::is_of_scenes(&game.programs) {
         return said;
     }
     let has_class = |text: &str, class: &str| {
@@ -93,14 +93,14 @@ fn check_names(project: &Project, game: &Game) -> Vec<String> {
     for (path, text) in &game.programs {
         let stem = Path::new(path).file_stem().unwrap_or_default().to_string_lossy();
         let class = folders::class_name(&stem);
-        let is_named = path.starts_with("scenes/") || path.starts_with("entities/");
+        let is_named = path.starts_with("scenes/") || path.starts_with("objects/");
         if is_named && !has_class(text, &class) {
             said.push(format!(
                 "`{path}` has no class `{class}`, which is the one that Lumen looks for there"
             ));
         }
     }
-    for it in &game.entities {
+    for it in &game.objects {
         let Some(missing) = &it.missing else { continue };
         let help = match folders::find_in(&project.folder, &SPRITES, missing) {
             Err(why) => why.words(&SPRITES, missing).1,
@@ -114,7 +114,7 @@ fn check_names(project: &Project, game: &Game) -> Vec<String> {
 /// The programs of a game, and the classes among them that can stand on a map.
 struct Game {
     programs: BTreeMap<String, String>,
-    entities: Vec<Entity>,
+    objects: Vec<ObjectClass>,
 }
 
 impl Game {
@@ -123,7 +123,7 @@ impl Game {
             Some((it.path.clone(), std::fs::read_to_string(project.place(it)).ok()?))
         });
         let programs = programs.collect();
-        Game { entities: entities::in_folder(&project.folder, &programs), programs }
+        Game { objects: objects::in_folder(&project.folder, &programs), programs }
     }
 }
 
@@ -154,10 +154,10 @@ fn check_file(project: &Project, file: &File, game: &Game) -> Result<Vec<String>
             }
         }
         // Only what stands on a scene is made of the classes of the game.
-        if !file.path.starts_with("scenes/") || !entities::is_of_scenes(&game.programs) {
+        if !file.path.starts_with("scenes/") || !objects::is_of_scenes(&game.programs) {
             return Ok(Vec::new());
         }
-        return Ok(entities::problems(&map, &project.folder, &game.entities));
+        return Ok(objects::problems(&map, &project.folder, &game.objects));
     } else if file.is_tiles() {
         TileSet::read(&words()?)?;
         let name = file.name();

@@ -178,6 +178,7 @@ and what it is called in the code. It only says what is different from this:
 ### Context menu
 
 - **For** what can be done to the thing that was clicked. All of it can be done in another way too.
+  **Everything in a list that has a name or can be deleted has one**, with *Rename* first and *Delete* last. A right-click also selects what it is about.
 - **Made of** at most about three groups, most used first, what destroys last. *Size:* That of a menu, at the pointer.
 - **States** What can't be done is left out, but Cut, Copy and Paste are dimmed. If the thing was one of several that are chosen, the menu is about all of them.
 - **Keys and VoiceOver** Arrows, Enter and Escape, as in every menu.
@@ -270,8 +271,8 @@ and what it is called in the code. It only says what is different from this:
 
 - **For** things inside others: files in folders, results in files, what a program declares.
 - **Made of** a list with an arrow before whatever can be opened, and a step to the right for each level. *Size:* As a list. The whole row opens and closes a folder,
-  not only the arrow. What is both, as an entity with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28 with **+** at its end, and no arrow while it is empty. It is a level too: what is in it stands a step to the right, under a line from its arrow.
-- **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise, and a folder that will take what is dragged is
+  not only the arrow. What is both, as an object with its sprite under it, opens with the arrow, and a press shows it. A group is a row of 28, and has no arrow while it is empty. Its **+** is at the end, under the pointer or while it has the keys. It is a level too: what is in it stands a step to the right, under a line from its arrow. What ends a row is in one column with that **+**: the **M** of a changed file, *First*, and the dot of 6 of a folder, group or closed resource with changes in it. The dot of a group gives way to its **+**.
+- **States** Open and closed. In the list of files the chosen rows are blue while it has the keys and `select` otherwise. A group is only blue while it has them. A ring is there if several rows are chosen with the keys, around the one that the arrows go on from, and never after a click. A folder that will take what is dragged is
   blue.
 - **Keys and VoiceOver** Those of a list. Right opens and goes in, Left closes and goes out. In the files Space shows one, and Enter renames on a Mac and opens
   elsewhere. Roles `tree` and `treeitem`, with `.level()` and `.expanded()`.

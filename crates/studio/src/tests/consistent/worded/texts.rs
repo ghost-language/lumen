@@ -124,12 +124,14 @@ const NOT_READ: &[&str] = &[
 const NO_NAMES: &[(&str, &str)] =
     &[("view/panels/chat/talk.rs", "beginning"), ("chatting/blocks.rs", "")];
 
-/// What is no text of the app itself: what a search finds something by, and what a picture of the app has in it.
+/// What is no text of the app itself: what a search finds something by, what a picture of the app has in it, and the names
+/// that the code of an older game has.
 fn is_apart(it: &Literal) -> bool {
     let is_item = |name: &str| it.item == name;
     is_item("known_as")
         || it.file == "view/settings.rs" && is_item("words")
         || is_item("SCENES")
+        || is_item("SINCE_BETA")
         || it.item.starts_with("sample")
         || ["chatting/sample.rs", "chatting/context.rs", "song/demo.rs", "main.rs", "icons.rs"]
             .contains(&&*it.file)

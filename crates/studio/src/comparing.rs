@@ -4,6 +4,7 @@
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread;
 
+use studio_core::resources::group_of;
 use studio_core::{Changed, Changes, changes};
 
 use crate::app::App;
@@ -29,6 +30,13 @@ impl Comparing {
         let from = format!("{folder}/");
         let inside = self.all.range(from.clone()..).take_while(|it| it.0.starts_with(&from));
         inside.map(|it| *it.1).max()
+    }
+
+    /// Whether something was changed that is in none of the folders of a game, and isn't the file
+    /// that it begins with, which has a row of its own.
+    pub fn elsewhere(&self) -> Option<Changed> {
+        let all = self.all.iter().filter(|it| group_of(it.0).is_none() && it.0 != "main.gs");
+        all.map(|it| *it.1).max()
     }
 
     /// Makes some up, for a picture of the window.

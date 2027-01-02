@@ -131,10 +131,10 @@ what it has to look like.
 - `updating.rs` looks for a new version of the app, downloads it in a thread, and has it put in place when the app ends or is
   restarted. `studio_core::update` knows which version is newer and exchanges the apps, and has no connection. It only looks by itself in
   an installed app: no test may ask GitHub. `package_test.sh` tries it with the real app and `--update`.
-- `entities.rs` has the entities of the game: the classes in `entities` that extend `Entity`, which an object of a map can be.
-  `studio_core::entities` reads them and their public fields from the programs, also from broken ones, and holds maps to them for
+- `objects.rs` has the classes of objects: those in `objects` that extend `Object`, each an `ObjectClass`. An object is what is placed on a map.
+  `studio_core::objects` reads them and their public fields from the programs, also from broken ones, and holds maps to them for
   `check_game`. Where a game has what, and how it is found by its name, is `lumen::folders`'s to say, for the app as well. They are
-  found in the thread of `checking.rs`, with the first frame of each sprite. `view/map/entities.rs` has what a map shows of them.
+  found in the thread of `checking.rs`, with the first frame of each sprite. `view/map/objects.rs` has what a map shows of them.
 - `sound.rs` reads and plays the open sound, in a thread, and `studio_core::wave` measures it.
 - `song.rs` is a `.song` or a `.sound` that is open, a `SongEditor`: a sound is a song with one track and
   one pattern. What it is, what it sounds like and how it is written is Lumen's (`lumen::synth`), so a

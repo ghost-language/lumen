@@ -13,7 +13,7 @@ What doesn't follow the design guidelines is in the [design audit](design-audit.
 - [x] **1. The kind of an object is only text.** A game has to ask for `"foe"` and look up which class that is. In one game this
   link is written again in about 20 files. Nothing says so if a kind is misspelled: nobody asks for `"fo"`, so nothing appears.
   *Do:* let a game say which kinds there are, offer them in the field *Kind*, and have `check_game` name the objects that have another.
-  *Done:* the classes of the game are the kinds (see *Entities* in [Maps and tiles](maps.md#entities)).
+  *Done:* the classes of the game are the kinds (see *Classes for objects* in [Maps and tiles](maps.md#classes-for-objects)).
 - [x] **2. The values of an object are only text too.** The editor doesn't know that a foe takes `health` and that it is a number, so
   `helth` is kept and never read.
   *Do:* take the values, their types and their defaults from the same place as the kinds, and show a field for each.
@@ -38,16 +38,16 @@ What doesn't follow the design guidelines is in the [design audit](design-audit.
 - [ ] **7. Code that several games share has to be copied.** Cameras, settings and saved games were written anew in each, and a mistake
   that is fixed in one stays in the others. Ghost can't install packages yet, and a module of Lumen can only be written in Rust.
   *Do:* decide whether Lumen gets modules written in Ghost, as Ghost's own `ghost:http` is, or waits for packages.
-  *So far:* `lumen:scene` is written in Ghost, and has scenes, entities and a camera. Settings and saved games are left.
+  *So far:* `lumen:scene` is written in Ghost, and has scenes, objects and a camera. Settings and saved games are left.
 - [ ] **8. A new game is one file.** *New Game* and `create_game` offer `main.gs`, empty or with a square, and nothing shows how a
   larger one is put together.
   *Do:* a start with folders, a title, a pause and a saved game.
-  *So far:* a new game begins with a scene, and the template *Player* has a map, an entity and a sprite in their folders. A title, a
+  *So far:* a new game begins with a scene, and the template *Player* has a map, an object and a sprite in their folders. A title, a
   pause and a saved game are left.
 - [ ] **16. A class that is renamed leaves its objects behind.** The kind of an object is the name of its class, and *Rename Symbol*
   only looks at programs. `lumen check` names the objects that are left, and each map has to be changed by hand.
   *Do:* rename the kind in all maps with the class.
-  *So far:* renaming an entity under *Resources* does. *Rename Symbol* doesn't yet.
+  *So far:* renaming an object under *Resources* does. *Rename Symbol* doesn't yet.
 
 ## While a game runs
 
@@ -75,7 +75,7 @@ What doesn't follow the design guidelines is in the [design audit](design-audit.
 ## In Ghost
 
 - [ ] **15. A field can't be set by its name.** `ghost:reflect` tells which fields a class has, for "a saved game that is read back into
-  them", and there is no way to do that: `entity["health"] = 3` is an error. Each class writes its own `restore()`.
+  them", and there is no way to do that: `object["health"] = 3` is an error. Each class writes its own `restore()`.
   *Do:* a function in `ghost:reflect` that sets one, with the rules for types and private fields.
 
 ## Looked at, and fine by now

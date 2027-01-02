@@ -103,7 +103,8 @@ right of the tiles, and are stored in the map.
 **Objects** are points, boxes or polygons with a name, a kind and values. Change the type with *Shape*. Drag the corners of a
 polygon to move them, or the dot in the middle of a line to add one. Right-click a corner to delete it. Corners snap to
 half tiles. Hold Alt to turn that off. *Add Link* points to another object, such as a switch to its gate, and is
-updated when that object is renamed. If the game has [entities](#entities), choose what to place below the map.
+updated when that object is renamed. An object can have a [class](#classes-for-objects) of your game: choose what to place below the map.
+Right-click an object in the list or in the *Outline* to rename, duplicate or delete it.
 
 **Layers** have an opacity, a tint and a parallax. Parallax sets how far a layer moves when the camera moves: 50% for
 distant mountains, 130% for something in the foreground. The editor always shows layers without parallax.
@@ -112,16 +113,16 @@ distant mountains, 130% for something in the foreground. The editor always shows
 path over the layers below, such as a bridge over a river. Its tiles that are marked in the tileset still block, such
 as the railing of the bridge.
 
-## Entities
+## Classes for objects
 
-An **entity** is a class in the folder `entities` that extends `Entity`, such as a snail or a chest. It looks like the sprite
-with its name, and its public fields are what an object can set:
+An object can have a class, which says what it does in the game. Such a class is in the folder `objects` and extends `Object`:
+a snail, for example, or a chest. It looks like the sprite with its name, and its public fields are what an object can set:
 
 ```ghost
-// entities/snail.gs
-import { Entity } from "lumen:scene";
+// objects/snail.gs
+import { Object } from "lumen:scene";
 
-export class Snail extends Entity {
+export class Snail extends Object {
     // How fast it is, in pixels a second.
     speed = 8;
     isAsleep = false;
@@ -135,10 +136,11 @@ export class Snail extends Entity {
 
 Lumen Studio reads them from your code while you write it. There is nothing to register.
 
-- Go to a layer of objects. Your entities are below the map: choose one and click on the map to place it. Or choose it above
+- Go to an object layer. Your classes are below the map: choose one and click on the map to place it. Or choose it above
   the map, beside *Object*.
-- An entity is drawn with the first frame of its sprite. It stands on its point, or in the middle of the lower side of its box.
-  An entity without a sprite is a point or a box, as other objects are.
+- An object is drawn with the first frame of its class's sprite. It stands on its point, or in the middle of the lower side of its
+  box. Without a sprite it is a point or a box.
+- An object without a class is only a place with a name, such as `start`. The code finds it with `map.getObject("start")`.
 - Each value has a field, which shows the value of the class until you enter another. Click the arrow beside it to go back to that.
   The comment above a value is its tooltip. A value that is `null` is a link to another object, unless its type says otherwise:
   `title: string? = null` is a text.
@@ -147,7 +149,7 @@ Lumen Studio reads them from your code while you write it. There is nothing to r
 A class has the sprite and the values of the class it extends. An abstract class can't be placed. A sprite with another name is
 `static sprite = "animals/snail"`. Lists and maps aren't shown, as an object can't set them.
 
-[Scenes and entities](guides/scenes.md) is about what happens with them in a game. `lumen check` finds objects with a kind or a
+[Scenes and objects](guides/scenes.md) is about what they do in a game. `lumen check` finds objects with a kind or a
 value that doesn't exist.
 
 ## In a game
@@ -176,8 +178,8 @@ function draw() {
 - `getObjectsAt(x, y)` returns the objects at a position, and the `points` of an object are its corners, for
   `canvas.polygon()`. A link is the name of the other object, for `getObject()`.
 
-In a game of scenes, an object whose kind is the name of a class is an entity, and its values are the fields of that (see
-the guide *Scenes and entities*).
+In a game of scenes, Lumen makes an instance of the class that an object has as its kind, and its values are the fields of that
+(see the guide *Scenes and objects*).
 
 Save the map or its tileset while the game runs to update it there. See the reference for `Tilemap` for everything else, and
 `examples/10_maps` for a small example.

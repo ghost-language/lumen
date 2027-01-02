@@ -36,6 +36,8 @@ pub struct Choice {
     pub at: Option<Spot>,
     /// Whether the list has the keys.
     pub has_keys: bool,
+    /// Whether a key came to the one that the arrows go on from, and not a click.
+    pub is_by_keys: bool,
     /// Whether what is opened leaves them there.
     pub keeps_keys: bool,
     /// The file that was seen when it was last looked, so that another one is chosen by itself.
@@ -68,9 +70,12 @@ impl Choice {
     }
 
     /// Whether it is the one the arrows go on from, and that has to be seen: several are chosen, or
-    /// it isn't.
+    /// it isn't. Whoever clicks knows where that was.
     pub fn is_marked(&self, spot: &Spot) -> bool {
-        self.has_keys && self.at.as_ref() == Some(spot) && (self.all.len() > 1 || !self.has(spot))
+        self.has_keys
+            && self.is_by_keys
+            && self.at.as_ref() == Some(spot)
+            && (self.all.len() > 1 || !self.has(spot))
     }
 
     fn choose(&mut self, spot: &Spot, how: How, listed: &[Spot]) {
@@ -307,6 +312,7 @@ impl App {
 
     /// The keys of a row in the list.
     pub fn on_files_key(&mut self, spot: &Spot, key: &KeyEvent, tx: &mut Tx) -> bool {
+        self.explorer.choice.is_by_keys = true;
         if self.step_files_on(key, tx) {
             return true;
         }

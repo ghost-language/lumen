@@ -1,11 +1,11 @@
 # The Library
 
 Art and sounds that you download come as *packs*: a ZIP or a folder with many files, of which you need a few. The
-*Library* keeps them beside your game, and turns what you choose into sprites, tilesets, entities and sounds.
+*Library* keeps them beside your game, and turns what you choose into sprites, tilesets, objects and sounds.
 
 ## Add a pack
 
-Click **+** beside *Library* in the *Resources* panel and choose a ZIP or a folder. You can also drop it on *Library*, or
+In the *Resources* panel, point at *Library*, click **+** and choose a ZIP or a folder. You can also drop it on *Library*, or
 choose *File > Add Pack…*.
 
 The pack is unpacked into `library/` in the folder of your game. It is no part of the game: it isn't in what you build and
@@ -25,7 +25,7 @@ Click a pack to see what is in it. *License* shows what you may do with it. Read
 |---|---|
 | Sprite | A sprite in `sprites/`, cut into its frames. Each row becomes an animation. |
 | Tileset | A tileset in `tilesets/`, cut into its tiles |
-| Entity | The sprite, and a class in `entities/` that draws it. Put it on a map right away. |
+| Object | The sprite, and a class in `objects/` that draws it. Put it on a map right away. |
 | Sound or Music | The file in `sounds/` or `music/` |
 
 Lumen finds the size of a frame in the name of the file, such as `Slime 32x32.png`, or in the image itself. Look at the

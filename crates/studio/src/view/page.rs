@@ -116,7 +116,7 @@ fn body(app: &App, shown: &Shown, look: &Look, cx: &Cx<App>, layer: &mut Vec<El>
             None => el(),
         },
         Content::Tiles(editor) => match &shown.camera {
-            Some(camera) => tiles::page(app, editor, camera, look, cx),
+            Some(camera) => tiles::page(app, editor, camera, look, cx, layer),
             None => el(),
         },
         Content::Sound(sound) => sound::page(app, sound, look, cx).key(opened.file.path.clone()),

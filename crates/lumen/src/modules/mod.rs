@@ -60,7 +60,7 @@ pub const PAGES: &[(&str, &str)] = pages![
     "reference/modules/lumen.md",
     "reference/classes/game.md",
     "reference/classes/scene.md",
-    "reference/classes/entity.md",
+    "reference/classes/object.md",
     "reference/classes/script.md",
     "reference/classes/camera.md",
     "reference/classes/image.md",

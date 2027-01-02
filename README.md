@@ -3,16 +3,16 @@
 A lightweight 2D game engine for [Ghost](https://github.com/ghost-language/ghost), and Lumen
 Studio, an app to make games with it.
 
-A game is made of scenes, entities and scripts, and each kind of thing has its folder. The
+A game is made of scenes, objects and scripts, and each kind of thing has its folder. The
 name is the link: put an object of the kind `Player` on the map of a scene, and it becomes
 this class and looks like `sprites/player.sprite`.
 
 ```ghost
-// entities/player.gs
+// objects/player.gs
 import "lumen:keyboard";
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 
-export class Player extends Entity {
+export class Player extends Object {
     speed = 120;
 
     update(dt) {
@@ -23,7 +23,7 @@ export class Player extends Entity {
 
 Underneath are a game loop, a renderer, input, audio and file access in the manner of
 [LÖVE](https://love2d.org). A small game can also be one `main.gs` with `update(dt)` and `draw()`.
-See [Your first game](docs/guides/first-game.md) and [Scenes and entities](docs/guides/scenes.md).
+See [Your first game](docs/guides/first-game.md) and [Scenes and objects](docs/guides/scenes.md).
 
 ## Lumen Studio
 
@@ -337,7 +337,7 @@ switches: `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR`, `CLICOLOR_FORCE`.
 | `15_particles` | fire, smoke, snow and sparks |
 | `16_particle_files` | leaves, a campfire and fireworks from the particle editor |
 | `17_pathfinding` | walking to where you click, around walls and others |
-| `18_scenes` | a game of scenes, entities and scripts, in the folders that Lumen knows |
+| `18_scenes` | a game of scenes, objects and scripts, in the folders that Lumen knows |
 | `50_conway` | Conway's Game of Life, simulated on the GPU by a shader |
 | `51_player_animations` | directional walk cycles |
 | `52_tiled_maps` | loading a map exported from Tiled |

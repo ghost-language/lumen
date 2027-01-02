@@ -1,9 +1,9 @@
 # Script
 
-Something that an entity, a scene or the game does, in a class of its own. Use one for what several of them share, and for what the whole game needs, such as a clock. Scripts are in the folder `scripts`.
+Something that an object, a scene or the game does, in a class of its own. Use one for what several of them share, and for what the whole game needs, such as a clock. Scripts are in the folder `scripts`.
 
 ```ghost
-import { Entity, Script } from "lumen:scene";
+import { Object, Script } from "lumen:scene";
 
 class Spin extends Script {
     speed = 90;
@@ -11,20 +11,20 @@ class Spin extends Script {
     update(dt) { this.owner.angle += this.speed * dt; }
 }
 
-class Coin extends Entity {
+class Coin extends Object {
     angle = 0;
 
     begin() { this.add(new Spin()); }
 }
 ```
 
-What it is added to says how long it lasts: as long as that entity or that scene, or with `game.add()` the whole time.
+What it is added to says how long it lasts: as long as that object or that scene, or with `game.add()` the whole time.
 
-Add a script with `add()`. Each can only be added once, so make another one with `new` for the next entity.
+Add a script with `add()`. Each can only be added once, so make another one with `new` for the next object.
 
 ### `owner`
 
-The entity or the scene that it was added to, or `game`.
+The object or the scene that it was added to, or `game`.
 
 ### `scene: Scene?`
 
@@ -44,7 +44,7 @@ Called every frame after the `update(dt)` of its owner. Scripts of the game are 
 
 ### `touch(other)`
 
-Called every frame for each entity that its owner touches, if that is an entity.
+Called every frame for each object that its owner touches, if that is an object.
 
 ### `draw()`
 

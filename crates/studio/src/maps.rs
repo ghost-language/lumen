@@ -47,8 +47,8 @@ pub enum MapPopup {
     Sheet,
     /// What the tiles of a layer are tinted with.
     Tint,
-    /// Which entity the Object tool puts down.
-    Entity,
+    /// Which class the objects have that the Object tool puts down.
+    Class,
     /// What the object that is chosen is.
     Kind,
     /// Which object a value of another leads to.
@@ -58,6 +58,18 @@ pub enum MapPopup {
     First,
     /// Which picture a new tileset begins with.
     Image,
+}
+
+/// What is in a list and has a menu there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listed {
+    Layer,
+    Object,
+    /// The same two in the outline.
+    OutlinedLayer,
+    OutlinedObject,
+    /// What tiles are marked with: its kind, and which of them it is.
+    Mark(&'static str, usize),
 }
 
 /// Where the tiles of a layer are from.
@@ -114,8 +126,8 @@ pub struct MapArt {
     pub tall: f32,
     pub looking: Looking,
     pub popup: Option<MapPopup>,
-    /// Where the menu of a layer is open.
-    pub menu: Option<PointerPress>,
+    /// What the menu is open for, and where.
+    pub menu: Option<(Listed, PointerPress)>,
     /// The saved brush that the menu is open for, and where.
     pub brush_menu: Option<(usize, PointerPress)>,
     /// The tint as it is picked, as the hue of gray would be lost otherwise.
@@ -523,7 +535,7 @@ impl App {
         let Content::Map(editor) = &mut shown.opened.content else { return None };
         let (art, tools) = (&mut self.art, &mut self.map_art);
         let camera = shown.camera.as_mut()?;
-        editor.document.set_sprites(&self.entities.sizes);
+        editor.document.set_sprites(&self.objects.sizes);
         let answer = act(&mut AtMap { editor, art, tools, camera });
         let has_new = |it: &MapLayer| it.tiles().is_some_and(|it| !editor.sheets.contains_key(it));
         if editor.map().layers.iter().any(has_new) {

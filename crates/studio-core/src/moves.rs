@@ -10,8 +10,8 @@ use std::path::Path;
 use ghost_lang::token::TokenKind;
 use lumen::folders::{self, FONTS, MAPS, PARTICLES, SCENES, SHADERS, SOUNDS, SPRITES, Sought};
 
-use crate::entities::tokens;
 use crate::library::CREDITS;
+use crate::objects::{self, tokens};
 use crate::pack::{self, Pack};
 use crate::{Edit, File, Kind, Project};
 
@@ -47,7 +47,12 @@ pub struct Moves {
     all: Vec<Move>,
     /// Where each is among them, by its path.
     places: HashMap<String, usize>,
+    /// Names of `lumen:scene` that are others afterwards, each with the new one.
+    names: Vec<[&'static str; 2]>,
 }
+
+/// What 2.0.0-beta.1 had other names for: a class, and a member of a scene.
+const SINCE_BETA: [[&str; 2]; 2] = [["Entity", "Object"], ["entities", "objects"]];
 
 impl From<Move> for Moves {
     fn from(it: Move) -> Moves {
@@ -58,7 +63,7 @@ impl From<Move> for Moves {
 impl From<Vec<Move>> for Moves {
     fn from(all: Vec<Move>) -> Moves {
         let places = all.iter().enumerate().map(|(at, it)| (it.from.clone(), at)).collect();
-        Moves { all, places }
+        Moves { all, places, names: Vec::new() }
     }
 }
 
@@ -77,7 +82,13 @@ impl Moves {
 
     /// What puts all of it back.
     pub fn back(&self) -> Moves {
-        self.all.iter().rev().map(Move::back).collect::<Vec<_>>().into()
+        let back: Moves = self.all.iter().rev().map(Move::back).collect::<Vec<_>>().into();
+        Moves { names: self.names.iter().map(|[old, new]| [*new, *old]).collect(), ..back }
+    }
+
+    /// The same, and programs that were written for 2.0.0-beta.1 get the names that are right now.
+    pub fn from_beta(self) -> Moves {
+        Moves { names: SINCE_BETA.to_vec(), ..self }
     }
 
     fn after(&self, path: &str) -> String {
@@ -325,6 +336,11 @@ pub fn edits_of(text: &str, file: &str, it: &Moves, there: &HashSet<String>) -> 
             new.into_iter().for_each(|(range, new)| add(range, new));
         }
     }
+    if names == Names::Program {
+        for [old, new] in &it.names {
+            of_scene(text, old).into_iter().for_each(|it| add(it, (*new).to_owned()));
+        }
+    }
     for it in it.all() {
         let Some([old, new]) = classes_of(it) else { continue };
         if names == Names::Beside {
@@ -333,7 +349,7 @@ pub fn edits_of(text: &str, file: &str, it: &Moves, there: &HashSet<String>) -> 
                 let before = text[..range.start - 1].trim_end();
                 text[range.clone()] == old && before.ends_with("\"kind\":")
             };
-            if it.from.starts_with("entities/") {
+            if it.from.starts_with("objects/") {
                 let kinds = texts(text).into_iter().map(|it| it.0).filter(is_kind);
                 kinds.for_each(|it| add(it, new.clone()));
             }
@@ -535,7 +551,7 @@ fn name_after(
 /// The class that is called like a file, before and after that has another name.
 fn classes_of(it: &Move) -> Option<[String; 2]> {
     let is_class = |path: &str| {
-        ["entities/", "scenes/", "scripts/"].iter().any(|folder| path.starts_with(folder))
+        ["objects/", "scenes/", "scripts/"].iter().any(|folder| path.starts_with(folder))
     };
     let class = |path: &str| {
         let stem = path.rsplit('/').next()?.strip_suffix(".gs")?;
@@ -567,6 +583,28 @@ fn names_in(text: &str, name: &str) -> Vec<Range<usize>> {
         is_member = token.kind == TokenKind::Dot;
     }
     all
+}
+
+/// Where a program has a name that it got from `lumen:scene`: a class that it imports there, or a member
+/// of a scene. One that somebody gave to something of their own is another.
+fn of_scene(text: &str, name: &str) -> Vec<Range<usize>> {
+    let all = tokens(text);
+    let is = |at: usize, word: &str| all.get(at).is_some_and(|it| it.words == word);
+    if name.starts_with(char::is_uppercase) {
+        let from =
+            all.iter().position(|it| it.kind == TokenKind::String && it.words == objects::SCENE);
+        let imported = all[..from.unwrap_or(0)].rsplit(|it| it.words == "import").next();
+        let is_imported = imported.is_some_and(|it| it.iter().any(|it| it.words == name));
+        return if is_imported { names_in(text, name) } else { Vec::new() };
+    }
+    let is_scene = (0..all.len()).any(|at| is(at, "extends") && is(at + 1, "Scene"));
+    let is_member = |at: &usize| {
+        let Some(owner) = at.checked_sub(2) else { return false };
+        is(*at, name)
+            && matches!(&*all[at - 1].words, "." | "?.")
+            && (is(owner, "scene") || is_scene && is(owner, "this"))
+    };
+    (0..all.len()).filter(is_member).map(|at| all[at].at.clone()).collect()
 }
 
 impl Project {
@@ -944,7 +982,7 @@ mod tests {
     fn what_is_named_without_a_path_gets_the_new_name() {
         let there = [
             "main.gs",
-            "entities/orc.gs",
+            "objects/orc.gs",
             "scenes/harbor.gs",
             "scenes/harbor.map",
             "scripts/patrol.gs",
@@ -957,10 +995,10 @@ mod tests {
         let after = |text: &str, file: &str, from: &str, to: &str| {
             edited(text, file, moved(&[(from, to)]), &there)
         };
-        let main = "import { Orc } from \"./entities/orc\";\ngame.first = \"harbor\";\n\
+        let main = "import { Orc } from \"./objects/orc\";\ngame.first = \"harbor\";\n\
             new Sprite(\"orc\"); new Sprite(\"old/orc\"); new Source(\"orc\"); new Orc(); // Orc\n\
             game.go(\"harbor\"); let hat = new Sprite(\"hat\"); scene.find(\"orc\"); it.Orc;\n";
-        // The string that an entity is found by isn't the name of a sprite.
+        // The string that an object is found by isn't the name of a sprite.
         let sprite = main.replace("Sprite(\"orc\")", "Sprite(\"ogre\")");
         assert_eq!(after(main, "main.gs", "sprites/orc.sprite", "sprites/ogre.sprite"), sprite);
         // The picture that a sprite writes isn't what is found by that name.
@@ -972,25 +1010,25 @@ mod tests {
         assert_eq!(after(main, "main.gs", "scenes/harbor.gs", "scenes/port.gs"), main);
         let class = main
             .replace("{ Orc }", "{ BigOrc }")
-            .replace("entities/orc", "entities/big-orc")
+            .replace("objects/orc", "objects/big-orc")
             .replace("new Orc", "new BigOrc");
-        assert_eq!(after(main, "main.gs", "entities/orc.gs", "entities/big-orc.gs"), class);
+        assert_eq!(after(main, "main.gs", "objects/orc.gs", "objects/big-orc.gs"), class);
 
-        let orc = "import { Patrol } from \"../scripts/patrol\";\nexport class Orc extends Entity {\n  \
+        let orc = "import { Patrol } from \"../scripts/patrol\";\nexport class Orc extends Object {\n  \
             static sprite: string = \"orc\";\n  static of = Orc;\n  sprite = \"orc\";\n}\n";
         let own = orc.replace("Orc", "Ogre");
-        assert_eq!(after(orc, "entities/orc.gs", "entities/orc.gs", "entities/ogre.gs"), own);
+        assert_eq!(after(orc, "objects/orc.gs", "objects/orc.gs", "objects/ogre.gs"), own);
         let sprite = orc.replacen("= \"orc\"", "= \"ogre\"", 1);
-        let moved = after(orc, "entities/orc.gs", "sprites/orc.sprite", "sprites/ogre.sprite");
+        let moved = after(orc, "objects/orc.gs", "sprites/orc.sprite", "sprites/ogre.sprite");
         assert_eq!(moved, sprite);
         let script = orc.replace("Patrol", "Walk").replace("patrol", "walk");
-        assert_eq!(after(orc, "entities/orc.gs", "scripts/patrol.gs", "scripts/walk.gs"), script);
+        assert_eq!(after(orc, "objects/orc.gs", "scripts/patrol.gs", "scripts/walk.gs"), script);
         // Another class of that name is none of it.
         let other = "class Orc {}\n";
-        assert_eq!(after(other, "main.gs", "entities/orc.gs", "entities/ogre.gs"), other);
+        assert_eq!(after(other, "main.gs", "objects/orc.gs", "objects/ogre.gs"), other);
 
         let map = "{\"objects\": [{\"name\": \"Orc\", \"kind\": \"Orc\"}, {\"kind\": \"Orca\"}]}";
-        let moved = after(map, "scenes/harbor.map", "entities/orc.gs", "entities/ogre.gs");
+        let moved = after(map, "scenes/harbor.map", "objects/orc.gs", "objects/ogre.gs");
         assert_eq!(moved, map.replace("\"kind\": \"Orc\"", "\"kind\": \"Ogre\""));
     }
 

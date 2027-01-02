@@ -1,10 +1,10 @@
-import { Entity } from "lumen:scene";
+import { Object } from "lumen:scene";
 import { Cat } from "../cat";
 import { Patrol } from "../../scripts/patrol";
 import { purse } from "../../scripts/purse";
 
 // Takes the gold of a cat that gets in its way. Each snail of the map can have other values than these.
-export class Snail extends Entity {
+export class Snail extends Object {
     // How fast it is, in pixels a second, and how far it goes before it turns.
     speed = 8;
     distance = 48;

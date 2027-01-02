@@ -27,22 +27,22 @@ The map, or `null` if the scene has none.
 
 Which part of the scene is seen.
 
-### `entities: list`
+### `objects: list`
 
 Everybody in the scene: those on the map, in the order that they have there, and then those that were added.
 
 ### `find(what)`
 
-Returns the first entity with a name, as in `find("Player")`, or of a class, as in `find(Player)`. Returns `null` if there is none.
+Returns the first object with a name, as in `find("Player")`, or of a class, as in `find(Player)`. Returns `null` if there is none.
 
 ### `add(what)`
 
-Adds an entity or a script, and returns it. Its `begin()` runs before the next frame is drawn, so what you set right after this is known there:
+Adds an object or a script, and returns it. Its `begin()` runs before the next frame is drawn, so what you set right after this is known there:
 
 ```ghost
-import { Entity, Scene } from "lumen:scene";
+import { Object, Scene } from "lumen:scene";
 
-class Orc extends Entity {}
+class Orc extends Object {}
 
 class Harbor extends Scene {
     begin() {
@@ -59,11 +59,11 @@ Called once, when the map and everybody on it are there and have begun.
 
 ### `update(dt)`
 
-Called every frame, before the entities are updated. `dt` is the time since the last frame, in seconds.
+Called every frame, before the objects are updated. `dt` is the time since the last frame, in seconds.
 
 ### `draw()`
 
-Called every frame after the map and the entities. It draws over them, and the camera doesn't move it: 0, 0 is the corner of the window.
+Called every frame after the map and the objects. It draws over them, and the camera doesn't move it: 0, 0 is the corner of the window.
 
 ### `end()`
 

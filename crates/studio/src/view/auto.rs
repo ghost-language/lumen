@@ -316,7 +316,7 @@ fn joins(all: &[Terrain], at: usize, look: &Look) -> El {
         .child(row().w_full().flex_wrap().gap(3.0).children(others))
 }
 
-pub fn terrains(app: &App, editor: &TilesEditor, look: &Look) -> El {
+pub fn terrains(app: &App, editor: &TilesEditor, look: &Look, layer: &mut Vec<El>) -> El {
     let set = editor.document.set();
     let entry = |(at, it): (usize, &Terrain)| {
         let (kind, is_taken) = ("terrain", editor.terrain == at);
@@ -329,6 +329,7 @@ pub fn terrains(app: &App, editor: &TilesEditor, look: &Look) -> El {
             |it, at| (it.terrain, it.is_picking) = (at, false),
             |set, at, name| set.rename_terrain(at, name),
             |it, at| it.document.delete_terrain(at),
+            layer,
         )
     };
     let terrain = set.terrains.get(editor.terrain);

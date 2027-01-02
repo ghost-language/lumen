@@ -12,7 +12,7 @@ import "lumen:filesystem";
 import font, { Font } from "lumen:font";
 import audio, { Source } from "lumen:audio";
 import { Tilemap, PathGrid } from "lumen:map";
-import { game, Scene, Camera, Entity, Script } from "lumen:scene";
+import { game, Scene, Camera, Object, Script } from "lumen:scene";
 import { Image, Sprite, Animation, Spritesheet } from "lumen:image";
 import canvas, { Quad, Shader, Target, Particles } from "lumen:canvas";
 
@@ -42,7 +42,7 @@ function load() {
     scenes();
 }
 
-class Box extends Entity {
+class Box extends Object {
     width = 10;
     height = 10;
     updates = 0;
@@ -68,7 +68,7 @@ function scenes() {
 function inHall(frame) {
     let { scene } = game;
     if (frame == 1) {
-        is([scene is Scene, scene.name, scene.entities, scene.map, scene.guests], [true, "hall", [], null, 2]);
+        is([scene is Scene, scene.name, scene.objects, scene.map, scene.guests], [true, "hall", [], null, 2]);
         let box = scene.add(new Box());
         scene.add(new Box()).name = "other";
         is([box.scene == scene, box.isRemoved], [true, false]);
@@ -92,7 +92,7 @@ function inHall(frame) {
         is(box.updates, 1);
         box.remove();
     }
-    if (frame == 3) { is(scene.entities.length(), 1); }
+    if (frame == 3) { is(scene.objects.length(), 1); }
 }
 
 function colors() {

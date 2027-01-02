@@ -5,22 +5,31 @@ instead of ⌥.
 
 ## Resources
 
-Each kind has a group: *Scenes*, *Entities*, *Scripts*, *Sprites*, *Tilesets*, *Sounds*, *Music*, *Particles*, *Shaders*,
+Each kind has a group: *Scenes*, *Objects*, *Scripts*, *Sprites*, *Tilesets*, *Sounds*, *Music*, *Particles*, *Shaders*,
 *Fonts*, *Data* and *Documents*. A group is a folder of the game with the same name, so you always know where something is.
 
-- Click **+** beside a group to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
+- Point at a group and click the **+** at its end to create something in it, then type its name. Spaces and capitals are fine: `Iron Gate` becomes
   `iron-gate.gs` with the class `IronGate`.
 - Create folders inside a group to put things in order. They change nothing in the game.
-- Click the arrow before a resource to see what it uses. A scene shows its class and the entities on its map, an entity its
+- Click the arrow before a resource to see what it uses. A scene shows its class and the objects on its map, an object its
   sprite and scripts.
 - A scene can be a map, a class or both. They are one resource: renaming, duplicating or deleting it does so to both.
 - Renaming a resource also renames its class, and changes every place that names it, in code and on maps.
 - *Library* has the [packs](library.md) of art and sounds that you downloaded.
 - *Other Files* at the end has what is in none of these folders.
 
-[Scenes and entities](guides/scenes.md) explains how they work together.
+[Scenes and objects](guides/scenes.md) explains how they work together.
 
-To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `entities`
+If the game is in a Git repository, the end of a row shows what has changed since the last commit:
+
+| | |
+|---|---|
+| **M** | Modified |
+| **U** | Untracked: a new file that Git doesn't know yet |
+| **!** | A conflict, which you have to resolve |
+| A dot | Something inside has changed: in a folder, in a group, or in what a closed resource consists of or uses |
+
+To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `objects`
 folder, or with most of its files elsewhere, is always shown that way.
 
 ## Organize an older game
@@ -33,8 +42,10 @@ A game with folders of its own still runs as it is. To have it in Lumen's, choos
   together, such as `` `resources/foes/${name}.sprite` ``, change as well if all that they can mean goes to the same folder.
 - Lumen lists the paths that it can't change, and opens them afterwards.
 - `README.md`, licenses, tests and tools stay where they are.
-- Code isn't rewritten: an older map and its class don't become a scene by themselves. [Scenes and
-  entities](guides/scenes.md) explains what those are.
+- A game made with 2.0.0-beta.1 has a folder `entities`, which becomes `objects`. In its code `Entity` becomes `Object`, and
+  `scene.entities` becomes `scene.objects`.
+- Other code isn't rewritten: an older map and its class don't become a scene by themselves. [Scenes and
+  objects](guides/scenes.md) explains what those are.
 
 ⌘Z in the list takes all of it back at once.
 

@@ -1,7 +1,7 @@
-//! Which classes of a game can stand on a map: its entities. They are read from the programs
+//! Which classes of a game an object of a map can be made from. They are read from the programs
 //! without running them, also while there is a mistake in one.
 //!
-//! An entity is a class in `entities` that extends `Entity` and is named like its file. It looks
+//! Such a class is in `objects`, extends `Object` and is named like its file. It looks
 //! like the sprite with its name, or the one it names itself, and what an object can set are its
 //! public fields:
 //!
@@ -26,7 +26,7 @@ use ghost_lang::names::Names;
 use ghost_lang::scanner::Scanner;
 use ghost_lang::source::Sources;
 use ghost_lang::token::TokenKind;
-use lumen::folders::{self, ENTITIES, SPRITES};
+use lumen::folders::{self, OBJECTS, SPRITES};
 
 use crate::map::{Map, MapObject, MapValue};
 use crate::pack;
@@ -34,15 +34,15 @@ use crate::sprite::{Image, SpriteFile, from_png};
 
 /// How many names are followed to what they stand for.
 const MOST_STEPS: usize = 16;
-/// The module that a game of scenes and entities is made with, and the class of all entities there.
-const SCENE: &str = "lumen:scene";
-const ENTITY: &str = "Entity";
-/// What each entity has from there, which an object says in other ways.
+/// The module that a game of scenes and objects is made with, and the class of all objects there.
+pub(crate) const SCENE: &str = "lumen:scene";
+const OBJECT: &str = "Object";
+/// What each of them has from there, which an object of a map says in other ways.
 const OWN: [&str; 6] = ["name", "x", "y", "width", "height", "sprite"];
 
 /// A class that an object of a map can be made of.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entity {
+pub struct ObjectClass {
     /// Its name, which is the kind of its objects.
     pub name: String,
     /// The program it is in.
@@ -59,7 +59,7 @@ pub struct Entity {
     pub values: Vec<Declared>,
 }
 
-/// A value that an entity has, and that an object can set to another.
+/// A value that a class has, and that an object of a map can set to another.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Declared {
     /// What it is called.
@@ -119,7 +119,7 @@ impl Usual {
     }
 }
 
-impl Entity {
+impl ObjectClass {
     /// What it says of a value.
     pub fn value(&self, name: &str) -> Option<&Declared> {
         self.values.iter().find(|it| it.name == name)
@@ -178,7 +178,7 @@ struct Reading<'a> {
 struct Program {
     classes: Vec<ClassIs>,
     constants: BTreeMap<String, Written>,
-    /// Whether it has something of the module with the entities.
+    /// Whether it has something of the module with the objects.
     has_scene: bool,
 }
 
@@ -527,13 +527,13 @@ impl Known<'_> {
         self.0.iter().find_map(|(path, of)| Some((*path, &of.classes[named(of)?])))
     }
 
-    /// A class and all that it extends, with the programs they are in. `None` if it is no entity.
+    /// A class and all that it extends, with the programs they are in. `None` if that isn't `Object` in the end.
     fn family(&self, path: &str, name: &str) -> Option<Vec<(&str, &ClassIs)>> {
         let (mut path, mut class) = self.class(path, name)?;
         let mut all = vec![(path, class)];
         for _ in 0..MOST_STEPS {
             let parent = class.extends.as_ref()?;
-            if parent == ENTITY && self.0[path].has_scene {
+            if parent == OBJECT && self.0[path].has_scene {
                 return Some(all);
             }
             (path, class) = self.class(path, parent)?;
@@ -572,7 +572,7 @@ impl Known<'_> {
             ["number"] => Some(Usual::Empty(MapValue::Number(0.0))),
             ["string"] => Some(Usual::Empty(MapValue::Text(String::new()))),
             ["boolean"] => Some(Usual::Is(MapValue::Is(false))),
-            [name] if name == ENTITY || self.class(path, name).is_some() => Some(Usual::Link),
+            [name] if name == OBJECT || self.class(path, name).is_some() => Some(Usual::Link),
             _ => None,
         };
         match value {
@@ -593,19 +593,19 @@ fn is_sum(words: &str) -> bool {
     words.chars().all(|it| it.is_ascii_digit() || " .+-*/%()".contains(it))
 }
 
-/// The entities of a game, whose programs are there by their paths, in the order of their names.
+/// The classes of objects in a game, whose programs are there by their paths, in the order of their names.
 /// `sprite` finds the file of a sprite that is named as in a program.
-pub fn entities(
+pub fn objects(
     programs: &BTreeMap<String, String>,
     sprite: impl Fn(&str) -> Option<String>,
-) -> Vec<Entity> {
+) -> Vec<ObjectClass> {
     if !is_of_scenes(programs) {
         return Vec::new();
     }
     let read = |text| Reading { text, tokens: tokens(text), at: 0 }.program();
     // Most programs of a game have no class that stands on a map, but any can have a constant.
     let known = Known(programs.iter().map(|(path, text)| (path.as_str(), read(text))).collect());
-    let mut all: Vec<Entity> = Vec::new();
+    let mut all: Vec<ObjectClass> = Vec::new();
     for (path, program) in &known.0 {
         let Some(class) = program.classes.iter().find(|it| is_its_file(path, &it.name)) else {
             continue;
@@ -639,7 +639,7 @@ pub fn entities(
                 values.insert(at.unwrap_or(values.len()), it);
             }
         }
-        all.push(Entity {
+        all.push(ObjectClass {
             name: class.name.clone(),
             path: (*path).to_owned(),
             at: class.at.clone(),
@@ -653,20 +653,25 @@ pub fn entities(
     all
 }
 
-/// Whether a game is made of scenes and entities. The folders of any other can have what it likes.
+/// Whether a game is made of scenes and objects. The folders of any other can have what it likes.
 pub fn is_of_scenes(programs: &BTreeMap<String, String>) -> bool {
-    programs.values().any(|it| it.contains(&format!("\"{SCENE}\"")))
+    programs.values().any(|it| uses_scenes(it))
+}
+
+/// Whether a program has something of `lumen:scene`.
+pub(crate) fn uses_scenes(program: &str) -> bool {
+    program.contains(&format!("\"{SCENE}\""))
 }
 
 /// Whether a class can be found by its name there.
 fn is_its_file(path: &str, class: &str) -> bool {
-    let name = path.strip_suffix(".gs").and_then(|it| it.strip_prefix("entities/"));
+    let name = path.strip_suffix(".gs").and_then(|it| it.strip_prefix("objects/"));
     name.and_then(|it| it.rsplit('/').next()) == Some(&folders::file_name(class))
 }
 
-/// The entities of the game in a folder.
-pub fn in_folder(folder: &Path, programs: &BTreeMap<String, String>) -> Vec<Entity> {
-    entities(programs, |name| sprite_named(folder, name))
+/// The classes of objects in the game in a folder.
+pub fn in_folder(folder: &Path, programs: &BTreeMap<String, String>) -> Vec<ObjectClass> {
+    objects(programs, |name| sprite_named(folder, name))
 }
 
 /// The file of a sprite from the folder of a game, which is called by its name or its path there.
@@ -705,23 +710,25 @@ fn did_you_mean<'a>(name: &str, known: impl Iterator<Item = &'a str> + Clone) ->
     found.map_or_else(String::new, |it| format!(". Did you mean `{it}`?"))
 }
 
-/// What the objects of a map say that the entities of the game don't know.
-pub fn problems(map: &Map, folder: &Path, entities: &[Entity]) -> Vec<String> {
+/// What the objects of a map say that their classes don't know.
+pub fn problems(map: &Map, folder: &Path, objects: &[ObjectClass]) -> Vec<String> {
     let mut found = Vec::new();
     for it in map.layers.iter().flat_map(|it| it.objects()).filter(|it| !it.kind.is_empty()) {
-        let Some(entity) = entities.iter().find(|entity| entity.name == it.kind) else {
+        let Some(class) = objects.iter().find(|class| class.name == it.kind) else {
             let name = folders::file_name(&it.kind);
-            let what = format!("{} is a `{}`, which is no entity", called(it), it.kind);
-            found.push(match folders::find_in(folder, &ENTITIES, &name) {
-                Err(missing) => format!("{what}; {}", missing.words(&ENTITIES, &name).1),
-                Ok(_) => format!("{what}; its class has to say `extends Entity`"),
+            let what = format!("{} is a `{}`", called(it), it.kind);
+            found.push(match folders::find_in(folder, &OBJECTS, &name) {
+                Err(missing) => {
+                    format!("{what}, which has no class; {}", missing.words(&OBJECTS, &name).1)
+                }
+                Ok(_) => format!("{what}, whose class has to say `extends Object`"),
             });
             continue;
         };
         for (name, value) in it.values.iter().filter(|it| !OWN.contains(&it.0.as_str())) {
-            let Some(declared) = entity.value(name) else {
-                let more = did_you_mean(name, entity.values.iter().map(|it| it.name.as_str()));
-                let (it, kind) = (called(it), &entity.name);
+            let Some(declared) = class.value(name) else {
+                let more = did_you_mean(name, class.values.iter().map(|it| it.name.as_str()));
+                let (it, kind) = (called(it), &class.name);
                 found.push(format!("{it} has a value `{name}`, but `{kind}` doesn't{more}"));
                 continue;
             };
@@ -730,7 +737,7 @@ pub fn problems(map: &Map, folder: &Path, entities: &[Entity]) -> Vec<String> {
                     "`{name}` of {} is `{}`, but `{}` wants {}",
                     called(it),
                     value.text(),
-                    entity.name,
+                    class.name,
                     declared.usual.sort()
                 ));
             }
@@ -747,8 +754,8 @@ mod tests {
         files.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect()
     }
 
-    fn of(files: &[(&str, &str)]) -> Vec<Entity> {
-        entities(&game(files), |name| {
+    fn of(files: &[(&str, &str)]) -> Vec<ObjectClass> {
+        objects(&game(files), |name| {
             ["sprites/foe.sprite", "sprites/animals/snail.png"]
                 .into_iter()
                 .find(|it| it.rsplit('/').next().unwrap().split('.').next() == Some(name))
@@ -756,12 +763,12 @@ mod tests {
         })
     }
 
-    fn usual(entity: &Entity) -> Vec<(&str, String)> {
-        entity.values.iter().map(|it| (it.name.as_str(), it.usual.text())).collect()
+    fn usual(class: &ObjectClass) -> Vec<(&str, String)> {
+        class.values.iter().map(|it| (it.name.as_str(), it.usual.text())).collect()
     }
 
-    const FOE: &str = "import { Entity } from \"lumen:scene\";\nimport { FOE } from \"data/foe\";\n\
-        // Whoever bites.\nexport abstract class Foe extends Entity {\n  \
+    const FOE: &str = "import { Object } from \"lumen:scene\";\nimport { FOE } from \"data/foe\";\n\
+        // Whoever bites.\nexport abstract class Foe extends Object {\n  \
         // How often it can be hit.\n  health = FOE.health; // in hearts\n  \
         speed: number = -1.5;\n  width = 14;\n  private way = 1;\n  readonly teeth = 2;\n\
         hurt(by, more = { a: 1 }) { let speed = 3; this.health -= by; }\n}\n";
@@ -772,15 +779,15 @@ mod tests {
         area = 2 * 3;\n  path = [];\n  facing = Way.left;\n  foe = FOE;\n}\nclass Shell {}\n";
 
     #[test]
-    fn an_entity_is_a_class_named_like_its_file_whose_public_fields_can_be_set() {
+    fn an_object_is_a_class_named_like_its_file_whose_public_fields_can_be_set() {
         let all = of(&[
             ("data/foe.gs", "export const FOE = { health: 3, loot: [1, 2] };"),
-            ("entities/foe.gs", FOE),
-            ("entities/garden/snail.gs", SNAIL),
-            ("entities/slug.gs", "class Slug extends Foe { static sprite = \"snail\"; }"),
-            ("entities/sign.gs", "class Sign extends Foe { static sprite = \"sing\"; }"),
-            ("entities/helper.gs", "class Helper { speed = 1; }"),
-            ("entities/other.gs", "import \"lumen:scene\"; class Foo extends Entity {}"),
+            ("objects/foe.gs", FOE),
+            ("objects/garden/snail.gs", SNAIL),
+            ("objects/slug.gs", "class Slug extends Foe { static sprite = \"snail\"; }"),
+            ("objects/sign.gs", "class Sign extends Foe { static sprite = \"sing\"; }"),
+            ("objects/helper.gs", "class Helper { speed = 1; }"),
+            ("objects/other.gs", "import \"lumen:scene\"; class Foo extends Object {}"),
             ("scripts/patrol.gs", "class Patrol extends Script { speed = 1; }"),
         ]);
         let names: Vec<&str> = all.iter().map(|it| it.name.as_str()).collect();
@@ -809,27 +816,27 @@ mod tests {
         for (name, sort) in [("opens", "a link to another object"), ("title", "a string")] {
             assert_eq!(snail.value(name).unwrap().usual.sort(), sort);
         }
-        assert!(of(&[("entities/foe.gs", "class Foe extends Entity { a = 1; }")]).is_empty());
+        assert!(of(&[("objects/foe.gs", "class Foe extends Object { a = 1; }")]).is_empty());
     }
 
     #[test]
     fn what_has_no_sprite_looks_like_what_it_extends() {
         let goblin = "class Goblin extends Foe {}";
-        let all = of(&[("entities/foe.gs", FOE), ("entities/goblin.gs", goblin)]);
+        let all = of(&[("objects/foe.gs", FOE), ("objects/goblin.gs", goblin)]);
         assert_eq!(all[0].sprite.as_deref(), Some("sprites/foe.sprite"));
     }
 
     #[test]
-    fn a_program_with_mistakes_still_has_its_entities() {
+    fn a_program_with_mistakes_still_has_its_objects() {
         for text in [
-            "class Foe extends Entity { health = 3 walk( { let",
-            "class Foe extends Entity { health = 3; ; }; }",
-            "let a = ; class Foe extends Entity { health = 3 ",
-            "class Foe extends Entity { walk() { if ( } } class B { a = 1",
-            "class Foe extends Entity { health: number = 3; static",
+            "class Foe extends Object { health = 3 walk( { let",
+            "class Foe extends Object { health = 3; ; }; }",
+            "let a = ; class Foe extends Object { health = 3 ",
+            "class Foe extends Object { walk() { if ( } } class B { a = 1",
+            "class Foe extends Object { health: number = 3; static",
         ] {
             let text = format!("import \"lumen:scene\"; {text}");
-            let all = of(&[("entities/foe.gs", &text)]);
+            let all = of(&[("objects/foe.gs", &text)]);
             assert_eq!(all.len(), 1, "{text}");
             if text.contains("health") {
                 assert_eq!(usual(&all[0])[0], ("health", "3".to_owned()), "{text}");
@@ -838,20 +845,20 @@ mod tests {
         for text in ["class", "class Foe", "class Foe {", "class Foe { static", "health = {", "}}"]
         {
             let text = format!("import \"lumen:scene\"; {text}");
-            assert_eq!(of(&[("entities/foe.gs", &text)]), [], "{text}");
+            assert_eq!(of(&[("objects/foe.gs", &text)]), [], "{text}");
         }
         let round = "import \"lumen:scene\"; class Foe extends Goblin {}";
         let round =
-            [("entities/foe.gs", round), ("entities/goblin.gs", "class Goblin extends Foe {}")];
+            [("objects/foe.gs", round), ("objects/goblin.gs", "class Goblin extends Foe {}")];
         assert_eq!(of(&round), []);
     }
 
     #[test]
-    fn what_a_map_says_is_held_to_the_entities() {
+    fn what_a_map_says_is_held_to_the_objects() {
         let all = of(&[
             ("data/foe.gs", "export const FOE = { health: 3 };"),
-            ("entities/foe.gs", FOE),
-            ("entities/garden/snail.gs", SNAIL),
+            ("objects/foe.gs", FOE),
+            ("objects/garden/snail.gs", SNAIL),
         ]);
         let object = |name: &str, kind: &str, values: &[(&str, MapValue)]| MapObject {
             name: name.to_owned(),
@@ -868,9 +875,9 @@ mod tests {
             map.layers = vec![layer];
             map
         };
-        let folder = std::env::temp_dir().join(format!("lumen-entities-{}", std::process::id()));
-        std::fs::create_dir_all(folder.join("entities/garden")).unwrap();
-        std::fs::write(folder.join("entities/garden/snail.gs"), SNAIL).unwrap();
+        let folder = std::env::temp_dir().join(format!("lumen-objects-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("objects/garden")).unwrap();
+        std::fs::write(folder.join("objects/garden/snail.gs"), SNAIL).unwrap();
         let gate = MapValue::Object("gate".to_owned());
         let fine = map(vec![
             object("Anna", "Snail", &[("health", MapValue::Number(9.0)), ("opens", gate)]),
@@ -888,9 +895,9 @@ mod tests {
         assert_eq!(
             problems(&wrong, &folder, &all),
             [
-                "`Anna` is a `Snial`, which is no entity; did you mean `snail`?",
-                "the `Door` at 8, 16 is a `Door`, which is no entity; Lumen looks for `door.gs` in \
-                 `entities`",
+                "`Anna` is a `Snial`, which has no class; did you mean `snail`?",
+                "the `Door` at 8, 16 is a `Door`, which has no class; Lumen looks for `door.gs` in \
+                 `objects`",
                 "the `Snail` at 8, 16 has a value `helth`, but `Snail` doesn't. Did you mean \
                  `health`?",
                 "`health` of `Ben` is `many`, but `Snail` wants a number",

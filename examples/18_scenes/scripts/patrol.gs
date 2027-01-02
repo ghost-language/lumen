@@ -1,6 +1,6 @@
 import { Script } from "lumen:scene";
 
-// Has an entity go to and fro. Any kind of them can have one.
+// Has an object go to and fro. Any kind of them can have one.
 export class Patrol extends Script {
     way = 1;
 
