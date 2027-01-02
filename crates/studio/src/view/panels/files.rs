@@ -334,6 +334,7 @@ fn more(app: &App, look: &Look, layer: &mut Vec<El>) -> El {
         .item(item("View as Resources", false))
         .item(item("View as Files", true))
         .separator()
+        .item(Command::Organize.plain(app))
         .item(Command::CloseFolders.plain(app))
         .item(Command::ReadAgain.plain(app))
         .build(&look.kit, layer)

@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 
-use studio_core::{Edge, File, Move, Pages};
+use studio_core::{Edge, File, Moves, Pages};
 
 use rune::{ScrollPos, Tx};
 
@@ -650,7 +650,7 @@ impl Tabs {
     }
 
     /// Goes on knowing those that were closed when something has moved.
-    pub fn closed_moved(&mut self, it: &Move) {
+    pub fn closed_moved(&mut self, it: &Moves) {
         for (path, _) in &mut self.closed {
             *path = it.of(path).unwrap_or(std::mem::take(path));
         }

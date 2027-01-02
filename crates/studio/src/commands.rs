@@ -110,6 +110,8 @@ pub enum Command {
     AddPack,
     /// Makes resources of what is chosen in a pack.
     AddToGame,
+    /// Puts the files of a game into the folders of Lumen.
+    Organize,
     /// Makes one of ours of the map of Tiled that is seen.
     FromTiled,
     /// Says of the tiles in the picture that is seen which are in the way, and more.
@@ -169,7 +171,7 @@ pub fn written(keys: &Chord) -> String {
 
 impl Command {
     /// Every one of the app itself, in the order they are listed.
-    const OWN: [Command; 67] = [
+    const OWN: [Command; 68] = [
         Play,
         Stop,
         Save,
@@ -188,6 +190,7 @@ impl Command {
         NewFont,
         AddPack,
         AddToGame,
+        Organize,
         FromTiled,
         MarkTiles,
         DrawTiles,
@@ -315,6 +318,7 @@ impl Command {
             NewFont => "New Font…",
             AddPack => "Add Pack…",
             AddToGame => "Add to Game…",
+            Organize => "Organize Game…",
             FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside | Docs
             | SearchDocs | Welcome | GoToFiles => self.title(),
             SaveAll | NewTab | Commands | CloseFolders | Search => self.title(),
@@ -439,6 +443,7 @@ impl Command {
             NewFont => "New Font",
             AddPack => "Add Pack",
             AddToGame => "Add to Game",
+            Organize => "Organize Game",
             FromTiled => "Convert to Lumen Map",
             MarkTiles => "New Tileset from Image",
             DrawTiles => "Draw Tiles",
@@ -499,6 +504,7 @@ impl Command {
             NewParticles => &icons::PARTICLES,
             NewFont => &icons::FONT,
             AddPack | AddToGame => &icons::PACKAGE,
+            Organize => &icons::LIST_TREE,
             MarkTiles | SetUpTiles => &icons::EDIT_TILES,
             DrawTiles => &icons::PENCIL,
             ReplaceTiles => &icons::PICTURE,
@@ -587,8 +593,8 @@ impl Command {
             // Its keys are in the list of what can be done to one.
             Sprite(_) | Map(_) | Text(_) | Song(_) | Particles(_) | Font(_) => &[],
             New | NewFolder | NewSound | NewSong | NewParticles | NewFont | AddPack | AddToGame
-            | FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles | EditOutside
-            | NewTiles | JoinPages => &[],
+            | Organize | FromTiled | MarkTiles | DrawTiles | SetUpTiles | ReplaceTiles
+            | EditOutside | NewTiles | JoinPages => &[],
             Command::Panel(Panel::Chat) if cfg!(target_os = "macos") => &["ctrl+mod+i"],
             Command::Panel(Panel::Chat) => &["mod+alt+i"],
             Command::Panel(Panel::Terminal) => &["ctrl+`"],
@@ -678,6 +684,7 @@ impl Command {
             ClearGames => app.other_games().next().is_some(),
             Play | ReadAgain | ShowFolder | NewSprite | NewTiles | NewMap | NewSound | NewSong
             | NewParticles | NewFont | AddPack => app.project.is_some(),
+            Organize => app.project.as_ref().is_some_and(|it| it.has_to_organize()),
             AddToGame => app.pack().is_some_and(|it| !it.1.usable().is_empty()),
             NewFile | NewFolder | NewTab | Search | GoToFiles => app.project.is_some(),
             CloseFolders => !app.folders.is_empty(),
@@ -767,6 +774,7 @@ impl Command {
             NewFont => app.show_over(Some(Over::NewFont), tx),
             AddPack => app.ask_for_pack(tx),
             AddToGame => app.begin_taking(tx),
+            Organize => app.begin_organizing(tx),
             FromTiled => app.take_from_tiled(),
             MarkTiles => app.mark_picture(),
             DrawTiles => app.draw_tiles(),

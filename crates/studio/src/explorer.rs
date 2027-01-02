@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use lumen::archive;
 use rune::{Icon, PointerPress, TextEdit, Tx};
 use rune_kit::MenuItem;
+use studio_core::organize::Plan;
 use studio_core::resources::{self, OTHER, Part};
 use studio_core::sprite::SpriteFile;
-use studio_core::{Edge, File, Kind, Move, edits_of, folders_of, write_edits, write_file};
+use studio_core::{Edge, File, Kind, Move, Moves, edits_of, folders_of, write_edits, write_file};
 
 use crate::app::{App, Over};
 use crate::choosing::{Choice, How};
@@ -134,6 +135,8 @@ pub struct Explorer {
     pub new_in: Option<String>,
     /// What is chosen in the list.
     pub choice: Choice,
+    /// What goes where if the game is put into the folders of Lumen, while somebody is asked.
+    pub plan: Option<Plan>,
     /// What was done to files, and can be undone.
     pub steps: Steps,
 }
@@ -733,29 +736,37 @@ impl App {
     /// Gives something another path. What names it does so with the new one afterwards, and files
     /// that are open stay so.
     pub fn put_elsewhere(&mut self, it: Move) -> Result<(), String> {
+        self.put_all_elsewhere(&it.into())
+    }
+
+    /// The same for several at once, which is all done or nothing of it.
+    pub fn put_all_elsewhere(&mut self, it: &Moves) -> Result<(), String> {
         let Some(project) = &self.project else { return Ok(()) };
         let folder = project.folder.clone();
-        let edits = project.edits_after(&it);
-        let back = Move { from: it.to.clone(), to: it.from.clone() };
+        let edits = project.edits_after(it);
+        let back = it.back();
+        let one = if let [one] = it.all() { Some(one) } else { None };
         let edited: HashSet<String> =
             edits.iter().map(|edit| back.of(&edit.file).unwrap_or(edit.file.clone())).collect();
         // What isn't saved can only be written into where it is a text.
         for shown in self.tabs.every() {
             let is_text = matches!(shown.opened.content, Content::Text(_));
             if edited.contains(shown.path()) && shown.is_changed() && !is_text {
-                let from = &it.from;
-                return Err(format!(
-                    "save `{}` first, because it refers to `{from}`",
-                    shown.path()
-                ));
+                let path = shown.path();
+                return Err(match one {
+                    Some(it) => {
+                        format!("save `{path}` first, because it refers to `{}`", it.from)
+                    }
+                    None => format!("save `{path}` first"),
+                });
             }
         }
         let there: HashSet<String> = project.files.iter().map(|it| it.path.clone()).collect();
-        let maker = made_by(&folder, &it.from);
-        project.put_elsewhere(&it)?;
+        let maker = one.and_then(|it| Some((it, made_by(&folder, &it.from)?)));
+        project.put_all_elsewhere(it)?;
         let written = write_edits(&folder, &edits);
         let own = |path: &str| path.rsplit_once('/').map_or("", |it| it.0).to_owned();
-        if let Some(maker) = maker.filter(|_| own(&it.from) == own(&it.to)) {
+        if let Some((it, maker)) = maker.filter(|(it, _)| own(&it.from) == own(&it.to)) {
             let name = it.to.rsplit('/').next().unwrap_or_default();
             // It would be written under its old name again.
             self.export_open_as(&folder, &maker, name)?;
@@ -772,7 +783,7 @@ impl App {
             if let Content::Text(editor) = &mut shown.opened.content
                 && is_changed
             {
-                editor.write_edits(&edits_of(editor.text(), &path, &it, &there));
+                editor.write_edits(&edits_of(editor.text(), &path, it, &there));
             }
             let mut file = file_at(&folder, now.as_deref().unwrap_or(&path));
             if edited.contains(&path) && !is_changed {
@@ -781,9 +792,9 @@ impl App {
             }
             shown.goes_to(&folder, file);
         }
-        self.tabs.closed_moved(&it);
-        self.move_outside(&it);
-        self.explorer.choice.moved(&it);
+        self.tabs.closed_moved(it);
+        self.move_outside(it);
+        self.explorer.choice.moved(it);
         let searched = &mut self.searching.folder;
         if let Some(now) = searched.as_deref().and_then(|path| it.of(path)) {
             *searched = Some(now);
@@ -792,7 +803,7 @@ impl App {
             self.folders.iter().map(|path| it.of(path).unwrap_or(path.clone())).collect();
         self.problems.retain(|path, _| it.of(path).is_none());
         self.catch_up();
-        self.show_in_tree(&it.to);
+        one.into_iter().for_each(|it| self.show_in_tree(&it.to));
         written
     }
 

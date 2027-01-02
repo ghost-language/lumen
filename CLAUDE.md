@@ -111,6 +111,9 @@ what it has to look like.
   is, and how a file becomes a resource, with its line in `documents/credits.md`. `library.rs` in the app reads them in threads and has
   what is chosen, and `view/library.rs` draws a pack's page and the dialog. A pack is a folder that is open like a file (`is_pack`). Nothing
   in it is a part of the game: no list of files, build or watch may go into one (`lumen::folders::left_out`).
+- `studio_core::organize` plans how a game with folders of its own goes into Lumen's, and `organizing.rs` asks and does it, as `Moves`
+  that are made and undone at once. What names a file that moves is `studio_core::moves`'s to find, for one file as for all of them,
+  also in paths that are put together (`Built`).
 - `explorer.rs` is what is done to files in the list of them: made, renamed, moved, copied, thrown
   away. `undoing.rs` undoes that: whatever changes files from the list says so with `note_moved` or `note_made`. `studio_core::moves` finds what names a file, and writes it anew. Whatever keeps the path of an open file has to hear of it in `Shown::goes_to`.
 - `terminal.rs` is the shell in the folder of the game: when it starts, and which keys and presses it gets. What is on its

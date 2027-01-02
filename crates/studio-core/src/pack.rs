@@ -198,9 +198,12 @@ pub fn free_name(inside: &[Entry], name: &str) -> String {
     names.find(|it| get(inside, it).is_none()).unwrap_or_default()
 }
 
+/// What a file ends with that has others inside.
+pub const ENDINGS: [&str; 3] = ["map", "tiles", "particles"];
+
 /// Whether a file is one of those that can have others inside, by how it ends.
 pub fn is_pack(path: &str) -> bool {
-    path.rsplit_once('.').is_some_and(|it| ["map", "tiles", "particles"].contains(&it.1))
+    path.rsplit_once('.').is_some_and(|it| ENDINGS.contains(&it.1))
 }
 
 /// The folder of the file on the disk that a path is of: of itself, or of the one it is inside.

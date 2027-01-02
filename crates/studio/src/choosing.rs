@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use rune::{Chord, ClipboardContent, Key, KeyEvent, Tx};
 use studio_core::resources::{OTHER, Part};
-use studio_core::{Move, Panel, Row, folders_of};
+use studio_core::{Moves, Panel, Row, folders_of};
 
 use crate::app::App;
 use crate::explorer::{FileAct, Place, Spot};
@@ -98,7 +98,7 @@ impl Choice {
     }
 
     /// Something has another path now.
-    pub fn moved(&mut self, it: &Move) {
+    pub fn moved(&mut self, it: &Moves) {
         for spot in self.every() {
             if let Some(now) = it.of(&spot.path) {
                 spot.path = now;

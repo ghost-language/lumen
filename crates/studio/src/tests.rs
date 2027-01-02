@@ -49,6 +49,7 @@ mod large;
 mod library;
 mod maps;
 mod motion;
+mod organizing;
 mod outside;
 mod panels;
 mod particles;

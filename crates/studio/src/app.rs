@@ -111,6 +111,8 @@ pub enum Over {
     Provider,
     /// Something from a pack goes into the game.
     Taking,
+    /// The files of the game go into the folders of Lumen.
+    Organizing,
     /// What is seen first: the last games, and where to begin.
     Splash,
 }
@@ -969,7 +971,7 @@ impl App {
                 | Over::Provider
                 | Over::Taking,
             ) => tx.focus_when_shown("typed", false),
-            Some(Over::Splash) | None => {}
+            Some(Over::Organizing | Over::Splash) | None => {}
         }
         if over == Some(Over::NewGame) {
             self.typed = TextEdit::new(self.free_name());
@@ -2648,6 +2650,17 @@ pub const SCENES: &[Scene] = &[
     ("library-license", |app| {
         app.sample_pack(&[]);
         app.pack_mut().into_iter().for_each(|it| it.is_license_open = true);
+    }),
+    ("organize", |app| app.sample_organizing(&[])),
+    ("organize-left", |app| {
+        app.sample_organizing(&[
+            ("scripts/battle.gs", 41, "let look = new Sprite(`resources/${foe.look}`);"),
+            ("tools/export.py", 12, "FOLDER = 'resources/characters'"),
+        ]);
+    }),
+    ("organize-wrong", |app| {
+        app.sample_organizing(&[]);
+        app.no_game = Some("save `resources/village.map` first".to_owned());
     }),
     ("library-add", |app| app.sample_taking(&[1])),
     ("library-add-tiles", |app| {

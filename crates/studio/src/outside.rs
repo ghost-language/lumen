@@ -186,7 +186,7 @@ impl App {
     }
 
     /// Has the images go with files that were moved.
-    pub fn move_outside(&mut self, it: &studio_core::Move) {
+    pub fn move_outside(&mut self, it: &studio_core::Moves) {
         for out in &mut self.outside.all {
             if let Some(now) = it.of(&out.path) {
                 out.path = now;

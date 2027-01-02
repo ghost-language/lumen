@@ -23,6 +23,21 @@ Each kind has a group: *Scenes*, *Entities*, *Scripts*, *Sprites*, *Tilesets*, *
 To see the folders as they are on disk, choose *View as Files* in the **⋯** menu. A game without a `scenes` or `entities`
 folder, or with most of its files elsewhere, is always shown that way.
 
+## Organize an older game
+
+A game with folders of its own still runs as it is. To have it in Lumen's, choose *Organize Game…* in the **⋯** menu or in the
+*File* menu. Lumen shows how many files go where before it moves them.
+
+- Folders inside your folders stay: `resources/foes/bat.sprite` becomes `sprites/foes/bat.sprite`.
+- Everything that names a file changes with it: imports, paths in code, comments, maps, data and documents. Paths that are put
+  together, such as `` `resources/foes/${name}.sprite` ``, change as well if all that they can mean goes to the same folder.
+- Lumen lists the paths that it can't change, and opens them afterwards.
+- `README.md`, licenses, tests and tools stay where they are.
+- Code isn't rewritten: an older map and its class don't become a scene by themselves. [Scenes and
+  entities](guides/scenes.md) explains what those are.
+
+⌘Z in the list takes all of it back at once.
+
 ## Create a file
 
 In *View as Files*, press ⌘N or click **New File** above the list, then type a name:
@@ -104,11 +119,11 @@ If a sprite exports a PNG, its copy exports one of its own, named after the copy
 ## References update automatically
 
 When you rename or move a file, everything that refers to it is updated: imports, image and sound paths in
-code, and in maps, tilesets and particles. This also works for whole folders and for files with
+code, and in maps, tilesets, particles, `.json` files and Markdown. This also works for whole folders and for files with
 unsaved changes.
 
-Paths that your code builds while it runs can't be updated. `main.gs` can't be moved, because the game
-starts there.
+A path that your code puts together, such as `` `sprites/${name}.png` ``, is updated if all files that it can mean go to
+the same folder. `main.gs` can't be moved, because the game starts there.
 
 ## Tabs
 
