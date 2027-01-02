@@ -107,7 +107,7 @@ pub enum Part {
     Folder {
         /// Where it is in the game.
         path: String,
-        /// How many folders of the group it is in.
+        /// How far in it is: 1 in a group, and one more for each folder there.
         depth: usize,
         /// Whether what is in it is shown.
         is_open: bool,
@@ -123,7 +123,7 @@ pub enum Part {
         file: File,
         /// What it is called, which is how the game finds it.
         name: String,
-        /// How many folders of the group it is in.
+        /// How far in it is: 1 in a group, one more for each folder there, and 0 beside the groups.
         depth: usize,
         /// Whether what it uses is shown. `None` if it uses nothing.
         is_open: Option<bool>,
@@ -136,7 +136,7 @@ pub enum Part {
         name: String,
         /// The resource that uses it.
         of: String,
-        /// How many folders of the group it is in.
+        /// How far in it is: 1 in a group, and one more for each folder there.
         depth: usize,
     },
 }
@@ -289,7 +289,7 @@ impl List<'_> {
         }
         all.sort_by(|one, other| (&one.0, &one.1).cmp(&(&other.0, &other.1)));
         for (_, path, file) in all {
-            let depth = folders_of(&path).count() - from;
+            let depth = folders_of(&path).count() - from + 1;
             let Some(file) = file else {
                 let is_open = open.contains(&path);
                 rows.push(if library::is_pack(&path) {
@@ -319,6 +319,7 @@ impl List<'_> {
             for it in used {
                 let is_own = own.is_some_and(|own| own.path == it.path);
                 let name = if is_own { it.name().to_owned() } else { name_of(&it.path) };
+                let depth = depth + 1;
                 rows.push(Part::Used { file: it.clone(), name, of: path.clone(), depth });
             }
         }
@@ -521,15 +522,15 @@ mod tests {
             }
             Part::Other { is_open } => format!("{} Other", sign(*is_open)),
             Part::Folder { path, depth, is_open } => {
-                format!("{}{} {path}/", "  ".repeat(depth + 1), sign(*is_open))
+                format!("{}{} {path}/", "  ".repeat(*depth), sign(*is_open))
             }
             Part::Pack { path } => format!("  # {path}"),
             Part::Resource { file, name, depth, is_open } => {
                 let sign = is_open.map_or("-", sign);
-                format!("{}{sign} {name} = {}", "  ".repeat(depth + 1), file.path)
+                format!("{}{sign} {name} = {}", "  ".repeat(*depth), file.path)
             }
             Part::Used { file, name, depth, .. } => {
-                format!("{}* {name} = {}", "  ".repeat(depth + 2), file.path)
+                format!("{}* {name} = {}", "  ".repeat(*depth), file.path)
             }
         };
         rows.iter().map(row).collect()
@@ -561,7 +562,7 @@ mod tests {
         assert!(game.is_laid_out());
         let rows = game.resources(&HashSet::new(), &Links::default());
         let closed = [
-            "  - main = main.gs",
+            "- main = main.gs",
             "> Scenes",
             "> Entities",
             "> Scripts",
@@ -593,7 +594,7 @@ mod tests {
         };
         let rows = shown(&game.resources(&open, &links));
         let all = [
-            "  - main = main.gs",
+            "- main = main.gs",
             "v Scenes",
             "  v harbor = scenes/harbor.map",
             "    * harbor.gs = scenes/harbor.gs",
